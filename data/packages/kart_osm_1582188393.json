@@ -1,0 +1,83 @@
+{
+ "id": "kart_osm_1582188393",
+ "nameCn": "特跑赛车公园",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1582188393（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "大型卡丁车赛道；闭合中心线；计算长度 910 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 34.459534,
+   "lon": 115.051278
+  },
+  {
+   "lat": 34.459524,
+   "lon": 115.053443
+  },
+  {
+   "lat": 34.459446,
+   "lon": 115.053442
+  },
+  {
+   "lat": 34.457933,
+   "lon": 115.053441
+  },
+  {
+   "lat": 34.45794,
+   "lon": 115.051963
+  },
+  {
+   "lat": 34.457616,
+   "lon": 115.051961
+  },
+  {
+   "lat": 34.457621,
+   "lon": 115.05092
+  },
+  {
+   "lat": 34.457806,
+   "lon": 115.050699
+  },
+  {
+   "lat": 34.458665,
+   "lon": 115.050683
+  },
+  {
+   "lat": 34.458671,
+   "lon": 115.051165
+  },
+  {
+   "lat": 34.458922,
+   "lon": 115.051161
+  },
+  {
+   "lat": 34.459049,
+   "lon": 115.051275
+  },
+  {
+   "lat": 34.459534,
+   "lon": 115.051278
+  }
+ ],
+ "lengthM": 910,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 34.459534,
+  "lon": 115.051278
+ },
+ "finish": {
+  "lat": 34.459534,
+  "lon": 115.051278
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

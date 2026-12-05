@@ -1,13 +1,13 @@
 {
   "id": "sebring",
-  "nameCn": "赛百灵赛道",
+  "nameCn": "赛百灵国际赛道",
   "nameEn": "Sebring International Raceway",
   "region": "美国",
   "version": 1,
   "source": "osm",
-  "sourceDetail": "OSM circuit 7003292（type=circuit，name=Sebring International Raceway，空 role 成员）（© OpenStreetMap contributors，ODbL）",
+  "sourceDetail": "OSM circuit 7003292（type=circuit，19 段 way 拼接成环）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
-  "verificationNote": "最大点间距 795m 过大，几何可能缺段；公布长度 6.019 km 取自 Wikipedia「Sebring International Raceway」信息框（布局：GP Road Course (8th variation) (1999–present)；revision 1377122006）",
+  "verificationNote": "OSM 关系 7003292，闭合中心线；计算长度 5866 m；最大节点间距 794.8 m；公开长度 6019 m，偏差 -2.5%；起终点取中心线首点作为临时计时线，位置待现场核对",
   "centerline": [
     {
       "lat": 27.450219,
@@ -812,170 +812,20 @@
   ],
   "lengthM": 5866,
   "publishedLengthM": 6019,
-  "corners": [
-    {
-      "number": 1,
-      "direction": "left",
-      "radiusM": 133,
-      "angleDeg": 99,
-      "lat": 27.450564,
-      "lon": -81.348649
-    },
-    {
-      "number": 2,
-      "direction": "left",
-      "radiusM": 53,
-      "angleDeg": 86,
-      "lat": 27.454371,
-      "lon": -81.34889
-    },
-    {
-      "number": 3,
-      "direction": "right",
-      "radiusM": 103,
-      "angleDeg": 34,
-      "lat": 27.454578,
-      "lon": -81.349612
-    },
-    {
-      "number": 4,
-      "direction": "left",
-      "radiusM": 74,
-      "angleDeg": 101,
-      "lat": 27.455003,
-      "lon": -81.350493
-    },
-    {
-      "number": 5,
-      "direction": "right",
-      "radiusM": 338,
-      "angleDeg": 66,
-      "lat": 27.453153,
-      "lon": -81.352385
-    },
-    {
-      "number": 6,
-      "direction": "right",
-      "radiusM": 36,
-      "angleDeg": 126,
-      "lat": 27.452644,
-      "lon": -81.35814
-    },
-    {
-      "number": 7,
-      "direction": "left",
-      "radiusM": 52,
-      "angleDeg": 33,
-      "lat": 27.453085,
-      "lon": -81.358097
-    },
-    {
-      "number": 8,
-      "direction": "right",
-      "radiusM": 198,
-      "angleDeg": 64,
-      "lat": 27.454159,
-      "lon": -81.357451
-    },
-    {
-      "number": 9,
-      "direction": "left",
-      "radiusM": 223,
-      "angleDeg": 26,
-      "lat": 27.455222,
-      "lon": -81.355035
-    },
-    {
-      "number": 10,
-      "direction": "right",
-      "radiusM": 58,
-      "angleDeg": 98,
-      "lat": 27.45724,
-      "lon": -81.352504
-    },
-    {
-      "number": 11,
-      "direction": "left",
-      "radiusM": 138,
-      "angleDeg": 79,
-      "lat": 27.456451,
-      "lon": -81.351328
-    },
-    {
-      "number": 12,
-      "direction": "right",
-      "radiusM": 113,
-      "angleDeg": 25,
-      "lat": 27.456843,
-      "lon": -81.349723
-    },
-    {
-      "number": 13,
-      "direction": "right",
-      "radiusM": 64,
-      "angleDeg": 89,
-      "lat": 27.456879,
-      "lon": -81.34812
-    },
-    {
-      "number": 14,
-      "direction": "left",
-      "radiusM": 112,
-      "angleDeg": 31,
-      "lat": 27.4531,
-      "lon": -81.347941
-    },
-    {
-      "number": 15,
-      "direction": "left",
-      "radiusM": 115,
-      "angleDeg": 20,
-      "lat": 27.451847,
-      "lon": -81.347394
-    },
-    {
-      "number": 16,
-      "direction": "right",
-      "radiusM": 82,
-      "angleDeg": 76,
-      "lat": 27.450584,
-      "lon": -81.346115
-    },
-    {
-      "number": 17,
-      "direction": "left",
-      "radiusM": 128,
-      "angleDeg": 22,
-      "lat": 27.449766,
-      "lon": -81.34641
-    },
-    {
-      "number": 18,
-      "direction": "right",
-      "radiusM": 70,
-      "angleDeg": 82,
-      "lat": 27.448467,
-      "lon": -81.346752
-    },
-    {
-      "number": 19,
-      "direction": "right",
-      "radiusM": 116,
-      "angleDeg": 173,
-      "lat": 27.448969,
-      "lon": -81.357488
-    }
-  ],
-  "cornerSource": "osm-derived",
+  "corners": [],
+  "cornerSource": null,
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": 27.450219,
+    "lon": -81.356029
+  },
+  "finish": {
+    "lat": 27.450219,
+    "lon": -81.356029
+  },
+  "startNote": "临时计时线取 OSM 闭合中心线首点，非官方起终点，待现场核对",
   "userModified": false,
-  "isUserTrack": false,
-  "kinds": [
-    "car"
-  ]
+  "isUserTrack": false
 }

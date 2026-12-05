@@ -1,0 +1,67 @@
+{
+ "id": "kart_osm_1424968474",
+ "nameCn": "胜道博岳卡丁车场",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1424968474（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 464 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 40.904445,
+   "lon": 115.464552
+  },
+  {
+   "lat": 40.904058,
+   "lon": 115.464372
+  },
+  {
+   "lat": 40.903616,
+   "lon": 115.464275
+  },
+  {
+   "lat": 40.903297,
+   "lon": 115.464238
+  },
+  {
+   "lat": 40.903467,
+   "lon": 115.465784
+  },
+  {
+   "lat": 40.904087,
+   "lon": 115.465718
+  },
+  {
+   "lat": 40.90414,
+   "lon": 115.464869
+  },
+  {
+   "lat": 40.904412,
+   "lon": 115.464913
+  },
+  {
+   "lat": 40.904445,
+   "lon": 115.464552
+  }
+ ],
+ "lengthM": 464,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 40.904445,
+  "lon": 115.464552
+ },
+ "finish": {
+  "lat": 40.904445,
+  "lon": 115.464552
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

@@ -1,0 +1,71 @@
+{
+ "id": "kart_osm_1528530713",
+ "nameCn": "鼎龙湾卡丁车王国",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1528530713（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 448 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 21.400258,
+   "lon": 110.89786
+  },
+  {
+   "lat": 21.399936,
+   "lon": 110.898221
+  },
+  {
+   "lat": 21.399323,
+   "lon": 110.898013
+  },
+  {
+   "lat": 21.398807,
+   "lon": 110.897747
+  },
+  {
+   "lat": 21.399534,
+   "lon": 110.896914
+  },
+  {
+   "lat": 21.399746,
+   "lon": 110.897231
+  },
+  {
+   "lat": 21.3997,
+   "lon": 110.897302
+  },
+  {
+   "lat": 21.399868,
+   "lon": 110.897551
+  },
+  {
+   "lat": 21.399924,
+   "lon": 110.897496
+  },
+  {
+   "lat": 21.400258,
+   "lon": 110.89786
+  }
+ ],
+ "lengthM": 448,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 21.400258,
+  "lon": 110.89786
+ },
+ "finish": {
+  "lat": 21.400258,
+  "lon": 110.89786
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

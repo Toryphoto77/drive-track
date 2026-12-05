@@ -1,0 +1,75 @@
+{
+ "id": "kart_osm_1466252360",
+ "nameCn": "星云卡丁车",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1466252360（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "小型卡丁车环线；闭合中心线；计算长度 270 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 39.923665,
+   "lon": 116.07499
+  },
+  {
+   "lat": 39.923904,
+   "lon": 116.075682
+  },
+  {
+   "lat": 39.924375,
+   "lon": 116.075427
+  },
+  {
+   "lat": 39.924489,
+   "lon": 116.075293
+  },
+  {
+   "lat": 39.92453,
+   "lon": 116.075211
+  },
+  {
+   "lat": 39.924515,
+   "lon": 116.075073
+  },
+  {
+   "lat": 39.924439,
+   "lon": 116.074907
+  },
+  {
+   "lat": 39.924304,
+   "lon": 116.0749
+  },
+  {
+   "lat": 39.924216,
+   "lon": 116.074864
+  },
+  {
+   "lat": 39.924097,
+   "lon": 116.074735
+  },
+  {
+   "lat": 39.923665,
+   "lon": 116.07499
+  }
+ ],
+ "lengthM": 270,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 39.923665,
+  "lon": 116.07499
+ },
+ "finish": {
+  "lat": 39.923665,
+  "lon": 116.07499
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

@@ -1,0 +1,71 @@
+{
+ "id": "kart_osm_1509009751",
+ "nameCn": "嗨乐赛车体验中心",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1509009751（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 501 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 30.864424,
+   "lon": 104.475791
+  },
+  {
+   "lat": 30.864065,
+   "lon": 104.476059
+  },
+  {
+   "lat": 30.863968,
+   "lon": 104.475834
+  },
+  {
+   "lat": 30.863672,
+   "lon": 104.475432
+  },
+  {
+   "lat": 30.863205,
+   "lon": 104.475085
+  },
+  {
+   "lat": 30.862759,
+   "lon": 104.474636
+  },
+  {
+   "lat": 30.862982,
+   "lon": 104.474384
+  },
+  {
+   "lat": 30.863305,
+   "lon": 104.474654
+  },
+  {
+   "lat": 30.863879,
+   "lon": 104.474893
+  },
+  {
+   "lat": 30.864424,
+   "lon": 104.475791
+  }
+ ],
+ "lengthM": 501,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 30.864424,
+  "lon": 104.475791
+ },
+ "finish": {
+  "lat": 30.864424,
+  "lon": 104.475791
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

@@ -1,0 +1,75 @@
+{
+ "id": "motor_osm_505263724",
+ "nameCn": "锐思汽车运动发展中心",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 505263724（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "闭合中心线；计算长度 2437 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度",
+ "centerline": [
+  {
+   "lat": 40.251722,
+   "lon": 116.687377
+  },
+  {
+   "lat": 40.251164,
+   "lon": 116.695101
+  },
+  {
+   "lat": 40.255942,
+   "lon": 116.695483
+  },
+  {
+   "lat": 40.256091,
+   "lon": 116.695304
+  },
+  {
+   "lat": 40.256641,
+   "lon": 116.690621
+  },
+  {
+   "lat": 40.256627,
+   "lon": 116.689433
+  },
+  {
+   "lat": 40.256573,
+   "lon": 116.689398
+  },
+  {
+   "lat": 40.256573,
+   "lon": 116.689309
+  },
+  {
+   "lat": 40.25663,
+   "lon": 116.68927
+  },
+  {
+   "lat": 40.256596,
+   "lon": 116.687418
+  },
+  {
+   "lat": 40.251722,
+   "lon": 116.687377
+  }
+ ],
+ "lengthM": 2437,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 40.251722,
+  "lon": 116.687377
+ },
+ "finish": {
+  "lat": 40.251722,
+  "lon": 116.687377
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

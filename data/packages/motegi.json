@@ -1,13 +1,13 @@
 {
   "id": "motegi",
-  "nameCn": "茂木赛道",
-  "nameEn": "Mobility Resort Motegi",
+  "nameCn": "茂木双环赛道",
+  "nameEn": "Twin Ring Motegi",
   "region": "日本",
   "version": 1,
   "source": "osm",
-  "sourceDetail": "OSM highway=raceway 多起点拼接（中心线节点所在 OSM way：28213529、28213530）（© OpenStreetMap contributors，ODbL）",
-  "verification": "verified",
-  "verificationNote": "名称一致；闭合回路；长度与公布值对照通过；公布长度 4.801 km 取自 Wikipedia「Motegi Circuit」信息框（布局：Road Course (1997–present)；revision 1386943875）",
+  "sourceDetail": "OSM way 28213529（highway=raceway，name=Twin Ring Motegi）（© OpenStreetMap contributors，ODbL）",
+  "verification": "pending",
+  "verificationNote": "OSM 单条 way 28213529，闭合中心线；计算长度 4812 m；最大节点间距 567.0 m；公开长度 4801 m，偏差 +0.2%；起终点以直连段闭合（原间隔 71 m）；起终点取中心线首点作为临时计时线，位置待现场核对",
   "centerline": [
     {
       "lat": 36.536444,
@@ -572,107 +572,20 @@
   ],
   "lengthM": 4812,
   "publishedLengthM": 4801,
-  "corners": [
-    {
-      "number": 1,
-      "direction": "right",
-      "radiusM": 140,
-      "angleDeg": 62,
-      "lat": 36.536424,
-      "lon": 140.230061
-    },
-    {
-      "number": 2,
-      "direction": "left",
-      "radiusM": 76,
-      "angleDeg": 83,
-      "lat": 36.533942,
-      "lon": 140.232352
-    },
-    {
-      "number": 3,
-      "direction": "right",
-      "radiusM": 80,
-      "angleDeg": 114,
-      "lat": 36.53401,
-      "lon": 140.233948
-    },
-    {
-      "number": 4,
-      "direction": "left",
-      "radiusM": 39,
-      "angleDeg": 131,
-      "lat": 36.531461,
-      "lon": 140.23437
-    },
-    {
-      "number": 5,
-      "direction": "right",
-      "radiusM": 39,
-      "angleDeg": 175,
-      "lat": 36.533621,
-      "lon": 140.238355
-    },
-    {
-      "number": 6,
-      "direction": "right",
-      "radiusM": 40,
-      "angleDeg": 100,
-      "lat": 36.5285,
-      "lon": 140.23209
-    },
-    {
-      "number": 7,
-      "direction": "left",
-      "radiusM": 91,
-      "angleDeg": 95,
-      "lat": 36.530207,
-      "lon": 140.230233
-    },
-    {
-      "number": 8,
-      "direction": "right",
-      "radiusM": 40,
-      "angleDeg": 101,
-      "lat": 36.530119,
-      "lon": 140.229035
-    },
-    {
-      "number": 9,
-      "direction": "right",
-      "radiusM": 60,
-      "angleDeg": 171,
-      "lat": 36.535401,
-      "lon": 140.225664
-    },
-    {
-      "number": 10,
-      "direction": "left",
-      "radiusM": 68,
-      "angleDeg": 186,
-      "lat": 36.531677,
-      "lon": 140.230814
-    },
-    {
-      "number": 11,
-      "direction": "right",
-      "radiusM": 41,
-      "angleDeg": 125,
-      "lat": 36.536041,
-      "lon": 140.227045
-    }
-  ],
-  "cornerSource": "osm-derived",
+  "corners": [],
+  "cornerSource": null,
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": 36.536444,
+    "lon": 140.228729
+  },
+  "finish": {
+    "lat": 36.536444,
+    "lon": 140.228729
+  },
+  "startNote": "临时计时线取 OSM 闭合中心线首点，非官方起终点，待现场核对",
   "userModified": false,
-  "isUserTrack": false,
-  "kinds": [
-    "car",
-    "moto"
-  ]
+  "isUserTrack": false
 }

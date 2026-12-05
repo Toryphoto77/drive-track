@@ -1,0 +1,79 @@
+{
+ "id": "kart_osm_1539830878",
+ "nameCn": "江西禹港国际赛车公园",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1539830878（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "大型卡丁车赛道；闭合中心线；计算长度 1123 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 28.707351,
+   "lon": 115.759761
+  },
+  {
+   "lat": 28.705168,
+   "lon": 115.757787
+  },
+  {
+   "lat": 28.7037,
+   "lon": 115.760841
+  },
+  {
+   "lat": 28.703963,
+   "lon": 115.760819
+  },
+  {
+   "lat": 28.704164,
+   "lon": 115.760862
+  },
+  {
+   "lat": 28.704333,
+   "lon": 115.760977
+  },
+  {
+   "lat": 28.704509,
+   "lon": 115.761098
+  },
+  {
+   "lat": 28.704653,
+   "lon": 115.761198
+  },
+  {
+   "lat": 28.704961,
+   "lon": 115.761277
+  },
+  {
+   "lat": 28.705707,
+   "lon": 115.761206
+  },
+  {
+   "lat": 28.706886,
+   "lon": 115.760569
+  },
+  {
+   "lat": 28.707351,
+   "lon": 115.759761
+  }
+ ],
+ "lengthM": 1123,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 28.707351,
+  "lon": 115.759761
+ },
+ "finish": {
+  "lat": 28.707351,
+  "lon": 115.759761
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

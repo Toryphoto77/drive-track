@@ -1,0 +1,71 @@
+{
+ "id": "kart_osm_1456265616",
+ "nameCn": "竞飒赛车公园卡丁车运动中心",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1456265616（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 773 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 34.583237,
+   "lon": 112.39872
+  },
+  {
+   "lat": 34.5823,
+   "lon": 112.397041
+  },
+  {
+   "lat": 34.581846,
+   "lon": 112.397415
+  },
+  {
+   "lat": 34.582055,
+   "lon": 112.397795
+  },
+  {
+   "lat": 34.58161,
+   "lon": 112.398155
+  },
+  {
+   "lat": 34.581588,
+   "lon": 112.398174
+  },
+  {
+   "lat": 34.582695,
+   "lon": 112.400164
+  },
+  {
+   "lat": 34.583012,
+   "lon": 112.399908
+  },
+  {
+   "lat": 34.582618,
+   "lon": 112.399213
+  },
+  {
+   "lat": 34.583237,
+   "lon": 112.39872
+  }
+ ],
+ "lengthM": 773,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 34.583237,
+  "lon": 112.39872
+ },
+ "finish": {
+  "lat": 34.583237,
+  "lon": 112.39872
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

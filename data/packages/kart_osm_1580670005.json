@@ -1,0 +1,103 @@
+{
+ "id": "kart_osm_1580670005",
+ "nameCn": "万普斯竞速乐园",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1580670005（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "大型卡丁车赛道；闭合中心线；计算长度 807 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 36.859703,
+   "lon": 118.079225
+  },
+  {
+   "lat": 36.859262,
+   "lon": 118.079119
+  },
+  {
+   "lat": 36.859206,
+   "lon": 118.079105
+  },
+  {
+   "lat": 36.859141,
+   "lon": 118.079089
+  },
+  {
+   "lat": 36.859014,
+   "lon": 118.079036
+  },
+  {
+   "lat": 36.858139,
+   "lon": 118.078666
+  },
+  {
+   "lat": 36.858056,
+   "lon": 118.078493
+  },
+  {
+   "lat": 36.858363,
+   "lon": 118.07635
+  },
+  {
+   "lat": 36.85957,
+   "lon": 118.076578
+  },
+  {
+   "lat": 36.859639,
+   "lon": 118.07669
+  },
+  {
+   "lat": 36.859627,
+   "lon": 118.076899
+  },
+  {
+   "lat": 36.859644,
+   "lon": 118.076978
+  },
+  {
+   "lat": 36.859779,
+   "lon": 118.077006
+  },
+  {
+   "lat": 36.859692,
+   "lon": 118.077599
+  },
+  {
+   "lat": 36.859953,
+   "lon": 118.077665
+  },
+  {
+   "lat": 36.859769,
+   "lon": 118.078815
+  },
+  {
+   "lat": 36.859729,
+   "lon": 118.079064
+  },
+  {
+   "lat": 36.859703,
+   "lon": 118.079225
+  }
+ ],
+ "lengthM": 807,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 36.859703,
+  "lon": 118.079225
+ },
+ "finish": {
+  "lat": 36.859703,
+  "lon": 118.079225
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

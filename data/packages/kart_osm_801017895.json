@@ -1,0 +1,75 @@
+{
+ "id": "kart_osm_801017895",
+ "nameCn": "卡丁车赛道（OSM 801017895）",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 801017895（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 382 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 31.455404,
+   "lon": 120.259539
+  },
+  {
+   "lat": 31.455574,
+   "lon": 120.259856
+  },
+  {
+   "lat": 31.454604,
+   "lon": 120.260599
+  },
+  {
+   "lat": 31.454469,
+   "lon": 120.260242
+  },
+  {
+   "lat": 31.45441,
+   "lon": 120.259952
+  },
+  {
+   "lat": 31.454414,
+   "lon": 120.259794
+  },
+  {
+   "lat": 31.454472,
+   "lon": 120.259566
+  },
+  {
+   "lat": 31.454597,
+   "lon": 120.259419
+  },
+  {
+   "lat": 31.454769,
+   "lon": 120.259317
+  },
+  {
+   "lat": 31.454998,
+   "lon": 120.259397
+  },
+  {
+   "lat": 31.455404,
+   "lon": 120.259539
+  }
+ ],
+ "lengthM": 382,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 31.455404,
+  "lon": 120.259539
+ },
+ "finish": {
+  "lat": 31.455404,
+  "lon": 120.259539
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

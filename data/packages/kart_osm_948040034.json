@@ -1,0 +1,79 @@
+{
+ "id": "kart_osm_948040034",
+ "nameCn": "烨斌劲速卡丁车赛车场（434m 布局）",
+ "nameEn": "",
+ "region": "中国",
+ "version": 2,
+ "source": "osm",
+ "sourceDetail": "OSM way 948040034（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 434 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 22.646891,
+   "lon": 114.105809
+  },
+  {
+   "lat": 22.647269,
+   "lon": 114.106551
+  },
+  {
+   "lat": 22.646707,
+   "lon": 114.106836
+  },
+  {
+   "lat": 22.646147,
+   "lon": 114.107095
+  },
+  {
+   "lat": 22.645978,
+   "lon": 114.106678
+  },
+  {
+   "lat": 22.645957,
+   "lon": 114.106246
+  },
+  {
+   "lat": 22.646204,
+   "lon": 114.106042
+  },
+  {
+   "lat": 22.646374,
+   "lon": 114.105949
+  },
+  {
+   "lat": 22.646466,
+   "lon": 114.105857
+  },
+  {
+   "lat": 22.646611,
+   "lon": 114.105786
+  },
+  {
+   "lat": 22.646751,
+   "lon": 114.105774
+  },
+  {
+   "lat": 22.646891,
+   "lon": 114.105809
+  }
+ ],
+ "lengthM": 434,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 22.646891,
+  "lon": 114.105809
+ },
+ "finish": {
+  "lat": 22.646891,
+  "lon": 114.105809
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

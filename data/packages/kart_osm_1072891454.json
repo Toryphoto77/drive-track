@@ -1,0 +1,75 @@
+{
+ "id": "kart_osm_1072891454",
+ "nameCn": "酷跑卡丁",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1072891454（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "小型卡丁车环线；闭合中心线；计算长度 176 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 39.913919,
+   "lon": 116.20187
+  },
+  {
+   "lat": 39.914001,
+   "lon": 116.201812
+  },
+  {
+   "lat": 39.914171,
+   "lon": 116.201931
+  },
+  {
+   "lat": 39.914136,
+   "lon": 116.202004
+  },
+  {
+   "lat": 39.914105,
+   "lon": 116.202068
+  },
+  {
+   "lat": 39.91405,
+   "lon": 116.202585
+  },
+  {
+   "lat": 39.913848,
+   "lon": 116.202549
+  },
+  {
+   "lat": 39.91388,
+   "lon": 116.202243
+  },
+  {
+   "lat": 39.91394,
+   "lon": 116.202183
+  },
+  {
+   "lat": 39.913967,
+   "lon": 116.202025
+  },
+  {
+   "lat": 39.913919,
+   "lon": 116.20187
+  }
+ ],
+ "lengthM": 176,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 39.913919,
+  "lon": 116.20187
+ },
+ "finish": {
+  "lat": 39.913919,
+  "lon": 116.20187
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

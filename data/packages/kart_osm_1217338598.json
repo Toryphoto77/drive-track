@@ -1,0 +1,67 @@
+{
+ "id": "kart_osm_1217338598",
+ "nameCn": "孟良崮卡丁车赛场（367m 布局）",
+ "nameEn": "",
+ "region": "中国",
+ "version": 2,
+ "source": "osm",
+ "sourceDetail": "OSM way 1217338598（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 367 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 35.569755,
+   "lon": 118.190455
+  },
+  {
+   "lat": 35.569803,
+   "lon": 118.190667
+  },
+  {
+   "lat": 35.569836,
+   "lon": 118.190934
+  },
+  {
+   "lat": 35.569849,
+   "lon": 118.191169
+  },
+  {
+   "lat": 35.569696,
+   "lon": 118.191844
+  },
+  {
+   "lat": 35.568991,
+   "lon": 118.191569
+  },
+  {
+   "lat": 35.569333,
+   "lon": 118.19059
+  },
+  {
+   "lat": 35.569453,
+   "lon": 118.190364
+  },
+  {
+   "lat": 35.569755,
+   "lon": 118.190455
+  }
+ ],
+ "lengthM": 367,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 35.569755,
+  "lon": 118.190455
+ },
+ "finish": {
+  "lat": 35.569755,
+  "lon": 118.190455
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

@@ -1,0 +1,83 @@
+{
+ "id": "kart_osm_839551801",
+ "nameCn": "万骏城",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 839551801（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 395 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 22.773309,
+   "lon": 108.16517
+  },
+  {
+   "lat": 22.7733,
+   "lon": 108.165243
+  },
+  {
+   "lat": 22.773118,
+   "lon": 108.165218
+  },
+  {
+   "lat": 22.773096,
+   "lon": 108.165406
+  },
+  {
+   "lat": 22.773048,
+   "lon": 108.165399
+  },
+  {
+   "lat": 22.772974,
+   "lon": 108.16603
+  },
+  {
+   "lat": 22.773916,
+   "lon": 108.166159
+  },
+  {
+   "lat": 22.773989,
+   "lon": 108.165527
+  },
+  {
+   "lat": 22.77352,
+   "lon": 108.165463
+  },
+  {
+   "lat": 22.773542,
+   "lon": 108.165277
+  },
+  {
+   "lat": 22.773398,
+   "lon": 108.165257
+  },
+  {
+   "lat": 22.773406,
+   "lon": 108.165183
+  },
+  {
+   "lat": 22.773309,
+   "lon": 108.16517
+  }
+ ],
+ "lengthM": 395,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 22.773309,
+  "lon": 108.16517
+ },
+ "finish": {
+  "lat": 22.773309,
+  "lon": 108.16517
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

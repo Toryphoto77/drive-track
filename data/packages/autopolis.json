@@ -1,13 +1,13 @@
 {
   "id": "autopolis",
-  "nameCn": "Autopolis 赛道",
+  "nameCn": "奥托波利斯赛道",
   "nameEn": "Autopolis",
   "region": "日本",
   "version": 1,
   "source": "osm",
-  "sourceDetail": "OSM highway=raceway 单条闭合 way（中心线节点所在 OSM way：115069063）（© OpenStreetMap contributors，ODbL）",
-  "verification": "verified",
-  "verificationNote": "名称一致；闭合回路；长度与公布值对照通过；公布长度 4.673 km 取自 Wikipedia「Autopolis」信息框（布局：Full Circuit (1990–present)；revision 1383752706）",
+  "sourceDetail": "OSM way 115069063（highway=raceway，name=オートポリス）（© OpenStreetMap contributors，ODbL）",
+  "verification": "pending",
+  "verificationNote": "OSM 单条 way 115069063，闭合中心线；计算长度 4633 m；最大节点间距 354.0 m；公开长度 4674 m，偏差 -0.9%；起终点取中心线首点作为临时计时线，位置待现场核对",
   "centerline": [
     {
       "lat": 33.036288,
@@ -783,132 +783,21 @@
     }
   ],
   "lengthM": 4633,
-  "publishedLengthM": 4673,
-  "corners": [
-    {
-      "number": 1,
-      "direction": "right",
-      "radiusM": 115,
-      "angleDeg": 184,
-      "lat": 33.03536,
-      "lon": 130.967778
-    },
-    {
-      "number": 2,
-      "direction": "left",
-      "radiusM": 114,
-      "angleDeg": 50,
-      "lat": 33.037202,
-      "lon": 130.966748
-    },
-    {
-      "number": 3,
-      "direction": "right",
-      "radiusM": 70,
-      "angleDeg": 172,
-      "lat": 33.038494,
-      "lon": 130.966207
-    },
-    {
-      "number": 4,
-      "direction": "left",
-      "radiusM": 72,
-      "angleDeg": 40,
-      "lat": 33.038603,
-      "lon": 130.967365
-    },
-    {
-      "number": 5,
-      "direction": "left",
-      "radiusM": 91,
-      "angleDeg": 88,
-      "lat": 33.038712,
-      "lon": 130.968949
-    },
-    {
-      "number": 6,
-      "direction": "right",
-      "radiusM": 93,
-      "angleDeg": 148,
-      "lat": 33.040714,
-      "lon": 130.969816
-    },
-    {
-      "number": 7,
-      "direction": "left",
-      "radiusM": 176,
-      "angleDeg": 29,
-      "lat": 33.039887,
-      "lon": 130.971225
-    },
-    {
-      "number": 8,
-      "direction": "right",
-      "radiusM": 177,
-      "angleDeg": 130,
-      "lat": 33.034384,
-      "lon": 130.978974
-    },
-    {
-      "number": 9,
-      "direction": "right",
-      "radiusM": 93,
-      "angleDeg": 80,
-      "lat": 33.03284,
-      "lon": 130.97452
-    },
-    {
-      "number": 10,
-      "direction": "left",
-      "radiusM": 90,
-      "angleDeg": 122,
-      "lat": 33.034038,
-      "lon": 130.973106
-    },
-    {
-      "number": 11,
-      "direction": "right",
-      "radiusM": 67,
-      "angleDeg": 214,
-      "lat": 33.033651,
-      "lon": 130.971366
-    },
-    {
-      "number": 12,
-      "direction": "left",
-      "radiusM": 119,
-      "angleDeg": 130,
-      "lat": 33.035369,
-      "lon": 130.97352
-    },
-    {
-      "number": 13,
-      "direction": "right",
-      "radiusM": 304,
-      "angleDeg": 45,
-      "lat": 33.037081,
-      "lon": 130.971616
-    },
-    {
-      "number": 14,
-      "direction": "left",
-      "radiusM": 38,
-      "angleDeg": 151,
-      "lat": 33.03987,
-      "lon": 130.970101
-    }
-  ],
-  "cornerSource": "osm-derived",
+  "publishedLengthM": 4674,
+  "corners": [],
+  "cornerSource": null,
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": 33.036288,
+    "lon": 130.969123
+  },
+  "finish": {
+    "lat": 33.036288,
+    "lon": 130.969123
+  },
+  "startNote": "临时计时线取 OSM 闭合中心线首点，非官方起终点，待现场核对",
   "userModified": false,
-  "isUserTrack": false,
-  "kinds": [
-    "car",
-    "moto"
-  ]
+  "isUserTrack": false
 }

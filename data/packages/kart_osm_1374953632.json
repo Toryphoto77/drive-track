@@ -1,0 +1,103 @@
+{
+ "id": "kart_osm_1374953632",
+ "nameCn": "郑州正赛国际卡丁车公园（799m 布局）",
+ "nameEn": "",
+ "region": "中国",
+ "version": 2,
+ "source": "osm",
+ "sourceDetail": "OSM way 1374953632（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 799 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 34.617209,
+   "lon": 113.586585
+  },
+  {
+   "lat": 34.61624,
+   "lon": 113.586413
+  },
+  {
+   "lat": 34.616167,
+   "lon": 113.586849
+  },
+  {
+   "lat": 34.616368,
+   "lon": 113.587015
+  },
+  {
+   "lat": 34.61633,
+   "lon": 113.588047
+  },
+  {
+   "lat": 34.61654,
+   "lon": 113.58836
+  },
+  {
+   "lat": 34.616363,
+   "lon": 113.58888
+  },
+  {
+   "lat": 34.616425,
+   "lon": 113.589594
+  },
+  {
+   "lat": 34.616542,
+   "lon": 113.589799
+  },
+  {
+   "lat": 34.616654,
+   "lon": 113.589786
+  },
+  {
+   "lat": 34.616926,
+   "lon": 113.589426
+  },
+  {
+   "lat": 34.617065,
+   "lon": 113.588701
+  },
+  {
+   "lat": 34.617057,
+   "lon": 113.588414
+  },
+  {
+   "lat": 34.617049,
+   "lon": 113.58802
+  },
+  {
+   "lat": 34.616866,
+   "lon": 113.587464
+  },
+  {
+   "lat": 34.617049,
+   "lon": 113.587226
+  },
+  {
+   "lat": 34.617255,
+   "lon": 113.587183
+  },
+  {
+   "lat": 34.617209,
+   "lon": 113.586585
+  }
+ ],
+ "lengthM": 799,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 34.617209,
+  "lon": 113.586585
+ },
+ "finish": {
+  "lat": 34.617209,
+  "lon": 113.586585
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

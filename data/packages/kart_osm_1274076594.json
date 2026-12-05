@@ -1,0 +1,75 @@
+{
+ "id": "kart_osm_1274076594",
+ "nameCn": "湖南一速国际卡丁车赛场",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1274076594（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 736 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 28.246639,
+   "lon": 112.778199
+  },
+  {
+   "lat": 28.244861,
+   "lon": 112.778502
+  },
+  {
+   "lat": 28.244362,
+   "lon": 112.778479
+  },
+  {
+   "lat": 28.244427,
+   "lon": 112.779753
+  },
+  {
+   "lat": 28.244599,
+   "lon": 112.779753
+  },
+  {
+   "lat": 28.244675,
+   "lon": 112.779555
+  },
+  {
+   "lat": 28.245248,
+   "lon": 112.779536
+  },
+  {
+   "lat": 28.245489,
+   "lon": 112.77929
+  },
+  {
+   "lat": 28.245642,
+   "lon": 112.778795
+  },
+  {
+   "lat": 28.246702,
+   "lon": 112.778658
+  },
+  {
+   "lat": 28.246639,
+   "lon": 112.778199
+  }
+ ],
+ "lengthM": 736,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 28.246639,
+  "lon": 112.778199
+ },
+ "finish": {
+  "lat": 28.246639,
+  "lon": 112.778199
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

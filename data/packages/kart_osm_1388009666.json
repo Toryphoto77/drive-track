@@ -1,0 +1,67 @@
+{
+ "id": "kart_osm_1388009666",
+ "nameCn": "卡丁车赛道场",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1388009666（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 307 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 21.628238,
+   "lon": 110.820745
+  },
+  {
+   "lat": 21.627557,
+   "lon": 110.820883
+  },
+  {
+   "lat": 21.627281,
+   "lon": 110.820957
+  },
+  {
+   "lat": 21.627387,
+   "lon": 110.8212
+  },
+  {
+   "lat": 21.627522,
+   "lon": 110.821492
+  },
+  {
+   "lat": 21.627559,
+   "lon": 110.821546
+  },
+  {
+   "lat": 21.627884,
+   "lon": 110.821338
+  },
+  {
+   "lat": 21.628258,
+   "lon": 110.821153
+  },
+  {
+   "lat": 21.628238,
+   "lon": 110.820745
+  }
+ ],
+ "lengthM": 307,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 21.628238,
+  "lon": 110.820745
+ },
+ "finish": {
+  "lat": 21.628238,
+  "lon": 110.820745
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

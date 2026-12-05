@@ -1,0 +1,79 @@
+{
+ "id": "motor_osm_1230949310",
+ "nameCn": "汽车赛道（OSM 1230949310）",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1230949310（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "闭合中心线；计算长度 1098 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度",
+ "centerline": [
+  {
+   "lat": 44.136044,
+   "lon": 87.526396
+  },
+  {
+   "lat": 44.139122,
+   "lon": 87.526668
+  },
+  {
+   "lat": 44.139485,
+   "lon": 87.527162
+  },
+  {
+   "lat": 44.139494,
+   "lon": 87.527904
+  },
+  {
+   "lat": 44.139299,
+   "lon": 87.528398
+  },
+  {
+   "lat": 44.138873,
+   "lon": 87.528657
+  },
+  {
+   "lat": 44.135955,
+   "lon": 87.52841
+  },
+  {
+   "lat": 44.135609,
+   "lon": 87.528176
+  },
+  {
+   "lat": 44.135441,
+   "lon": 87.527508
+  },
+  {
+   "lat": 44.135503,
+   "lon": 87.527014
+  },
+  {
+   "lat": 44.135716,
+   "lon": 87.526668
+  },
+  {
+   "lat": 44.136044,
+   "lon": 87.526396
+  }
+ ],
+ "lengthM": 1098,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 44.136044,
+  "lon": 87.526396
+ },
+ "finish": {
+  "lat": 44.136044,
+  "lon": 87.526396
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

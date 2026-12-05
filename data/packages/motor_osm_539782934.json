@@ -1,0 +1,71 @@
+{
+ "id": "motor_osm_539782934",
+ "nameCn": "汽车赛道（OSM 539782934）",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 539782934（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "闭合中心线；计算长度 936 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度",
+ "centerline": [
+  {
+   "lat": 34.788846,
+   "lon": 114.214078
+  },
+  {
+   "lat": 34.78882,
+   "lon": 114.21397
+  },
+  {
+   "lat": 34.788754,
+   "lon": 114.213922
+  },
+  {
+   "lat": 34.788644,
+   "lon": 114.213965
+  },
+  {
+   "lat": 34.788578,
+   "lon": 114.214094
+  },
+  {
+   "lat": 34.788595,
+   "lon": 114.218085
+  },
+  {
+   "lat": 34.789447,
+   "lon": 114.218079
+  },
+  {
+   "lat": 34.789447,
+   "lon": 114.217532
+  },
+  {
+   "lat": 34.788846,
+   "lon": 114.217521
+  },
+  {
+   "lat": 34.788846,
+   "lon": 114.214078
+  }
+ ],
+ "lengthM": 936,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 34.788846,
+  "lon": 114.214078
+ },
+ "finish": {
+  "lat": 34.788846,
+  "lon": 114.214078
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

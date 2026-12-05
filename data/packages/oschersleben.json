@@ -1,14 +1,54 @@
 {
   "id": "oschersleben",
-  "nameCn": "奥舍斯莱本赛道",
+  "nameCn": "奥舍斯莱本汽车运动竞技场",
   "nameEn": "Motorsport Arena Oschersleben",
   "region": "德国",
   "version": 1,
   "source": "osm",
-  "sourceDetail": "OSM circuit 8635829（type=circuit，name=Oschersleben Circuit，空 role 成员）（© OpenStreetMap contributors，ODbL）",
-  "verification": "verified",
-  "verificationNote": "名称一致；闭合回路；长度与公布值对照通过；公布长度 3.668 km 取自 Wikipedia「Motorsport Arena Oschersleben」信息框（布局：Motorcycle \"A\" Circuit (1997–present)；revision 1386945932）",
+  "sourceDetail": "OSM circuit 8635829（type=circuit，8 段 way 拼接成环）（© OpenStreetMap contributors，ODbL）",
+  "verification": "pending",
+  "verificationNote": "OSM 关系 8635829，闭合中心线；计算长度 3807 m；最大节点间距 342.0 m；公开长度 3667 m，偏差 +3.8%；起终点以直连段闭合（原间隔 80 m）；起终点取中心线首点作为临时计时线，位置待现场核对",
   "centerline": [
+    {
+      "lat": 52.030164,
+      "lon": 11.270239
+    },
+    {
+      "lat": 52.030048,
+      "lon": 11.270233
+    },
+    {
+      "lat": 52.02994,
+      "lon": 11.270233
+    },
+    {
+      "lat": 52.029873,
+      "lon": 11.270189
+    },
+    {
+      "lat": 52.029826,
+      "lon": 11.270128
+    },
+    {
+      "lat": 52.029784,
+      "lon": 11.270051
+    },
+    {
+      "lat": 52.029743,
+      "lon": 11.269948
+    },
+    {
+      "lat": 52.02972,
+      "lon": 11.26989
+    },
+    {
+      "lat": 52.029668,
+      "lon": 11.2698
+    },
+    {
+      "lat": 52.029599,
+      "lon": 11.269734
+    },
     {
       "lat": 52.030164,
       "lon": 11.270239
@@ -594,165 +634,26 @@
       "lon": 11.269713
     },
     {
-      "lat": 52.029599,
-      "lon": 11.269734
-    },
-    {
-      "lat": 52.029668,
-      "lon": 11.2698
-    },
-    {
-      "lat": 52.02972,
-      "lon": 11.26989
-    },
-    {
-      "lat": 52.029743,
-      "lon": 11.269948
-    },
-    {
-      "lat": 52.029784,
-      "lon": 11.270051
-    },
-    {
-      "lat": 52.029826,
-      "lon": 11.270128
-    },
-    {
-      "lat": 52.029873,
-      "lon": 11.270189
-    },
-    {
-      "lat": 52.02994,
-      "lon": 11.270233
-    },
-    {
-      "lat": 52.030048,
-      "lon": 11.270233
-    },
-    {
       "lat": 52.030164,
       "lon": 11.270239
     }
   ],
-  "lengthM": 3664,
-  "publishedLengthM": 3668,
-  "corners": [
-    {
-      "number": 1,
-      "direction": "right",
-      "radiusM": 80,
-      "angleDeg": 93,
-      "lat": 52.030624,
-      "lon": 11.270649
-    },
-    {
-      "number": 2,
-      "direction": "right",
-      "radiusM": 74,
-      "angleDeg": 54,
-      "lat": 52.02968,
-      "lon": 11.279168
-    },
-    {
-      "number": 3,
-      "direction": "left",
-      "radiusM": 60,
-      "angleDeg": 57,
-      "lat": 52.028849,
-      "lon": 11.279929
-    },
-    {
-      "number": 4,
-      "direction": "right",
-      "radiusM": 123,
-      "angleDeg": 65,
-      "lat": 52.028161,
-      "lon": 11.28388
-    },
-    {
-      "number": 5,
-      "direction": "right",
-      "radiusM": 55,
-      "angleDeg": 124,
-      "lat": 52.02653,
-      "lon": 11.284488
-    },
-    {
-      "number": 6,
-      "direction": "left",
-      "radiusM": 68,
-      "angleDeg": 51,
-      "lat": 52.028309,
-      "lon": 11.274266
-    },
-    {
-      "number": 7,
-      "direction": "right",
-      "radiusM": 61,
-      "angleDeg": 225,
-      "lat": 52.028323,
-      "lon": 11.272296
-    },
-    {
-      "number": 8,
-      "direction": "left",
-      "radiusM": 56,
-      "angleDeg": 175,
-      "lat": 52.028786,
-      "lon": 11.277654
-    },
-    {
-      "number": 9,
-      "direction": "left",
-      "radiusM": 109,
-      "angleDeg": 89,
-      "lat": 52.029893,
-      "lon": 11.271954
-    },
-    {
-      "number": 10,
-      "direction": "left",
-      "radiusM": 71,
-      "angleDeg": 32,
-      "lat": 52.028761,
-      "lon": 11.270804
-    },
-    {
-      "number": 11,
-      "direction": "right",
-      "radiusM": 57,
-      "angleDeg": 211,
-      "lat": 52.027757,
-      "lon": 11.270617
-    },
-    {
-      "number": 12,
-      "direction": "right",
-      "radiusM": 63,
-      "angleDeg": 45,
-      "lat": 52.02945,
-      "lon": 11.269707
-    },
-    {
-      "number": 13,
-      "direction": "left",
-      "radiusM": 40,
-      "angleDeg": 43,
-      "lat": 52.029801,
-      "lon": 11.270082
-    }
-  ],
-  "cornerSource": "osm-derived",
+  "lengthM": 3807,
+  "publishedLengthM": 3667,
+  "corners": [],
+  "cornerSource": null,
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": 52.030164,
+    "lon": 11.270239
+  },
+  "finish": {
+    "lat": 52.030164,
+    "lon": 11.270239
+  },
+  "startNote": "临时计时线取 OSM 闭合中心线首点，非官方起终点，待现场核对",
   "userModified": false,
-  "isUserTrack": false,
-  "kinds": [
-    "car",
-    "moto"
-  ]
+  "isUserTrack": false
 }

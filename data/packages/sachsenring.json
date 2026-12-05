@@ -1,13 +1,13 @@
 {
   "id": "sachsenring",
-  "nameCn": "萨克森林赛道",
+  "nameCn": "萨克森灵赛道",
   "nameEn": "Sachsenring",
   "region": "德国",
   "version": 1,
   "source": "osm",
-  "sourceDetail": "OSM circuit 2148312（type=circuit，name=Sachsenring，空 role 成员）（© OpenStreetMap contributors，ODbL）；场地定位取 Wikipedia 坐标",
-  "verification": "verified",
-  "verificationNote": "名称一致；闭合回路；长度与公布值对照通过；公布长度 3.671 km 取自 Wikipedia「Sachsenring」信息框（布局：Circuit A Grand Prix Circuit (2003–present)；revision 1378911013）",
+  "sourceDetail": "OSM circuit 2148312（type=circuit，1 段 way 拼接成环）（© OpenStreetMap contributors，ODbL）",
+  "verification": "pending",
+  "verificationNote": "OSM 关系 2148312，闭合中心线；计算长度 3649 m；最大节点间距 154.2 m；公开长度 3671 m，偏差 -0.6%；起终点取中心线首点作为临时计时线，位置待现场核对",
   "centerline": [
     {
       "lat": 50.792228,
@@ -1280,105 +1280,20 @@
   ],
   "lengthM": 3649,
   "publishedLengthM": 3671,
-  "corners": [
-    {
-      "number": 1,
-      "direction": "left",
-      "radiusM": 52,
-      "angleDeg": 110,
-      "lat": 50.789813,
-      "lon": 12.682873
-    },
-    {
-      "number": 2,
-      "direction": "right",
-      "radiusM": 67,
-      "angleDeg": 163,
-      "lat": 50.793306,
-      "lon": 12.691776
-    },
-    {
-      "number": 3,
-      "direction": "left",
-      "radiusM": 91,
-      "angleDeg": 113,
-      "lat": 50.792001,
-      "lon": 12.691758
-    },
-    {
-      "number": 4,
-      "direction": "right",
-      "radiusM": 53,
-      "angleDeg": 238,
-      "lat": 50.790605,
-      "lon": 12.693284
-    },
-    {
-      "number": 5,
-      "direction": "left",
-      "radiusM": 119,
-      "angleDeg": 299,
-      "lat": 50.790633,
-      "lon": 12.689647
-    },
-    {
-      "number": 6,
-      "direction": "left",
-      "radiusM": 143,
-      "angleDeg": 76,
-      "lat": 50.791557,
-      "lon": 12.695556
-    },
-    {
-      "number": 7,
-      "direction": "left",
-      "radiusM": 105,
-      "angleDeg": 33,
-      "lat": 50.7933,
-      "lon": 12.694202
-    },
-    {
-      "number": 8,
-      "direction": "left",
-      "radiusM": 83,
-      "angleDeg": 48,
-      "lat": 50.793793,
-      "lon": 12.692542
-    },
-    {
-      "number": 9,
-      "direction": "right",
-      "radiusM": 117,
-      "angleDeg": 34,
-      "lat": 50.792921,
-      "lon": 12.689804
-    },
-    {
-      "number": 10,
-      "direction": "left",
-      "radiusM": 91,
-      "angleDeg": 107,
-      "lat": 50.792988,
-      "lon": 12.682339
-    }
-  ],
-  "cornerSource": "osm-derived",
+  "corners": [],
+  "cornerSource": null,
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
   "start": {
-    "lat": 50.791753,
-    "lon": 12.688049
+    "lat": 50.792228,
+    "lon": 12.681832
   },
   "finish": {
-    "lat": 50.791753,
-    "lon": 12.688049
+    "lat": 50.792228,
+    "lon": 12.681832
   },
-  "startNote": "OSM circuit 关系 role=start / start-finish 节点，位于回路线上",
+  "startNote": "临时计时线取 OSM 闭合中心线首点，非官方起终点，待现场核对",
   "userModified": false,
-  "isUserTrack": false,
-  "kinds": [
-    "car",
-    "moto"
-  ]
+  "isUserTrack": false
 }

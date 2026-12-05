@@ -1,0 +1,75 @@
+{
+ "id": "kart_osm_1484120265",
+ "nameCn": "中赛国际赛车场",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1484120265（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 555 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 22.668379,
+   "lon": 113.470355
+  },
+  {
+   "lat": 22.668407,
+   "lon": 113.470386
+  },
+  {
+   "lat": 22.668419,
+   "lon": 113.470484
+  },
+  {
+   "lat": 22.66818,
+   "lon": 113.472244
+  },
+  {
+   "lat": 22.66814,
+   "lon": 113.472307
+  },
+  {
+   "lat": 22.667595,
+   "lon": 113.472221
+  },
+  {
+   "lat": 22.667613,
+   "lon": 113.472059
+  },
+  {
+   "lat": 22.667534,
+   "lon": 113.472044
+  },
+  {
+   "lat": 22.667647,
+   "lon": 113.470906
+  },
+  {
+   "lat": 22.667673,
+   "lon": 113.47026
+  },
+  {
+   "lat": 22.668379,
+   "lon": 113.470355
+  }
+ ],
+ "lengthM": 555,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 22.668379,
+  "lon": 113.470355
+ },
+ "finish": {
+  "lat": 22.668379,
+  "lon": 113.470355
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

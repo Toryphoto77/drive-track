@@ -1,13 +1,13 @@
 {
   "id": "phillip_island",
-  "nameCn": "菲利普岛赛道",
+  "nameCn": "菲利普岛大奖赛赛道",
   "nameEn": "Phillip Island Grand Prix Circuit",
   "region": "澳大利亚",
   "version": 1,
   "source": "osm",
-  "sourceDetail": "OSM highway=raceway 单条闭合 way（中心线节点所在 OSM way：43598473）（© OpenStreetMap contributors，ODbL）",
-  "verification": "verified",
-  "verificationNote": "名称一致；闭合回路；长度与公布值对照通过；公布长度 4.448 km 取自 Wikipedia「Phillip Island Grand Prix Circuit」信息框（布局：Modern Grand Prix Circuit (1988–present)；revision 1381853462）",
+  "sourceDetail": "OSM way 43598473（highway=raceway，name=Phillip Island GP Circuit）（© OpenStreetMap contributors，ODbL）",
+  "verification": "pending",
+  "verificationNote": "OSM 单条 way 43598473，闭合中心线；计算长度 4454 m；最大节点间距 408.4 m；公开长度 4445 m，偏差 +0.2%；起终点取中心线首点作为临时计时线，位置待现场核对",
   "centerline": [
     {
       "lat": -38.497267,
@@ -923,100 +923,21 @@
     }
   ],
   "lengthM": 4454,
-  "publishedLengthM": 4448,
-  "corners": [
-    {
-      "number": 1,
-      "direction": "left",
-      "radiusM": 236,
-      "angleDeg": 111,
-      "lat": -38.497752,
-      "lon": 145.231147
-    },
-    {
-      "number": 2,
-      "direction": "right",
-      "radiusM": 221,
-      "angleDeg": 78,
-      "lat": -38.507314,
-      "lon": 145.233865
-    },
-    {
-      "number": 3,
-      "direction": "left",
-      "radiusM": 110,
-      "angleDeg": 193,
-      "lat": -38.510246,
-      "lon": 145.231157
-    },
-    {
-      "number": 4,
-      "direction": "left",
-      "radiusM": 360,
-      "angleDeg": 52,
-      "lat": -38.507755,
-      "lon": 145.235634
-    },
-    {
-      "number": 5,
-      "direction": "right",
-      "radiusM": 43,
-      "angleDeg": 160,
-      "lat": -38.504597,
-      "lon": 145.235408
-    },
-    {
-      "number": 6,
-      "direction": "left",
-      "radiusM": 130,
-      "angleDeg": 186,
-      "lat": -38.505798,
-      "lon": 145.238155
-    },
-    {
-      "number": 7,
-      "direction": "right",
-      "radiusM": 217,
-      "angleDeg": 48,
-      "lat": -38.502432,
-      "lon": 145.237163
-    },
-    {
-      "number": 8,
-      "direction": "left",
-      "radiusM": 156,
-      "angleDeg": 125,
-      "lat": -38.499365,
-      "lon": 145.237776
-    },
-    {
-      "number": 9,
-      "direction": "right",
-      "radiusM": 43,
-      "angleDeg": 133,
-      "lat": -38.499158,
-      "lon": 145.234768
-    },
-    {
-      "number": 10,
-      "direction": "left",
-      "radiusM": 107,
-      "angleDeg": 117,
-      "lat": -38.497766,
-      "lon": 145.234943
-    }
-  ],
-  "cornerSource": "osm-derived",
+  "publishedLengthM": 4445,
+  "corners": [],
+  "cornerSource": null,
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": -38.497267,
+    "lon": 145.233639
+  },
+  "finish": {
+    "lat": -38.497267,
+    "lon": 145.233639
+  },
+  "startNote": "临时计时线取 OSM 闭合中心线首点，非官方起终点，待现场核对",
   "userModified": false,
-  "isUserTrack": false,
-  "kinds": [
-    "car",
-    "moto"
-  ]
+  "isUserTrack": false
 }

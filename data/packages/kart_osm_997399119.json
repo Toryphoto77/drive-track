@@ -1,0 +1,91 @@
+{
+ "id": "kart_osm_997399119",
+ "nameCn": "大城山运动之山",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 997399119（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 716 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 39.637819,
+   "lon": 118.193427
+  },
+  {
+   "lat": 39.637813,
+   "lon": 118.194089
+  },
+  {
+   "lat": 39.637448,
+   "lon": 118.194917
+  },
+  {
+   "lat": 39.637018,
+   "lon": 118.194971
+  },
+  {
+   "lat": 39.636554,
+   "lon": 118.194959
+  },
+  {
+   "lat": 39.636497,
+   "lon": 118.194924
+  },
+  {
+   "lat": 39.636337,
+   "lon": 118.194649
+  },
+  {
+   "lat": 39.635925,
+   "lon": 118.194538
+  },
+  {
+   "lat": 39.635461,
+   "lon": 118.194308
+  },
+  {
+   "lat": 39.63538,
+   "lon": 118.194209
+  },
+  {
+   "lat": 39.635372,
+   "lon": 118.194034
+  },
+  {
+   "lat": 39.635408,
+   "lon": 118.19383
+  },
+  {
+   "lat": 39.635709,
+   "lon": 118.193263
+  },
+  {
+   "lat": 39.637332,
+   "lon": 118.193451
+  },
+  {
+   "lat": 39.637819,
+   "lon": 118.193427
+  }
+ ],
+ "lengthM": 716,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 39.637819,
+  "lon": 118.193427
+ },
+ "finish": {
+  "lat": 39.637819,
+  "lon": 118.193427
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

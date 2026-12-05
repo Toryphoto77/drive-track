@@ -1,0 +1,63 @@
+{
+ "id": "kart_osm_1126464302",
+ "nameCn": "成都新光速卡丁车俱乐部（武侯店）",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1126464302（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 411 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 30.656319,
+   "lon": 103.983795
+  },
+  {
+   "lat": 30.656924,
+   "lon": 103.98323
+  },
+  {
+   "lat": 30.656926,
+   "lon": 103.982847
+  },
+  {
+   "lat": 30.657006,
+   "lon": 103.982616
+  },
+  {
+   "lat": 30.656977,
+   "lon": 103.98261
+  },
+  {
+   "lat": 30.656846,
+   "lon": 103.982546
+  },
+  {
+   "lat": 30.655783,
+   "lon": 103.98262
+  },
+  {
+   "lat": 30.656319,
+   "lon": 103.983795
+  }
+ ],
+ "lengthM": 411,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 30.656319,
+  "lon": 103.983795
+ },
+ "finish": {
+  "lat": 30.656319,
+  "lon": 103.983795
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

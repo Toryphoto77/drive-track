@@ -5,9 +5,9 @@
   "region": "阿联酋",
   "version": 1,
   "source": "osm",
-  "sourceDetail": "OSM highway=raceway 单条闭合 way（中心线节点所在 OSM way：87277405）（© OpenStreetMap contributors，ODbL）",
-  "verification": "verified",
-  "verificationNote": "名称一致；闭合回路；长度与公布值对照通过；公布长度 5.39 km 取自 Wikipedia「Dubai Autodrome」信息框（布局：Grand Prix Circuit (2004–present)；revision 1383749964）",
+  "sourceDetail": "OSM way 87277405（highway=raceway，name=دبي أوتودروم）（© OpenStreetMap contributors，ODbL）",
+  "verification": "pending",
+  "verificationNote": "OSM 单条 way 87277405，闭合中心线；计算长度 5406 m；最大节点间距 467.8 m；公开长度 5390 m，偏差 +0.3%；起终点取中心线首点作为临时计时线，位置待现场核对",
   "centerline": [
     {
       "lat": 25.048417,
@@ -1144,130 +1144,20 @@
   ],
   "lengthM": 5406,
   "publishedLengthM": 5390,
-  "corners": [
-    {
-      "number": 1,
-      "direction": "left",
-      "radiusM": 81,
-      "angleDeg": 35,
-      "lat": 25.049003,
-      "lon": 55.232403
-    },
-    {
-      "number": 2,
-      "direction": "right",
-      "radiusM": 150,
-      "angleDeg": 92,
-      "lat": 25.051198,
-      "lon": 55.232215
-    },
-    {
-      "number": 3,
-      "direction": "left",
-      "radiusM": 151,
-      "angleDeg": 34,
-      "lat": 25.052131,
-      "lon": 55.234444
-    },
-    {
-      "number": 4,
-      "direction": "right",
-      "radiusM": 75,
-      "angleDeg": 220,
-      "lat": 25.052566,
-      "lon": 55.2362
-    },
-    {
-      "number": 5,
-      "direction": "left",
-      "radiusM": 102,
-      "angleDeg": 196,
-      "lat": 25.050702,
-      "lon": 55.233453
-    },
-    {
-      "number": 6,
-      "direction": "right",
-      "radiusM": 50,
-      "angleDeg": 149,
-      "lat": 25.052757,
-      "lon": 55.243631
-    },
-    {
-      "number": 7,
-      "direction": "left",
-      "radiusM": 103,
-      "angleDeg": 111,
-      "lat": 25.051235,
-      "lon": 55.243014
-    },
-    {
-      "number": 8,
-      "direction": "right",
-      "radiusM": 42,
-      "angleDeg": 151,
-      "lat": 25.049723,
-      "lon": 55.24551
-    },
-    {
-      "number": 9,
-      "direction": "right",
-      "radiusM": 493,
-      "angleDeg": 17,
-      "lat": 25.049545,
-      "lon": 55.243727
-    },
-    {
-      "number": 10,
-      "direction": "left",
-      "radiusM": 202,
-      "angleDeg": 34,
-      "lat": 25.050514,
-      "lon": 55.240637
-    },
-    {
-      "number": 11,
-      "direction": "left",
-      "radiusM": 56,
-      "angleDeg": 203,
-      "lat": 25.04966,
-      "lon": 55.237987
-    },
-    {
-      "number": 12,
-      "direction": "right",
-      "radiusM": 85,
-      "angleDeg": 81,
-      "lat": 25.049878,
-      "lon": 55.23954
-    },
-    {
-      "number": 13,
-      "direction": "right",
-      "radiusM": 66,
-      "angleDeg": 140,
-      "lat": 25.047615,
-      "lon": 55.242105
-    },
-    {
-      "number": 14,
-      "direction": "right",
-      "radiusM": 58,
-      "angleDeg": 109,
-      "lat": 25.047887,
-      "lon": 55.232292
-    }
-  ],
-  "cornerSource": "osm-derived",
+  "corners": [],
+  "cornerSource": null,
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": 25.048417,
+    "lon": 55.232149
+  },
+  "finish": {
+    "lat": 25.048417,
+    "lon": 55.232149
+  },
+  "startNote": "临时计时线取 OSM 闭合中心线首点，非官方起终点，待现场核对",
   "userModified": false,
-  "isUserTrack": false,
-  "kinds": [
-    "car"
-  ]
+  "isUserTrack": false
 }

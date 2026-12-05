@@ -1,0 +1,95 @@
+{
+ "id": "kart_osm_148858991",
+ "nameCn": "龍景8號 Lung King No.8",
+ "nameEn": "Lung King No.8",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 148858991（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "小型卡丁车环线；闭合中心线；计算长度 278 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 22.280905,
+   "lon": 114.169099
+  },
+  {
+   "lat": 22.280949,
+   "lon": 114.169532
+  },
+  {
+   "lat": 22.280966,
+   "lon": 114.169618
+  },
+  {
+   "lat": 22.280996,
+   "lon": 114.169691
+  },
+  {
+   "lat": 22.281052,
+   "lon": 114.169764
+  },
+  {
+   "lat": 22.281121,
+   "lon": 114.169826
+  },
+  {
+   "lat": 22.281202,
+   "lon": 114.169869
+  },
+  {
+   "lat": 22.28128,
+   "lon": 114.169882
+  },
+  {
+   "lat": 22.281402,
+   "lon": 114.169881
+  },
+  {
+   "lat": 22.281477,
+   "lon": 114.169866
+  },
+  {
+   "lat": 22.281525,
+   "lon": 114.169827
+  },
+  {
+   "lat": 22.281558,
+   "lon": 114.169752
+  },
+  {
+   "lat": 22.281508,
+   "lon": 114.169281
+  },
+  {
+   "lat": 22.281499,
+   "lon": 114.169043
+  },
+  {
+   "lat": 22.281265,
+   "lon": 114.169062
+  },
+  {
+   "lat": 22.280905,
+   "lon": 114.169099
+  }
+ ],
+ "lengthM": 278,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 22.280905,
+  "lon": 114.169099
+ },
+ "finish": {
+  "lat": 22.280905,
+  "lon": 114.169099
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

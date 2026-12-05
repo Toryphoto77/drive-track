@@ -1,0 +1,103 @@
+{
+ "id": "kart_osm_1285229316",
+ "nameCn": "卡丁车赛道（OSM 1285229316）",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1285229316（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "小型卡丁车环线；闭合中心线；计算长度 147 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 26.512478,
+   "lon": 106.664737
+  },
+  {
+   "lat": 26.512485,
+   "lon": 106.664692
+  },
+  {
+   "lat": 26.512363,
+   "lon": 106.664543
+  },
+  {
+   "lat": 26.512286,
+   "lon": 106.664501
+  },
+  {
+   "lat": 26.512054,
+   "lon": 106.664517
+  },
+  {
+   "lat": 26.512002,
+   "lon": 106.664538
+  },
+  {
+   "lat": 26.512004,
+   "lon": 106.664618
+  },
+  {
+   "lat": 26.512123,
+   "lon": 106.664795
+  },
+  {
+   "lat": 26.512163,
+   "lon": 106.664821
+  },
+  {
+   "lat": 26.512188,
+   "lon": 106.664774
+  },
+  {
+   "lat": 26.51219,
+   "lon": 106.664692
+  },
+  {
+   "lat": 26.512215,
+   "lon": 106.664629
+  },
+  {
+   "lat": 26.512242,
+   "lon": 106.66459
+  },
+  {
+   "lat": 26.512293,
+   "lon": 106.664587
+  },
+  {
+   "lat": 26.512328,
+   "lon": 106.664604
+  },
+  {
+   "lat": 26.512363,
+   "lon": 106.664643
+  },
+  {
+   "lat": 26.512395,
+   "lon": 106.664678
+  },
+  {
+   "lat": 26.512478,
+   "lon": 106.664737
+  }
+ ],
+ "lengthM": 147,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 26.512478,
+  "lon": 106.664737
+ },
+ "finish": {
+  "lat": 26.512478,
+  "lon": 106.664737
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

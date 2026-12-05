@@ -1,0 +1,95 @@
+{
+ "id": "kart_osm_1295949021",
+ "nameCn": "珠海市高新区金唐卡丁车俱乐部",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1295949021（sport=karting）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "大型卡丁车赛道；闭合中心线；计算长度 869 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
+ "centerline": [
+  {
+   "lat": 22.406565,
+   "lon": 113.638584
+  },
+  {
+   "lat": 22.40562,
+   "lon": 113.637444
+  },
+  {
+   "lat": 22.405328,
+   "lon": 113.637367
+  },
+  {
+   "lat": 22.404963,
+   "lon": 113.637522
+  },
+  {
+   "lat": 22.404894,
+   "lon": 113.637702
+  },
+  {
+   "lat": 22.405045,
+   "lon": 113.638488
+  },
+  {
+   "lat": 22.405038,
+   "lon": 113.638684
+  },
+  {
+   "lat": 22.404457,
+   "lon": 113.639735
+  },
+  {
+   "lat": 22.404423,
+   "lon": 113.639882
+  },
+  {
+   "lat": 22.404497,
+   "lon": 113.640009
+  },
+  {
+   "lat": 22.404715,
+   "lon": 113.640049
+  },
+  {
+   "lat": 22.405955,
+   "lon": 113.639295
+  },
+  {
+   "lat": 22.406795,
+   "lon": 113.639063
+  },
+  {
+   "lat": 22.406891,
+   "lon": 113.638921
+  },
+  {
+   "lat": 22.406868,
+   "lon": 113.638717
+  },
+  {
+   "lat": 22.406565,
+   "lon": 113.638584
+  }
+ ],
+ "lengthM": 869,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 22.406565,
+  "lon": 113.638584
+ },
+ "finish": {
+  "lat": 22.406565,
+  "lon": 113.638584
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}
