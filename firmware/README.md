@@ -1,12 +1,13 @@
 # DriveTrack 自研硬件固件（V4.6 / ESP32-S3）
 
-配合 App 的「设备中心 → 自研设备固件升级」使用：设备开热点，手机连上后 App
-检测版本、下载固件并通过 WiFi 写入设备备用分区，全程不拆机、不插线。
+配合 App 的「设备中心 → 自研设备固件升级」使用：设备只提供 BLE 私有协议，
+手机连上蓝牙后 App 检测版本、下载固件并通过蓝牙分块直传，全程不拆机、不插线，
+也不占用手机 WiFi（手机保持 4G/5G）。
 
 - 主控：ESP32-S3-WROOM-1U-N16R8（16 MB Flash + 8 MB 八线 PSRAM）
 - 框架：ESP-IDF v5.1 ~ v5.4
-- 依赖：全部为 IDF 内置组件（NimBLE、esp_http_server、spiffs、mbedtls、cJSON、
-  esp_adc），不需要联网拉第三方组件
+- 依赖：全部为 IDF 内置组件（NimBLE、spiffs、mbedtls、cJSON、esp_adc），
+  不需要联网拉第三方组件，也不再使用 esp_http_server / esp_wifi
 
 ## 1. 硬件与引脚（V4.6 实测网表）
 
@@ -77,24 +78,34 @@ esptool.py -p COM3 -b 460800 --before default_reset --after hard_reset \
 不想装 ESP-IDF 时，直接用固件包里的 `tools/flash_firmware.ps1`：
 `powershell -ExecutionPolicy Bypass -File tools\flash_firmware.ps1 -Port COM5`。
 
-烧完设备会开热点 `DriveTrack-XXXX`（密码 `drivetrack123`），
-浏览器访问 `http://192.168.4.1/api/info` 应能看到型号、板卡、电量与版本。
-之后所有升级都走 App，不用再连线。
+烧完设备会以 `DriveTrack-XXXX` 名称广播 BLE。手机在「设备中心」扫描并连接后，
+App 通过 BLE 私有协议读取型号、板卡、电量与版本。之后所有升级都走 App，
+不用再连线。
 
 > ESP32-S3 的 bootloader 偏移是 `0x0`（经典 ESP32 才是 `0x1000`），别照抄旧文档。
 
-## 4. WiFi 升级链路
+## 4. BLE 私有协议（无 WiFi / 无 HTTP）
 
-| 接口 | 说明 |
+设备在 Nordic UART（NUS）上收发，App 写 RX、设备从 TX 通知回包。
+每条命令与响应都是一行 JSON，响应带相同 `id`；固件写入首字节为 `0x01`
+的帧是 OTA 原始固件块（非 JSON）。
+
+| 命令 | 说明 |
 | --- | --- |
-| `GET /api/info` | `{"model":"DT-BOX-1","board":"DriveTrack V4.6","fw":"0.3.0","build":3,"battMv":4020,"battery":90,"freeHeap":..,"uptimeMs":..}` |
-| `GET /api/status` | 硬件卡实时状态：`battery / battMv / recording / fix / sats / uptimeMs / freeHeap / caps` |
-| `GET /api/laps` | 固定返回 `{"laps":[]}`；圈速在 App 内计算 |
-| `POST /api/shutdown` | 回应 `{"ok":true}` 后停止记录并进入深度睡眠（USB 供电时会重启） |
-| `POST /api/ota` | 请求体为固件 `.bin`，头 `X-Firmware-Sha256` 为 64 位十六进制摘要 |
+| `{"cmd":"info","id":1}` | 返回 `{"t":"info","model","board","fw","build","battery","battMv","freeHeap","uptimeMs","caps"}` |
+| `{"cmd":"status","id":2}` | 硬件卡实时状态：`battery / rec / fix / sats / gnssHz / imuReady / baroReady / sd / sdState / sdTotalKb / sdFreeKb / imuData / baroData / caps` |
+| `{"cmd":"laps","id":3}` | 返回 `{"t":"laps","laps":[]}`；圈速在 App 内计算 |
+| `{"cmd":"gnss","hz":25,"id":4}` | 设置 GNSS 输出频率（10 / 20 / 25 Hz） |
+| `{"cmd":"shutdown","id":5}` | 回 `{"ok":1}` 后停止记录并进入深度睡眠（USB 供电时会重启） |
+| `{"cmd":"files","id":6}` | 列出 SD / SPIFFS 上的 `session*` 记录及大小 |
+| `{"cmd":"file-read","name":"session_0001.ndjson","off":0,"len":512,"id":7}` | 返回 base64 分块；`eof=1` 表示读完 |
+| `{"cmd":"ota-begin","size":N,"sha256":"..."}` | 开始升级，设备准备备用分区 |
+| `0x01 + 固件字节` | 二进制帧，每块 180 字节，App 逐块写 RX |
+| `{"cmd":"ota-end"}` | 校验 SHA-256 → 切换启动分区 → 1.5 秒后重启 |
+| `{"cmd":"ota-abort"}` | 主动中止升级 |
 
-设备收到固件后：写入当前未运行的 OTA 分区 → 校验 SHA-256 → 切换启动分区 →
-重启 → 新固件跑满 10 秒未崩溃才取消回滚标记。任何一步失败都停在旧固件上，不会变砖。
+固件收到固件块后：写入当前未运行的 OTA 分区 → 校验 SHA-256 → 切换启动分区 →
+重启。任何一步失败都停在旧固件上，不会变砖。
 
 分区表见 [partitions.csv](partitions.csv)：双 OTA 各 4 MB，剩余 8 MB 做断线缓存。
 
@@ -190,17 +201,17 @@ App 下发指令（同样是一行 JSON）：
 
 按顺序做，任何一步失败都只影响对应模块：
 
-1. 上电后串口应打印 `DriveTrack V4.6 fw=0.3.0 build=3`。
+1. 上电后串口应打印 `DriveTrack V4.6 fw=0.7.0 build=15`。
 2. 状态灯 IO7 每 2 秒短闪一次；低电时第 4 颗灯（IO2）常亮。
-3. 手机能搜到 `DriveTrack-XXXX`，连上后 `http://192.168.4.1/api/info` 返回 JSON，
+3. 手机能搜到并连接 `DriveTrack-XXXX`；App 收到 `{"t":"info"}` 回包后显示型号与版本，
    `battMv` 与万用表测的电池电压相差应在 ±100 mV 内。
 4. 串口日志出现 `GNSS 波特率探测命中 xxxx bps`，随后 `t=gps` 行里 `sats > 0`、
    `fix` 最终变 1。
 5. 串口日志出现 `BMI088 已启动 20 Hz`，`t=imu` 行静止时 `az≈1.0`、`gz≈0`。
 6. App 连 BLE，下发 `{"cmd":"start"}` 收到 `sess/ack`，状态灯转为双闪；
    `{"cmd":"stop"}` 收到 `sum` 汇总。
-7. App 打开「设备中心」，连上设备热点后硬件卡显示电量、`0.3.0 / build 3`、
-   定位卫星数与关机按钮；发一个新版本后能升级并自重启。
+7. App 打开「设备中心」，连接设备蓝牙后硬件卡显示电量、`0.7.0 / build 15`、
+   定位卫星数与关机按钮；发一个新版本后能经 BLE 升级并自重启。
 
 > 0.3.0 已在 ESP-IDF v5.3.5 下本地编译通过（app 镜像 1,145,120 字节，
 > 占 app 分区 27%）。`idf.py build` 若报错，优先检查目标芯片是否为

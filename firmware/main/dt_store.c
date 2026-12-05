@@ -25,6 +25,18 @@ static const char *TAG = "dt_store";
 #define FLUSH_EVERY 10
 #define CURSOR_SAVE_STEP 4096
 
+// 安装标定 blob。带 magic 与长度校验，旧数据/损坏数据一律当作未标定，
+// 避免把半截矩阵当成有效旋转导致 G 值方向乱掉。
+#define MOUNT_KEY "mount"
+#define MOUNT_MAGIC 0x44544D31u
+
+typedef struct {
+    uint32_t magic;
+    uint32_t flags;
+    float x[3];
+    float z[3];
+} mount_blob_t;
+
 static bool s_mounted;
 static bool s_recording;
 static bool s_using_sd;
@@ -345,4 +357,50 @@ void dt_store_clear(void)
     save_cursor(true);
     xSemaphoreGive(s_lock);
     ESP_LOGI(TAG, "缓存已清空");
+}
+
+bool dt_store_load_mount(float x[3], float z[3], uint32_t *flags)
+{
+    if (s_nvs == 0) {
+        return false;
+    }
+    mount_blob_t blob;
+    size_t len = sizeof(blob);
+    if (nvs_get_blob(s_nvs, MOUNT_KEY, &blob, &len) != ESP_OK ||
+        len != sizeof(blob) || blob.magic != MOUNT_MAGIC) {
+        return false;
+    }
+    memcpy(x, blob.x, sizeof(blob.x));
+    memcpy(z, blob.z, sizeof(blob.z));
+    if (flags != NULL) {
+        *flags = blob.flags;
+    }
+    return true;
+}
+
+bool dt_store_save_mount(const float x[3], const float z[3], uint32_t flags)
+{
+    if (s_nvs == 0) {
+        return false;
+    }
+    mount_blob_t blob = {
+        .magic = MOUNT_MAGIC,
+        .flags = flags,
+    };
+    memcpy(blob.x, x, sizeof(blob.x));
+    memcpy(blob.z, z, sizeof(blob.z));
+    if (nvs_set_blob(s_nvs, MOUNT_KEY, &blob, sizeof(blob)) != ESP_OK) {
+        return false;
+    }
+    return nvs_commit(s_nvs) == ESP_OK;
+}
+
+void dt_store_clear_mount(void)
+{
+    if (s_nvs == 0) {
+        return;
+    }
+    if (nvs_erase_key(s_nvs, MOUNT_KEY) == ESP_OK) {
+        nvs_commit(s_nvs);
+    }
 }

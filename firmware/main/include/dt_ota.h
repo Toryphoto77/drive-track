@@ -1,46 +1,39 @@
-// OTA 双通道：
-//   1) WiFi 热点 + HTTP（老通道，dt_ota_start 常驻）
-//   2) BLE NUS 直传（App 固件升级页当前走这条）
+// BLE 固件升级（无 WiFi / 无 HTTP）。
 //
-// BLE 协议（与 lib/firmware_update_service.dart 对齐）：
-//   RX 写一行 JSON {"cmd":"ota-begin","size":N,"sha256":"..."} -> 回 {"t":"ota","ev":"begin",...}
-//   RX 写二进制帧 [0x01][固件字节...]，首字节 0x01 由 dt_ble 剥掉后转给 dt_ota_on_bin
-//   RX 写一行 JSON {"cmd":"ota-end"} -> 校验摘要、写备用分区、切启动分区并重启
-//   RX 写一行 JSON {"cmd":"ota-abort"} -> 放弃本次升级
-// 分区表为双 OTA 各 4 MB，写入的是当前未运行的分区；中途断电 bootloader 自动回退。
+// 协议（与 lib/firmware_update_service.dart 对齐）：
+//   App 先发 {"cmd":"ota-begin","size":N,"sha256":"..."}；
+//   随后在 NUS RX 特征上写二进制帧：首字节 0x01 + 固件原始字节；
+//   App 发 {"cmd":"ota-end"}，设备校验摘要后切换启动分区并重启。
+//
+// 固件写进当前未运行的 OTA 分区，校验摘要后才切换启动分区，
+// 所以升级中途断电只会回到旧版本，不会变砖。
 #pragma once
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-// 启动 WiFi 热点 + HTTP OTA 服务（老通道）。
+/// 注册 BLE 二进制帧回调（0x01 = OTA 数据）；由 main 在 BLE 初始化前调用。
 void dt_ota_start(void);
 
-// ---- BLE OTA 会话（由 dt_api.c 的 ota-begin / ota-end / ota-abort 调用）----
+/// 主循环每秒调用：到点执行延迟重启。
+void dt_ota_tick(void);
 
-// 开始一次 BLE 升级：size 为固件字节数，sha256_hex 为 64 位十六进制摘要。
-// 成功后进入接收态，后续二进制帧经 dt_ota_on_bin 写入备用分区。
-// 失败时把原因写进 err（最多 err_len-1 字节）。
-bool dt_ota_begin(size_t total, const char *sha256_hex, char *err, size_t err_len);
+/// 是否正在接收固件。
+bool dt_ota_busy(void);
 
-// 写入一片固件数据（dt_ota_on_bin 收到的一帧，已剥掉 0x01 标记）。
-// 未处于升级态时静默丢弃。返回是否写入成功。
-bool dt_ota_write(const uint8_t *data, size_t len);
+/// 开始升级：total 为固件字节数，sha256_hex 为 64 位十六进制摘要。
+/// 失败时把原因写进 err，返回 false。
+bool dt_ota_begin(size_t total, const char *sha256_hex, char *err, size_t errlen);
 
-// dt_ble 的二进制帧回调入口：升级中才转给 dt_ota_write。
-void dt_ota_on_bin(const uint8_t *data, size_t len);
+/// 写入一段固件数据。失败时写 err 并返回 false（调用方应中止）。
+bool dt_ota_write(const uint8_t *data, size_t len, char *err, size_t errlen);
 
-// 结束升级：校验摘要、esp_ota_end、切换启动分区，延迟重启让回包发出去。
-bool dt_ota_finish(char *err, size_t err_len);
+/// 校验摘要、结束写入并切换启动分区；成功后 1.5 秒重启。
+bool dt_ota_finish(char *err, size_t errlen);
 
-// 放弃升级，释放 OTA 句柄，保留旧启动分区。
+/// 中止升级并释放 OTA 句柄（App 主动取消 / 写失败）。
 void dt_ota_abort(void);
 
-// 会话状态查询：是否升级中 / 声明的总字节数 / 已收字节数。
-bool dt_ota_busy(void);
-size_t dt_ota_total(void);
 size_t dt_ota_written(void);
-
-// 主循环每秒调用：升级超时保护（长时间无数据自动 abort，避免卡死）。
-void dt_ota_tick(void);
+size_t dt_ota_total(void);

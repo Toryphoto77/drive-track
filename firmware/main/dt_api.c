@@ -79,10 +79,10 @@ static void send_body(void)
 static const char *caps_json(void)
 {
     // 能力清单：App 用它点亮按钮；旧固件没有这项，按钮会置灰。
-    // imu-cal 暂不列入 caps：当前固件没有运行时安装标定流程，
-    // 只按编译期角度处理。APP 据此置灰标定按钮，不误导用户。
+    // 0.7.20 恢复 0.7.16~0.7.18 已有的运行时 IMU 安装标定。
     return "\"caps\":[\"info\",\"status\",\"laps\",\"lap-line\",\"gnss-rate\","
-           "\"shutdown\",\"files\",\"file-read\",\"file-backhaul\",\"ota\"]";
+           "\"shutdown\",\"files\",\"file-read\",\"file-backhaul\",\"ota\","
+           "\"imu-cal\"]";
 }
 
 // ---------------------------------------------------------------- info
@@ -415,12 +415,17 @@ static void cmd_ota_abort(const cJSON *root)
 // 这里只登记请求并立即回包，真实进度从 status 的 state/phase 读取。
 static void cmd_imu_cal(const cJSON *root)
 {
-    // 运行时安装标定尚未在本固件实现：明确拒绝，不假装成功。
-    // App 依据 caps 已把按钮置灰；这里只兜底处理误发命令。
+    const cJSON *action = cJSON_GetObjectItemCaseSensitive(root, "action");
+    const char *act = cJSON_IsString(action) ? action->valuestring : "start";
+    if (strcmp(act, "reset") == 0 || strcmp(act, "clear") == 0) {
+        dt_imu_mount_cal_reset();
+    } else {
+        dt_imu_mount_cal_start();
+    }
     body_reset();
-    body_add("{\"t\":\"imu-cal\",\"id\":%d,\"ok\":0,"
-             "\"error\":\"not supported\",\"state\":\"%s\",\"phase\":\"%s\"}",
-             reply_id(root), dt_imu_mount_state_name(),
+    body_add("{\"t\":\"imu-cal\",\"id\":%d,\"ok\":1,\"action\":\"%s\","
+             "\"state\":\"%s\",\"phase\":\"%s\"}",
+             reply_id(root), act, dt_imu_mount_state_name(),
              dt_imu_mount_phase_name());
     send_body();
 }

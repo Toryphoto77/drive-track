@@ -1,8 +1,8 @@
 idf_component_register(
     SRCS
         "main.c"
-        "dt_api.c"
         "dt_ble.c"
+        "dt_api.c"
         "dt_ota.c"
         "dt_gnss.c"
         "dt_imu.c"
@@ -18,10 +18,6 @@ idf_component_register(
         bt
         driver
         esp_adc
-        esp_http_server
-        esp_wifi
-        esp_netif
-        esp_event
         esp_timer
         app_update
         esp_partition

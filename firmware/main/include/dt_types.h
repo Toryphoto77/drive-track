@@ -14,6 +14,18 @@ typedef struct {
     float course_deg;     // 航向，正北 0，顺时针
     float hdop;
     int64_t ts_us;        // 统一时基：收到该帧时的 esp_timer 微秒数
+    // 逐样本 GNSS UTC（Unix 毫秒，RMC 日期 + 当前 NMEA 秒内毫秒）；0=尚未获得。
+    // 只给 ts_us 时 App 只能用收包墙钟倒推采样时刻，跨设备/长行程会有偏差。
+    int64_t utc_ms;
+    // v1.8.5 test25：UBX-NAV-PVT 真值（U-blox 芯片直报，单位从 mm → m）。
+    // 未收到 NAV-PVT 或该字段无效时 has_accuracy=false，App 端回退 HDOP 估算。
+    bool has_accuracy;
+    float hacc_m;         // 水平精度（米），NAV-PVT hAcc/1000
+    float vacc_m;         // 垂直精度（米），NAV-PVT vAcc/1000
+    float sacc_mps;       // 速度精度（米/秒），NAV-PVT sAcc/1000
+    uint8_t fix_quality;  // NMEA GGA 质量，RTK 时用 carr 提升为 4/5
+    uint8_t fix_type;     // UBX-NAV-PVT fixType：2=2D 3=3D 4=GNSS+DR 5=仅时间
+    uint8_t carr_soln;    // 载波相位解：0=none 1=float 2=fixed
 } dt_gps_sample_t;
 
 typedef struct {

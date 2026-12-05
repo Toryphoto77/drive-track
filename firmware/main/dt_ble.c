@@ -150,22 +150,27 @@ static int dt_ble_access(uint16_t conn_handle, uint16_t attr_handle,
                          struct ble_gatt_access_ctxt *ctxt, void *arg)
 {
     if (ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR) {
-        char buf[192];
+        uint8_t raw[256];
         uint16_t len = OS_MBUF_PKTLEN(ctxt->om);
-        if (len >= sizeof(buf)) {
-            len = sizeof(buf) - 1;
+        if (len >= sizeof(raw)) {
+            // 超长写入直接拒绝：命令与 OTA 分块都不该超过 255 字节。
+            return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
         }
-        if (ble_hs_mbuf_to_flat(ctxt->om, buf, len, NULL) != 0) {
+        if (ble_hs_mbuf_to_flat(ctxt->om, raw, len, NULL) != 0) {
             return BLE_ATT_ERR_UNLIKELY;
         }
-        // OTA 二进制帧与 JSON 指令共用 RX 特征：首字节 0x01 表示固件分块，
-        // 其余按一行 JSON 交给指令回调。
-        if (len > 0 && (uint8_t)buf[0] == 0x01) {
+        // 0x01 开头的帧是 OTA 固件块，原样交给升级模块；其余按 JSON 文本。
+        if (len > 0 && raw[0] == 0x01) {
             if (s_bin_cb != NULL) {
-                s_bin_cb((const uint8_t *)buf + 1, (size_t)(len - 1));
+                s_bin_cb(raw + 1, (size_t)len - 1);
             }
             return 0;
         }
+        char buf[256];
+        if (len >= sizeof(buf)) {
+            len = sizeof(buf) - 1;
+        }
+        memcpy(buf, raw, len);
         buf[len] = '\0';
         if (s_cmd_cb != NULL) {
             s_cmd_cb(buf, len);
@@ -221,6 +226,11 @@ void dt_ble_init(const char *device_name)
     s_tx_lock = xSemaphoreCreateMutex();
     configASSERT(s_tx_lock != NULL);
 
+    // NimBLE 在 INFO 级别会给每条 GATT 过程打两行日志。25 Hz 遥测下
+    // 每秒上百条 notify 会把 115200 串口带宽吃光，自有日志被挤掉，
+    // 排查时看不到关键信息。这里只保留告警及以上。
+    esp_log_level_set("NimBLE", ESP_LOG_WARN);
+
     ESP_ERROR_CHECK(nimble_port_init());
     ble_hs_cfg.sync_cb = dt_ble_on_sync;
     ble_hs_cfg.reset_cb = dt_ble_on_reset;
@@ -254,11 +264,6 @@ void dt_ble_set_cmd_callback(dt_ble_cmd_cb_t cb)
     s_cmd_cb = cb;
 }
 
-void dt_ble_set_bin_callback(dt_ble_bin_cb_t cb)
-{
-    s_bin_cb = cb;
-}
-
 bool dt_ble_send_line(const char *line)
 {
     // 没连上或手机还没订阅 TX 时直接返回 false，
@@ -271,19 +276,24 @@ bool dt_ble_send_line(const char *line)
         return false;
     }
 
-    // 不再把整行拷进固定 360 字节的栈缓冲：status 回包（caps + imuData +
-    // baroData）实测约 600～650 字节，laps / file-read 更长。旧实现在
-    // 358 字节处静默截断，App 收到半截 JSON 解析失败，设备页的
-    // “传感器状态 / IMU / 气压计”整块只能显示“—”，而较短的 info
-    // 回包正常，所以电量、固件版本看起来又没问题。
-    // 这里直接对原行按 MTU 分片，'\n' 并入最后一个分片；末片恰好占满
-    // 时再单独补一个换行包，避免在 4 KB 的 NimBLE 宿主任务栈上放大缓冲。
+    // 设备状态 / 文件块等响应可能接近 1 KB（base64）；files 列表最多
+    // FILES_MAX=64 条、单条约 35 字节，整体可到 ~2.4 KB，缓冲必须能装下，
+    // 否则会在这里静默截断，App 拿到半截 JSON 解析失败（表现为设备页
+    // “记录列表加载失败”）。放静态缓冲而不是调用方栈上，避免在 NimBLE
+    // 宿主任务里把 4 KB 栈压爆。
+    static char buf[4096];
     size_t len = strlen(line);
+    if (len + 1 > sizeof(buf)) {
+        len = sizeof(buf) - 2;
+    }
+    memcpy(buf, line, len);
+    buf[len++] = '\n';
 
     uint16_t mtu = ble_att_mtu(s_conn_handle);
     size_t chunk = (mtu > 23 ? (size_t)mtu : 23) - 3;
-    if (chunk > 180) {
-        chunk = 180;
+    // 单条通知最多 480 字节，兼顾吞吐与协议栈缓冲。
+    if (chunk > 480) {
+        chunk = 480;
     }
 
     bool ok = true;
@@ -293,17 +303,7 @@ bool dt_ble_send_line(const char *line)
         if (n > chunk) {
             n = chunk;
         }
-        const bool last = (off + n >= len);
-        char tail[182];
-        const char *src = line + off;
-        uint16_t send_len = (uint16_t)n;
-        if (last && n < chunk) {
-            memcpy(tail, line + off, n);
-            tail[n] = '\n';
-            src = tail;
-            send_len = (uint16_t)(n + 1);
-        }
-        struct os_mbuf *om = ble_hs_mbuf_from_flat(src, send_len);
+        struct os_mbuf *om = ble_hs_mbuf_from_flat(buf + off, (uint16_t)n);
         if (om == NULL) {
             ok = false;
             break;
@@ -315,39 +315,17 @@ bool dt_ble_send_line(const char *line)
             break;
         }
         off += n;
-        if (last && n >= chunk) {
-            // 末片占满一个 MTU，换行单独补一包；App 按行拼接，不受影响。
-            struct os_mbuf *nl = ble_hs_mbuf_from_flat("\n", 1);
-            if (nl == NULL) {
-                ok = false;
-                break;
-            }
-            int nrc = ble_gatts_notify_custom(s_conn_handle, s_tx_val_handle, nl);
-            if (nrc != 0) {
-                os_mbuf_free_chain(nl);
-                ok = false;
-                break;
-            }
-        }
         // 分片太密会打爆协议栈缓冲，留出一点发送间隔。
         if (off < len) {
-            vTaskDelay(pdMS_TO_TICKS(4));
-        }
-    }
-    // 空行也要发一个换行，保持“一行一条”的协议语义。
-    if (ok && len == 0) {
-        struct os_mbuf *nl = ble_hs_mbuf_from_flat("\n", 1);
-        if (nl == NULL) {
-            ok = false;
-        } else {
-            int rc = ble_gatts_notify_custom(s_conn_handle, s_tx_val_handle, nl);
-            if (rc != 0) {
-                os_mbuf_free_chain(nl);
-                ok = false;
-            }
+            vTaskDelay(pdMS_TO_TICKS(2));
         }
     }
 
     xSemaphoreGive(s_tx_lock);
     return ok;
+}
+
+void dt_ble_set_bin_callback(dt_ble_bin_cb_t cb)
+{
+    s_bin_cb = cb;
 }

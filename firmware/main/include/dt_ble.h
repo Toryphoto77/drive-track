@@ -17,7 +17,7 @@ bool dt_ble_send_line(const char *line);
 typedef void (*dt_ble_cmd_cb_t)(const char *json, size_t len);
 void dt_ble_set_cmd_callback(dt_ble_cmd_cb_t cb);
 
-// App 升级固件时在 RX 特征上写入二进制帧：[0x01][数据...]。
-// 回调收到的是去掉 0x01 标记后的原始数据，用于 dt_ota 接收固件分块。
+// 二进制帧：RX 写入首字节为 0x01 表示紧随其后的原始字节（OTA 固件块），
+// 交给下面的回调，避免 base64 膨胀；其余情况按 JSON 文本命令处理。
 typedef void (*dt_ble_bin_cb_t)(const uint8_t *data, size_t len);
 void dt_ble_set_bin_callback(dt_ble_bin_cb_t cb);

@@ -1,7 +1,16 @@
 {
   "channel": "stable",
-  "updatedAt": "2026-12-05T10:15:00Z",
+  "updatedAt": "2026-12-05T11:50:00Z",
   "releases": [
+    {
+      "version": "0.7.20",
+      "build": 100,
+      "model": "DT-BOX-1",
+      "url": "https://cdn.jsdelivr.net/gh/Toryphoto77/drive-track@main/firmware/bin/drivetrack-box-0.7.20.bin",
+      "sha256": "36b4f408e989b154dbe0c126ed3cc6b843e7c2a763d9f48dba08e80a6f5a9965",
+      "size": 766864,
+      "notes": "恢复 0.7.19 漏掉的 IMU 安装标定（imu-cal caps / 命令 / NVS 旋转矩阵），保留 BMI088 5 Hz 源头低通与颠簸自适应 gz 抑制；基于 0.7.18 build33 完整源码，BLE OTA 空闲超时与 abort 保留。"
+    },
     {
       "version": "0.7.19",
       "build": 99,

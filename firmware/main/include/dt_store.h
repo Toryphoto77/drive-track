@@ -38,3 +38,10 @@ size_t dt_store_sync_step(size_t max_bytes);
 
 // 清空缓存文件并把游标归零（App 确认收全后下发）。
 void dt_store_clear(void);
+
+// ---------------- IMU 安装标定 ----------------
+// 保存车辆前向 x 与竖直 z 在设备坐标系下的单位向量，共 6 个 float。
+// flags 由 dt_imu.c 解释（bit0 水平面已校准，bit1 前向已校准）。
+bool dt_store_load_mount(float x[3], float z[3], uint32_t *flags);
+bool dt_store_save_mount(const float x[3], const float z[3], uint32_t flags);
+void dt_store_clear_mount(void);
