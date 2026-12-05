@@ -23,3 +23,6 @@ bool dt_baro_ready(void);
 
 // 自动零点标定是否完成（开机静置采若干帧后自动求基准气压，无需手动操作）。
 bool dt_baro_calibrated(void);
+
+// 气压高度基准来源名称（status 回包）：calibrating / nvs / gps / none。
+const char *dt_baro_alt_source_name(void);

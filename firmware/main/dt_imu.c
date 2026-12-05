@@ -58,10 +58,34 @@ static const char *TAG = "dt_imu";
 #define GYRO_LSB_PER_DPS 16.384f
 #define RAD_TO_DEG 57.29578f
 
+// ---- G-G 摩擦圆低通滤波 ----
+// BMI088 在 20 Hz 下直接输出 ax/gz，路面颠簸的高频振动会穿透到 latg
+// （latg = 平滑车速 × gz），让摩擦圆乱跳。这里在源头对 ax/ay/az/gz 做
+// 一阶低通，并用 az 的高频能量判断颠簸，颠簸时进一步压低 gz 的更新权重。
+// 姿态积分仍用原始 gx/gy，避免转向响应变迟钝。
+#define IMU_LP_CUTOFF_HZ 5.0f          // 常规低通截止频率
+#define IMU_BUMP_SLOW_CUTOFF_HZ 0.5f   // 颠簸检测用的慢速基准
+#define IMU_BUMP_ENERGY_TRIG 0.06f     // 高频能量阈值（g）
+#define IMU_BUMP_ENERGY_FULL 0.25f     // 达到该能量时抑制拉满
+
+// 一阶低通系数：alpha = dt / (dt + 1/(2*pi*fc))。
+static float lp_alpha(float dt, float cutoff_hz)
+{
+    float rc = 1.0f / (6.2831853f * cutoff_hz);
+    return dt / (dt + rc);
+}
+
 // 陀螺仪静态零偏（启动时若静止就估出来，运动时保持 0）。
 static float s_bias_gx;
 static float s_bias_gy;
 static float s_bias_gz;
+
+// 低通与颠簸检测的持久状态（imu_task 内更新）。
+static float s_lp_ax, s_lp_ay, s_lp_az;
+static float s_lp_gx, s_lp_gy, s_lp_gz;
+static float s_az_slow;
+static float s_bump_energy;
+static bool s_lp_init;
 
 static spi_device_handle_t s_accel;
 static spi_device_handle_t s_gyro;
@@ -325,18 +349,57 @@ static void imu_task(void *arg)
             pitch = pitch_acc;
             have_attitude = true;
         } else {
-            // 陀螺积分为主，加速度计慢速校正。
+            // 姿态积分用原始 gx/gy，保持转向响应；roll/pitch 的加速度
+            // 校正项本身已是 0.02 慢速，不受路面高频抖动影响。
             roll = 0.98f * (roll + gx * dt) + 0.02f * roll_acc;
             pitch = 0.98f * (pitch + gy * dt) + 0.02f * pitch_acc;
         }
 
+        // ---- 面向 G-G 摩擦圆与 latg 的源头滤波 ----
+        // 注意：只对上报/汇总用的 ax/ay/az/gz 滤波，姿态积分上面已用原始值。
+        float a_lp = lp_alpha(dt, IMU_LP_CUTOFF_HZ);
+        if (!s_lp_init) {
+            s_lp_ax = ax_r;
+            s_lp_ay = ay_r;
+            s_lp_az = az;
+            s_lp_gx = gx;
+            s_lp_gy = gy;
+            s_lp_gz = gz;
+            s_az_slow = az;
+            s_bump_energy = 0;
+            s_lp_init = true;
+        } else {
+            s_lp_ax += a_lp * (ax_r - s_lp_ax);
+            s_lp_ay += a_lp * (ay_r - s_lp_ay);
+            s_lp_az += a_lp * (az - s_lp_az);
+            s_lp_gx += a_lp * (gx - s_lp_gx);
+            s_lp_gy += a_lp * (gy - s_lp_gy);
+
+            // 慢速基准近似"纯重力"，当前 az 与它的偏差即路面高频振动。
+            float a_slow = lp_alpha(dt, IMU_BUMP_SLOW_CUTOFF_HZ);
+            s_az_slow += a_slow * (az - s_az_slow);
+            float hf = fabsf(az - s_az_slow);
+            // 快升慢降：颠簸一来立刻识别，路面平顺后缓慢恢复。
+            float k = hf > s_bump_energy ? 0.5f : 0.05f;
+            s_bump_energy += k * (hf - s_bump_energy);
+
+            // 颠簸越强，gz 的有效 alpha 越小（0.12~1 倍），
+            // 让 latg 在烂路上更钝，摩擦圆不再被单个冲击点拉飞。
+            float bump = (s_bump_energy - IMU_BUMP_ENERGY_TRIG) /
+                         (IMU_BUMP_ENERGY_FULL - IMU_BUMP_ENERGY_TRIG);
+            if (bump < 0) bump = 0;
+            if (bump > 1) bump = 1;
+            float gz_alpha = a_lp * (1.0f - 0.88f * bump);
+            s_lp_gz += gz_alpha * (gz - s_lp_gz);
+        }
+
         dt_imu_sample_t sample = {
-            .ax = ax_r,
-            .ay = ay_r,
-            .az = az,
-            .gx = gx,
-            .gy = gy,
-            .gz = gz,
+            .ax = s_lp_ax,
+            .ay = s_lp_ay,
+            .az = s_lp_az,
+            .gx = s_lp_gx,
+            .gy = s_lp_gy,
+            .gz = s_lp_gz,
             .roll_deg = roll,
             .pitch_deg = pitch,
             .ts_us = now_us,
@@ -447,4 +510,16 @@ bool dt_imu_read(dt_imu_sample_t *out)
 bool dt_imu_calibrated(void)
 {
     return s_calibrated;
+}
+
+const char *dt_imu_mount_state_name(void)
+{
+    // 当前固件用编译期 DT_IMU_MOUNT_YAW_DEG 处理安装角，没有运行时标定，
+    // 如实上报 none，避免 App 点亮一个不存在的标定入口。
+    return "none";
+}
+
+const char *dt_imu_mount_phase_name(void)
+{
+    return "idle";
 }

@@ -1,6 +1,7 @@
 idf_component_register(
     SRCS
         "main.c"
+        "dt_api.c"
         "dt_ble.c"
         "dt_ota.c"
         "dt_gnss.c"

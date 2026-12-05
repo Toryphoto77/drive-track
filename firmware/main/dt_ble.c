@@ -40,6 +40,7 @@ static bool s_subscribed;
 static char s_name[24] = "DriveTrack";
 static SemaphoreHandle_t s_tx_lock;
 static dt_ble_cmd_cb_t s_cmd_cb;
+static dt_ble_bin_cb_t s_bin_cb;
 
 static int dt_ble_access(uint16_t conn_handle, uint16_t attr_handle,
                          struct ble_gatt_access_ctxt *ctxt, void *arg);
@@ -157,6 +158,14 @@ static int dt_ble_access(uint16_t conn_handle, uint16_t attr_handle,
         if (ble_hs_mbuf_to_flat(ctxt->om, buf, len, NULL) != 0) {
             return BLE_ATT_ERR_UNLIKELY;
         }
+        // OTA 二进制帧与 JSON 指令共用 RX 特征：首字节 0x01 表示固件分块，
+        // 其余按一行 JSON 交给指令回调。
+        if (len > 0 && (uint8_t)buf[0] == 0x01) {
+            if (s_bin_cb != NULL) {
+                s_bin_cb((const uint8_t *)buf + 1, (size_t)(len - 1));
+            }
+            return 0;
+        }
         buf[len] = '\0';
         if (s_cmd_cb != NULL) {
             s_cmd_cb(buf, len);
@@ -245,6 +254,11 @@ void dt_ble_set_cmd_callback(dt_ble_cmd_cb_t cb)
     s_cmd_cb = cb;
 }
 
+void dt_ble_set_bin_callback(dt_ble_bin_cb_t cb)
+{
+    s_bin_cb = cb;
+}
+
 bool dt_ble_send_line(const char *line)
 {
     // 没连上或手机还没订阅 TX 时直接返回 false，
@@ -257,13 +271,14 @@ bool dt_ble_send_line(const char *line)
         return false;
     }
 
-    char buf[360];
+    // 不再把整行拷进固定 360 字节的栈缓冲：status 回包（caps + imuData +
+    // baroData）实测约 600～650 字节，laps / file-read 更长。旧实现在
+    // 358 字节处静默截断，App 收到半截 JSON 解析失败，设备页的
+    // “传感器状态 / IMU / 气压计”整块只能显示“—”，而较短的 info
+    // 回包正常，所以电量、固件版本看起来又没问题。
+    // 这里直接对原行按 MTU 分片，'\n' 并入最后一个分片；末片恰好占满
+    // 时再单独补一个换行包，避免在 4 KB 的 NimBLE 宿主任务栈上放大缓冲。
     size_t len = strlen(line);
-    if (len + 1 > sizeof(buf)) {
-        len = sizeof(buf) - 2;
-    }
-    memcpy(buf, line, len);
-    buf[len++] = '\n';
 
     uint16_t mtu = ble_att_mtu(s_conn_handle);
     size_t chunk = (mtu > 23 ? (size_t)mtu : 23) - 3;
@@ -278,7 +293,17 @@ bool dt_ble_send_line(const char *line)
         if (n > chunk) {
             n = chunk;
         }
-        struct os_mbuf *om = ble_hs_mbuf_from_flat(buf + off, (uint16_t)n);
+        const bool last = (off + n >= len);
+        char tail[182];
+        const char *src = line + off;
+        uint16_t send_len = (uint16_t)n;
+        if (last && n < chunk) {
+            memcpy(tail, line + off, n);
+            tail[n] = '\n';
+            src = tail;
+            send_len = (uint16_t)(n + 1);
+        }
+        struct os_mbuf *om = ble_hs_mbuf_from_flat(src, send_len);
         if (om == NULL) {
             ok = false;
             break;
@@ -290,9 +315,36 @@ bool dt_ble_send_line(const char *line)
             break;
         }
         off += n;
+        if (last && n >= chunk) {
+            // 末片占满一个 MTU，换行单独补一包；App 按行拼接，不受影响。
+            struct os_mbuf *nl = ble_hs_mbuf_from_flat("\n", 1);
+            if (nl == NULL) {
+                ok = false;
+                break;
+            }
+            int nrc = ble_gatts_notify_custom(s_conn_handle, s_tx_val_handle, nl);
+            if (nrc != 0) {
+                os_mbuf_free_chain(nl);
+                ok = false;
+                break;
+            }
+        }
         // 分片太密会打爆协议栈缓冲，留出一点发送间隔。
         if (off < len) {
             vTaskDelay(pdMS_TO_TICKS(4));
+        }
+    }
+    // 空行也要发一个换行，保持“一行一条”的协议语义。
+    if (ok && len == 0) {
+        struct os_mbuf *nl = ble_hs_mbuf_from_flat("\n", 1);
+        if (nl == NULL) {
+            ok = false;
+        } else {
+            int rc = ble_gatts_notify_custom(s_conn_handle, s_tx_val_handle, nl);
+            if (rc != 0) {
+                os_mbuf_free_chain(nl);
+                ok = false;
+            }
         }
     }
 

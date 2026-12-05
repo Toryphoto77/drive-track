@@ -13,6 +13,7 @@
 #include "freertos/task.h"
 #include "nvs_flash.h"
 
+#include "dt_api.h"
 #include "dt_ble.h"
 #include "dt_baro.h"
 #include "dt_can.h"
@@ -92,6 +93,8 @@ void app_main(void)
     uint32_t uptime_s = 0;
     while (true) {
         dt_session_tick();
+        dt_api_tick();  // App 下发的延迟关机
+        dt_ota_tick();  // BLE OTA 空闲超时保护
         vTaskDelay(pdMS_TO_TICKS(1000));
         uptime_s++;
 

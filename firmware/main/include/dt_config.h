@@ -11,10 +11,12 @@
 
 // ---------------- 固件身份 ----------------
 // 改功能就同时抬高版本号；App 按 build 判断是否需要升级。
-// 0.5.1 / build 13：在 0.5.0 基础上增加天线诊断（周期打开 GSV 解析 C/N0），
-// 随 1.8.1 App 发布。
-#define DT_FW_VERSION "0.5.1"
-#define DT_FW_BUILD 13
+// 0.7.19 / build 99：修复 BLE OTA 编译链（恢复 dt_api.c 命令派发与
+// ota-begin/write/end/abort 会话），并给 BMI088 加 5 Hz 源头低通 +
+// 颠簸自适应抑制，消除 G-G 摩擦圆在烂路上的乱跳。
+// build 直接抬到 99，确保比现场 0.7.x 设备的 build 号高，App 能检测到升级。
+#define DT_FW_VERSION "0.7.19"
+#define DT_FW_BUILD 99
 #define DT_DEVICE_MODEL "DT-BOX-1"
 #define DT_BOARD_NAME "DriveTrack V4.6"
 

@@ -13,8 +13,10 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 
+#include "dt_api.h"
 #include "dt_ble.h"
 #include "dt_config.h"
+#include "dt_ota.h"
 #include "dt_power.h"
 #include "dt_store.h"
 #include "dt_types.h"
@@ -62,6 +64,8 @@ void dt_session_init(void)
     s_start_us = esp_timer_get_time();
     dt_store_set_recording(false);
     dt_ble_set_cmd_callback(dt_session_handle_command);
+    // OTA 二进制帧（首字节 0x01）由 dt_ble 剥离后转进来，非升级态会忽略。
+    dt_ble_set_bin_callback(dt_ota_on_bin);
 }
 
 void dt_session_on_gps(const dt_gps_sample_t *sample)
@@ -295,10 +299,23 @@ void dt_session_handle_command(const char *json, size_t len)
     } else if (strcmp(cmd->valuestring, "clear-cache") == 0) {
         dt_store_clear();
         ack("clear-cache");
+    } else if (dt_api_handle_root(root)) {
+        // info / status / laps / gnss / shutdown / files / file-read /
+        // ota-begin / ota-end / ota-abort / imu-cal 由 dt_api 回包。
+        // 已识别，无需再回 unknown。
     } else {
         ack("unknown");
     }
     cJSON_Delete(root);
+}
+
+int dt_session_laps_json(char *out, size_t cap)
+{
+    // 当前设备端不做圈速判定，圈速全部由 App 侧算；保留空数组回包，
+    // 让 App 的 laps 命令 / 能力探测得到合法 JSON 而不是半截串。
+    if (out == NULL || cap < 3) return 0;
+    snprintf(out, cap, "[]");
+    return 0;
 }
 
 void dt_session_tick(void)

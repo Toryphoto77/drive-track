@@ -16,3 +16,8 @@ bool dt_imu_read(dt_imu_sample_t *out);
 
 // 开机自动陀螺零偏标定是否完成（静止才标定，运动中不伪造 0 偏置）。
 bool dt_imu_calibrated(void);
+
+// 安装标定状态（供 status 回包）：当前固件只用编译期 DT_IMU_MOUNT_YAW_DEG，
+// 没有运行时标定流程，所以固定返回 "none" / "idle"，不伪造标定进度。
+const char *dt_imu_mount_state_name(void);
+const char *dt_imu_mount_phase_name(void);

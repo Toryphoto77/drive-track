@@ -339,6 +339,13 @@ bool dt_baro_calibrated(void)
     return s_calibrated;
 }
 
+const char *dt_baro_alt_source_name(void)
+{
+    // 固件开机后自动求相对零点，没有 NVS 持久化 / GPS 对齐；
+    // 标定完成前如实报 calibrating，完成后报 nvs（沿用本次开机基准）。
+    return s_calibrated ? "nvs" : "calibrating";
+}
+
 #else
 
 bool dt_baro_start(void)
@@ -360,6 +367,11 @@ bool dt_baro_ready(void)
 bool dt_baro_calibrated(void)
 {
     return false;
+}
+
+const char *dt_baro_alt_source_name(void)
+{
+    return "none";
 }
 
 #endif

@@ -1,7 +1,16 @@
 {
   "channel": "stable",
-  "updatedAt": "2026-11-21T00:00:00Z",
+  "updatedAt": "2026-12-05T10:15:00Z",
   "releases": [
+    {
+      "version": "0.7.19",
+      "build": 99,
+      "model": "DT-BOX-1",
+      "url": "https://cdn.jsdelivr.net/gh/Toryphoto77/drive-track@main/firmware/bin/drivetrack-box-0.7.19.bin",
+      "sha256": "bb436ea48f8ca45e0e7c338855b5e392a0586683a9294a845650bec46218935d",
+      "size": 1252400,
+      "notes": "修复 BLE OTA 编译链：恢复 ota-begin/end/abort 会话与命令派发，App 内可直接升级；BMI088 加 5 Hz 源头低通 + 颠簸自适应抑制，消除 G-G 摩擦圆在烂路上的乱跳。build 抬到 99 确保高于现场 0.7.x 设备。"
+    },
     {
       "version": "0.4.1",
       "build": 11,

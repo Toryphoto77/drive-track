@@ -563,3 +563,213 @@ void dt_ota_start(void)
 
     ESP_LOGI(TAG, "OTA 服务已就绪 http://192.168.4.1/api/info");
 }
+
+// ============================================================================
+// BLE NUS 直传 OTA 会话
+//
+// 状态只在本文件内维护；dt_api.c 的 ota-begin/end/abort 命令和
+// dt_ble.c 的 0x01 二进制帧回调是唯一入口。写入目标始终是当前未运行的
+// OTA 分区，直到 finish 校验通过才切启动分区，中途断开/断电都能回退。
+// ============================================================================
+
+// OTA 会话空闲超时：超过 30 秒没有任何二进制帧就自动放弃，
+// 避免 App 中途崩溃后设备一直占着 OTA 分区无法恢复。
+#define BLE_OTA_IDLE_TIMEOUT_US (30LL * 1000000LL)
+
+static bool s_ble_busy;
+static esp_ota_handle_t s_ble_handle;
+static const esp_partition_t *s_ble_target;
+static size_t s_ble_total;
+static size_t s_ble_written;
+static int64_t s_ble_last_frame_us;
+static char s_ble_sha[65];
+static mbedtls_sha256_context s_ble_sha_ctx;
+static bool s_ble_sha_started;
+
+static void ble_ota_reset(void)
+{
+    s_ble_busy = false;
+    s_ble_handle = 0;
+    s_ble_target = NULL;
+    s_ble_total = 0;
+    s_ble_written = 0;
+    s_ble_last_frame_us = 0;
+    s_ble_sha[0] = '\0';
+    if (s_ble_sha_started) {
+        mbedtls_sha256_free(&s_ble_sha_ctx);
+        s_ble_sha_started = false;
+    }
+}
+
+bool dt_ota_busy(void)
+{
+    return s_ble_busy;
+}
+
+size_t dt_ota_total(void)
+{
+    return s_ble_total;
+}
+
+size_t dt_ota_written(void)
+{
+    return s_ble_written;
+}
+
+bool dt_ota_begin(size_t total, const char *sha256_hex, char *err,
+                  size_t err_len)
+{
+    if (err != NULL && err_len > 0) err[0] = '\0';
+    if (s_ble_busy || s_updating) {
+        if (err != NULL) snprintf(err, err_len, "busy");
+        return false;
+    }
+    if (total == 0 || sha256_hex == NULL || strlen(sha256_hex) != 64) {
+        if (err != NULL) snprintf(err, err_len, "bad params");
+        return false;
+    }
+
+    const esp_partition_t *target = esp_ota_get_next_update_partition(NULL);
+    if (target == NULL || total > target->size) {
+        if (err != NULL) snprintf(err, err_len, "no ota partition or bad size");
+        return false;
+    }
+
+    esp_ota_handle_t handle = 0;
+    esp_err_t e = esp_ota_begin(target, total, &handle);
+    if (e != ESP_OK) {
+        ESP_LOGE(TAG, "BLE esp_ota_begin 失败 %s", esp_err_to_name(e));
+        if (err != NULL) snprintf(err, err_len, "begin: %s", esp_err_to_name(e));
+        return false;
+    }
+
+    mbedtls_sha256_init(&s_ble_sha_ctx);
+    mbedtls_sha256_starts(&s_ble_sha_ctx, 0);
+    s_ble_sha_started = true;
+
+    s_ble_target = target;
+    s_ble_handle = handle;
+    s_ble_total = total;
+    s_ble_written = 0;
+    s_ble_last_frame_us = esp_timer_get_time();
+    strncpy(s_ble_sha, sha256_hex, sizeof(s_ble_sha) - 1);
+    s_ble_sha[sizeof(s_ble_sha) - 1] = '\0';
+    s_ble_busy = true;
+    ESP_LOGI(TAG, "BLE OTA 开始：%u 字节，写入 %s", (unsigned)total,
+             target->label);
+    return true;
+}
+
+bool dt_ota_write(const uint8_t *data, size_t len)
+{
+    if (!s_ble_busy || data == NULL || len == 0) return false;
+    if (s_ble_written + len > s_ble_total) {
+        ESP_LOGE(TAG, "BLE OTA 超长：已收 %u + %u > %u",
+                 (unsigned)s_ble_written, (unsigned)len,
+                 (unsigned)s_ble_total);
+        dt_ota_abort();
+        return false;
+    }
+    esp_err_t e = esp_ota_write(s_ble_handle, data, len);
+    if (e != ESP_OK) {
+        ESP_LOGE(TAG, "BLE esp_ota_write 失败 %s", esp_err_to_name(e));
+        dt_ota_abort();
+        return false;
+    }
+    mbedtls_sha256_update(&s_ble_sha_ctx, data, len);
+    s_ble_written += len;
+    s_ble_last_frame_us = esp_timer_get_time();
+    return true;
+}
+
+void dt_ota_on_bin(const uint8_t *data, size_t len)
+{
+    // 由 dt_ble 在 RX 收到 [0x01][...] 时调用；非升级态直接忽略，
+    // 避免 App 重连后残留帧污染状态。
+    if (!s_ble_busy) return;
+    dt_ota_write(data, len);
+}
+
+bool dt_ota_finish(char *err, size_t err_len)
+{
+    if (err != NULL && err_len > 0) err[0] = '\0';
+    if (!s_ble_busy) {
+        if (err != NULL) snprintf(err, err_len, "not in ota");
+        return false;
+    }
+    bool ok = true;
+    if (s_ble_written != s_ble_total) {
+        if (err != NULL) snprintf(err, err_len, "short: %u/%u",
+                                  (unsigned)s_ble_written,
+                                  (unsigned)s_ble_total);
+        ok = false;
+    }
+
+    unsigned char digest[32];
+    char digest_hex[65];
+    mbedtls_sha256_finish(&s_ble_sha_ctx, digest);
+    mbedtls_sha256_free(&s_ble_sha_ctx);
+    s_ble_sha_started = false;
+    char expected[65] = {0};
+    strncpy(expected, s_ble_sha, sizeof(expected) - 1);
+    for (size_t i = 0; i < 65; i++) {
+        if (expected[i] >= 'A' && expected[i] <= 'F')
+            expected[i] = (char)(expected[i] - 'A' + 'a');
+    }
+    to_hex(digest, sizeof(digest), digest_hex);
+    if (ok && !hex_equal(digest_hex, expected)) {
+        ESP_LOGE(TAG, "BLE OTA 摘要不一致：收到 %s 期望 %s", digest_hex,
+                 expected);
+        if (err != NULL) snprintf(err, err_len, "sha256 mismatch");
+        ok = false;
+    }
+
+    esp_ota_handle_t handle = s_ble_handle;
+    const esp_partition_t *target = s_ble_target;
+    if (ok) {
+        esp_err_t e = esp_ota_end(handle);
+        if (e != ESP_OK) {
+            ESP_LOGE(TAG, "BLE esp_ota_end 失败 %s", esp_err_to_name(e));
+            if (err != NULL) snprintf(err, err_len, "end: %s",
+                                      esp_err_to_name(e));
+            ok = false;
+        }
+    } else {
+        esp_ota_abort(handle);
+    }
+
+    if (ok) {
+        esp_err_t e = esp_ota_set_boot_partition(target);
+        if (e != ESP_OK) {
+            ESP_LOGE(TAG, "BLE 切换启动分区失败 %s", esp_err_to_name(e));
+            if (err != NULL) snprintf(err, err_len, "boot: %s",
+                                      esp_err_to_name(e));
+            ok = false;
+        }
+    }
+
+    ble_ota_reset();
+    if (ok) {
+        ESP_LOGI(TAG, "BLE OTA 校验通过，1.5 秒后重启");
+        xTaskCreate(ota_reboot_task, "ota_reboot_ble", 2048, NULL, 5, NULL);
+    }
+    return ok;
+}
+
+void dt_ota_abort(void)
+{
+    if (!s_ble_busy) return;
+    if (s_ble_handle != 0) esp_ota_abort(s_ble_handle);
+    ESP_LOGW(TAG, "BLE OTA 已放弃（%u/%u 字节）", (unsigned)s_ble_written,
+             (unsigned)s_ble_total);
+    ble_ota_reset();
+}
+
+void dt_ota_tick(void)
+{
+    if (!s_ble_busy) return;
+    if (esp_timer_get_time() - s_ble_last_frame_us > BLE_OTA_IDLE_TIMEOUT_US) {
+        ESP_LOGW(TAG, "BLE OTA 空闲超时，自动放弃");
+        dt_ota_abort();
+    }
+}
