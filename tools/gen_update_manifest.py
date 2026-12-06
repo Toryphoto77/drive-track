@@ -85,6 +85,12 @@ def main():
     )
     ap.add_argument("--out", default=None, help="输出路径，默认 <root>/update-manifest.json")
     ap.add_argument(
+        "--universal",
+        action="store_true",
+        help="用 DriveTrack-v<版本>-release-universal.apk（含三套 so）作为唯一安装包："
+             "apks 里三个 ABI 与顶层 apkUrl 都指向它，用户不用分辨架构。",
+    )
+    ap.add_argument(
         "--force",
         action="store_true",
         help="允许用同一 versionCode 重出清单（只用于修包；正常发版不要用）",
@@ -111,7 +117,31 @@ def main():
     if not aapt:
         print("警告：未找到 aapt，跳过 APK 版本号校验（请人工确认包内版本）")
     apks = {}
-    for abi in ABIS:
+    # 通用包模式：一个 APK 含三套 so，三个 ABI 都映射到同一个文件。
+    # 客户端按设备 ABI 从 apks 里挑，拿到的是同一个 universal 包，
+    # 旧客户端只读顶层 apkUrl，也指向它，因此所有用户都装同一个包。
+    if a.universal:
+        fn = f"DriveTrack-v{name}-release-universal.apk"
+        p = os.path.join(root, fn)
+        if not os.path.exists(p):
+            sys.exit(f"缺通用包：{fn}（先跑 build-apk-universal-release.sh）")
+        got = apk_version(aapt, p)
+        if aapt and got is None:
+            sys.exit(f"读不出包内版本号：{fn}（包可能损坏，请重新构建）")
+        if got is not None and got != (code, name):
+            sys.exit(
+                f"版本号不一致：{fn} 实际是 {got[1]}+{got[0]}，"
+                f"pubspec 是 {name}+{code}。请重新构建。"
+            )
+        entry = {
+            "url": f"https://github.com/{REPO}/releases/download/v{name}/{fn}",
+            "sha256": sha256_file(p),
+        }
+        if a.cdn_base:
+            entry["cdnUrl"] = a.cdn_base.rstrip("/") + "/" + fn
+        apks = {abi: dict(entry) for abi in ABIS}
+    else:
+      for abi in ABIS:
         fn = f"DriveTrack-v{name}-release-{abi}.apk"
         p = os.path.join(root, fn)
         if not os.path.exists(p):
