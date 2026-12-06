@@ -761,7 +761,7 @@ void main() {
       expect(r.message, '更新清单为空，请稍后重试');
     });
 
-    test('已是最新 → 文案为“赛道库已是最新版本”', () async {
+    test('已是最新 → 文案为“赛道资源已是最新版本”', () async {
       // 取本地真实版本作清单版本（不硬编打包种子版本号）。
       final snap = await TrackLibraryService.instance.loadAll();
       final local = snap.official.firstWhere((p) => p.id == 'shanghai');
@@ -773,7 +773,7 @@ void main() {
         fetcher: fake,
       );
       expect(r.status, UpdateCheckStatus.upToDate);
-      expect(r.message, '赛道库已是最新版本');
+      expect(r.message, '赛道资源已是最新版本');
       expect(r.updates, isEmpty);
     });
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -48,6 +49,7 @@ import 'track_encyclopedia.dart';
 import 'track_guide.dart';
 import 'track_library.dart';
 import 'track_match.dart';
+import 'track_progress.dart';
 import 'track_knowledge_page.dart';
 import 'track_library_page.dart';
 import 'track_package_info_page.dart';
@@ -142,6 +144,7 @@ import 'performance_challenge.dart';
 // 个人页云端入口）。环境 ID 只走 --dart-define，不进仓库。
 // 没有非匿名会话时不进入记录界面。
 import 'cloud_service.dart';
+import 'public_profile_page.dart';
 
 void _registerFontLicenses() {
   const fonts = [
@@ -892,6 +895,12 @@ class _HomePageState extends State<HomePage>
   // 录制开始自动启动、结束自动停止，见 live_telemetry_server.dart。
   final LiveTelemetryServer _telemetry = LiveTelemetryServer();
   int tab = 0;
+  // 动态页云端公开流：进入动态页时拉一次，pull-to-refresh 或切公开后重拉。
+  // 空列表 = 未加载 / 未登录 / 无公开动态，界面照常显示本机公开行程。
+  List<FeedCloudPost> _feedCloudPosts = const [];
+  // 云端动态行（与 _feedCloudPosts 同序），供点卡片进公开详情用。
+  List<CloudTripRow> _feedCloudRows = const [];
+  bool _feedCloudLoading = false;
   // 模式行只有 car / moto / kart；历史设置若是
   // bike，索引会越界，回落到第一页。
   late final PageController _modeController = PageController(
@@ -1319,6 +1328,75 @@ class _HomePageState extends State<HomePage>
     await store.updateTripSocial(tripId, toggleLike: true);
     trips = await store.loadIndex();
     if (mounted) setState(() {});
+  }
+
+  /// 拉云端全局公开流并装成 FeedCloudPost。
+  /// 未配置 / 未登录 / 网络失败都只留空列表，不弹错、不阻断本机动态。
+  /// 昵称取自公开资料（缺省回退短用户 ID），头像取公开桶字节。
+  Future<void> _loadFeedCloud() async {
+    if (_feedCloudLoading) return;
+    final svc = CloudService.instance;
+    if (!svc.isConfigured) return;
+    setState(() => _feedCloudLoading = true);
+    try {
+      final rows = await svc.listFeedTrips();
+      if (mounted) setState(() => _feedCloudRows = rows);
+      final posts = <FeedCloudPost>[];
+      for (final r in rows) {
+        final profile = await svc.fetchPublicProfile(r.owner);
+        Uint8List? avatar;
+        if (profile != null && profile.avatarPath.isNotEmpty) {
+          avatar = await svc.downloadAvatar(profile);
+        }
+        final shortId = r.owner.length <= 8
+            ? r.owner
+            : '${r.owner.substring(0, 8)}…';
+        posts.add(FeedCloudPost(
+          // 用 storage_path 里的本机 trip id 做去重键（与本机 TripMeta.id 对齐）；
+          // 没有时回退云端行 id，仍可正常展示。
+          id: _feedLocalIdFromPath(r.storagePath) ?? r.id,
+          ownerId: r.owner,
+          authorName: (profile?.nickname ?? '').trim().isEmpty
+              ? shortId
+              : profile!.nickname.trim(),
+          avatarBytes: avatar,
+          mode: TripMode.values.firstWhere(
+            (m) => m.name == r.mode,
+            orElse: () => TripMode.car,
+          ),
+          startMs: r.startedAtMs,
+          distanceM: r.distanceM,
+          score: r.score.toDouble(),
+          durationS: r.durationS,
+          maxSpeedKmh: r.maxSpeedKmh,
+          isTrackMode: false,
+        ));
+      }
+      if (mounted) setState(() => _feedCloudPosts = posts);
+    } catch (_) {
+      // 云端失败保留已加载的本机动态，不把界面打成错误态。
+    } finally {
+      if (mounted) setState(() => _feedCloudLoading = false);
+    }
+  }
+
+  /// 从已加载的云端公开行里按 FeedCloudPost.id 找回原行。
+  /// id 优先匹配 storage_path 里的本机 trip id，其次匹配云端行 id。
+  Future<CloudTripRow?> _cloudRowForFeedId(String id) async {
+    for (final r in _feedCloudRows) {
+      if (r.id == id || _feedLocalIdFromPath(r.storagePath) == id) return r;
+    }
+    return null;
+  }
+
+  /// storage_path 形如 `public-files/<uid>/<tripId>.json`，取倒数第二段
+  /// 当本机 trip id；取不到返回 null。
+  String? _feedLocalIdFromPath(String path) {
+    final parts = path.split('/');
+    if (parts.length < 2) return null;
+    final file = parts.last;
+    if (!file.endsWith('.json')) return null;
+    return file.substring(0, file.length - 5);
   }
 
   Future<void> _init() async {
@@ -2040,6 +2118,53 @@ class _HomePageState extends State<HomePage>
     );
   }
 
+  /// 幽灵车按赛道进度的对齐上下文。
+  ///
+  /// 只有“已知赛道中心线 + 起终点 + 当前圈起点 + 当前圈至少两个点”才可用；
+  /// 缺一条就返回 null，调用方回退旧的时间对齐，不假装能定位进度。
+  ({double progress, List<GeoPoint> centerline, GeoPoint start, bool reversed})?
+  _ghostSpatialContext() {
+    final pkg = selectedPackage;
+    final timer = liveLapTimer;
+    if (pkg == null || !pkg.hasCenterline || pkg.start == null) return null;
+    if (timer == null) return null;
+    final lapStart = timer.currentLapStartMs;
+    if (lapStart == null) return null;
+    final now = rec.lastFixTimeMs > 0 ? rec.lastFixTimeMs : lapStart;
+    final current = rec.points
+        .where((p) => p.timeMs >= lapStart && p.timeMs <= now)
+        .toList();
+    if (current.length < 2) return null;
+    final series = trackProgressSeries(
+      centerline: pkg.centerline,
+      start: pkg.start!,
+      points: current,
+      reversed: timer.centerlineReversed,
+    );
+    if (series.length < 2) return null;
+    return (
+      progress: series.last.progress,
+      centerline: pkg.centerline,
+      start: pkg.start!,
+      reversed: timer.centerlineReversed,
+    );
+  }
+
+  /// 同一赛道进度处的幽灵车位置；优先按中心线弧长，缺数据时返回 null。
+  ({double lat, double lon, double headingDeg})? _ghostPositionSpatially(
+    GhostRef ref,
+  ) {
+    final ctx = _ghostSpatialContext();
+    if (ctx == null) return null;
+    return ghostPositionAtProgress(
+      centerline: ctx.centerline,
+      start: ctx.start,
+      referencePoints: ref.points,
+      progress: ctx.progress,
+      reversed: ctx.reversed,
+    );
+  }
+
   /// 车辆到 ghost 位置的球面距离（米）；null = 无 ghost / ghost 没算出来。
   double? _ghostDistanceM() {
     final ref = _effectiveGhostRef();
@@ -2053,14 +2178,30 @@ class _HomePageState extends State<HomePage>
     return haversineDistanceM(rec.curLat, rec.curLon, pos.lat, pos.lon);
   }
 
-  /// 圈级实时速度差：当前圈已用时长 − ghost 参照圈总时长。
-  /// 为正 = 被 ghost 甩开；为负 = 领先 ghost。
+  /// 实时 Delta：当前圈已用时长 − 参照圈“同一赛道进度”的已用时长。
+  /// 为正 = 到这个位置比参照圈慢；为负 = 领先。
+  ///
+  /// 有已知中心线时走位置对齐（文章里说的 spatial alignment）：
+  /// 比较的是相同弧长位置，不是相同墙钟时刻，也不是参照圈总圈速。
+  /// 没有中心线 / 进度算不出来时回退旧的“当前用时 − 参照圈总圈速”，
+  /// 并在界面文案上仍按旧口径显示，不冒称位置对齐。
   int? _ghostDeltaMs() {
     final ref = _effectiveGhostRef();
     final timer = liveLapTimer;
     if (ref == null || timer == null) return null;
     final curMs = timer.currentLapMs;
     if (curMs == null) return null;
+    final ctx = _ghostSpatialContext();
+    if (ctx != null) {
+      final refElapsed = referenceElapsedMsAtProgress(
+        centerline: ctx.centerline,
+        start: ctx.start,
+        referencePoints: ref.points,
+        progress: ctx.progress,
+        reversed: ctx.reversed,
+      );
+      if (refElapsed != null) return curMs - refElapsed;
+    }
     return curMs - ref.lap.durationMs;
   }
 
@@ -4621,15 +4762,21 @@ class _HomePageState extends State<HomePage>
                           onNotification: _onTabScroll,
                           child: PageView(
                             controller: _tabController,
-                            onPageChanged: (i) =>
-                                setState(() => tab = i.clamp(0, 4)),
+                            onPageChanged: (i) {
+                              final page = i.clamp(0, 4);
+                              setState(() => tab = page);
+                              // 首次切到动态页拉一次云端公开流；后续切回时
+                              // 也重拉，保证小批量测试用户之间能看到新动态。
+                              if (page == 3) unawaited(_loadFeedCloud());
+                            },
                             children: [
                               // 五个 Tab 各自独立重绘层：首页实时数字刷新或
                               // 某个列表局部变更时，不把其它页一起拉去重绘。
                               RepaintBoundary(child: _buildModePages()),
                               DeviceCenterPage(embedded: true, store: store),
                               RepaintBoundary(child: _buildList()),
-                              // 动态页：分享赛道视频与数据的入口，点卡片进行程详情。
+                              // 动态页：本机公开行程 + 云端全局公开流合并；
+                              // 点本机卡进本机详情，点云端卡进公开行程详情。
                               RepaintBoundary(
                                 child: FeedPage(
                                   trips: trips,
@@ -4637,6 +4784,7 @@ class _HomePageState extends State<HomePage>
                                   avatarPath: appPrefs.avatarPath,
                                   vehicles: vehicleLibrary?.vehicles ?? const [],
                                   onToggleFollow: _toggleFeedFollow,
+                                  cloudPosts: _feedCloudPosts,
                                   onTripTap: (id) => Navigator.push(
                                     context,
                                     DtPageRoute(
@@ -4644,6 +4792,19 @@ class _HomePageState extends State<HomePage>
                                           TripDetailPage(store: store, tripId: id),
                                     ),
                                   ),
+                                  onCloudPostTap: (cloudId) async {
+                                    // 云端摘要 id = storage_path 里的本机 trip id；
+                                    // 从已加载行里找到对应 CloudTripRow 再进详情页。
+                                    final row = await _cloudRowForFeedId(cloudId);
+                                    if (row == null || !context.mounted) return;
+                                    Navigator.push(
+                                      context,
+                                      DtPageRoute(
+                                        builder: (_) =>
+                                            PublicTripDetailPage(row: row),
+                                      ),
+                                    );
+                                  },
                                 ),
                               ),
                               RepaintBoundary(child: _buildMyPage()),
@@ -4798,7 +4959,7 @@ class _HomePageState extends State<HomePage>
                       ListTile(
                         leading: const CheckeredFlagIcon(size: 24),
                         title: Text(
-                          s.t('赛道库', 'Track library'),
+                          s.t('赛道资源', 'Track resources'),
                           style: const TextStyle(
                             color: Colors.red,
                             fontWeight: FontWeight.bold,
@@ -7554,7 +7715,8 @@ class _HomePageState extends State<HomePage>
             liveLapTimer!.currentLapNumber >= 1 &&
             !liveLapTimer!.inPit &&
             liveLapTimer!.currentLapMs != null)
-        ? ghostPositionAt(activeGhostRef!.points, liveLapTimer!.currentLapMs!)
+        ? (_ghostPositionSpatially(activeGhostRef) ??
+            ghostPositionAt(activeGhostRef.points, liveLapTimer!.currentLapMs!))
         : null;
     // 已知赛道（中心线至少 2 点）打开地图即显示叠加层并锁在赛道上，
     // 不等第一次过起终点线。没有中心线时仍等 hasCrossedStartLine
@@ -9217,8 +9379,8 @@ class _HomePageState extends State<HomePage>
                 const SizedBox(height: 4),
                 Text(
                   s.t(
-                    '不含演示行程。赛道只统计圈速。',
-                    'Demo trips excluded. Track trips use lap times.',
+                    '街道模式统计累积的数据分析；赛道模式只统计圈速。',
+                    'Street mode: cumulative data analysis. Track mode: lap times only.',
                   ),
                   style: const TextStyle(color: Colors.white54, fontSize: 12),
                 ),
@@ -11314,7 +11476,7 @@ class _TrackCatalogSheetState extends State<_TrackCatalogSheet> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                   SizedBox(height: 12),
-                  Text('正在读取赛道库…',
+                  Text('正在读取赛道资源…',
                     style: TextStyle(color: Colors.white60, fontSize: 12),
                   ),
                 ],
@@ -11330,7 +11492,7 @@ class _TrackCatalogSheetState extends State<_TrackCatalogSheet> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('赛道库读取失败',
+                  Text('赛道资源读取失败',
                     style: TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                   const SizedBox(height: 10),

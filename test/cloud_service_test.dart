@@ -123,6 +123,13 @@ class FakeCloudBackend implements CloudBackend {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> listFeedTripRows() async {
+    return publicTripRows
+        .where((r) => (r['is_public'] as bool? ?? false))
+        .toList();
+  }
+
+  @override
   Future<Map<String, dynamic>?> fetchProfileRow(String userId) async =>
       profiles[userId];
 
@@ -988,6 +995,58 @@ void main() {
       expect(rows.single.isPublic, isTrue);
     });
 
+    test('listFeedTrips 返回所有用户的公开行（不限 owner），过滤私有行', () async {
+      final svc = _service();
+      await svc.init();
+      fake.publicTripRows = [
+        {
+          'id': 7,
+          'owner': 'user-A',
+          'mode': 'moto',
+          'started_at': '2026-11-07T10:00:00.000Z',
+          'ended_at': '2026-11-07T11:00:00.000Z',
+          'distance_m': 1000,
+          'duration_s': 3600,
+          'source': 'phone',
+          'max_speed_kmh': 72,
+          'score': 88,
+          'is_public': true,
+          'storage_path': 'public-files/user-A/trip-1.json',
+        },
+        {
+          'id': 8,
+          'owner': 'user-B',
+          'mode': 'car',
+          'started_at': '2026-11-07T10:00:00.000Z',
+          'ended_at': '2026-11-07T11:00:00.000Z',
+          'distance_m': 2000,
+          'duration_s': 3600,
+          'source': 'phone',
+          'max_speed_kmh': 72,
+          'score': 90,
+          'is_public': true,
+          'storage_path': 'public-files/user-B/trip-2.json',
+        },
+        {
+          'id': 9,
+          'owner': 'user-C',
+          'mode': 'car',
+          'started_at': '2026-11-07T10:00:00.000Z',
+          'ended_at': '2026-11-07T11:00:00.000Z',
+          'distance_m': 3000,
+          'duration_s': 3600,
+          'source': 'phone',
+          'max_speed_kmh': 72,
+          'score': 91,
+          'is_public': false,
+          'storage_path': 'user-C/trip-3.json',
+        },
+      ];
+      final rows = await svc.listFeedTrips();
+      expect(rows.map((r) => r.id).toSet(), {'7', '8'});
+      expect(rows.map((r) => r.owner).toSet(), {'user-A', 'user-B'});
+    });
+
     test('downloadTripFile：按 storage_path 前缀分桶，读不到返回 null', () async {
       final svc = _service();
       await svc.init();
@@ -1040,6 +1099,7 @@ void main() {
     String lastInsertClientId = '';
     String lastPostgrestAuth = '';
     String lastListOwner = '';
+    String lastListIsPublic = '';
     String lastListOrder = '';
     String lastListSelect = '';
     String lastListLimit = '';
@@ -1078,6 +1138,7 @@ void main() {
       lastInsertClientId = '';
       lastPostgrestAuth = '';
       lastListOwner = '';
+      lastListIsPublic = '';
       lastListOrder = '';
       lastListSelect = '';
       lastListLimit = '';
@@ -1130,6 +1191,7 @@ void main() {
           ]);
         } else if (req.method == 'GET' && path == '/v1/rdb/rest/trips') {
           lastListOwner = req.uri.queryParameters['owner'] ?? '';
+          lastListIsPublic = req.uri.queryParameters['is_public'] ?? '';
           lastListOrder = req.uri.queryParameters['order'] ?? '';
           lastListSelect = req.uri.queryParameters['select'] ?? '';
           lastListLimit = req.uri.queryParameters['limit'] ?? '';
@@ -1315,6 +1377,15 @@ void main() {
       expect(rows, hasLength(1));
       expect(rows.single['id'], 7);
       expect(rows.single['distance_m'], 1234.5);
+    });
+
+    test('listFeedTripRows：PostgREST 只按 is_public=eq.true 过滤，不带 owner', () async {
+      await _restoreAnon();
+      final rows = await backend.listFeedTripRows();
+      expect(lastListIsPublic, 'eq.true');
+      expect(lastListOwner, isEmpty);
+      expect(lastListOrder, 'created_at.desc');
+      expect(rows, hasLength(1));
     });
 
     test('注册两步走通：发码 → 验码 → signup → 会话建立', () async {

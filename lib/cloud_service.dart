@@ -1249,6 +1249,11 @@ abstract class CloudBackend {
   /// 读的是别人的公开行也走这里：RLS 公开读策略放行。
   Future<List<Map<String, dynamic>>> listPublicTripRows(String userId);
 
+  /// 读全部用户的公开行程（is_public = true，时间倒序），动态页全局公开流用。
+  /// 与 [listPublicTripRows] 的区别是不带 owner 过滤；RLS 的
+  /// trips_select_public 只放行 is_public = true 的行，私有行不会出现。
+  Future<List<Map<String, dynamic>>> listFeedTripRows();
+
   /// 读某用户的公开资料（profiles 表一行），没有返回 null。
   Future<Map<String, dynamic>?> fetchProfileRow(String userId);
 
@@ -1747,6 +1752,25 @@ class CloudBaseCloudBackend
       query: {
         'select': '*',
         'owner': 'eq.$userId',
+        'is_public': 'eq.true',
+        'order': 'created_at.desc',
+        'limit': '50',
+      },
+    );
+    if (res is! List) return [];
+    return res.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> listFeedTripRows() async {
+    // 动态页全局公开流：只按 is_public 过滤，不限 owner。
+    // RLS trips_select_public 放行 anon/authenticated 读公开行，私有行
+    // 即使查到也会被策略挡掉；时间倒序，最多 50 条。
+    final res = await _http.postgrest(
+      'GET',
+      _tripsPath,
+      query: {
+        'select': '*',
         'is_public': 'eq.true',
         'order': 'created_at.desc',
         'limit': '50',
@@ -2806,6 +2830,21 @@ class CloudService {
     if (!isConfigured || backend == null || userId.isEmpty) return [];
     try {
       final rows = await backend.listPublicTripRows(userId);
+      return rows.map(CloudTripRow.fromJson).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// 读全部用户的公开行程（动态页全局公开流，时间倒序，最多 50 条）。
+  /// 未配置 / 未就绪 / 无公开行程时返回空列表，不抛错。
+  /// 只返回 is_public = true 的行（RLS 公开读策略在服务端挡掉私有行）。
+  Future<List<CloudTripRow>> listFeedTrips() async {
+    await initialized;
+    final backend = _backend;
+    if (!isConfigured || backend == null) return [];
+    try {
+      final rows = await backend.listFeedTripRows();
       return rows.map(CloudTripRow.fromJson).toList();
     } catch (_) {
       return [];

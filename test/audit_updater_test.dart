@@ -171,7 +171,14 @@ void main() {
 
     test('repo update-manifest.json keeps legacy apkUrl and lists all ABIs', () {
       final m = jsonDecode(File('update-manifest.json').readAsStringSync()) as Map<String, dynamic>;
-      expect(m['apkUrl'], contains('arm64-v8a'));
+      // v1.8.6 起支持通用包：apkUrl 既可能是分架构包（含 arm64-v8a），
+      // 也可能是 universal 单包；两种都合法，旧客户端按 apkUrl 下载即可。
+      final apkUrl = m['apkUrl'] as String;
+      expect(
+        apkUrl.contains('arm64-v8a') || apkUrl.contains('universal'),
+        isTrue,
+        reason: 'apkUrl 应指向分架构包或通用包',
+      );
       expect((m['apks'] as Map).keys, containsAll(kPublishedAbis));
     });
   });

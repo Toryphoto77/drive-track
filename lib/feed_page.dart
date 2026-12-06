@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -11,14 +12,52 @@ import 'native.dart';
 import 'store.dart';
 import 'vehicle_profile.dart';
 
+/// 云端公开行程（动态页全局公开流的一条）。
+///
+/// 只含云端 trips 行的摘要 + 公开资料昵称/头像字节，由调用方从
+/// CloudService.listFeedTrips() + fetchPublicProfile() + downloadAvatar()
+/// 组装好后传入；FeedPage 自身不联网、不持有 CloudService。
+/// 轨迹点不从云端下载（动态流只看摘要），点卡片进公开行程详情再按需下。
+class FeedCloudPost {
+  final String id;
+  final String ownerId;
+  final String authorName;
+  final Uint8List? avatarBytes;
+  final TripMode mode;
+  final int startMs;
+  final double distanceM;
+  final double score;
+  final int durationS;
+  final double maxSpeedKmh;
+  final bool isTrackMode;
+  final String trackName;
+  final String startPlace;
+
+  const FeedCloudPost({
+    required this.id,
+    required this.ownerId,
+    required this.authorName,
+    this.avatarBytes,
+    required this.mode,
+    required this.startMs,
+    required this.distanceM,
+    required this.score,
+    this.durationS = 0,
+    this.maxSpeedKmh = 0,
+    this.isTrackMode = false,
+    this.trackName = '',
+    this.startPlace = '',
+  });
+}
+
 /// 动态页（底栏第 5 项）：赛道视频与赛道数据的分享中心。
 ///
 /// 版式参考用户提供的动态流截图：顶部四个文字标签 + 下划线指示条，
 /// 每条动态是「用户行（头像 / 昵称 / 地点 / 车型 + 关注钮）→ 16:9 视频
 /// 封面 → 日期时间 + 浏览量」，不再另起一张统计 hero 卡。
 ///
-/// 定位仍不变：不联网、不编造内容，只展示来自本机真实公开行程的数据；
-/// 头像 / 昵称 / 车库由调用方传入，点卡片进真实行程详情。
+/// v1.8.7：本机公开行程 + 云端全局公开流合并展示，不再只有本机数据；
+/// 云端条目由调用方装成 [FeedCloudPost] 传入，FeedPage 只渲染不联网。
 class FeedPage extends StatefulWidget {
   final List<TripMeta> trips;
 
@@ -34,6 +73,12 @@ class FeedPage extends StatefulWidget {
   /// 语义，不伪造服务器好友关系。
   final void Function(String tripId, bool followed)? onToggleFollow;
 
+  /// 云端全局公开流（小批量测试用户之间可见）。可空/空 = 尚未加载或未登录。
+  final List<FeedCloudPost> cloudPosts;
+
+  /// 点云端动态卡片进公开行程详情（传云端行 id）。
+  final void Function(String cloudTripId)? onCloudPostTap;
+
   const FeedPage({
     super.key,
     this.trips = const [],
@@ -42,6 +87,8 @@ class FeedPage extends StatefulWidget {
     this.avatarPath,
     this.vehicles = const [],
     this.onToggleFollow,
+    this.cloudPosts = const [],
+    this.onCloudPostTap,
   });
 
   @override
@@ -78,6 +125,16 @@ class _FeedPageState extends State<FeedPage> {
             return byScore != 0 ? byScore : b.startMs.compareTo(a.startMs);
           });
     }
+    // 云端公开流按同一口径过滤（赛道标签只看赛道），再按时间倒序。
+    final cloudShown = _filter == 1
+        ? widget.cloudPosts.where((p) => p.isTrackMode).toList()
+        : [...widget.cloudPosts];
+    cloudShown.sort((a, b) => b.startMs.compareTo(a.startMs));
+    // 本机行程已上传到云端的用摘要 id 去重：云端 storage_path 里带本机
+    // trip id，调用方已在 [FeedCloudPost.id] 透出；这里按 id 集合过滤，
+    // 避免同一条行程在本机卡 + 云端卡重复出现。
+    final localIds = publicTrips.map((t) => t.id).toSet();
+    cloudShown.removeWhere((p) => localIds.contains(p.id));
 
     return SingleChildScrollView(
       padding: withAppBarTopInset(
@@ -95,16 +152,21 @@ class _FeedPageState extends State<FeedPage> {
           // 顶部标签栏：四个文字标签 + 主题色下划线指示条，无药丸背景。
           _filterBar(s, accent),
           const SizedBox(height: 8),
-          if (shown.isEmpty)
+          if (shown.isEmpty && cloudShown.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _emptyCard(s, publicTrips.isEmpty),
+              child: _emptyCard(s, publicTrips.isEmpty && widget.cloudPosts.isEmpty),
             )
-          else
+          else ...[
             for (final t in shown) ...[
               _tripCard(context, t, accent),
               const SizedBox(height: 6),
             ],
+            for (final p in cloudShown) ...[
+              _cloudCard(context, p, accent),
+              const SizedBox(height: 6),
+            ],
+          ],
         ],
       ),
     );
@@ -451,6 +513,146 @@ class _FeedPageState extends State<FeedPage> {
                         color: Colors.white38,
                         fontSize: 12,
                       ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 云端公开行程卡：用户行用公开资料昵称/头像，封面用数据封面（云端
+  /// 只传脱敏摘要，封面不下载视频文件），点卡片进公开行程详情。
+  Widget _cloudCard(BuildContext context, FeedCloudPost p, Color accent) {
+    final s = S.of(context);
+    final d = DateTime.fromMillisecondsSinceEpoch(p.startMs);
+    final date =
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} '
+        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}:${d.second.toString().padLeft(2, '0')}';
+    final distance =
+        p.distanceM >= 1000
+            ? '${(p.distanceM / 1000).toStringAsFixed(2)} km'
+            : '${p.distanceM.toStringAsFixed(0)} m';
+    final title =
+        p.trackName.isNotEmpty
+            ? p.trackName
+            : (p.startPlace.isNotEmpty
+                ? p.startPlace
+                : _modeLabel(s, p.mode));
+    final avatar = p.avatarBytes;
+    final hasAvatar = avatar != null && avatar.isNotEmpty;
+    final author = p.authorName.trim().isEmpty ? s.t('车友', 'Rider') : p.authorName.trim();
+    return RepaintBoundary(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: widget.onCloudPostTap == null
+              ? null
+              : () => widget.onCloudPostTap!(p.id),
+          splashColor: accent.withValues(alpha: 0.08),
+          highlightColor: Colors.transparent,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: accent.withValues(alpha: 0.18),
+                      backgroundImage: hasAvatar ? MemoryImage(avatar) : null,
+                      child: hasAvatar
+                          ? null
+                          : Text(
+                              author.characters.first,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            p.startPlace.isEmpty
+                                ? author
+                                : '$author  ${p.startPlace}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white54,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      height: 26,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Center(
+                        child: Text(
+                          s.t('云端', 'Cloud'),
+                          style: TextStyle(color: accent, fontSize: 12),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: _dataCover(s, TripMeta(
+                      p.id,
+                      p.mode,
+                      p.startMs,
+                      p.startMs + p.durationS * 1000,
+                      p.distanceM,
+                      p.score,
+                      false,
+                      isTrackMode: p.isTrackMode,
+                      trackName: p.trackName,
+                      startPlace: p.startPlace,
+                    ), accent, distance),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text(
+                      date,
+                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${p.maxSpeedKmh.toStringAsFixed(0)} km/h',
+                      style: const TextStyle(color: Colors.white38, fontSize: 12),
                     ),
                   ],
                 ),

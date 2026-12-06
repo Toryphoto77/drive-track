@@ -27,7 +27,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       // 面板 Material 是“赛道库”菜单项的 Material 祖先。
       final panel = find.ancestor(
-        of: find.text('赛道库'),
+        of: find.text('赛道资源'),
         matching: find.byType(Material),
       );
       expect(panel, findsOneWidget);
@@ -40,7 +40,7 @@ void main() {
       // 手势拖拽同样落不到列表上，所以直接用 jumpTo 把列表滚到底：
       // 面板布局与菜单开闭无关，断言的仍是真实排版。
       final menuList = find.ancestor(
-        of: find.text('赛道库'),
+        of: find.text('赛道资源'),
         matching: find.byType(ListView),
       );
       final scrollable = find.descendant(
@@ -70,7 +70,7 @@ void main() {
     expect(find.text('让数据证明你的速度！'), findsOneWidget);
 
     // 赛道库入口：自绘方格旗图标 + 红色加粗标题。
-    final title = find.text('赛道库');
+    final title = find.text('赛道资源');
     expect(title, findsOneWidget);
     final Text titleText = tester.widget(title);
     expect(titleText.style?.color, Colors.red);

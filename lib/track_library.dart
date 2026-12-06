@@ -723,7 +723,7 @@ UpdateCheckResult diffUpdates({
   if (updates.isEmpty) {
     return UpdateCheckResult(
       status: UpdateCheckStatus.upToDate,
-      message: '赛道库已是最新版本',
+      message: '赛道资源已是最新版本',
       remoteDataVersion: manifest.dataVersion,
       skippedUserModified: skipped,
     );

@@ -1581,42 +1581,6 @@ class _MyPageState extends State<MyPage> {
     );
   }
 
-  Widget _openTripsRow() {
-    final s = S.of(context);
-    return InkWell(
-      onTap: widget.onOpenTripsTab,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          children: [
-            Icon(Icons.list_alt, size: 20, color: CardStyle.accent(context)),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    s.t('打开行程记录', 'Open trips'),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    s.t('完整行程在「记录」页', 'Full list is on the Trips tab'),
-                    style: const TextStyle(color: Colors.white54, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, size: 18, color: Colors.white38),
-          ],
-        ),
-      ),
-    );
-  }
-
   /// 组内小标题：公开范围说明，替代原来卡外的裸标题 + 提示两行。
   Widget _visibilityHeader() {
     final s = S.of(context);
@@ -1784,8 +1748,6 @@ class _MyPageState extends State<MyPage> {
                 if (_section == MyPageSection.trips) ...[
                   if (widget.trips.isEmpty) ...[
                     _groupCard([
-                      _openTripsRow(),
-                      _dividerLine(),
                       _visibilityHeader(),
                     ]),
                     const SizedBox(height: 8),
@@ -1795,8 +1757,6 @@ class _MyPageState extends State<MyPage> {
                     ),
                   ] else
                     _groupCard([
-                      _openTripsRow(),
-                      _dividerLine(),
                       _visibilityHeader(),
                       for (final t in widget.trips) ...[
                         _dividerLine(),

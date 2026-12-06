@@ -94,7 +94,7 @@ void main() {
     expect(find.text('我的'), findsOneWidget);
     expect(find.text('工具'), findsNothing);
     expect(find.text('设置快捷'), findsNothing);
-    expect(find.text('赛道库'), findsOneWidget);
+    expect(find.text('赛道资源'), findsOneWidget);
     expect(find.text('设备中心'), findsNothing);
     expect(find.text('数据导出和备份'), findsOneWidget);
     expect(find.text('免责声明'), findsOneWidget);

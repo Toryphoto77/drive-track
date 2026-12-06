@@ -117,8 +117,8 @@ void main() {
         find.text('国内').evaluate().isNotEmpty ||
         find.text('我的赛道').evaluate().isNotEmpty ||
         find.text('暂无赛道包').evaluate().isNotEmpty ||
-        find.text('赛道库读取失败').evaluate().isNotEmpty ||
-        find.textContaining('正在读取赛道库').evaluate().isNotEmpty;
+        find.text('赛道资源读取失败').evaluate().isNotEmpty ||
+        find.textContaining('正在读取赛道资源').evaluate().isNotEmpty;
     expect(hasContent, isTrue, reason: '底部表应呈现赛道库内容、加载态或明确的失败重试');
     expect(tester.takeException(), isNull);
   });

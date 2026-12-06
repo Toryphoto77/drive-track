@@ -41,6 +41,7 @@ import 'app_notice.dart';
 import 'dt_page_route.dart';
 import 'models.dart';
 import 'native.dart';
+import 'cloud_service.dart';
 import 'pedal_trace.dart';
 import 'store.dart';
 import 'track_timing.dart';
@@ -1040,9 +1041,12 @@ class _VideoHudPageState extends State<VideoHudPage> {
     }
   }
 
-  /// v1.8.7：发布到动态。只把本机行程标记为公开（动态页只展示公开行程），
-  /// 不走服务器、不编造社区数据；成片文件仍只在本机。
+  /// v1.8.7：发布到动态。三步：
+  /// 1) 本机标记公开（动态页立即显示）；
+  /// 2) 排队上传云端公开桶（其他测试用户可见；未登录/未配置不影响本机发布）；
+  /// 3) 弹出系统分享面板分享 HUD 成片（有烧录成片时），可发微信等。
   Future<void> _publishToFeed() async {
+    final s = S.of(context);
     final updated = await widget.store.updateTripSocial(
       _trip.id,
       isPublic: true,
@@ -1053,11 +1057,35 @@ class _VideoHudPageState extends State<VideoHudPage> {
       return;
     }
     setState(() => _trip = updated);
+
+    // 2) 上传云端公开流。失败只提示，不回滚本机公开状态。
+    String cloudMsg = '';
+    final svc = CloudService.instance;
+    if (svc.isConfigured && svc.currentUserId != null) {
+      final r = await svc.enqueueUpload(updated);
+      cloudMsg = r.ok
+          ? ''
+          : ' · ${s.t('云端同步待重试', 'Cloud sync pending')}';
+    } else {
+      cloudMsg = ' · ${s.t('未登录云端', 'Not signed in to cloud')}';
+    }
+    if (!mounted) return;
     showAppNotice(
       context,
-      S.of(context).t('已发布到动态', 'Published to Feed'),
-      AppNoticeKind.success,
+      '${s.t('已发布到动态', 'Published to Feed')}$cloudMsg',
+      cloudMsg.isEmpty ? AppNoticeKind.success : AppNoticeKind.warning,
     );
+
+    // 3) 系统分享：优先分享烧录成片，其次原视频文件；都没有就跳过。
+    final sharePath = _burnOutput ??
+        (_videos.isEmpty ? null : _videos.first);
+    if (sharePath != null && File(sharePath).existsSync()) {
+      try {
+        await Native.shareFiles([sharePath], 'video/mp4', '驰迹 HUD 成片');
+      } catch (_) {
+        // 用户取消分享或系统无接收方都属正常，不再弹错盖掉发布成功提示。
+      }
+    }
   }
 
   Future<void> _export() async {
@@ -2632,7 +2660,7 @@ class _VideoHudPageState extends State<VideoHudPage> {
   bool _autoAligning = false;
 
   /// 用 GPS 速度曲线与视频帧差（运动强度）做互相关，自动算对齐偏移。
-  /// 只在用户点击时运行；帧差采样 2fps，10 分钟视频约 1200 帧，开销可控。
+  /// 只在用户点击时运行；帧差采样 4fps，10 分钟视频约 2400 帧，开销可控。
   Future<void> _autoAlignBySpeed() async {
     if (_videos.isEmpty || _autoAligning) return;
     final durMs = _playerDurationMs;
@@ -2646,7 +2674,7 @@ class _VideoHudPageState extends State<VideoHudPage> {
       tmp = await Directory.systemTemp.createTemp('dt_align');
       final out = File('${tmp.path}/motion.raw');
       final session = await FFmpegKit.execute(
-        '-y -i "${_currentPath}" -vf fps=2,scale=32:18,format=gray '
+        '-y -i "${_currentPath}" -vf fps=4,scale=32:18,format=gray '
         '-f rawvideo "${out.path}"',
       );
       final code = await session.getReturnCode();
@@ -2673,20 +2701,31 @@ class _VideoHudPageState extends State<VideoHudPage> {
       }
       final clipOffset = _autoOffset(_currentPath);
       final seriesStart = trip.startMs + clipOffset - 20000;
+      // 4fps / 250ms：10 分钟素材约 2400 个 32×18 灰度帧（约 1.4 MB），
+      // 比旧的 2fps 多一倍采样点，可把自动对齐分辨率提到 ±250ms。
+      // 搜索窗仍只在文件名开录时间 ±20s，不用图像地标/神经网络，
+      // 规避与赛事视频同步专利里“视觉地标 + 神经网络 + 插值采样”的重叠。
+      const sampleMs = 250;
       final speeds = sampleGpsSpeeds(
         [for (final p in trip.points) (timeMs: p.timeMs, speedMs: p.speed)],
-        sampleIntervalMs: 500,
+        sampleIntervalMs: sampleMs,
         startMs: seriesStart,
         endMs: seriesStart + durMs + 40000,
       );
       final result = alignVideoToGps(
         gpsSpeeds: speeds,
         videoMotion: motion,
-        sampleIntervalMs: 500,
-        maxLagSamples: 40,
+        sampleIntervalMs: sampleMs,
+        maxLagSamples: 80,
       );
       if (result == null) {
         _notice('样本不足，无法判断对齐');
+        return;
+      }
+      // 低置信度时不悄悄套一个错误偏移：宁可让用户手动微调，
+      // 也不把假精确当成自动对齐成功。
+      if (!result.reliable) {
+        _notice('${result.confidenceLabel}，未自动应用，请手动微调');
         return;
       }
       final computedOffset = (seriesStart - trip.startMs) + result.lagMs;

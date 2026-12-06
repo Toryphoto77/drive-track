@@ -689,6 +689,14 @@ class LapTimer {
   /// 当前圈号：0 表示还在发车圈（未第一次穿越起终点），否则为进行中的圈号。
   int get currentLapNumber => _currentLapNumber;
 
+  /// 当前圈起点时刻（ms）；未开始计时（发车圈）时为 null。
+  /// 供幽灵车按赛道进度对齐时切出当前圈轨迹点，不改动计时状态。
+  int? get currentLapStartMs => _lapStartMs;
+
+  /// 中心线是否按行车反方向排序（只读）。
+  /// 幽灵车按赛道进度插值时需要与计时线方向一致，否则 ghost 会倒着跑。
+  bool get centerlineReversed => _centerlineReversed;
+
   /// 是否已第一次通过起终点线：发车圈（currentLapNumber == 0）时为假，
   /// 第 1 圈开始计时起为真，之后保持真到本节结束。只读派生状态，
   /// 不改计时判定。Map 页赛道叠加层门控用——与幽灵车门控

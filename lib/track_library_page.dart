@@ -678,7 +678,7 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
     return Scaffold(
       backgroundColor: const Color(0xFF121212),
       extendBodyBehindAppBar: true,
-      appBar: DtAppBar(title: Text(s.t('赛道库', 'Track library'))),
+      appBar: DtAppBar(title: Text(s.t('赛道资源', 'Track resources'))),
       body: snap == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -698,14 +698,6 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
                   onVersionTap: _onVersionTap,
                   onCheck: _checkUpdates,
                   onUpdateAll: _applyAll,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  s.t(
-                    '更新源：国内镜像 → jsDelivr → GitHub raw（失败自动回落，单个源 10 秒超时）',
-                    'Update sources: domestic mirror → jsDelivr → GitHub raw (auto fallback, 10 s timeout each)',
-                  ),
-                  style: const TextStyle(color: Colors.white30, fontSize: 11),
                 ),
                 const SizedBox(height: 16),
                 // v1.6.0：附近的赛道入口——用当前位置把赛道库按距离排序，
@@ -996,7 +988,7 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
           padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
           child: Row(
             children: [
-              const Icon(Icons.my_location, color: Color(0xFFE10600), size: 20),
+              const Icon(Icons.explore_outlined, color: Color(0xFFE10600), size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -1528,7 +1520,7 @@ class LibraryVersionCard extends StatelessWidget {
         style: _actionStyle(accent),
         child: Text(
           c.remoteDataVersion.isEmpty
-              ? s.t('更新赛道库', 'Update track library')
+              ? s.t('更新赛道资源', 'Update track resources')
               : s.t(
                   '更新到 ${c.remoteDataVersion}',
                   'Update to ${c.remoteDataVersion}',
@@ -1575,7 +1567,7 @@ class LibraryVersionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      s.t('赛道库', 'Track library'),
+                      s.t('赛道资源', 'Track resources'),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,

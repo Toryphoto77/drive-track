@@ -266,3 +266,13 @@ double replayAngleDelta(double from, double to) {
   }
   return d;
 }
+
+/// 相机航向平滑一步：从 [from] 朝 [target] 走最短角差的 18%，
+/// 且单步不超过 10°（0.1745 rad）。用于 3D 回放过弯运镜——低通吸收
+/// GPS 抖动，限幅让拖动滑块跨大弯时逐帧转头而不瞬间甩镜。
+/// 只做纯数学，不持有状态；调用方把返回值作为下一帧的 from。
+double replaySmoothHeading(double from, double target) {
+  const maxStep = 10 * math.pi / 180;
+  final step = (replayAngleDelta(from, target) * 0.18).clamp(-maxStep, maxStep);
+  return from + step;
+}

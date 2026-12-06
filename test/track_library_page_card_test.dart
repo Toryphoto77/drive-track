@@ -90,8 +90,8 @@ void main() {
 
   testWidgets('初始版式：标题 + 副标题 + 版本标签 + 未检测状态 + 检测按钮', (tester) async {
     await pumpCard(tester, dataVersion: 'V1.0.1');
-    // 标题仍为“赛道库”，副标题说明这张卡管什么。
-    expect(find.text('赛道库'), findsOneWidget);
+    // 标题仍为“赛道资源”，副标题说明这张卡管什么。
+    expect(find.text('赛道资源'), findsOneWidget);
     expect(find.text('赛道数据与版本管理'), findsOneWidget);
     // 版本号降级为右上角标签，不再是正文行。
     expect(find.text('V1.0.1'), findsOneWidget);

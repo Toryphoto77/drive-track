@@ -101,9 +101,9 @@ void main() {
       // 上个版本前置的主操作已移除：记录入口只在首页 / 记录页。
       expect(find.text('开始记录'), findsNothing);
       expect(find.text('行程记录'), findsNothing);
-      expect(find.text('打开行程记录'), findsOneWidget);
-      await tester.tap(find.text('打开行程记录'));
-      expect(opened, 1);
+      // 行程卡片上的「打开行程记录」入口已移除：完整行程只在记录页。
+      expect(find.text('打开行程记录'), findsNothing);
+      expect(opened, 0);
       expect(find.text('仅自己'), findsOneWidget);
       await tester.tap(find.text('仅自己'));
       expect(toggled, 1);
