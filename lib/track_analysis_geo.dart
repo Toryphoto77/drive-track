@@ -1,4 +1,4 @@
-/// v1.3.1（B 路）：赛后分析页卫星底图共用纯逻辑。
+/// （B 路）：赛后分析页卫星底图共用纯逻辑。
 ///
 /// 分析页不能复用编辑页的 [EditorViewTransform]（见
 /// lib/track_package_editor.dart 的 satelliteTileScreenRect），
@@ -128,28 +128,28 @@ class AnalysisGeoProjector {
     required this.zoom,
     required this.size,
     required this.tileRange,
-  })  : worldWidthPx = (tileRange.x1 - tileRange.x0 + 1) * 256.0,
-        worldHeightPx = (tileRange.y1 - tileRange.y0 + 1) * 256.0,
-        scale = math.min(
-          size.width / ((tileRange.x1 - tileRange.x0 + 1) * 256.0),
-          size.height / ((tileRange.y1 - tileRange.y0 + 1) * 256.0),
-        ),
-        offsetX = (size.width -
-                math.min(
-                      size.width / ((tileRange.x1 - tileRange.x0 + 1) * 256.0),
-                      size.height /
-                          ((tileRange.y1 - tileRange.y0 + 1) * 256.0),
-                    ) *
-                    ((tileRange.x1 - tileRange.x0 + 1) * 256.0)) /
-            2,
-        offsetY = (size.height -
-                math.min(
-                      size.width / ((tileRange.x1 - tileRange.x0 + 1) * 256.0),
-                      size.height /
-                          ((tileRange.y1 - tileRange.y0 + 1) * 256.0),
-                    ) *
-                    ((tileRange.y1 - tileRange.y0 + 1) * 256.0)) /
-            2;
+  }) : worldWidthPx = (tileRange.x1 - tileRange.x0 + 1) * 256.0,
+       worldHeightPx = (tileRange.y1 - tileRange.y0 + 1) * 256.0,
+       scale = math.min(
+         size.width / ((tileRange.x1 - tileRange.x0 + 1) * 256.0),
+         size.height / ((tileRange.y1 - tileRange.y0 + 1) * 256.0),
+       ),
+       offsetX =
+           (size.width -
+               math.min(
+                     size.width / ((tileRange.x1 - tileRange.x0 + 1) * 256.0),
+                     size.height / ((tileRange.y1 - tileRange.y0 + 1) * 256.0),
+                   ) *
+                   ((tileRange.x1 - tileRange.x0 + 1) * 256.0)) /
+           2,
+       offsetY =
+           (size.height -
+               math.min(
+                     size.width / ((tileRange.x1 - tileRange.x0 + 1) * 256.0),
+                     size.height / ((tileRange.y1 - tileRange.y0 + 1) * 256.0),
+                   ) *
+                   ((tileRange.y1 - tileRange.y0 + 1) * 256.0)) /
+           2;
 
   /// 经纬度 → 屏幕坐标。
   Offset project(double lat, double lon) {
@@ -167,8 +167,7 @@ class AnalysisGeoProjector {
     final n = math.pow(2, zoom).toDouble();
     final lon = wx / 256 / n * 360 - 180;
     final m = math.pi * (1 - 2 * (wy / 256) / n);
-    final lat =
-        180 / math.pi * math.atan(0.5 * (math.exp(m) - math.exp(-m)));
+    final lat = 180 / math.pi * math.atan(0.5 * (math.exp(m) - math.exp(-m)));
     return (lat: lat, lon: lon);
   }
 
@@ -205,9 +204,7 @@ typedef SpeedLegendSegment = ({double fromKmh, double toKmh, Color color});
 /// 按实测最低–最高速度四等分图例；最低 = 最高时只给一段。
 List<SpeedLegendSegment> speedLegendSegments(double minKmh, double maxKmh) {
   if (maxKmh <= minKmh) {
-    return [
-      (fromKmh: minKmh, toKmh: maxKmh, color: const Color(0xFFFACC15)),
-    ];
+    return [(fromKmh: minKmh, toKmh: maxKmh, color: const Color(0xFFFACC15))];
   }
   final step = (maxKmh - minKmh) / 4;
   return [
@@ -261,10 +258,7 @@ class AnalysisViewTransform {
     if (viewport != null) {
       final maxX = viewport.width * scale;
       final maxY = viewport.height * scale;
-      next = Offset(
-        next.dx.clamp(-maxX, maxX),
-        next.dy.clamp(-maxY, maxY),
-      );
+      next = Offset(next.dx.clamp(-maxX, maxX), next.dy.clamp(-maxY, maxY));
     }
     translate = next;
   }

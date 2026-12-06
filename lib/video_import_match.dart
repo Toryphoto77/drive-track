@@ -1,3 +1,5 @@
+import 'crash_log.dart';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -10,7 +12,7 @@ import 'store.dart';
 import 'video_gallery_page.dart';
 import 'video_hud_page.dart';
 
-/// v1.7.x 视频与赛道记录关联（双向入口统一收口）。
+/// 视频与赛道记录关联（双向入口统一收口）。
 ///
 /// 两个入口、同一条结果链：
 /// - 设备中心「视频同步」→ 先选视频（App 内相册页）→ 再选行程 → 编辑页；
@@ -99,7 +101,9 @@ Future<Trip?> openVideoSyncFlow(
       if (freshlyCopied) {
         try {
           File(path).deleteSync();
-        } catch (_) {}
+        } catch (e, st) {
+          CrashLog.ignore(e, st);
+        }
       }
       return null;
     }
@@ -156,10 +160,7 @@ Future<Trip?> showVideoTripPickerSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
-    builder: (ctx) => _TripPickerSheet(
-      store: store,
-      createdMs: createdMs,
-    ),
+    builder: (ctx) => _TripPickerSheet(store: store, createdMs: createdMs),
   );
 }
 
@@ -177,6 +178,10 @@ class _TripPickerSheetState extends State<_TripPickerSheet> {
   String? _tripId;
   TripMeta? _selected;
   bool _busy = false;
+
+  // 行程索引只在进页时读一次：之前写在 build 的 FutureBuilder 里，
+  // 选中 / 弹提示等任何重建都会重新读盘，页面看起来“卡很久”。
+  late final Future<List<TripMeta>> _indexFuture = widget.store.loadIndex();
 
   String _fmt(int ms) {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
@@ -259,7 +264,7 @@ class _TripPickerSheetState extends State<_TripPickerSheet> {
             ),
             Flexible(
               child: FutureBuilder<List<TripMeta>>(
-                future: widget.store.loadIndex(),
+                future: _indexFuture,
                 builder: (ctx, snap) {
                   if (!snap.hasData) {
                     return const Padding(
@@ -286,11 +291,13 @@ class _TripPickerSheetState extends State<_TripPickerSheet> {
                       break;
                     }
                   }
-                  recommended ??= metas.reduce((a, b) =>
-                      (widget.createdMs - a.startMs).abs() <=
-                              (widget.createdMs - b.startMs).abs()
-                          ? a
-                          : b);
+                  recommended ??= metas.reduce(
+                    (a, b) =>
+                        (widget.createdMs - a.startMs).abs() <=
+                            (widget.createdMs - b.startMs).abs()
+                        ? a
+                        : b,
+                  );
                   _tripId ??= recommended.id;
                   _selected ??= recommended;
                   return ListView.builder(
@@ -339,7 +346,9 @@ class _TripPickerSheetState extends State<_TripPickerSheet> {
                         )
                       : const Icon(Icons.movie_filter_outlined),
                   label: Text(
-                    _busy ? s.t('正在进入…', 'Opening…') : s.t('关联并编辑', 'Link and edit'),
+                    _busy
+                        ? s.t('正在进入…', 'Opening…')
+                        : s.t('关联并编辑', 'Link and edit'),
                   ),
                 ),
               ),

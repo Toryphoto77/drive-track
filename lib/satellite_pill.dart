@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_locale.dart';
 
-/// v1.0.0 两颗药丸同长常量：直连卫星与同步视频记录共用同一
+/// 两颗药丸同长常量：直连卫星与同步视频记录共用同一
 /// [CompactTogglePill]，外层与内层同宽，不再随文字长度伸缩。
 ///
 /// 定宽实测（字 14、横向 padding 12×2、图标 16 + 间隙 6、
@@ -14,10 +14,10 @@ import 'app_locale.dart';
 /// 在 Expanded 内用省略号兜底，不溢出。
 const double kTogglePillWidth = 280.0;
 
-/// v0.1.9 通用紧凑药丸开关：直连卫星与同步视频记录共用同一组件，
+/// 通用紧凑药丸开关：直连卫星与同步视频记录共用同一组件，
 /// 尺寸与交互完全一致（不要再给视频开关另做一套样式）。
 ///
-/// 定好的尺寸方案（v0.1.5 起，不要再把字体放大去配大按钮，也不要
+/// 定好的尺寸方案（不要再把字体放大去配大按钮，也不要
 /// 把可点区缩到字体那么小）：
 /// - 视觉 pill：高 32，字体 14，左侧小图标 + 文字；
 /// - 整行可点区域：高 44（透明 padding 补足），点整行即可开关；
@@ -69,7 +69,7 @@ class CompactTogglePill extends StatelessWidget {
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
               ),
-              // v1.0.0：文字放 Expanded 内，省略号才真正生效（此前
+              // 文字放 Expanded 内，省略号才真正生效（此前
               // 文字在 mainAxisSize.min 的内 Row 里不受约束，超长会
               // 直接溢出而非省略）；拨杆始终贴右沿；两颗药丸视觉
               // 完全一致，框线/阴影只画在各自药丸容器内，不会挤在一起。
@@ -96,7 +96,9 @@ class CompactTogglePill extends StatelessWidget {
                       color: value ? accent : Colors.white24,
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                    alignment: value
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
                     child: Container(
                       width: 16,
                       height: 16,
@@ -116,8 +118,8 @@ class CompactTogglePill extends StatelessWidget {
   }
 }
 
-/// 直连卫星紧凑 pill 开关（v0.1.5：开始前快速开关与定位子页同款）。
-/// v0.1.9 起委托给 [CompactTogglePill]，与同步视频记录同一组件。
+/// 直连卫星紧凑 pill 开关（开始前快速开关与定位子页同款）。
+/// 委托给 [CompactTogglePill]，与同步视频记录同一组件。
 ///
 /// - 卫星数 [satelliteCount] 为实时值：null = 暂无快照，显示
 ///   “直连卫星 · —”；非 null 时显示真实颗数（含 0 颗），不编数。

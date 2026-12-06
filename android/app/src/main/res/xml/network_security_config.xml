@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  默认禁止明文 HTTP，只对本机回环和设备热点网关放行。
+  Android 的网络安全配置无法表达 CIDR 网段，因此这里只列固定的本地入口；
+  Dart 侧还会对设备 HTTP 请求再校验一次私有网段，避免任意明文目标。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <!-- 常见本地热点网关（DriveTrack 设备 / Android 热点 / iPhone 热点） -->
+        <domain includeSubdomains="false">192.168.4.1</domain>
+        <domain includeSubdomains="false">192.168.43.1</domain>
+        <domain includeSubdomains="false">172.20.10.1</domain>
+    </domain-config>
+</network-security-config>

@@ -21,26 +21,25 @@ String _fmtDate(int ms, BuildContext context) {
 }
 
 String _modeLabel(S s, TripMode mode) => switch (mode) {
-      TripMode.car => s.t('汽车', 'Car'),
-      TripMode.moto => s.t('摩托', 'Motorcycle'),
-      TripMode.kart => s.t('卡丁车', 'Kart'),
-      TripMode.bike => s.t('骑行', 'Bike'),
-    };
+  TripMode.car => s.t('汽车', 'Car'),
+  TripMode.moto => s.t('摩托', 'Motorcycle'),
+  TripMode.kart => s.t('卡丁车', 'Kart'),
+  TripMode.bike => s.t('骑行', 'Bike'),
+};
 
 String _cloudStatusLabel(S s, CloudStatus status) => switch (status) {
-      CloudStatus.uninitialized => s.t('同步中…', 'Connecting…'),
-      CloudStatus.unconfigured => s.t('云端未配置', 'Cloud not configured'),
-      CloudStatus.ready => s.t('已连接', 'Connected'),
-      CloudStatus.error => s.t('连接失败', 'Connection failed'),
-    };
+  CloudStatus.uninitialized => s.t('同步中…', 'Connecting…'),
+  CloudStatus.unconfigured => s.t('云端未配置', 'Cloud not configured'),
+  CloudStatus.ready => s.t('已连接', 'Connected'),
+  CloudStatus.error => s.t('连接失败', 'Connection failed'),
+};
 
-String _uploadStatusLabel(S s, CloudUploadStatus status) =>
-    switch (status) {
-      CloudUploadStatus.pending => s.t('待上传', 'Pending'),
-      CloudUploadStatus.uploading => s.t('上传中', 'Uploading'),
-      CloudUploadStatus.done => s.t('已上传', 'Uploaded'),
-      CloudUploadStatus.failed => s.t('上传失败', 'Upload failed'),
-    };
+String _uploadStatusLabel(S s, CloudUploadStatus status) => switch (status) {
+  CloudUploadStatus.pending => s.t('待上传', 'Pending'),
+  CloudUploadStatus.uploading => s.t('上传中', 'Uploading'),
+  CloudUploadStatus.done => s.t('已上传', 'Uploaded'),
+  CloudUploadStatus.failed => s.t('上传失败', 'Upload failed'),
+};
 
 /// 云端入口页（个人页 → 云端）。
 ///
@@ -97,8 +96,11 @@ class _CloudPageState extends State<CloudPage> {
   Future<void> _retryEntry(String tripId) async {
     final r = await CloudService.instance.retryEntry(tripId);
     if (!mounted) return;
-    showAppNotice(context, r.message,
-        r.ok ? AppNoticeKind.success : AppNoticeKind.error);
+    showAppNotice(
+      context,
+      r.message,
+      r.ok ? AppNoticeKind.success : AppNoticeKind.error,
+    );
     _refresh();
   }
 
@@ -110,9 +112,10 @@ class _CloudPageState extends State<CloudPage> {
     setState(() => _retryingAll = false);
     final s = S.of(context);
     showAppNotice(
-        context,
-        s.t('重试完成，成功 $okCount 条', 'Retry finished, $okCount succeeded'),
-        AppNoticeKind.success);
+      context,
+      s.t('重试完成，成功 $okCount 条', 'Retry finished, $okCount succeeded'),
+      AppNoticeKind.success,
+    );
     _refresh();
   }
 
@@ -124,7 +127,10 @@ class _CloudPageState extends State<CloudPage> {
       extendBodyBehindAppBar: true,
       appBar: DtAppBar(title: Text(s.t('云端', 'Cloud'))),
       body: SingleChildScrollView(
-        padding: withAppBarTopInset(context, const EdgeInsets.fromLTRB(16, 16, 16, 16)),
+        padding: withAppBarTopInset(
+          context,
+          const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -133,16 +139,23 @@ class _CloudPageState extends State<CloudPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(s.t('云端未配置', 'Cloud not configured'),
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(
+                      s.t('云端未配置', 'Cloud not configured'),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       s.t(
                         '构建时未注入 CLOUDBASE_ENV_ID，云端上传与云端行程不可用。本地记录不受影响；带环境 ID 重新构建后即可使用。',
                         'CLOUDBASE_ENV_ID was not set at build time, so cloud upload and cloud trips are unavailable. Local records are unaffected; rebuild with an environment ID to enable them.',
                       ),
-                      style: const TextStyle(color: Colors.white54, fontSize: 13),
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
@@ -153,15 +166,17 @@ class _CloudPageState extends State<CloudPage> {
                 builder: (context, snap) {
                   if (snap.connectionState != ConnectionState.done) {
                     return DriveTrackCard(
-                      child: Row(children: [
-                        const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(s.t('正在连接云端…', 'Connecting to cloud…')),
-                      ]),
+                      child: Row(
+                        children: [
+                          const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(s.t('正在连接云端…', 'Connecting to cloud…')),
+                        ],
+                      ),
                     );
                   }
                   return Column(
@@ -187,13 +202,21 @@ class _CloudPageState extends State<CloudPage> {
   }
 
   String _accountLine(CloudService svc, bool isAnon, String? email, S s) {
-    if (isAnon) return s.t('匿名账号 · ${svc.displayUserId}', 'Anonymous · ${svc.displayUserId}');
+    if (isAnon)
+      return s.t(
+        '匿名账号 · ${svc.displayUserId}',
+        'Anonymous · ${svc.displayUserId}',
+      );
     final phone = svc.currentUserPhone;
     return switch (svc.loginKind) {
-      'phone' => s.t('手机号账号 · ${phone ?? svc.displayUserId}',
-          'Phone account · ${phone ?? svc.displayUserId}'),
-      _ => s.t('邮箱账号 · ${email ?? phone ?? svc.displayUserId}',
-          'Email account · ${email ?? phone ?? svc.displayUserId}'),
+      'phone' => s.t(
+        '手机号账号 · ${phone ?? svc.displayUserId}',
+        'Phone account · ${phone ?? svc.displayUserId}',
+      ),
+      _ => s.t(
+        '邮箱账号 · ${email ?? phone ?? svc.displayUserId}',
+        'Email account · ${email ?? phone ?? svc.displayUserId}',
+      ),
     };
   }
 
@@ -204,8 +227,10 @@ class _CloudPageState extends State<CloudPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(s.t('账号', 'Account'),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Text(
+            s.t('账号', 'Account'),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 8),
           Text(
             _accountLine(svc, isAnon, email, s),
@@ -213,13 +238,14 @@ class _CloudPageState extends State<CloudPage> {
           ),
           const SizedBox(height: 4),
           Text(
-              s.t(
-                '状态：${_cloudStatusLabel(s, svc.status)}'
-                '${svc.status == CloudStatus.error && svc.lastError.isNotEmpty ? '（${svc.lastError}）' : ''}',
-                'Status: ${_cloudStatusLabel(s, svc.status)}'
-                '${svc.status == CloudStatus.error && svc.lastError.isNotEmpty ? ' (${svc.lastError})' : ''}',
-              ),
-              style: const TextStyle(color: Colors.white54, fontSize: 12)),
+            s.t(
+              '状态：${_cloudStatusLabel(s, svc.status)}'
+                  '${svc.status == CloudStatus.error && svc.lastError.isNotEmpty ? '（${svc.lastError}）' : ''}',
+              'Status: ${_cloudStatusLabel(s, svc.status)}'
+                  '${svc.status == CloudStatus.error && svc.lastError.isNotEmpty ? ' (${svc.lastError})' : ''}',
+            ),
+            style: const TextStyle(color: Colors.white54, fontSize: 12),
+          ),
           const SizedBox(height: 4),
           Text(
             isAnon
@@ -284,10 +310,13 @@ class _CloudPageState extends State<CloudPage> {
     if (!mounted) return;
     final s = S.of(context);
     showAppNotice(
-        context,
-        s.t('已退出登录。本机行程仍保留，重新登录后可继续使用。',
-            'Signed out. Trips on this device are kept; sign in again to continue.'),
-        AppNoticeKind.success);
+      context,
+      s.t(
+        '已退出登录。本机行程仍保留，重新登录后可继续使用。',
+        'Signed out. Trips on this device are kept; sign in again to continue.',
+      ),
+      AppNoticeKind.success,
+    );
     _refresh();
   }
 
@@ -298,8 +327,9 @@ class _CloudPageState extends State<CloudPage> {
       final store = Store();
       await store.init();
       final local = await store.loadIndex();
-      final cmp = await CloudService.instance
-          .compareLocalAndCloud(local.map((m) => m.id));
+      final cmp = await CloudService.instance.compareLocalAndCloud(
+        local.map((m) => m.id),
+      );
       if (!mounted) return;
       setState(() {
         _lastCompare = cmp;
@@ -319,22 +349,26 @@ class _CloudPageState extends State<CloudPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(s.t('同步状态', 'Sync status'),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Text(
+            s.t('同步状态', 'Sync status'),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 8),
           Text(
-              s.t(
-                '待上传 ${svc.pendingCount} 条 · 已上传 ${svc.doneCount} 条 · 失败 ${svc.failedCount} 条',
-                'Pending ${svc.pendingCount} · Uploaded ${svc.doneCount} · Failed ${svc.failedCount}',
-              ),
-              style: const TextStyle(color: Colors.white, fontSize: 14)),
+            s.t(
+              '待上传 ${svc.pendingCount} 条 · 已上传 ${svc.doneCount} 条 · 失败 ${svc.failedCount} 条',
+              'Pending ${svc.pendingCount} · Uploaded ${svc.doneCount} · Failed ${svc.failedCount}',
+            ),
+            style: const TextStyle(color: Colors.white, fontSize: 14),
+          ),
           const SizedBox(height: 4),
           Text(
-              s.t(
-                '只传你点过“上传到云端”的行程，不自动传。',
-                'Only trips you explicitly uploaded are synced; nothing is uploaded automatically.',
-              ),
-              style: const TextStyle(color: Colors.white54, fontSize: 12)),
+            s.t(
+              '只传你点过“上传到云端”的行程，不自动传。',
+              'Only trips you explicitly uploaded are synced; nothing is uploaded automatically.',
+            ),
+            style: const TextStyle(color: Colors.white54, fontSize: 12),
+          ),
           const SizedBox(height: 8),
           const Text(
             'Compare is read-only: no upload, overwrite, or delete. Conflict resolution stays a manual choice.',
@@ -342,8 +376,10 @@ class _CloudPageState extends State<CloudPage> {
           ),
           if (cmp != null) ...[
             const SizedBox(height: 8),
-            Text(cmp.summary,
-                style: const TextStyle(color: Colors.white, fontSize: 13)),
+            Text(
+              cmp.summary,
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+            ),
           ],
           const SizedBox(height: 10),
           Wrap(
@@ -352,14 +388,18 @@ class _CloudPageState extends State<CloudPage> {
             children: [
               OutlinedButton(
                 onPressed: _comparing ? null : _compareLocalCloud,
-                child: Text(_comparing ? 'Comparing…' : 'Compare local vs cloud'),
+                child: Text(
+                  _comparing ? 'Comparing…' : 'Compare local vs cloud',
+                ),
               ),
               if (svc.failedCount > 0)
                 FilledButton(
                   onPressed: _retryingAll ? null : _retryAll,
-                  child: Text(_retryingAll
-                      ? s.t('重试中…', 'Retrying…')
-                      : s.t('重试全部失败', 'Retry all failed')),
+                  child: Text(
+                    _retryingAll
+                        ? s.t('重试中…', 'Retrying…')
+                        : s.t('重试全部失败', 'Retry all failed'),
+                  ),
                 ),
             ],
           ),
@@ -374,42 +414,52 @@ class _CloudPageState extends State<CloudPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(s.t('上传队列', 'Upload queue'),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Text(
+            s.t('上传队列', 'Upload queue'),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 8),
           if (q.isEmpty)
-            Text(s.t('队列为空', 'Queue is empty'),
-                style: const TextStyle(color: Colors.white54, fontSize: 13)),
+            Text(
+              s.t('队列为空', 'Queue is empty'),
+              style: const TextStyle(color: Colors.white54, fontSize: 13),
+            ),
           for (final e in q) ...[
-            Row(children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${_modeLabel(s, TripModeLabel.fromKey(e.mode))}${s.t('行程', ' trip')} · ${_fmtDate(e.startedAtMs, context)}',
-                      style:
-                          const TextStyle(color: Colors.white, fontSize: 14),
-                    ),
-                    Text(
-                      s.t(
-                        '${_uploadStatusLabel(s, e.status)}'
-                        '${e.status == CloudUploadStatus.failed && e.lastError.isNotEmpty ? '：${e.lastError}' : ''}',
-                        '${_uploadStatusLabel(s, e.status)}'
-                        '${e.status == CloudUploadStatus.failed && e.lastError.isNotEmpty ? ': ${e.lastError}' : ''}',
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${_modeLabel(s, TripModeLabel.fromKey(e.mode))}${s.t('行程', ' trip')} · ${_fmtDate(e.startedAtMs, context)}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
                       ),
-                      style:
-                          const TextStyle(color: Colors.white54, fontSize: 12),
-                    ),
-                  ],
+                      Text(
+                        s.t(
+                          '${_uploadStatusLabel(s, e.status)}'
+                              '${e.status == CloudUploadStatus.failed && e.lastError.isNotEmpty ? '：${e.lastError}' : ''}',
+                          '${_uploadStatusLabel(s, e.status)}'
+                              '${e.status == CloudUploadStatus.failed && e.lastError.isNotEmpty ? ': ${e.lastError}' : ''}',
+                        ),
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (e.status == CloudUploadStatus.failed)
-                TextButton(
-                  onPressed: () => _retryEntry(e.tripId),
-                  child: Text(s.t('重试', 'Retry')),
-                ),
-            ]),
+                if (e.status == CloudUploadStatus.failed)
+                  TextButton(
+                    onPressed: () => _retryEntry(e.tripId),
+                    child: Text(s.t('重试', 'Retry')),
+                  ),
+              ],
+            ),
             const SizedBox(height: 6),
           ],
         ],
@@ -422,23 +472,31 @@ class _CloudPageState extends State<CloudPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Text(s.t('云端行程', 'Cloud trips'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const Spacer(),
-            IconButton(
-              icon: const Icon(Icons.refresh, size: 20),
-              onPressed: _refresh,
-              tooltip: s.t('刷新', 'Refresh'),
-            ),
-          ]),
+          Row(
+            children: [
+              Text(
+                s.t('云端行程', 'Cloud trips'),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.refresh, size: 20),
+                onPressed: _refresh,
+                tooltip: s.t('刷新', 'Refresh'),
+              ),
+            ],
+          ),
           const SizedBox(height: 4),
           Text(
-              s.t(
-                '设为公开并上传的行程，他人打开你的公开资料页可见；仅自己可见的行程只有你能看到。',
-                'Trips marked public and uploaded are visible on your public profile; private trips are visible only to you.',
-              ),
-              style: const TextStyle(color: Colors.white54, fontSize: 12)),
+            s.t(
+              '设为公开并上传的行程，他人打开你的公开资料页可见；仅自己可见的行程只有你能看到。',
+              'Trips marked public and uploaded are visible on your public profile; private trips are visible only to you.',
+            ),
+            style: const TextStyle(color: Colors.white54, fontSize: 12),
+          ),
           const SizedBox(height: 4),
           FutureBuilder<List<CloudTripRow>>(
             future: _tripsFuture,
@@ -452,36 +510,44 @@ class _CloudPageState extends State<CloudPage> {
               final rows = snap.data ?? [];
               if (rows.isEmpty) {
                 return Text(
-                    s.t('云端暂无行程\n在行程详情里点“上传到云端”即可上传',
-                        'No cloud trips yet\nUse "Upload to cloud" in a trip\'s details'),
-                    style: const TextStyle(
-                        color: Colors.white54, fontSize: 13));
+                  s.t(
+                    '云端暂无行程\n在行程详情里点“上传到云端”即可上传',
+                    'No cloud trips yet\nUse "Upload to cloud" in a trip\'s details',
+                  ),
+                  style: const TextStyle(color: Colors.white54, fontSize: 13),
+                );
               }
               return Column(
                 children: [
                   for (final r in rows) ...[
-                    Row(children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${_modeLabel(s, TripModeLabel.fromKey(r.mode))}${s.t('行程', ' trip')} · ${_fmtDate(r.startedAtMs, context)}',
-                              style: const TextStyle(
-                                  color: Colors.white, fontSize: 14),
-                            ),
-                            Text(
-                              s.t(
-                                '${(r.distanceM / 1000).toStringAsFixed(1)} km · ${(r.durationS ~/ 60)} 分钟 · 评分 ${r.score} · ${r.source == 'device' ? '外接设备' : '手机'}${r.isPublic ? ' · 公开' : ''}',
-                                '${(r.distanceM / 1000).toStringAsFixed(1)} km · ${(r.durationS ~/ 60)} min · Score ${r.score} · ${r.source == 'device' ? 'Device' : 'Phone'}${r.isPublic ? ' · Public' : ''}',
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${_modeLabel(s, TripModeLabel.fromKey(r.mode))}${s.t('行程', ' trip')} · ${_fmtDate(r.startedAtMs, context)}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                ),
                               ),
-                              style: const TextStyle(
-                                  color: Colors.white54, fontSize: 12),
-                            ),
-                          ],
+                              Text(
+                                s.t(
+                                  '${(r.distanceM / 1000).toStringAsFixed(1)} km · ${(r.durationS ~/ 60)} 分钟 · 评分 ${r.score} · ${r.source == 'device' ? '外接设备' : '手机'}${r.isPublic ? ' · 公开' : ''}',
+                                  '${(r.distanceM / 1000).toStringAsFixed(1)} km · ${(r.durationS ~/ 60)} min · Score ${r.score} · ${r.source == 'device' ? 'Device' : 'Phone'}${r.isPublic ? ' · Public' : ''}',
+                                ),
+                                style: const TextStyle(
+                                  color: Colors.white54,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ]),
+                      ],
+                    ),
                     const SizedBox(height: 6),
                   ],
                 ],
@@ -502,33 +568,36 @@ class _CloudPageState extends State<CloudPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(s.t('公开资料', 'Public profile'),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Text(
+            s.t('公开资料', 'Public profile'),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 8),
           FutureBuilder<PublicProfile?>(
             future: _ownProfileFuture,
             builder: (context, snap) {
               if (snap.connectionState != ConnectionState.done) {
-                return Text(s.t('正在加载…', 'Loading…'),
-                    style: const TextStyle(
-                        color: Colors.white54, fontSize: 13));
+                return Text(
+                  s.t('正在加载…', 'Loading…'),
+                  style: const TextStyle(color: Colors.white54, fontSize: 13),
+                );
               }
               final p = snap.data;
               if (p == null) {
                 return Text(
-                    s.t(
-                      '还没同步过公开资料：去个人页编辑昵称、简介后保存即可同步。',
-                      'No public profile synced yet: edit your nickname and bio on the profile page and save to sync.',
-                    ),
-                    style: const TextStyle(
-                        color: Colors.white54, fontSize: 13));
+                  s.t(
+                    '还没同步过公开资料：去个人页编辑昵称、简介后保存即可同步。',
+                    'No public profile synced yet: edit your nickname and bio on the profile page and save to sync.',
+                  ),
+                  style: const TextStyle(color: Colors.white54, fontSize: 13),
+                );
               }
               return Text(
                 s.t(
                   '我的公开资料：${p.nickname.isEmpty ? '未设置昵称' : p.nickname}'
-                  '${p.bio.isEmpty ? '' : ' · ${p.bio}'}',
+                      '${p.bio.isEmpty ? '' : ' · ${p.bio}'}',
                   'My public profile: ${p.nickname.isEmpty ? 'No nickname' : p.nickname}'
-                  '${p.bio.isEmpty ? '' : ' · ${p.bio}'}',
+                      '${p.bio.isEmpty ? '' : ' · ${p.bio}'}',
                 ),
                 style: const TextStyle(color: Colors.white, fontSize: 13),
               );
@@ -536,11 +605,12 @@ class _CloudPageState extends State<CloudPage> {
           ),
           const SizedBox(height: 4),
           Text(
-              s.t(
-                '昵称、简介、头像与公开行程所有人可见；想收回就把行程改回仅自己可见。',
-                'Nickname, bio, avatar and public trips are visible to everyone. To revoke, set the trip back to private.',
-              ),
-              style: const TextStyle(color: Colors.white54, fontSize: 12)),
+            s.t(
+              '昵称、简介、头像与公开行程所有人可见；想收回就把行程改回仅自己可见。',
+              'Nickname, bio, avatar and public trips are visible to everyone. To revoke, set the trip back to private.',
+            ),
+            style: const TextStyle(color: Colors.white54, fontSize: 12),
+          ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -553,8 +623,7 @@ class _CloudPageState extends State<CloudPage> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) =>
-                                PublicProfilePage(userId: myId),
+                            builder: (_) => PublicProfilePage(userId: myId),
                           ),
                         );
                       },
@@ -564,13 +633,13 @@ class _CloudPageState extends State<CloudPage> {
                 onPressed: myId.isEmpty
                     ? null
                     : () async {
-                        await Clipboard.setData(
-                            ClipboardData(text: myId));
+                        await Clipboard.setData(ClipboardData(text: myId));
                         if (context.mounted) {
                           showAppNotice(
-                              context,
-                              s.t('云端用户 ID 已复制', 'Cloud user ID copied'),
-                              AppNoticeKind.success);
+                            context,
+                            s.t('云端用户 ID 已复制', 'Cloud user ID copied'),
+                            AppNoticeKind.success,
+                          );
                         }
                       },
                 child: Text(s.t('复制我的云端用户 ID', 'Copy my cloud user ID')),
@@ -582,8 +651,10 @@ class _CloudPageState extends State<CloudPage> {
             controller: _otherUserIdCtrl,
             decoration: InputDecoration(
               labelText: s.t('对方云端用户 ID', 'Their cloud user ID'),
-              hintText:
-                  s.t('粘贴对方发来的云端用户 ID', 'Paste the cloud user ID you received'),
+              hintText: s.t(
+                '粘贴对方发来的云端用户 ID',
+                'Paste the cloud user ID you received',
+              ),
               border: const OutlineInputBorder(),
             ),
           ),
@@ -595,10 +666,10 @@ class _CloudPageState extends State<CloudPage> {
                 final id = _otherUserIdCtrl.text.trim();
                 if (id.isEmpty) {
                   showAppNotice(
-                      context,
-                      s.t('请先输入对方云端用户 ID',
-                          'Enter their cloud user ID first'),
-                      AppNoticeKind.warning);
+                    context,
+                    s.t('请先输入对方云端用户 ID', 'Enter their cloud user ID first'),
+                    AppNoticeKind.warning,
+                  );
                   return;
                 }
                 Navigator.push(

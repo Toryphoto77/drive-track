@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'dart:io';
 import 'dt_page_route.dart';
 import 'app_notice.dart';
 
@@ -9,7 +10,7 @@ import 'app_locale.dart';
 import 'models.dart';
 import 'vehicle_markers.dart';
 
-/// 主题设置子页（v0.1.7：全局黑色，不再分昼夜）。
+/// 主题设置子页（全局黑色，不再分昼夜）。
 ///
 /// 全 App 强制全局黑色：背景纯黑、文字白色系、卡片深色；
 /// 主题设置只换强调色（主题色），不换底色，不提供昼夜档位、
@@ -98,10 +99,20 @@ class F1ThemePresets {
     ThemePreset('mclaren', '迈凯伦木瓜橙', 'McLaren Papaya', Color(0xFFFF8000)),
     ThemePreset('redbull', '红牛深蓝', 'Red Bull Navy', Color(0xFF12184A)),
     ThemePreset('mercedes', '梅赛德斯绿松', 'Mercedes Teal', Color(0xFF00A19B)),
-    ThemePreset('astonmartin', '阿斯顿马丁绿', 'Aston Martin Green', Color(0xFF006F62)),
+    ThemePreset(
+      'astonmartin',
+      '阿斯顿马丁绿',
+      'Aston Martin Green',
+      Color(0xFF006F62),
+    ),
     ThemePreset('alpine', 'Alpine 蓝', 'Alpine Blue', Color(0xFF0090FF)),
     ThemePreset('williams', '威廉姆斯蓝', 'Williams Blue', Color(0xFF002654)),
-    ThemePreset('racingbulls', 'Racing Bulls', 'Racing Bulls', Color(0xFF6A9ED6)),
+    ThemePreset(
+      'racingbulls',
+      'Racing Bulls',
+      'Racing Bulls',
+      Color(0xFF6A9ED6),
+    ),
     ThemePreset('haas', '哈斯', 'Haas', Color(0xFF8A8D8F)),
     ThemePreset('sauber', '索伯/奥迪', 'Sauber/Audi', Color(0xFF52E252)),
     ThemePreset('cadillac', '凯迪拉克', 'Cadillac', Color(0xFFD9B45B)),
@@ -128,20 +139,53 @@ class DriveTrackTheme {
     const card = Color(0xFF1E1E1E);
     const text = Color(0xFFFFFFFF);
     const secondary = Color(0xFFFFFFFF70);
+    // 选中态（ChoiceChip / FilterChip / SegmentedButton / FAB 等）统一
+    // 由主题色派生。此前只覆盖了 primary，ColorScheme.dark 的
+    // secondaryContainer 仍用 Material 默认青色，导致很多页面按钮、
+    // 选中块显示为青蓝色，与用户设置的主题色不一致。
+    final selectedFill = Color.alphaBlend(
+      accent.withValues(alpha: 0.24),
+      card,
+    );
     return ThemeData(
       brightness: Brightness.dark,
       fontFamily: fontFamily,
       fontFamilyFallback: fontFamilyFallback,
       colorScheme: ColorScheme.dark(
         primary: accent,
+        onPrimary: Colors.white,
+        primaryContainer: Color.alphaBlend(
+          accent.withValues(alpha: 0.30),
+          bg,
+        ),
+        onPrimaryContainer: text,
+        secondary: accent,
+        onSecondary: Colors.white,
+        secondaryContainer: selectedFill,
+        onSecondaryContainer: text,
+        tertiary: accent,
+        onTertiaryContainer: text,
+        tertiaryContainer: selectedFill,
         onSurface: text,
         surface: bg,
+        surfaceContainerHighest: card,
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: card,
+        selectedColor: selectedFill,
+        checkmarkColor: Colors.white,
+        labelStyle: const TextStyle(color: text),
+        secondaryLabelStyle: const TextStyle(color: text),
+        side: const BorderSide(color: Color(0x33FFFFFF)),
+        shape: const StadiumBorder(
+          side: BorderSide(color: Color(0x33FFFFFF)),
+        ),
       ),
       scaffoldBackgroundColor: bg,
       cardColor: card,
       cardTheme: const CardThemeData(color: card),
       appBarTheme: const AppBarTheme(
-        // v1.4.2：顶栏改深色半透（#121212，65% 不透明，与磨砂导航栏
+        // 顶栏改深色半透（#121212，65% 不透明，与磨砂导航栏
         // 约 0.65 的不透明度一致）。真正磨砂层由 DtAppBar 的
         // flexibleSpace（BackdropFilter 模糊 28）提供；此处只改
         // 全局兜底值，万一某处仍用原生 AppBar 也不回落到不透明。
@@ -194,9 +238,9 @@ class DriveTrackTheme {
 /// [initial] 为已存选择（总协调从 profile.json 读出后传入）；
 /// 选择变化时调 [onAccentChanged]，由总协调持久化并应用到
 /// MaterialApp；本页内部也立即 setState 做预览。
-/// 主题设置内的“地图车标”分区（v1.0.2：第 8 项从设置首页移入此处）。
+/// 主题设置内的“地图车标”分区（入口只在此处）。
 ///
-/// 原设置首页“地图车标”入口已删，改由本分区承接：同一分区内切
+/// “地图车标”入口在本分区承接：同一分区内切
 /// 汽车 / 摩托 / 自行车三档，分别选轿车/跑车、摩托品牌风格、
 /// 自行车类型；预览即新版俯视 3D 车标（见 vehicle_markers.dart）。
 /// [initial] 为已存选择；[onChanged] 由总协调持久化到 profile.json
@@ -224,7 +268,9 @@ class _VehicleMarkerSettingsSectionState
   TripMode _tab = TripMode.car;
 
   VehicleMarkerSelection _selectionForRow(String key) => switch (_tab) {
-    TripMode.car => _sel.copyWith(car: CarMarkerStyleLabel.fromKey(key)),
+    TripMode.car => _sel.copyWith(
+      streetCar: CarMarkerStyleLabel.fromStreetKey(key),
+    ),
     TripMode.moto => _sel.copyWith(moto: MotoMarkerStyleLabel.fromKey(key)),
     TripMode.kart => _sel.copyWith(car: CarMarkerStyleLabel.fromKey(key)),
     TripMode.bike => _sel.copyWith(bike: BikeMarkerStyleLabel.fromKey(key)),
@@ -233,7 +279,9 @@ class _VehicleMarkerSettingsSectionState
   void _pick(TripMode mode, String key) {
     setState(() {
       _sel = switch (mode) {
-        TripMode.car => _sel.copyWith(car: CarMarkerStyleLabel.fromKey(key)),
+        TripMode.car => _sel.copyWith(
+          streetCar: CarMarkerStyleLabel.fromStreetKey(key),
+        ),
         TripMode.moto => _sel.copyWith(moto: MotoMarkerStyleLabel.fromKey(key)),
         TripMode.kart => _sel.copyWith(car: CarMarkerStyleLabel.fromKey(key)),
         TripMode.bike => _sel.copyWith(bike: BikeMarkerStyleLabel.fromKey(key)),
@@ -249,6 +297,8 @@ class _VehicleMarkerSettingsSectionState
     'suv' => s.t('SUV', 'SUV'),
     'pickup' => s.t('皮卡', 'Pickup'),
     'offroad' => s.t('越野车', 'Off-road'),
+    'porsche911' => s.t('911 风格', '911 style'),
+    'ferrari488Pista' => s.t('488 Pista 风格', '488 Pista style'),
     'ducati' => s.t('杜卡迪风格', 'Ducati style'),
     'yamaha' => s.t('雅马哈风格', 'Yamaha style'),
     'honda' => s.t('本田风格', 'Honda style'),
@@ -265,6 +315,14 @@ class _VehicleMarkerSettingsSectionState
     'suv' => s.t('高车身 · 方正轮廓 · 行李架', 'Tall · boxy · roof rack'),
     'pickup' => s.t('驾驶舱 + 开放货斗', 'Cab + open bed'),
     'offroad' => s.t('粗轮胎 · 行李架 · 前杠', 'Fat tires · rack · bumper'),
+    'porsche911' => s.t(
+      '宽后轮拱 · 溜背 · 贯穿尾灯',
+      'Wide haunches · fastback · light bar',
+    ),
+    'ferrari488Pista' => s.t(
+      '中置引擎 · 宽体 · 四圆尾灯',
+      'Mid-engine · wide body · quad lights',
+    ),
     'ducati' => s.t('仿赛 · 宽整流罩', 'Sport · wide fairing'),
     'yamaha' => s.t('仿赛 · 均衡车身', 'Sport · balanced body'),
     'honda' => s.t('街车 · 窄车身', 'Naked · slim body'),
@@ -352,15 +410,15 @@ class _VehicleMarkerSettingsSectionState
     final s = S.of(context);
     final options = switch (_tab) {
       TripMode.car =>
-        CarMarkerStyle.values
-            .map((e) => (key: e.key, sel: _sel.car.key))
+        streetCarMarkerStyles
+            .map((e) => (key: e.key, sel: _sel.streetCar.key))
             .toList(),
       TripMode.moto =>
         MotoMarkerStyle.values
             .map((e) => (key: e.key, sel: _sel.moto.key))
             .toList(),
       TripMode.kart =>
-        CarMarkerStyle.values
+        legacyCarMarkerStyles
             .map((e) => (key: e.key, sel: _sel.car.key))
             .toList(),
       TripMode.bike =>
@@ -402,9 +460,18 @@ class _VehicleMarkerSettingsSectionState
                   ),
                 ),
                 segments: [
-                  ButtonSegment(value: TripMode.car, label: Text(s.t('汽车', 'Car'))),
-                  ButtonSegment(value: TripMode.moto, label: Text(s.t('摩托', 'Moto'))),
-                  ButtonSegment(value: TripMode.kart, label: Text(s.t('卡丁车', 'Kart'))),
+                  ButtonSegment(
+                    value: TripMode.car,
+                    label: Text(s.t('汽车', 'Car')),
+                  ),
+                  ButtonSegment(
+                    value: TripMode.moto,
+                    label: Text(s.t('摩托', 'Moto')),
+                  ),
+                  ButtonSegment(
+                    value: TripMode.kart,
+                    label: Text(s.t('卡丁车', 'Kart')),
+                  ),
                 ],
                 selected: {_tab},
                 onSelectionChanged: (v) => setState(() => _tab = v.first),
@@ -464,19 +531,19 @@ class ThemeSettingsPage extends StatefulWidget {
   final ThemeChoice initial;
   final ValueChanged<ThemeChoice>? onAccentChanged;
 
-  /// v1.0.2：第 8 项——地图车标选择（默认轿车/杜卡迪风格/公路）。
+  /// 第 8 项——地图车标选择（默认轿车/杜卡迪风格/公路）。
   /// 总协调接线：initial 传 appPrefs.vehicleSelection，
   /// onVehicleMarkerChanged 传 (sel) => appPrefs.setVehicleSelection(sel)。
   final VehicleMarkerSelection vehicleMarkerInitial;
   final ValueChanged<VehicleMarkerSelection>? onVehicleMarkerChanged;
 
-  /// v1.0.3：APP 图标选择，现只剩方向盘 / 方格旗两项（默认方向盘）。
+  /// APP 图标选择，现只剩方向盘 / 方格旗两项（默认方向盘）。
   /// 总协调接线：appIconInitial 传 appPrefs.appIcon，
   /// onAppIconChanged 传持久化 + Native.setAppIcon 的回调。
   final String appIconInitial;
   final ValueChanged<String>? onAppIconChanged;
 
-  /// 英文与数字字体；中文始终由系统默认字体回退（v1.7.9 起不再内嵌思源黑体）。
+  /// 英文与数字字体；中文始终由系统默认字体回退（不再内嵌思源黑体）。
   final String latinFontInitial;
   final ValueChanged<String>? onLatinFontChanged;
 
@@ -539,13 +606,15 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
     final c = parseHexColor(_hexCtrl.text);
     if (c == null) {
       // 非法值只报错、不崩溃、不改当前主题色。
-      setState(() => _hexError = S.current.t('格式不对：请输入 #RRGGBB，如 #E10600', 'Invalid format: enter #RRGGBB, e.g. #E10600'));
+      setState(
+        () => _hexError = '格式不对：请输入 #RRGGBB，如 #E10600',
+      );
       return;
     }
     _setAccent(c, 'custom');
   }
 
-  /// v1.0.3：点选即切换 APP 图标。选择先写回 AppPrefs（调用方回调
+  /// 点选即切换 APP 图标。选择先写回 AppPrefs（调用方回调
   /// 里持久化 + 调 Native.setAppIcon 切桌面 alias），本页只负责回显
   /// 与提示；不另起第三张、不含旧转速表图。
   void _pickAppIcon(String key) {
@@ -553,20 +622,33 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
     final s = S.of(context);
     setState(() => _appIcon = key);
     widget.onAppIconChanged?.call(key);
-    showAppNotice(context, s.t('桌面图标已切换，若桌面未立即刷新请稍等或重启启动器', 'App icon switched. If the launcher has not refreshed, wait a moment or restart it.'), AppNoticeKind.success);
+    showAppNotice(
+      context,
+      s.t(
+        '桌面图标已切换，若桌面未立即刷新请稍等或重启启动器',
+        'App icon switched. If the launcher has not refreshed, wait a moment or restart it.',
+      ),
+      AppNoticeKind.success,
+    );
   }
 
   String _iconLabel(S s, String key) =>
       AppIconChoice.normalize(key) == AppIconChoice.checkered
-          ? s.t('方格旗', 'Checkered flag')
-          : s.t('方向盘', 'Steering wheel');
+      ? s.t('方格旗', 'Checkered flag')
+      : s.t('方向盘', 'Steering wheel');
 
   String _iconDesc(S s, String key) =>
       AppIconChoice.normalize(key) == AppIconChoice.checkered
-          ? s.t('方格旗（炭灰底、飘动黑白方格旗、红速度线）', 'Checkered flag (charcoal base, waving flag, red speed lines)')
-          : s.t('方向盘（法拉利红底、深灰盘圈、白三辐）', 'Steering wheel (Ferrari-red base, dark rim, white spokes)');
+      ? s.t(
+          '方格旗（炭灰底、飘动黑白方格旗、红速度线）',
+          'Checkered flag (charcoal base, waving flag, red speed lines)',
+        )
+      : s.t(
+          '方向盘（法拉利红底、深灰盘圈、白三辐）',
+          'Steering wheel (Ferrari-red base, dark rim, white spokes)',
+        );
 
-  /// v1.0.3 APP 图标分区卡：图标并排（小图 + 名称），点选即切换。
+  /// APP 图标分区卡：图标并排（小图 + 名称），点选即切换。
   Widget _appIconOption(S s, String key) {
     final selected = _appIcon == key;
     return Expanded(
@@ -699,7 +781,7 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    // v0.1.9：去掉主题预览功能——不再渲染预览卡/预览图，也不再用
+    // 去掉主题预览功能——不再渲染预览卡/预览图，也不再用
     // Theme 包住本页做页内预览；选色即通过 onAccentChanged 写回
     // AppPrefs 并在整个 App 内实时生效，返回首页即可看到新主题色。
     // 每项只留名称与一行必要说明，不再堆描述文字。
@@ -711,7 +793,10 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-            child: Text(s.t('全局黑色，只换主题色。', 'Black UI; only the accent color changes.'), style: const TextStyle(fontSize: 12)),
+            child: Text(
+              s.t('全局黑色，只换主题色。', 'Black UI; only the accent color changes.'),
+              style: const TextStyle(fontSize: 12),
+            ),
           ),
           _sectionTitle(s.t('主题色', 'Accent color')),
           Card(
@@ -760,7 +845,13 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(s.t('近似色，非官方配色表。', 'Approximate colors; not an official palette.'), style: const TextStyle(fontSize: 11)),
+                  Text(
+                    s.t(
+                      '近似色，非官方配色表。',
+                      'Approximate colors; not an official palette.',
+                    ),
+                    style: const TextStyle(fontSize: 11),
+                  ),
                 ],
               ),
             ),
@@ -804,7 +895,10 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
                           decoration: InputDecoration(
                             filled: true,
                             fillColor: const Color(0xFF121212),
-                            labelText: s.t('十六进制颜色（#RRGGBB）', 'Hex color (#RRGGBB)'),
+                            labelText: s.t(
+                              '十六进制颜色（#RRGGBB）',
+                              'Hex color (#RRGGBB)',
+                            ),
                             labelStyle: const TextStyle(
                               color: Colors.white54,
                               fontSize: 13,
@@ -903,7 +997,9 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
               ),
             ),
           ),
-          // v1.0.3：APP 图标分区。图标删减后只剩方向盘 / 方格旗两项，
+          // iOS 不支持 Android 的启动器 alias 切换，仅 Android 展示该分区。
+          if (Platform.isAndroid) ...[
+          // APP 图标分区。图标删减后只剩方向盘 / 方格旗两项，
           // 同一行并排；IntrinsicHeight 让两张卡等高，预览图同为 72×72。
           _sectionTitle(s.t('APP 图标', 'App icon')),
           Card(
@@ -951,7 +1047,8 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
               ),
             ),
           ),
-          // v1.0.2：第 8 项——地图车标分区（原设置首页入口已删，功能在此）。
+          ],
+          // 第 8 项——地图车标分区（原设置首页入口已删，功能在此）。
           _sectionTitle(s.t('地图车标', 'Map markers')),
           VehicleMarkerSettingsSection(
             initial: widget.vehicleMarkerInitial,
@@ -979,8 +1076,7 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
                           preview: const Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                '驰迹',
+                              Text('驰迹',
                                 style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w700,
@@ -1013,8 +1109,7 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
                           preview: const Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                '驰迹',
+                              Text('驰迹',
                                 style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w700,

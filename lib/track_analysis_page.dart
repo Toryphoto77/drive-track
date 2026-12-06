@@ -1,4 +1,4 @@
-/// v1.2.1：赛道结束页永远不为空——无圈速时也完整展示本节传感器
+/// 赛道结束页永远不为空——无圈速时也完整展示本节传感器
 /// 实测总览（里程/时长/平均/极速、速度曲线、G 值分布与 G-G 图、
 /// 横/纵向 G 极值、海拔变化、轨迹走线图；摩托加压弯数据，骑行加
 /// 配速分段），图表全部复用街道详情页的 trip_detail_modules.dart
@@ -7,7 +7,7 @@
 /// 无采样不画曲线、不补点）；无采样时保留“未连接 OBD，暂无此通道”占位，
 /// 绝不反推油门/刹车/转速曲线。赛道行程继续不评分。
 ///
-/// v1.2.0 第 6 项：赛后独立赛道分析页（新增文件，不改动已有文件）。
+/// 赛后独立赛道分析页。
 ///
 /// 注意：这是独立的赛道分析页，不是街道版结束页的改版——收口接线时
 /// 赛道行程结束跳转到本页，街道行程仍走原结束页。
@@ -30,9 +30,11 @@
 ///   假油门/刹车/转速曲线。TrackPoint 本来就没有油门/刹车字段，
 ///   本页不造任何此类曲线。
 /// - 赛道模式不评分：本页不显示、不计算任何评分。
-/// - 第一版不做视频联动：本页不读 trip.videoPaths、不做视频同步。
+/// - v1.8.7：新增视频同步入口，走统一的导入/编辑链，发布到动态后再由
+///   动态页读公开行程展示；统计口径不受影响。
+/// - AI 分析已从本页移除（原入口与卡片均不再渲染）。
 ///
-/// v1.3.4：参考圈叠加——全程走线图卡（卫星 / 回落示意）叠加参照圈
+/// 参考圈叠加——全程走线图卡（卫星 / 回落示意）叠加参照圈
 /// 青色轨迹（开关默认开，只影响本页会话；无参照圈时开关不出现）；
 /// 速度曲线在参照圈 ≠ 分析圈时加第二条青色虚线（按距离插值速度，
 /// 见 _refSpeedAt）。只动这两处显示，不动任何计时与统计口径。
@@ -47,36 +49,43 @@
 /// - 扇区待核的赛道：分段表用“第 1 段/第 2 段…”通用标签，分段点
 ///   缩放不可用（无分界点可缩），界面写明原因，不硬标 S1/S2/S3。
 
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'ai_analysis_service.dart';
-import 'ai_settings_page.dart';
 import 'amap_service.dart';
 import 'app_bar_style.dart';
 import 'app_locale.dart';
 import 'app_notice.dart';
 import 'corner_analysis.dart';
-import 'dt_page_route.dart';
+import 'corner_loss.dart';
 import 'elevation_profile.dart';
+import 'lap_coach.dart';
 import 'lap_speed_delta.dart';
+import 'lean_chart.dart';
 import 'logic.dart';
 import 'map_tile_source.dart';
 import 'models.dart';
+import 'native.dart';
 import 'replay_3d.dart';
 import 'satellite_tiles.dart';
+import 'store.dart';
 import 'terrain_analysis.dart';
 import 'track_analysis_geo.dart';
+import 'track_day_log.dart';
+import 'track_day_summary_page.dart';
 import 'trip_detail_modules.dart';
 import 'track_catalog.dart';
 import 'track_sector_data.dart';
+import 'track_sector_evidence.dart';
 import 'track_session_display.dart';
 import 'track_timing.dart';
 import 'track_widgets.dart';
-import 'voice_service.dart';
+import 'verified_lap.dart';
+import 'video_import_match.dart';
+import 'video_lap_link.dart';
+import 'video_review_page.dart';
 
 const Color _kBg = Color(0xFF121212);
 const Color _kCard = Color(0xFF141414);
@@ -84,7 +93,7 @@ const Color _kBorder = Color(0xFF2A2A2A);
 const Color _kRed = Color(0xFFE10600);
 const Color _kGreen = Color(0xFF22C55E);
 
-/// v1.3.4：参考圈 / 幽灵车青色（与速度彩虹线、分析圈红色区分）。
+/// 参考圈 / 幽灵车青色（与速度彩虹线、分析圈红色区分）。
 const Color _kGhostCyan = Color(0xFF22D3EE);
 
 /// 走线着色模式。
@@ -112,6 +121,16 @@ class TrackAnalysisPage extends StatefulWidget {
   /// 初始参照圈号；为 null 时默认最佳圈。
   final int? initialReferenceLapNumber;
 
+  /// 同赛道其他记录：可加入对比并把其中一圈选作参照圈。
+  final List<TripMeta> sameTrackTrips;
+
+  /// 按 id 读取同赛道行程；为 null 时不显示对比入口。
+  final Future<Trip?> Function(String id)? loadTrip;
+
+  /// v1.8.7：本页「同步 / 添加视频」入口要用它写回 videoPaths。
+  /// 老调用点不传时只隐藏入口，不影响分析功能。
+  final Store? store;
+
   const TrackAnalysisPage({
     super.key,
     required this.trip,
@@ -120,6 +139,9 @@ class TrackAnalysisPage extends StatefulWidget {
     this.obdConnected = false,
     this.initialLapNumber,
     this.initialReferenceLapNumber,
+    this.sameTrackTrips = const [],
+    this.loadTrip,
+    this.store,
   });
 
   @override
@@ -168,7 +190,7 @@ double _refElapsedAt(_LapSlice ref, double d) {
   return ref.elapsedMs.last.toDouble();
 }
 
-/// v1.3.4：参照圈在距离 [d] 处的速度（km/h，线性插值，超界钳制
+/// 参照圈在距离 [d] 处的速度（km/h，线性插值，超界钳制
 /// 到端点）。口径与 [_refElapsedAt] 一致，只把插值量换成速度，
 /// 供速度曲线画参照圈第二条线用。
 double _refSpeedAt(_LapSlice ref, double d) {
@@ -192,19 +214,25 @@ double _refSpeedAt(_LapSlice ref, double d) {
 class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   late Lap? _selected;
   late Lap? _reference;
-  TrackLineColorMode _colorMode = TrackLineColorMode.speed;
   double _viewStart = 0;
   double _viewEnd = 1;
   double _scrub = 0;
 
-  // v1.3.1：各区块隐藏开关（默认全部展开；只影响本页会话状态，
-  // 不持久化、不影响任何统计口径）。
-  bool _hideOverview = false;
-  bool _hideSpeed = false;
-  bool _hideAltitude = false;
+  // 信息架构（用户定版）：按重要度分层，关键数据与传感器指标常驻，
+  // 细节再展开。常驻区（不走折叠开关）——顶部走线/3D、圈速板、
+  // 关键数据、速度/累计得失曲线、G 分析、海拔剖面、OBD 实测采样；
+  // 可折叠区——弯角分析、速度差与得失（默认展开），全场统计
+  // （默认收起）。上一版把总览/速度/海拔也默认收起，导致
+  // 传感器数据一进页面全是折叠条，已纠正。
   bool _hideTrackLine = false;
+  bool _hideSummary = true;
+  bool _hideCorners = false;
+  bool _hideSpeedDelta = false;
+  // 摩托压弯图表门控：必须由用户确认“本次手机固定在车上”，
+  // 否则手机晃动会被当成倾角，宁可不画也不编数据。
+  bool _leanMountedConfirmed = false;
 
-  // v1.3.1：全程走线图底图切换（默认卫星；只影响本页会话状态）。
+  // 全程走线图底图切换（默认卫星；只影响本页会话状态）。
   // true = 卫星地图，false = 归一化示意图（弱网与色弱用户兜底）。
   bool _satelliteMap = true;
 
@@ -212,24 +240,135 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   // 保证结算页看到的赛道形状与赛道库一致（轮廓为示意，非官方测绘）。
   bool _catalogView = false;
 
-  // v1.3.7：全程走线图 3D 回放模式（默认关，用户主动切过去；
+  // 全程走线图 3D 回放模式（默认关，用户主动切过去；
   // 只影响本页会话状态；开时卫星/示意两 chip 均不选中，走线图
   // 区改画 Replay3dView，参考圈叠加开关与图例不出现）。
   bool _replay3d = false;
 
-  // v1.3.4：全程走线图参考圈叠加开关（默认开，只影响本页会话状态；
+  // 全程走线图参考圈叠加开关（默认开，只影响本页会话状态；
   // 无参照圈时开关不出现，见 _tripOverviewSection）。
   bool _showReferenceOverlay = true;
 
-  // v1.7.0：AI 分析。配置只从本机读取；只有用户点“生成分析”时
-  // 才发请求，结果不落盘，切走即丢。
-  final AiAnalysisService _aiService = AiAnalysisService();
-  AiSettings _aiSettings = AiSettings.defaults;
-  bool _aiBusy = false;
-  String? _aiResult;
-  String? _aiError;
+  /// 加入对比的同赛道行程（null = 参照圈仍来自当前行程）。
+  Trip? _refTrip;
+  List<Lap> _refLaps = const [];
 
-  TrackSectorData? get _sectorData => sectorDataFor(widget.trip.trackId);
+  bool _isRefLap(Lap lap) => _refLaps.any(
+    (x) =>
+        identical(x, lap) ||
+        (x.number == lap.number && x.startMs == lap.startMs),
+  );
+
+  Trip _tripForLap(Lap lap) =>
+      _isRefLap(lap) ? (_refTrip ?? widget.trip) : widget.trip;
+
+  _LapSlice _sliceFor(Lap lap) => _sliceLap(_tripForLap(lap), lap);
+
+  /// 参照圈来源标签：对比行程时带上日期，避免两段记录圈号混淆。
+  String _refLabel(Lap lap) => _isRefLap(lap) && _refTrip != null
+      ? '${_shortDate(_refTrip!.startMs)} · 第 ${lap.number} 圈'
+      : '第 ${lap.number} 圈';
+
+  bool _sameLap(Lap? a, Lap? b) =>
+      a != null &&
+      b != null &&
+      a.number == b.number &&
+      !_isRefLap(a) &&
+      !_isRefLap(b);
+
+  String _shortDate(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    return '${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')} '
+        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  }
+
+  String _fullDate(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')} '
+        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  }
+
+  /// 选择同赛道另一段记录：载入后用其最佳圈作参照圈。
+  Future<void> _pickComparisonTrip() async {
+    final loader = widget.loadTrip;
+    final candidates = widget.sameTrackTrips
+        .where((m) => m.id != widget.trip.id)
+        .toList();
+    if (loader == null || candidates.isEmpty) return;
+    final s = S.of(context);
+    final picked = await showModalBottomSheet<TripMeta>(
+      context: context,
+      backgroundColor: const Color(0xFF141414),
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(12),
+          children: [
+            Text(
+              s.t('选择同赛道记录', 'Select a session on the same track'),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final m in candidates)
+              ListTile(
+                title: Text(
+                  _fullDate(m.startMs),
+                  style: const TextStyle(color: Colors.white),
+                ),
+                subtitle: Text(
+                  '${(m.distanceM / 1000).toStringAsFixed(2)} km · ${m.trackName}',
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right,
+                  color: Colors.white54,
+                ),
+                onTap: () => Navigator.of(ctx).pop(m),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final trip = await loader(picked.id);
+    if (!mounted) return;
+    if (trip == null) {
+      showAppNotice(context, '行程文件读取失败，请重试', AppNoticeKind.error);
+      return;
+    }
+    final refLaps = trip.lapsJson.map((j) => Lap.fromJson(j)).toList();
+    final valid = refLaps.where((l) => lapInvalidReason(l) == null).toList();
+    setState(() {
+      _refTrip = trip;
+      _refLaps = refLaps;
+      _reference =
+          sessionBestLap(valid) ?? (refLaps.isEmpty ? null : refLaps.first);
+      _scrub = 0;
+    });
+  }
+
+  TrackSectorData? get _sectorData =>
+      _resolvedSector ?? sectorDataFor(widget.trip.trackId);
+
+  /// 分段证据（本机）：默认空，initState 异步读入后覆盖内置分段。
+  List<SectorEvidence> _evidence = const [];
+  TrackSectorData? _resolvedSector;
+
+  /// 本节 setup 快照（胎压 / 油量 / 天气），异步读入。
+  SessionSetup? _setup;
+
+  /// 每圈“已验证圈速”结果缓存（按圈号），避免列表重建时重复统计。
+  final Map<int, LapVerification> _verifications = {};
+
+  /// 赛道日汇总依赖的同赛道行程（调用方已给 sameTrackTrips）。
+  List<TripMeta> get _dayMetas => widget.sameTrackTrips;
 
   /// 赛道库目录里的同名赛道（用于轮廓对齐；查不到返回 null，不编造）。
   TrackInfo? get _catalogTrack => trackById(widget.trip.trackId);
@@ -237,9 +376,6 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   @override
   void initState() {
     super.initState();
-    AiSettingsStore.load().then((settings) {
-      if (mounted) setState(() => _aiSettings = settings);
-    });
     final best = sessionBestLap(widget.laps);
     Lap? byNumber(int? n) {
       if (n == null) return null;
@@ -261,6 +397,25 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     // 源都变）。
     mapTileSourceStore.addListener(_onMapSourceChanged);
     mapTileSourceStore.load();
+    _loadSessionExtras();
+  }
+
+  /// 读本机分段证据与本节 setup 快照（都不阻塞首帧；失败保持空）。
+  Future<void> _loadSessionExtras() async {
+    final trackId = widget.trip.trackId;
+    try {
+      final setup = await TrackDayLogService.instance.loadFor(widget.trip.id);
+      if (mounted && setup != null) setState(() => _setup = setup);
+      if (trackId == null) return;
+      final all = await SectorEvidenceService.instance.loadAll();
+      if (!mounted) return;
+      setState(() {
+        _evidence = all.where((e) => e.trackId == trackId).toList();
+        _resolvedSector = resolveSectorData(trackId, all);
+      });
+    } catch (_) {
+      // 本机日志损坏时不影响分析页其它内容。
+    }
   }
 
   void _onMapSourceChanged() {
@@ -274,93 +429,1429 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     });
   }
 
-  /// v1.3.1：区块标题行 + 隐藏开关（眼睛图标；默认展开）。
-  /// [keyName] 供 widget 测试定位开关；[hidden] 为当前隐藏状态。
+  /// 区块标题行 + 折叠开关；[summary] 折叠时显示的一行结论
+  /// （让次级卡片默认收起也能看到关键数字）。
   Widget _sectionHeader(
     String title,
     String keyName,
     bool hidden,
-    ValueChanged<bool> onChanged,
-  ) {
+    ValueChanged<bool> onChanged, {
+    String? summary,
+  }) {
     final s = S.of(context);
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            IconButton(
+              key: ValueKey(keyName),
+              icon: Icon(
+                hidden
+                    ? Icons.keyboard_arrow_down
+                    : Icons.keyboard_arrow_up,
+                color: Colors.white70,
+                size: 22,
+              ),
+              tooltip: hidden
+                  ? s.t('展开$title', 'Expand $title')
+                  : s.t('收起$title', 'Collapse $title'),
+              visualDensity: VisualDensity.compact,
+              onPressed: () => onChanged(!hidden),
+            ),
+          ],
+        ),
+        if (hidden && summary != null && summary.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(left: 2, bottom: 6),
+            child: Text(
+              summary,
+              style: const TextStyle(color: Colors.white38, fontSize: 11),
             ),
           ),
-        ),
-        IconButton(
-          key: ValueKey(keyName),
-          icon: Icon(
-            hidden ? Icons.visibility_off : Icons.visibility,
-            color: Colors.white70,
-            size: 20,
-          ),
-          tooltip: hidden
-              ? s.t('显示$title', 'Show $title')
-              : s.t('隐藏$title', 'Hide $title'),
-          visualDensity: VisualDensity.compact,
-          onPressed: () => onChanged(!hidden),
-        ),
       ],
     );
   }
 
-  /// 扇区来源标签来自数据层（中文），英文界面在此转写。
-  String _sectorSourceLabel(S s, String label) {
-    if (s.zh) return label;
-    return switch (label) {
-      '官方扇区' => 'Official sectors',
-      '估算分段' => 'Estimated sectors',
-      '扇区待核' => 'Sector data pending',
-      _ => label,
-    };
+  // ---------------- 视频联动 / 已验证圈速 / 圈速教练 / 分段证据 / 赛道日 setup ----------------
+
+  /// 单圈验证结果（缓存：按圈号只统计一次）。
+  LapVerification _verificationFor(Lap lap) => _verifications.putIfAbsent(
+    lap.number,
+    () => verifyLapGps(widget.trip, lap),
+  );
+
+  String _mmss(int ms) {
+    final sec = (ms / 1000).round();
+    return '${(sec ~/ 60).toString().padLeft(2, '0')}:'
+        '${(sec % 60).toString().padLeft(2, '0')}';
   }
 
-  /// 无效圈原因来自数据层（中文），英文界面在此转写，不改数据源。
-  String _invalidReasonText(S s, Lap lap) {
-    final reason = lapInvalidReason(lap);
-    if (reason == null) return '';
-    if (s.zh) return reason;
-    return switch (reason) {
-      '无效圈 · 停留不计圈' => 'Invalid · stopped, not counted',
-      '无效圈 · 分段缺失' => 'Invalid · missing sectors',
-      _ => reason,
-    };
+  /// 赛道分析页直接同步 / 添加视频：复用记录详情的统一导入链，
+  /// 导入后进入编辑页，编辑完可选择发布到动态。
+  Future<void> _openVideoSync() async {
+    final store = widget.store;
+    if (store == null) return;
+    final updated = await openVideoSyncFlow(
+      context,
+      store: store,
+      preselectedTrip: widget.trip,
+    );
+    if (!mounted || updated == null) return;
+    showAppNotice(
+      context,
+      S.of(context).t('视频已同步，可在动态页发布分享。', 'Video synced. Publish it from Feed.'),
+      AppNoticeKind.success,
+    );
   }
 
-  /// v1.3.1 本节传感器总览：全部由 widget.trip 的实测点算出，
-  /// 点数不足时各复用组件自行显示“暂无”，不画假曲线、不编数。
-  List<Widget> _tripOverviewSection() {
+  void _watchLapVideo(Lap lap) {
+    final target = locateLapVideo(widget.trip, lap);
+    if (target == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VideoReviewPage(
+          trip: widget.trip,
+          initialSegment: target.segmentIndex,
+          initialSeekMs: target.seekMs,
+        ),
+      ),
+    );
+  }
+
+  /// 导出该圈：没有转码 / 裁剪能力，只分享覆盖该圈的原视频段，
+  /// 文案里写明“原片未裁剪，按圈起止时间定位”，不假装已剪辑。
+  Future<void> _exportLapVideo(Lap lap) async {
+    final s = S.of(context);
+    final segments = videoSegmentsForLap(widget.trip, lap);
+    final paths = <String>[
+      for (final i in segments)
+        if (i >= 0 && i < widget.trip.videoPaths.length)
+          widget.trip.videoPaths[i],
+    ];
+    if (paths.isEmpty) return;
+    try {
+      await Native.shareFiles(
+        paths,
+        'video/mp4',
+        s.t(
+          '第 ${lap.number} 圈 ${LapTimer.formatLapTime(lap.durationMs)}：原片未裁剪，按圈起止时间定位',
+          'Lap ${lap.number} ${LapTimer.formatLapTime(lap.durationMs)}: original clip (not trimmed), locate by lap start/end',
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showAppNotice(
+        context,
+        s.t('导出失败：$e', 'Export failed: $e'),
+        AppNoticeKind.error,
+      );
+    }
+  }
+
+  /// 圈行“看这一圈”入口：视频段定位 + 导出 + 验证失败原因一并说明。
+  Future<void> _showLapVideoSheet(Lap lap) async {
+    final s = S.of(context);
+    final target = locateLapVideo(widget.trip, lap);
+    final hasVideo = widget.trip.videoPaths.isNotEmpty;
+    final verification = _verificationFor(lap);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF141414),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                s.t(
+                  '第 ${lap.number} 圈 · ${LapTimer.formatLapTime(lap.durationMs)}',
+                  'Lap ${lap.number} · ${LapTimer.formatLapTime(lap.durationMs)}',
+                ),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              subtitle: Text(
+                !hasVideo
+                    ? s.t('本行程没有关联视频，无法跳转', 'No video linked to this trip')
+                    : target == null
+                    ? s.t('该圈不在已存视频范围内', 'This lap is outside the stored video')
+                    : s.t(
+                        '视频段 ${target.segmentIndex + 1} · 段内 ${_mmss(target.seekMs)}'
+                        '${target.estimated ? ' · 段起点为估算' : ''}'
+                        '${target.segmentCount > 1 ? ' · 跨 ${target.segmentCount} 段' : ''}',
+                        'Segment ${target.segmentIndex + 1} · ${_mmss(target.seekMs)} in'
+                        '${target.estimated ? ' · segment start estimated' : ''}'
+                        '${target.segmentCount > 1 ? ' · spans ${target.segmentCount} segments' : ''}',
+                      ),
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+            ),
+            if (target != null)
+              ListTile(
+                leading: const Icon(
+                  Icons.play_circle_outline,
+                  color: Colors.white70,
+                ),
+                title: Text(s.t('看这一圈', 'Watch this lap')),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _watchLapVideo(lap);
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.ios_share, color: Colors.white70),
+              title: Text(s.t('导出这一圈视频', 'Export this lap video')),
+              enabled: hasVideo,
+              onTap: hasVideo
+                  ? () {
+                      Navigator.of(ctx).pop();
+                      _exportLapVideo(lap);
+                    }
+                  : null,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  verification.verified
+                      ? s.t(
+                          '已验证圈速：外接 GPS ≥10Hz、精度达标、有效计入圈',
+                          'Verified lap: external GPS ≥10Hz, accuracy OK, counted lap',
+                        )
+                      : s.t(
+                          '未通过已验证圈速：${verification.failures.join('；')}',
+                          'Not verified: ${verification.failures.join('; ')}',
+                        ),
+                  style: TextStyle(
+                    color: verification.verified
+                        ? const Color(0xFF4ADE80)
+                        : Colors.white38,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 圈速教练卡：3~5 条可执行建议 + 数据不足说明。
+  Widget _coachCard(CoachReport coach, int verifiedCount) {
+    final s = S.of(context);
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.tips_and_updates_outlined,
+                size: 16,
+                color: _kGhostCyan,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                s.t('圈速教练', 'Lap coach'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                s.t('规则 · 本机', 'Rules · local'),
+                style: const TextStyle(color: Colors.white38, fontSize: 10),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            s.t(
+              '逐弯对比参照圈：刹车点 / 最小弯心速度 / 出弯速度 / 走线；接 OBD 时加全油门占比。',
+              'Per-corner vs reference: braking point / min apex speed / exit speed / line; throttle share when OBD is connected.',
+            ),
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+          const SizedBox(height: 8),
+          if (coach.advices.isEmpty)
+            Text(
+              s.t('暂无可执行建议', 'No actionable advice'),
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
+            )
+          else
+            for (var i = 0; i < coach.advices.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 18,
+                      height: 18,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _kGhostCyan.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${i + 1}',
+                        style: const TextStyle(
+                          color: _kGhostCyan,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _adviceText(coach.advices[i], s),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          for (final l in coach.limitations)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                '· $l',
+                style: const TextStyle(color: Colors.white38, fontSize: 11),
+              ),
+            ),
+          if (verifiedCount > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.verified,
+                    size: 13,
+                    color: Color(0xFF4ADE80),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    s.t(
+                      '本节 $verifiedCount 圈已验证圈速（外接 GPS ≥10Hz 且精度达标）',
+                      '$verifiedCount lap(s) verified (external GPS ≥10Hz, accuracy OK)',
+                    ),
+                    style: const TextStyle(
+                      color: Color(0xFF4ADE80),
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _adviceText(CoachAdvice a, S s) {
+    final c = a.cornerNo == null ? '' : 'T${a.cornerNo}';
+    final loss = a.lossMs == null ? '' : coachSeconds(a.lossMs!);
+    final v = a.value ?? 0;
+    switch (a.kind) {
+      case CoachKind.brakeEarly:
+        return s.t(
+          '$c 刹车点比参照圈早 ${v.round()} m，该弯损失 ${loss}s：把刹车点整体后移，先盯住参照圈的入弯参照物。',
+          '$c: braking ${v.round()} m earlier, lost ${loss}s. Move the braking point later and pick a reference marker.',
+        );
+      case CoachKind.brakeLate:
+        return s.t(
+          '$c 刹车点更晚但该弯仍损失 ${loss}s：多为入弯过冲、错过弯心，先求稳再求晚。',
+          '$c: braking later but still lost ${loss}s — likely overshooting the apex; stability first.',
+        );
+      case CoachKind.entrySlow:
+        return s.t(
+          '$c 入弯速度低 ${v.round()} km/h（损失 ${loss}s）：可尝试更晚刹车或带刹入弯。',
+          '$c: entry speed ${v.round()} km/h lower (lost ${loss}s). Try braking later or trail braking.',
+        );
+      case CoachKind.apexSlow:
+        return s.t(
+          '$c 最小弯心速度低 ${v.round()} km/h（损失 ${loss}s）：弯心前松刹车，别把弯心速度压太低。',
+          '$c: min apex speed ${v.round()} km/h lower (lost ${loss}s). Release the brake before the apex.',
+        );
+      case CoachKind.exitSlow:
+        return s.t(
+          '$c 出弯速度低 ${v.round()} km/h（损失 ${loss}s）：方向回正后再开油，把全油点提前。',
+          '$c: exit speed ${v.round()} km/h lower (lost ${loss}s). Open the throttle earlier once the bike/car is upright.',
+        );
+      case CoachKind.lineOff:
+        return s.t(
+          '$c 弯心走线偏离参照圈 ${v.toStringAsFixed(1)} m（损失 ${loss}s）：先把走线贴回参照圈再谈速度。',
+          '$c: apex line ${v.toStringAsFixed(1)} m off the reference (lost ${loss}s). Fix the line before chasing speed.',
+        );
+      case CoachKind.sectorLoss:
+        return s.t(
+          'S${a.sectorIndex} 比参照圈慢 ${coachSeconds(a.lossMs ?? 0)}s：本节最大失分段，先分析这一段里的弯。',
+          'S${a.sectorIndex} is ${coachSeconds(a.lossMs ?? 0)}s slower: the biggest loss segment on this lap.',
+        );
+      case CoachKind.throttleHabit:
+        return v < 0
+            ? s.t(
+                'OBD 实测全油门时间占比低 ${v.abs().toStringAsFixed(0)} 个百分点：出弯开油更晚 / 更保守。',
+                'OBD full-throttle share is ${v.abs().toStringAsFixed(0)} points lower: throttle opens later or more conservatively.',
+              )
+            : s.t(
+                'OBD 实测全油门时间占比高 ${v.toStringAsFixed(0)} 个百分点但仍慢：问题在弯中，不在开油。',
+                'OBD full-throttle share is ${v.toStringAsFixed(0)} points higher yet still slower: the loss is mid-corner.',
+              );
+      case CoachKind.lapPace:
+        final d = a.deltaMs ?? 0;
+        return s.t(
+          '与参照圈差 ${coachSeconds(d)}s（${d > 0 ? '慢' : '快'}），没有明显单点失分。',
+          '${coachSeconds(d)}s vs the reference (${d > 0 ? 'slower' : 'faster'}); no clear single-point loss.',
+        );
+    }
+  }
+
+  /// 分段数据卡：来源标注保留 + 提交实测 + 审核入口。
+  Widget _sectorDataCard(TrackSectorData? data) {
+    final s = S.of(context);
+    final pending =
+        _evidence.where((e) => e.status == SectorEvidenceStatus.pending).length;
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                s.t('分段数据', 'Sector data'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  data?.sourceLabel ?? '扇区待核',
+                  style: const TextStyle(color: Colors.white70, fontSize: 10),
+                ),
+              ),
+              const Spacer(),
+              if (pending > 0)
+                Text(
+                  s.t('待审核 $pending', '$pending pending'),
+                  style: const TextStyle(color: Colors.orange, fontSize: 10),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            data?.note ?? s.t('扇区待核：未收录该赛道分段数据', 'Sector pending: no data for this track'),
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: _showSubmitSectorDialog,
+                icon: const Icon(Icons.add_location_alt_outlined, size: 15),
+                label: Text(s.t('提交实测分段', 'Submit sectors')),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white70,
+                  side: const BorderSide(color: Colors.white24),
+                  visualDensity: VisualDensity.compact,
+                  textStyle: const TextStyle(fontSize: 11),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: _showEvidenceList,
+                child: Text(
+                  s.t('审核证据（${_evidence.length}）', 'Review evidence (${_evidence.length})'),
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            s.t(
+              '分界点只用于分段口径展示与估算标注；计时仍以赛道包的分段点为准。采纳要求来源非空并写审核备注。',
+              'Boundaries only feed the sector labels; timing still uses the package sector points. Approval requires a source and a review note.',
+            ),
+            style: const TextStyle(color: Colors.white38, fontSize: 10),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 按本圈分段用时占比预填分界点（实测建议值，可改）。
+  List<double>? _suggestedBoundaries() {
+    final lap = _selected;
+    if (lap == null || lap.sectorsMs.length != 3) return null;
+    final total = lap.sectorsMs.fold<int>(0, (a, b) => a + b);
+    if (total <= 0) return null;
+    final b1 = lap.sectorsMs[0] / total;
+    final b2 = (lap.sectorsMs[0] + lap.sectorsMs[1]) / total;
+    return isValidBoundaries([b1, b2]) ? [b1, b2] : null;
+  }
+
+  Future<void> _showSubmitSectorDialog() async {
+    final s = S.of(context);
+    final trackId = widget.trip.trackId;
+    if (trackId == null) return;
+    final suggested = _suggestedBoundaries();
+    final b1 = TextEditingController(
+      text: suggested == null ? '' : (suggested[0] * 100).toStringAsFixed(1),
+    );
+    final b2 = TextEditingController(
+      text: suggested == null ? '' : (suggested[1] * 100).toStringAsFixed(1),
+    );
+    final source = TextEditingController();
+    final note = TextEditingController();
+    var official = false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setFlag) => AlertDialog(
+          backgroundColor: _kCard,
+          title: Text(s.t('提交分段证据', 'Submit sector evidence')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.t(
+                    '分界点按圈内距离百分比填写（0~100）。来源必填，否则不受理。',
+                    'Enter boundaries as % of lap distance (0-100). A source is required.',
+                  ),
+                  style: const TextStyle(color: Colors.white54, fontSize: 11),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: _numField(b1, 'S1 结束 %')),
+                    const SizedBox(width: 8),
+                    Expanded(child: _numField(b2, 'S2 结束 %')),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                _textField(source, s.t('来源（官网 / 文件 / 链接）', 'Source (official site / doc / link)')),
+                const SizedBox(height: 8),
+                _textField(note, s.t('备注（可选）', 'Note (optional)')),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Checkbox(
+                      value: official,
+                      onChanged: (v) => setFlag(() => official = v ?? false),
+                    ),
+                    Expanded(
+                      child: Text(
+                        s.t('这是官方来源（非个人实测）', 'This is an official source (not personal measurement)'),
+                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(s.t('取消', 'Cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(s.t('提交', 'Submit')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final bounds = <double>[
+      (double.tryParse(b1.text.trim()) ?? double.nan) / 100,
+      (double.tryParse(b2.text.trim()) ?? double.nan) / 100,
+    ];
+    final reject = sectorSubmitRejection(
+      boundaries: bounds,
+      sourceRef: source.text,
+    );
+    if (reject != null) {
+      showAppNotice(context, reject, AppNoticeKind.warning);
+      return;
+    }
+    try {
+      await SectorEvidenceService.instance.submit(
+        trackId: trackId,
+        kind: official
+            ? SectorEvidenceKind.officialSource
+            : SectorEvidenceKind.measured,
+        boundaries: bounds,
+        sourceRef: source.text,
+        submitterNote: note.text,
+        lapNumber: _selected?.number ?? 0,
+      );
+      await _loadSessionExtras();
+      if (!mounted) return;
+      showAppNotice(
+        context,
+        s.t('已提交，状态：待审核', 'Submitted; status: pending review'),
+        AppNoticeKind.success,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showAppNotice(
+        context,
+        s.t('提交失败：$e', 'Submit failed: $e'),
+        AppNoticeKind.error,
+      );
+    }
+  }
+
+  Widget _numField(TextEditingController c, String hint) => TextField(
+    controller: c,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    style: const TextStyle(color: Colors.white, fontSize: 13),
+    decoration: InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: Colors.white30, fontSize: 12),
+      isDense: true,
+      border: const OutlineInputBorder(),
+    ),
+  );
+
+  Widget _textField(TextEditingController c, String hint) => TextField(
+    controller: c,
+    style: const TextStyle(color: Colors.white, fontSize: 12),
+    decoration: InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: Colors.white30, fontSize: 12),
+      isDense: true,
+      border: const OutlineInputBorder(),
+    ),
+  );
+
+  Future<void> _showEvidenceList() async {
+    final s = S.of(context);
+    final items = List<SectorEvidence>.from(_evidence);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _kCard,
+        title: Text(s.t('分段证据', 'Sector evidence')),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: items.isEmpty
+              ? Text(
+                  s.t('还没有提交记录。', 'No submissions yet.'),
+                  style: const TextStyle(color: Colors.white54),
+                )
+              : ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final e in items)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          '${e.kind.label} · ${e.status.label}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${(e.boundaries[0] * 100).toStringAsFixed(1)}% / '
+                          '${(e.boundaries[1] * 100).toStringAsFixed(1)}% · '
+                          '${s.t('来源', 'Source')}：${e.sourceRef}'
+                          '${e.reviewNote.isEmpty ? '' : ' · ${s.t('审核', 'Review')}：${e.reviewNote}'}',
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 11,
+                          ),
+                        ),
+                        trailing: e.status == SectorEvidenceStatus.pending
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: s.t('采纳', 'Approve'),
+                                    icon: const Icon(
+                                      Icons.check_circle_outline,
+                                      color: Color(0xFF4ADE80),
+                                      size: 20,
+                                    ),
+                                    onPressed: () {
+                                      Navigator.of(ctx).pop();
+                                      _reviewEvidence(
+                                        e,
+                                        SectorEvidenceStatus.approved,
+                                      );
+                                    },
+                                  ),
+                                  IconButton(
+                                    tooltip: s.t('驳回', 'Reject'),
+                                    icon: const Icon(
+                                      Icons.cancel_outlined,
+                                      color: Colors.redAccent,
+                                      size: 20,
+                                    ),
+                                    onPressed: () {
+                                      Navigator.of(ctx).pop();
+                                      _reviewEvidence(
+                                        e,
+                                        SectorEvidenceStatus.rejected,
+                                      );
+                                    },
+                                  ),
+                                ],
+                              )
+                            : null,
+                      ),
+                  ],
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(s.t('关闭', 'Close')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _reviewEvidence(
+    SectorEvidence e,
+    SectorEvidenceStatus status,
+  ) async {
+    final s = S.of(context);
+    final note = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _kCard,
+        title: Text(
+          status == SectorEvidenceStatus.approved
+              ? s.t('采纳这条证据？', 'Approve this evidence?')
+              : s.t('驳回这条证据？', 'Reject this evidence?'),
+        ),
+        content: TextField(
+          controller: note,
+          style: const TextStyle(color: Colors.white, fontSize: 13),
+          decoration: InputDecoration(
+            hintText: s.t('审核备注（必填）', 'Review note (required)'),
+            hintStyle: const TextStyle(color: Colors.white30),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(s.t('取消', 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(s.t('确认', 'Confirm')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await SectorEvidenceService.instance.review(
+        e.id,
+        status: status,
+        reviewNote: note.text,
+      );
+      await _loadSessionExtras();
+      if (!mounted) return;
+      showAppNotice(
+        context,
+        status == SectorEvidenceStatus.approved
+            ? s.t('已采纳，分段来源已更新', 'Approved; sector source updated')
+            : s.t('已驳回', 'Rejected'),
+        AppNoticeKind.success,
+      );
+    } catch (err) {
+      if (!mounted) return;
+      showAppNotice(
+        context,
+        s.t('审核失败：$err', 'Review failed: $err'),
+        AppNoticeKind.error,
+      );
+    }
+  }
+
+  /// 本节 setup 卡（胎压 / 油量 / 天气快照）+ 赛道日汇总入口。
+  Widget _sessionSetupCard() {
+    final s = S.of(context);
+    final no = widget.trip.sessionNo;
+    final setup = _setup;
+    Widget item(String label, String value) => Padding(
+      padding: const EdgeInsets.only(right: 14, bottom: 4),
+      child: Text(
+        '$label：$value',
+        style: const TextStyle(color: Colors.white70, fontSize: 12),
+      ),
+    );
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                no == null
+                    ? s.t('本节 setup', 'Session setup')
+                    : s.t('第 $no 节 setup', 'Session $no setup'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: _editSessionSetup,
+                icon: const Icon(Icons.edit_outlined, size: 15),
+                label: Text(
+                  s.t('编辑', 'Edit'),
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
+            ],
+          ),
+          if (setup == null || !setup.hasAnyValue)
+            Text(
+              s.t(
+                '未记录 setup：可填每节出车前的胎压 / 油量 / 天气快照。',
+                'No setup recorded: add tire pressures, fuel and weather before each session.',
+              ),
+              style: const TextStyle(color: Colors.white38, fontSize: 11),
+            )
+          else
+            Wrap(
+              children: [
+                item(
+                  s.t('前胎压', 'Front'),
+                  setup.tireFrontKpa == null
+                      ? s.t('未填', 'n/a')
+                      : '${setup.tireFrontKpa!.toStringAsFixed(0)} kPa',
+                ),
+                item(
+                  s.t('后胎压', 'Rear'),
+                  setup.tireRearKpa == null
+                      ? s.t('未填', 'n/a')
+                      : '${setup.tireRearKpa!.toStringAsFixed(0)} kPa',
+                ),
+                item(
+                  s.t('油量', 'Fuel'),
+                  setup.fuelPercent == null
+                      ? s.t('未填', 'n/a')
+                      : '${setup.fuelPercent!.toStringAsFixed(0)}%',
+                ),
+                if (setup.weather.trim().isNotEmpty)
+                  item(s.t('天气', 'Weather'), setup.weather.trim()),
+              ],
+            ),
+          const SizedBox(height: 4),
+          TextButton.icon(
+            onPressed: widget.loadTrip == null && _dayMetas.isEmpty
+                ? null
+                : _openTrackDaySummary,
+            icon: const Icon(Icons.event_note_outlined, size: 16),
+            label: Text(s.t('赛道日汇总', 'Track day summary')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _editSessionSetup() async {
+    final s = S.of(context);
+    final trip = widget.trip;
+    final trackId = trip.trackId;
+    if (trackId == null) return;
+    final f = TextEditingController(
+      text: _setup?.tireFrontKpa?.toStringAsFixed(0) ?? '',
+    );
+    final r = TextEditingController(
+      text: _setup?.tireRearKpa?.toStringAsFixed(0) ?? '',
+    );
+    final fuel = TextEditingController(
+      text: _setup?.fuelPercent?.toStringAsFixed(0) ?? '',
+    );
+    final weather = TextEditingController(text: _setup?.weather ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _kCard,
+        title: Text(s.t('本节 setup', 'Session setup')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: _numField(
+                      f,
+                      s.t('前胎压 kPa', 'Front kPa'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _numField(
+                      r,
+                      s.t('后胎压 kPa', 'Rear kPa'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _numField(fuel, s.t('油量 %（0~100）', 'Fuel % (0-100)')),
+              const SizedBox(height: 8),
+              _textField(weather, s.t('天气快照（温度 / 天气 / 路面）', 'Weather snapshot')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(s.t('取消', 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(s.t('保存', 'Save')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    double? parse(TextEditingController c) {
+      final t = c.text.trim();
+      if (t.isEmpty) return null;
+      return double.tryParse(t);
+    }
+
+    final setup = SessionSetup(
+      tripId: trip.id,
+      trackId: trackId,
+      sessionNo: trip.sessionNo ?? 0,
+      startMs: trip.startMs,
+      tireFrontKpa: parse(f),
+      tireRearKpa: parse(r),
+      fuelPercent: parse(fuel),
+      weather: weather.text.trim(),
+    );
+    await TrackDayLogService.instance.save(setup);
+    if (!mounted) return;
+    setState(() => _setup = setup);
+    showAppNotice(
+      context,
+      s.t('已保存本节 setup', 'Session setup saved'),
+      AppNoticeKind.success,
+    );
+  }
+
+  void _openTrackDaySummary() {
+    final trip = widget.trip;
+    final trackId = trip.trackId;
+    if (trackId == null) return;
+    final metas = _dayMetas.isEmpty
+        ? [
+            TripMeta(
+              trip.id,
+              trip.mode,
+              trip.startMs,
+              trip.endMs,
+              trip.distanceM,
+              trip.score,
+              false,
+              isTrackMode: true,
+              trackId: trackId,
+              trackName: trip.trackName,
+              sessionNo: trip.sessionNo,
+            ),
+          ]
+        : _dayMetas;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => TrackDaySummaryPage(
+          trackId: trackId,
+          trackName: trip.trackName,
+          dayMs: trip.startMs,
+          metas: metas,
+          loadTrip: widget.loadTrip ?? (_) async => trip,
+        ),
+      ),
+    );
+  }
+
+  /// 圈速板：理论圈置顶 + 每圈一行（圈速 / Δ vs 参照 / S1S2S3 色块）。
+  ///
+  /// 参考竞品的紧凑列表（见用户提供的截图）：一屏给出“理论、最佳、
+  /// 每圈差在哪”，不再把圈速总览、圈次选择器、分段对比拆成三张卡。
+  /// 分段配色与赛中 F1 口径一致：紫 = 该段即本节最快，绿 = 快于
+  /// 参照圈同段，黄 = 慢于参照圈同段，灰 = 无数据/未计入。
+  Widget _lapBoardCard({
+    required List<Lap> laps,
+    required Lap selected,
+    required Lap? reference,
+    required TrackSectorData? sectorData,
+    required int? theoretical,
+    required Lap? best,
+    required int counted,
+  }) {
+    final s = S.of(context);
+    const purple = Color(0xFFB026FF);
+    const yellow = Color(0xFFEAB308);
+    const cellEmpty = Color(0xFF262626);
+    final sectorBest = bestSectorMs(laps);
+    final n = math.max(3, sectorBest.length);
+    final refSectors = reference?.sectorsMs ?? const <int>[];
+    final refMs = reference?.durationMs;
+    final counting = laps.where((l) => lapInvalidReason(l) == null).toList();
+    final labels = n == 3
+        ? const ['S1', 'S2', 'S3']
+        : [for (var i = 0; i < n; i++) 'S${i + 1}'];
+
+    Color cellColor(int? ms, int i, {bool countedLap = true}) {
+      if (ms == null || !countedLap) return cellEmpty;
+      final b = i < sectorBest.length ? sectorBest[i] : null;
+      if (b != null && ms <= b) return purple;
+      final r = i < refSectors.length ? refSectors[i] : null;
+      if (r == null) return cellEmpty;
+      return ms < r ? _kGreen : yellow;
+    }
+
+    Widget sectorCells(List<int?> sectors, {bool countedLap = true, bool theory = false}) {
+      Widget cell(int? v, Color color) => Container(
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.22),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(
+          v == null ? '--' : (v / 1000).toStringAsFixed(3),
+          maxLines: 1,
+          overflow: TextOverflow.clip,
+          style: TextStyle(
+            color: color,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+      return Expanded(
+        child: Row(
+          children: [
+            for (var i = 0; i < n; i++)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                  child: cell(
+                    i < sectors.length ? sectors[i] : null,
+                    theory
+                        ? purple
+                        : cellColor(
+                            i < sectors.length ? sectors[i] : null,
+                            i,
+                            countedLap: countedLap,
+                          ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+    Widget row({
+      Key? key,
+      required String no,
+      required int? lapMs,
+      required int? delta,
+      required List<int?> sectors,
+      required bool countedLap,
+      required bool isTheory,
+      required bool isCurrent,
+      Lap? lap,
+      VoidCallback? onTap,
+    }) {
+      final color = !countedLap
+          ? Colors.white38
+          : (isTheory ? purple : Colors.white);
+      final verified = lap != null && _verificationFor(lap).verified;
+      return InkWell(
+        key: key,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+          decoration: BoxDecoration(
+            color: isCurrent ? Colors.white.withValues(alpha: 0.07) : null,
+            border: Border(
+              left: BorderSide(
+                color: isCurrent ? _kRed : Colors.transparent,
+                width: 2.5,
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 30,
+                child: Text(
+                  no,
+                  style: TextStyle(
+                    color: isTheory ? purple : color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 74,
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        lapMs == null
+                            ? '--:--.---'
+                            : LapTimer.formatLapTime(lapMs),
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        style: TextStyle(
+                          color: color,
+                          fontSize: 12,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                    if (verified) ...[
+                      const SizedBox(width: 2),
+                      const Tooltip(
+                        message: '已验证圈速：外接 GPS ≥10Hz、定位精度达标、有效计入圈',
+                        child: Icon(
+                          Icons.verified,
+                          size: 11,
+                          color: Color(0xFF4ADE80),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: 54,
+                child: !countedLap
+                    ? Text(
+                        s.t('无效圈', 'Invalid'),
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(color: _kRed, fontSize: 10),
+                      )
+                    : Text(
+                        delta == null ? '' : LapTimer.formatDelta(delta),
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          color: delta == null
+                              ? Colors.white24
+                              : (delta < 0 ? _kGreen : _kRed),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 6),
+              sectorCells(
+                sectors,
+                countedLap: countedLap,
+                theory: isTheory,
+              ),
+              if (lap != null && widget.trip.videoPaths.isNotEmpty)
+                SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    iconSize: 15,
+                    tooltip: s.t('看这一圈', 'Watch this lap'),
+                    onPressed: () => _showLapVideoSheet(lap),
+                    icon: const Icon(
+                      Icons.movie_outlined,
+                      color: Colors.white38,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                s.t('圈速', 'Laps'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Spacer(),
+              PopupMenuButton<int>(
+                tooltip: s.t('选择参照圈', 'Choose reference lap'),
+                padding: EdgeInsets.zero,
+                onSelected: (num) {
+                  final lap = counting.firstWhere(
+                    (l) => l.number == num,
+                    orElse: () => selected,
+                  );
+                  setState(() {
+                    _reference = lap;
+                    _scrub = 0;
+                  });
+                },
+                itemBuilder: (_) => [
+                  for (final l in counting)
+                    PopupMenuItem(
+                      value: l.number,
+                      child: Text(
+                        '${s.t('第 ${l.number} 圈', 'Lap ${l.number}')} · '
+                        '${LapTimer.formatLapTime(l.durationMs)}',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      reference == null
+                          ? s.t('参照：最佳圈', 'Ref: best lap')
+                          : s.t(
+                              '参照：第 ${reference.number} 圈',
+                              'Ref: lap ${reference.number}',
+                            ),
+                      style: const TextStyle(
+                        color: _kGhostCyan,
+                        fontSize: 11,
+                      ),
+                    ),
+                    const Icon(
+                      Icons.expand_more,
+                      size: 15,
+                      color: _kGhostCyan,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              Expanded(
+                child: _stat(
+                  s.t('理论最佳圈', 'Theoretical best'),
+                  theoretical == null
+                      ? '--:--.---'
+                      : LapTimer.formatLapTime(theoretical),
+                ),
+              ),
+              Expanded(
+                child: _stat(
+                  s.t('最佳圈', 'Best'),
+                  best == null
+                      ? '--:--.---'
+                      : LapTimer.formatLapTime(best.durationMs),
+                ),
+              ),
+              Expanded(
+                child: _stat(
+                  s.t('计入', 'Counted'),
+                  '$counted / ${laps.length}',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          // 表头。
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 30,
+                  child: Text(
+                    s.t('圈', '#'),
+                    style: const TextStyle(color: Colors.white38, fontSize: 10),
+                  ),
+                ),
+                SizedBox(
+                  width: 74,
+                  child: Text(
+                    s.t('圈速', 'Lap'),
+                    style: const TextStyle(color: Colors.white38, fontSize: 10),
+                  ),
+                ),
+                SizedBox(
+                  width: 54,
+                  child: Text(
+                    s.t('Δ 参照', 'Δ ref'),
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(color: Colors.white38, fontSize: 10),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                for (final l in labels)
+                  Expanded(
+                    child: Text(
+                      l,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white38,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const Divider(height: 6, color: Color(0xFF2A2A2A)),
+          if (theoretical != null && sectorBest.isNotEmpty)
+            row(
+              no: s.t('理论', 'T'),
+              lapMs: theoretical,
+              delta: best == null ? null : theoretical - best.durationMs,
+              sectors: sectorBest,
+              countedLap: true,
+              isTheory: true,
+              isCurrent: false,
+            ),
+          for (final l in laps)
+            row(
+              key: ValueKey('lap-row-${l.number}'),
+              no: '${l.number}',
+              lapMs: l.durationMs,
+              delta: (reference == null || identical(l, reference))
+                  ? (best == null || identical(l, best)
+                        ? null
+                        : l.durationMs - best.durationMs)
+                  : l.durationMs - (refMs ?? l.durationMs),
+              sectors: l.sectorsMs,
+              countedLap: lapInvalidReason(l) == null,
+              isTheory: false,
+              isCurrent: selected.number == l.number && !_isRefLap(l),
+              lap: l,
+              onTap: () => setState(() {
+                _selected = l;
+                _scrub = 0;
+              }),
+            ),
+          const SizedBox(height: 4),
+          Text(
+            s.t(
+              '紫 = 本节最快分段 · 绿/黄 = 相对参照圈 · 点击行切换分析圈 · 电影图标看这一圈 · ✓ = 已验证圈速',
+              'Purple = session-best sector · green/yellow = vs reference · tap a row to analyze · movie icon = watch this lap · ✓ = verified lap',
+            ),
+            style: const TextStyle(color: Colors.white38, fontSize: 10),
+          ),
+          if (sectorData == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                selected.sectorsMs.length == 3
+                    ? s.t(
+                        '自建赛道：按计时器的 3 个分段点显示 S1/S2/S3',
+                        'Custom track: S1/S2/S3 from the timer\'s three sector points',
+                      )
+                    : s.t(
+                        '未查到该赛道扇区数据，分段按计时分段显示',
+                        'No sector data for this track; timing sectors are shown',
+                      ),
+                style: const TextStyle(color: Colors.white30, fontSize: 10),
+              ),
+            ),
+          if (_refTrip != null && reference != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                s.t(
+                  '当前参照：${_refLabel(reference)}',
+                  'Reference: ${_refLabel(reference)}',
+                ),
+                style: const TextStyle(color: _kGhostCyan, fontSize: 11),
+              ),
+            ),
+          if (widget.loadTrip != null &&
+              widget.sameTrackTrips.any((m) => m.id != widget.trip.id))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  minimumSize: const Size(0, 30),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: _pickComparisonTrip,
+                icon: const Icon(Icons.compare_arrows, size: 16),
+                label: Text(
+                  _refTrip == null
+                      ? s.t('加入同赛道记录做对比', 'Compare with another session')
+                      : s.t('更换对比记录', 'Change comparison session'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 轨迹走线图（含 3D 回放）——区块置顶并放大（地图 220 → 340），
+  /// 3D 回放按钮排到第一个。原来这段挂在“本节行程总览”中段，用户
+  /// 反馈想一进页面就看到走线，故抽成独立区块放在页面最上方。
+  List<Widget> _trackLineSection() {
     final s = S.of(context);
     final trip = widget.trip;
     final pts = trip.points;
-    final durMs = trip.endMs - trip.startMs;
-    final avgKmh = durMs > 0
-        ? (trip.distanceM / 1000) / (durMs / 3600000.0)
-        : 0.0;
-    final maxLong = pts.isEmpty
-        ? 0.0
-        : pts.map((p) => p.longG).reduce(math.max);
-    final maxBrake = pts.isEmpty
-        ? 0.0
-        : -pts.map((p) => p.longG).reduce(math.min);
-    final maxLat = pts.isEmpty
-        ? 0.0
-        : pts.map((p) => p.latG.abs()).reduce(math.max);
-    final validAlts = pts.where((p) => p.altValid).map((p) => p.alt).toList();
-    final altRange = validAlts.isEmpty
-        ? s.t('暂无海拔数据', 'No altitude data')
-        : s.t(
-            '${validAlts.reduce(math.min).toStringAsFixed(0)}–${validAlts.reduce(math.max).toStringAsFixed(0)} m · 累计爬升 ${trip.climbM.toStringAsFixed(0)} m',
-            '${validAlts.reduce(math.min).toStringAsFixed(0)}–${validAlts.reduce(math.max).toStringAsFixed(0)} m · climb ${trip.climbM.toStringAsFixed(0)} m',
-          );
     // 全程走线切片（复用本页 _TrackLineDiagram，按速度着色）。
     _LapSlice? wholeSlice;
     if (pts.length >= 2) {
@@ -382,23 +1873,18 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
         pts.map((p) => p.timeMs - pts.first.timeMs).toList(),
       );
     }
-    // v1.3.4：参照圈切片（与 Delta 用同一个 _reference 对象；点数
-    // < 2 时不画叠加线）。全程走线图的底线是整节轨迹、不是分析圈，
-    // 因此参照圈 = 分析圈时叠加仍有意义（青色标出该圈轨迹），不按
-    // 速度曲线的“只画一条”门控隐藏。
+    // 参照圈切片（点数 < 2 时不画叠加线）。
     _LapSlice? refSlice;
     int? refLapNumber;
     if (_reference != null) {
-      final s = _sliceLap(trip, _reference!);
-      if (s.points.length >= 2) {
-        refSlice = s;
+      final rs = _sliceFor(_reference!);
+      if (rs.points.length >= 2) {
+        refSlice = rs;
         refLapNumber = _reference!.number;
       }
     }
     final showRefOverlay = _showReferenceOverlay && refSlice != null;
-    // 3D 回放：有计入圈时以「分析圈」为当前圈，并与对比圈（优先参照圈；
-    // 参照圈 = 分析圈时自动取最快的另一圈）同屏 VS，显示圈速差。
-    // 无计入圈（公路行程）时用整节轨迹，不做圈速差，不编数。
+    // 3D 回放：有计入圈时以「分析圈」为当前圈，并与对比圈同屏 VS。
     _LapSlice? replaySlice;
     _LapSlice? replayRefSlice;
     int? replayLapNumber;
@@ -407,28 +1893,24 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     int? replayRefLapMs;
     final selectedLap = _selected;
     if (selectedLap != null && selectedLap.durationMs > 0) {
-      final cur = _sliceLap(trip, selectedLap);
+      final cur = _sliceFor(selectedLap);
       if (cur.points.length >= 2) {
         replaySlice = cur;
         replayLapNumber = selectedLap.number;
         replayLapMs = selectedLap.durationMs;
         Lap? cmp;
-        if (_reference != null && _reference!.number != selectedLap.number) {
+        if (_reference != null && !_sameLap(_reference, selectedLap)) {
           cmp = _reference;
         } else {
           final others = widget.laps
-              .where(
-                (l) => l.number != selectedLap.number && !l.dwellNotCounted,
-              )
+              .where((l) => l.number != selectedLap.number && l.counted)
               .toList();
           if (others.isNotEmpty) {
-            cmp = others.reduce(
-              (a, b) => a.durationMs <= b.durationMs ? a : b,
-            );
+            cmp = others.reduce((a, b) => a.durationMs <= b.durationMs ? a : b);
           }
         }
         if (cmp != null) {
-          final rs = _sliceLap(trip, cmp);
+          final rs = _sliceFor(cmp);
           if (rs.points.length >= 2) {
             replayRefSlice = rs;
             replayRefLapNumber = cmp.number;
@@ -437,127 +1919,27 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
         }
       }
     }
-    // 3D 回放的对比圈：参考圈叠加开关关闭时不画。
     final replayRefPoints = _showReferenceOverlay ? replayRefSlice : null;
-    // 有赛道库轮廓时，走线用单圈切片对照（整节多圈叠加会与单圈轮廓错位）。
     final catalog = _catalogTrack;
     final catalogOutline = (catalog != null && catalog.outline.length >= 3)
         ? catalog.outline
         : null;
-    final catalogSlice =
-        (catalogOutline != null && replaySlice != null) ? replaySlice : wholeSlice;
-    final splits = trip.mode == TripMode.bike
-        ? paceSplitsKm(pts)
-        : const <double>[];
-    final leanOver30 = trip.mode == TripMode.moto
-        ? pts.where((p) => p.roll.abs() > 30).length
-        : 0;
-    // 走线卡补充：弯段坡度复用“赛道高差剖面”同一算法（入弯/出弯海拔），
-    // 只展示前 6 个弯，完整列表仍在那张卡里，不另造数据。
+    final catalogSlice = (catalogOutline != null && replaySlice != null)
+        ? replaySlice
+        : wholeSlice;
+    // 走线卡补充：弯角号 / 分段起点标注。优先用分析圈（单圈）算，
+    // 无圈时用整节轨迹算（同一弯在整节上按像素距离去重，只标一次）；
+    // 分段分数只在单圈切片上有意义，无分析圈时不画，避免错位。
+    final markSlice = replaySlice ?? wholeSlice;
+    final marks = <_TrackMark>[
+      if (markSlice != null) ..._cornerMarksFor(markSlice),
+      if (replaySlice != null) ..._sectorMarksFor(replaySlice, _sectorData),
+    ];
+    // 走线卡补充：弯段坡度复用“赛道高差剖面”同一算法。
     final cornerGrades = pts.length >= 2
         ? buildCornerGrades(pts, analyzeCorners(pts))
         : const <CornerGrade>[];
     return [
-      Text(
-        s.t('本节行程总览 · 传感器实测', 'Session overview · measured'),
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 16,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      const SizedBox(height: 8),
-      _sectionHeader(
-        s.t('总览', 'Overview'),
-        'hide-overview',
-        _hideOverview,
-        (v) => setState(() => _hideOverview = v),
-      ),
-      if (!_hideOverview) ...[
-        TripOverviewCard(trip: trip),
-        const SizedBox(height: 12),
-        _card(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                s.t('关键极值', 'Key extremes'),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 16,
-                runSpacing: 8,
-                children: [
-                  _stat(
-                    s.t('总里程', 'Total distance'),
-                    '${(trip.distanceM / 1000).toStringAsFixed(2)} km',
-                  ),
-                  _stat(s.t('总时长', 'Duration'), _fmtDur(durMs)),
-                  _stat(
-                    s.t('平均时速', 'Avg speed'),
-                    '${avgKmh.toStringAsFixed(0)} km/h',
-                  ),
-                  _stat(
-                    s.t('极速', 'Top speed'),
-                    '${(trip.maxSpeed * 3.6).toStringAsFixed(0)} km/h',
-                  ),
-                  _stat(
-                    s.t('纵向 G 极值', 'Long. G extremes'),
-                    s.t(
-                      '加速 ${maxLong.toStringAsFixed(2)}g / 刹车 ${maxBrake.toStringAsFixed(2)}g',
-                      'Accel ${maxLong.toStringAsFixed(2)}g / brake ${maxBrake.toStringAsFixed(2)}g',
-                    ),
-                  ),
-                  _stat(
-                    s.t('横向 G 极值', 'Lat. G extremes'),
-                    '${maxLat.toStringAsFixed(2)}g',
-                  ),
-                  _stat(
-                    s.t('最大合成 G', 'Max combined G'),
-                    pts.isEmpty
-                        ? s.t('暂无', 'None')
-                        : '${trip.maxG.toStringAsFixed(2)}g',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                s.t('海拔变化：$altRange', 'Altitude: $altRange'),
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-            ],
-          ),
-        ),
-      ],
-      const SizedBox(height: 12),
-      _sectionHeader(
-        s.t('速度曲线', 'Speed chart'),
-        'hide-speed',
-        _hideSpeed,
-        (v) => setState(() => _hideSpeed = v),
-      ),
-      // 结算页只画速度曲线，不再叠加事件标记（事件功能页已下线）。
-      if (!_hideSpeed) TripSpeedChartCard(points: pts),
-      const SizedBox(height: 12),
-      // G 值不再单开一页复盘：极值在“关键极值”里、纵向/横向 G 曲线
-      // 已在下方“曲线（距离轴）”中，重复的大卡去掉。
-      _sectionHeader(
-        s.t('海拔', 'Altitude'),
-        'hide-altitude',
-        _hideAltitude,
-        (v) => setState(() => _hideAltitude = v),
-      ),
-      if (!_hideAltitude) ...[
-        TripAltitudeCard(points: pts),
-        const SizedBox(height: 12),
-        _elevationProfileCard(pts),
-      ],
-      const SizedBox(height: 12),
       _sectionHeader(
         s.t('轨迹走线图', 'Track line'),
         'hide-track-line',
@@ -569,10 +1951,20 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // v1.3.1：底图切换（默认卫星；只影响本页会话状态）。
+              // 底图切换（默认卫星；只影响本页会话状态）。
               Wrap(
                 spacing: 6,
                 children: [
+                  // 3D 回放模式放第一个（用户指定位置）。
+                  ChoiceChip(
+                    key: const ValueKey('analysis-map-3d-replay'),
+                    label: Text(s.t('3D 回放', '3D replay')),
+                    selected: _replay3d,
+                    onSelected: (_) => setState(() {
+                      _replay3d = true;
+                      _catalogView = false;
+                    }),
+                  ),
                   ChoiceChip(
                     key: const ValueKey('analysis-map-satellite'),
                     label: Text(s.t('卫星地图', 'Satellite')),
@@ -593,8 +1985,6 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                       _catalogView = false;
                     }),
                   ),
-                  // 结算页与赛道库对齐：直接复用赛道库同一个 TrackInfo.outline
-                  // 轮廓组件，保证两处看到的是同一形状。
                   if (catalogOutline != null)
                     ChoiceChip(
                       key: const ValueKey('analysis-map-catalog'),
@@ -605,20 +1995,6 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                         _replay3d = false;
                       }),
                     ),
-                  // v1.3.7：3D 回放模式（与卫星/示意并列的切换，
-                  // 不取代原有内容；默认仍是现有视图）。
-                  ChoiceChip(
-                    key: const ValueKey('analysis-map-3d-replay'),
-                    label: Text(s.t('3D 回放', '3D replay')),
-                    selected: _replay3d,
-                    onSelected: (_) => setState(() {
-                      _replay3d = true;
-                      _catalogView = false;
-                    }),
-                  ),
-                  // v1.3.4：参考圈叠加开关（默认开，只影响本页会话；
-                  // 无参照圈时不出现，参照圈切片点数 < 2 时不画线；
-                  // 赛道库轮廓模式下不出现；3D 回放下作为 VS 双轨迹对比）。
                   if (_reference != null && !_catalogView)
                     ChoiceChip(
                       key: const ValueKey('reference-overlay-toggle'),
@@ -639,11 +2015,12 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                   referenceLapNumber: replayRefLapNumber,
                   currentLapMs: replayLapMs,
                   referenceLapMs: replayRefLapMs,
+                  height: 380,
                 )
               else if (_catalogView && catalog != null)
                 TrackSchematicDiagram(
                   track: catalog,
-                  height: 220,
+                  height: 320,
                   showCorners: true,
                   showSectors: true,
                 )
@@ -660,6 +2037,8 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                   showReferenceOverlay: _showReferenceOverlay,
                   catalog: catalog,
                   fallbackSlice: catalogSlice,
+                  height: 340,
+                  marks: marks,
                 )
               else
                 _TrackLineDiagram(
@@ -669,14 +2048,18 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                   scrubIndex: 0,
                   referenceSlice: showRefOverlay ? refSlice : null,
                   catalogOutline: catalogOutline,
+                  marks: marks,
                   interactive: true,
+                  height: 340,
                 ),
               const SizedBox(height: 6),
               Text(
                 _replay3d
                     ? s.t(
-                        '3D 透视回放：仅作复盘示意，不用于计时判定',
-                        '3D replay: review only, not for timing',
+                        '3D 第三人称视角：镜头在车后上方，可完整看到车身与走线；'
+                            '仅作复盘示意，不用于计时判定',
+                        '3D third-person view: the camera sits behind and above the car, '
+                            'showing the whole car and line; review only, not for timing',
                       )
                     : _catalogView
                     ? s.t(
@@ -691,22 +2074,30 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                       ),
                 style: const TextStyle(color: Colors.white54, fontSize: 11),
               ),
-              // 起终点图例与弯段坡度：与走线画在同一张卡里，避免和
-              // 下方列表挤在一起；坡度口径与“赛道高差剖面”完全一致。
+              // 图例：起终点、弯角号、分段起点（有才显示）。
               if (!_replay3d && !_catalogView) ...[
                 const SizedBox(height: 6),
-                Row(
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
                   children: [
                     _LegendDot(_kGreen, s.t('S 起点', 'S start')),
-                    const SizedBox(width: 12),
                     _LegendDot(_kRed, s.t('F 终点', 'F finish')),
-                    if (catalogOutline != null && !_satelliteMap) ...[
-                      const SizedBox(width: 12),
+                    if (marks.any((m) => m.corner))
+                      _LegendDot(
+                        const Color(0xFFF59E0B),
+                        s.t('弯角号', 'Corner no.'),
+                      ),
+                    if (marks.any((m) => !m.corner))
+                      _LegendDot(
+                        const Color(0xFFEAB308),
+                        s.t('分段起点', 'Sector start'),
+                      ),
+                    if (catalogOutline != null && !_satelliteMap)
                       _LegendDot(
                         Colors.white38,
                         s.t('赛道库轮廓', 'Track-library outline'),
                       ),
-                    ],
                   ],
                 ),
                 if (cornerGrades.isNotEmpty) ...[
@@ -753,7 +2144,6 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                   ),
                 ],
               ],
-              // 示意地图叠加赛道库轮廓时说明灰线来源。
               if (!_replay3d &&
                   !_catalogView &&
                   catalogOutline != null &&
@@ -768,9 +2158,6 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                     style: const TextStyle(color: Colors.white38, fontSize: 11),
                   ),
                 ),
-              // v1.3.4：参考圈叠加图例（开关关 / 无参照圈 / 点数 < 2
-              // 时不出现；圈号取自 _reference，不冒充最佳圈；
-              // 3D 回放模式下不出现）。
               if (showRefOverlay && !_replay3d)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -785,6 +2172,100 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
             ],
           ),
         ),
+    ];
+  }
+
+  /// 关键数据（常驻，不折叠）+ 模式专属模块。
+  ///
+  /// 信息架构按重要度分层：顶部走线/3D、圈速板之后紧跟关键数据；
+  /// 速度/累计得失、G 分析、海拔剖面作为传感器核心常驻（见 build）。
+  /// 原先的 TripOverviewCard / TripSpeedChartCard / TripAltitudeCard
+  /// 与这里的「关键极值」、海拔剖面卡重复，已移除，避免同页两套
+  /// 里程/极速/海拔卡片。
+  List<Widget> _tripOverviewSection() {
+    final s = S.of(context);
+    final trip = widget.trip;
+    final pts = trip.points;
+    final durMs = trip.endMs - trip.startMs;
+    final avgKmh = durMs > 0
+        ? (trip.distanceM / 1000) / (durMs / 3600000.0)
+        : 0.0;
+    final maxLong = pts.isEmpty
+        ? 0.0
+        : pts.map((p) => p.longG).reduce(math.max);
+    final maxBrake = pts.isEmpty
+        ? 0.0
+        : -pts.map((p) => p.longG).reduce(math.min);
+    final maxLat = pts.isEmpty
+        ? 0.0
+        : pts.map((p) => p.latG.abs()).reduce(math.max);
+    final splits = trip.mode == TripMode.bike
+        ? paceSplitsKm(pts)
+        : const <double>[];
+    final leanOver30 = trip.mode == TripMode.moto
+        ? pts.where((p) => p.roll.abs() > 30).length
+        : 0;
+    return [
+      Text(
+        s.t('关键数据', 'Key data'),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      const SizedBox(height: 8),
+      _card(
+        child: Wrap(
+          spacing: 18,
+          runSpacing: 10,
+          children: [
+            _stat(
+              s.t('总里程', 'Distance'),
+              '${(trip.distanceM / 1000).toStringAsFixed(2)} km',
+            ),
+            _stat(s.t('总时长', 'Duration'), _fmtDur(durMs)),
+            _stat(
+              s.t('平均时速', 'Avg speed'),
+              '${avgKmh.toStringAsFixed(0)} km/h',
+            ),
+            _stat(
+              s.t('极速', 'Top speed'),
+              '${(trip.maxSpeed * 3.6).toStringAsFixed(0)} km/h',
+            ),
+            _stat(
+              s.t('纵向 G 极值', 'Long. G extremes'),
+              s.t(
+                '加速 ${maxLong.toStringAsFixed(2)}g / 刹车 ${maxBrake.toStringAsFixed(2)}g',
+                'Accel ${maxLong.toStringAsFixed(2)}g / brake ${maxBrake.toStringAsFixed(2)}g',
+              ),
+            ),
+            _stat(
+              s.t('横向 G 极值', 'Lat. G extremes'),
+              '${maxLat.toStringAsFixed(2)}g',
+            ),
+            _stat(
+              s.t('最大合成 G', 'Max combined G'),
+              pts.isEmpty
+                  ? s.t('暂无', 'None')
+                  : '${trip.maxG.toStringAsFixed(2)}g',
+            ),
+          ],
+        ),
+      ),
+      // OBD 无实测采样时只留一行状态，不再占一整张卡。
+      if (trip.obdSamples.isEmpty) ...[
+        const SizedBox(height: 6),
+        Text(
+          widget.obdConnected
+              ? s.t('OBD 已连接，暂无数据', 'OBD connected, no data yet')
+              : s.t(
+                  '未连接 OBD，暂无此通道',
+                  'OBD not connected; channel unavailable',
+                ),
+          style: const TextStyle(color: Colors.white54, fontSize: 11),
+        ),
+      ],
       if (trip.mode == TripMode.moto) ...[
         const SizedBox(height: 12),
         _card(
@@ -817,11 +2298,6 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
             ],
           ),
         ),
-      ],
-      // 压弯只属于摩托；汽车 / 卡丁车换成弯道与横向 G 数据。
-      if (trip.mode == TripMode.car || trip.mode == TripMode.kart) ...[
-        const SizedBox(height: 12),
-        _carCornerCard(),
       ],
       if (trip.mode == TripMode.bike) ...[
         const SizedBox(height: 12),
@@ -859,7 +2335,217 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
           ),
         ),
       ],
+      // 汽车 / 卡丁车：有圈速时弯道与横向 G 由「弯角分析」统一呈现，
+      // 这里只在无圈速（没有弯角分析卡）时补一张，避免同页重复。
+      if ((trip.mode == TripMode.car || trip.mode == TripMode.kart) &&
+          _selected == null) ...[
+        const SizedBox(height: 12),
+        _carCornerCard(),
+      ],
     ];
+  }
+
+  /// 传感器核心卡（常驻）：速度与累计得失，距离轴。
+  ///
+  /// 数据只取传入切片（分析圈；无圈速时由调用方退回整节实测轨迹），
+  /// 不补点、不猜值。横向/纵向 G 由下方 TripGChartCard（G-G 散点 +
+  /// 纵横 G 曲线 + 分布）单独呈现，这里不再重复画一条 G 曲线。
+  /// 交互：捏合缩放、双击复位整圈、横向拖动 scrub、点分段缩放。
+  Widget _sensorCurvesCard({
+    required _LapSlice? slice,
+    required List<double> deltaCurve,
+    required List<double>? refSpeedValues,
+    required bool showRefSpeedLine,
+    required Lap? selected,
+    required Lap? reference,
+    required TrackSectorData? sectorData,
+  }) {
+    final s = S.of(context);
+    final fractions = (slice == null || slice.totalDistance <= 0)
+        ? <double>[]
+        : slice.distances.map((d) => d / slice.totalDistance).toList();
+    var scrubIndex = 0;
+    if (fractions.isNotEmpty) {
+      var bestDist = double.infinity;
+      for (var i = 0; i < fractions.length; i++) {
+        final d = (fractions[i] - _scrub).abs();
+        if (d < bestDist) {
+          bestDist = d;
+          scrubIndex = i;
+        }
+      }
+    }
+    final hasSectorChips =
+        (sectorData != null && sectorData.hasBoundaries) ||
+        (selected?.sectorsMs.length ?? 0) == 3;
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  s.t('曲线（距离轴）', 'Curves (distance)'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: _resetView,
+                child: Text(s.t('整圈', 'Whole lap')),
+              ),
+            ],
+          ),
+          Text(
+            s.t(
+              '捏合缩放 · 双击复位整圈 · 横向拖动联动图表与走线 · 点分段缩放到该分段',
+              'Pinch to zoom · double-tap to reset · drag to scrub · tap a sector to zoom',
+            ),
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+          const SizedBox(height: 6),
+          if (hasSectorChips) ...[
+            Wrap(
+              spacing: 6,
+              children: [
+                for (var i = 0; i < 3; i++)
+                  ActionChip(
+                    label: Text('S${i + 1}'),
+                    onPressed: () => _zoomToSector(i),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+          ],
+          GestureDetector(
+            onDoubleTap: _resetView,
+            onScaleUpdate: (d) {
+              setState(() {
+                if (d.scale != 1.0) {
+                  // 捏合缩放：以当前窗口中心缩放（手势区域宽度
+                  // 未经布局确认时，不用 focalPoint 猜比例）。
+                  final width = _viewEnd - _viewStart;
+                  final newWidth = (width / d.scale).clamp(0.05, 1.0);
+                  final center = (_viewStart + _viewEnd) / 2;
+                  _viewStart = (center - newWidth / 2).clamp(0.0, 1.0);
+                  _viewEnd = (_viewStart + newWidth).clamp(0.0, 1.0);
+                  if (_viewEnd - _viewStart < newWidth) {
+                    _viewStart = _viewEnd - newWidth;
+                  }
+                }
+                // scale == 1 时的单指拖动由 onHorizontalDragUpdate
+                // 处理为 scrub。
+              });
+            },
+            onHorizontalDragUpdate: (d) {
+              // 以拖动增量按当前窗口宽度换算 scrub 步进：
+              // 整屏宽对应一个窗口宽度，方向与拖动一致。
+              setState(() {
+                _scrub =
+                    (_scrub +
+                            d.delta.dx /
+                                300 *
+                                (_viewEnd - _viewStart))
+                        .clamp(0.0, 1.0);
+              });
+            },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _chartTitle(s.t('速度', 'Speed')),
+                _SeriesChart(
+                  xs: fractions,
+                  series: [
+                    _Series(
+                      values: slice == null
+                          ? const <double>[]
+                          : slice.points.map((p) => p.speed * 3.6).toList(),
+                      color: _kRed,
+                    ),
+                    // 参照圈速度线（青色虚线，按距离插值到分析圈的
+                    // 距离轴上；门控见 showRefSpeedLine）。
+                    if (showRefSpeedLine)
+                      _Series(
+                        values: refSpeedValues!,
+                        color: _kGhostCyan,
+                        dashed: true,
+                      ),
+                  ],
+                  viewStart: _viewStart,
+                  viewEnd: _viewEnd,
+                  scrub: _scrub,
+                  sectorBoundaries: sectorData?.boundaries ?? const [],
+                  unit: 'km/h',
+                ),
+                // 速度曲线图例（只在画了第二条线时出现）。
+                if (showRefSpeedLine)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      s.t(
+                        '红色 = 第 ${selected?.number ?? '-'} 圈 · 青色 = 参照圈（第 ${reference?.number ?? '-'} 圈）',
+                        'Red = lap ${selected?.number ?? '-'} · cyan = reference lap (${reference?.number ?? '-'})',
+                      ),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                _chartTitle(
+                  s.t(
+                    '累计得失（相对参照圈，负 = 更快）',
+                    'Cumulative delta (vs reference; negative = faster)',
+                  ),
+                ),
+                _SeriesChart(
+                  xs: fractions,
+                  series: [_Series(values: deltaCurve, color: _kGreen)],
+                  viewStart: _viewStart,
+                  viewEnd: _viewEnd,
+                  scrub: _scrub,
+                  sectorBoundaries: sectorData?.boundaries ?? const [],
+                  unit: 's',
+                  isDeltaSeconds: true,
+                  showZeroLine: true,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          // scrub 联动读数。
+          if (slice != null && slice.points.isNotEmpty)
+            Text(
+              s.t(
+                '进度：${(_scrub * 100).toStringAsFixed(0)}% · '
+                    '速度 ${(slice.points[scrubIndex].speed * 3.6).toStringAsFixed(0)} km/h · '
+                    '得失 ${deltaCurve.isEmpty ? '--' : '${deltaCurve[scrubIndex] >= 0 ? '+' : ''}${(deltaCurve[scrubIndex] / 1000).toStringAsFixed(3)}s'} · '
+                    '横向 G ${slice.points[scrubIndex].latG.toStringAsFixed(2)} · '
+                    '纵向 G ${slice.points[scrubIndex].longG.toStringAsFixed(2)}',
+                'Progress: ${(_scrub * 100).toStringAsFixed(0)}% · '
+                    'speed ${(slice.points[scrubIndex].speed * 3.6).toStringAsFixed(0)} km/h · '
+                    'delta ${deltaCurve.isEmpty ? '--' : '${deltaCurve[scrubIndex] >= 0 ? '+' : ''}${(deltaCurve[scrubIndex] / 1000).toStringAsFixed(3)}s'} · '
+                    'lat G ${slice.points[scrubIndex].latG.toStringAsFixed(2)} · '
+                    'long G ${slice.points[scrubIndex].longG.toStringAsFixed(2)}',
+              ),
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            )
+          else
+            Text(
+              s.t(
+                '该圈暂无轨迹点，曲线为空',
+                'No track points for this lap; curves are empty',
+              ),
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
+            ),
+        ],
+      ),
+    );
   }
 
   /// 汽车 / 卡丁车的替代数据卡：压弯只对摩托有意义，这里用同一批
@@ -873,9 +2559,21 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
         .length;
     final right = corners.length - left;
     final calibrated = pts.any((p) => p.calibrated);
-    final maxLat = !calibrated || pts.isEmpty
+    // 横向 G 极值：有标定用传感器实测；未标定用弯角卡的 GPS 估算
+    // （v·ω）兜底，界面文案会标注“GPS 估算”，不当 0、不冒充实测。
+    double? maxLat = !calibrated || pts.isEmpty
         ? null
         : pts.map((p) => p.latG.abs()).reduce(math.max);
+    var latEstimated = false;
+    if (maxLat == null) {
+      for (final c in corners) {
+        final v = c.maxLateralG;
+        if (v != null && (maxLat == null || v > maxLat)) {
+          maxLat = v;
+          latEstimated = c.lateralGEstimated;
+        }
+      }
+    }
     final avgApex = corners.isEmpty
         ? null
         : corners.map((c) => c.apexKmh).reduce((a, b) => a + b) /
@@ -912,7 +2610,10 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                 _stat(s.t('左弯 / 右弯', 'Left / right'), '$left / $right'),
                 _stat(
                   s.t('最大横向 G', 'Max lateral G'),
-                  maxLat == null ? '—' : '${maxLat.toStringAsFixed(2)}g',
+                  maxLat == null
+                      ? '—'
+                      : '${maxLat.toStringAsFixed(2)}g'
+                            '${latEstimated ? s.t('（GPS 估算）', ' (GPS est.)') : ''}',
                 ),
                 if (avgApex != null)
                   _stat(
@@ -950,8 +2651,10 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
           const SizedBox(height: 4),
           Text(
             s.t(
-              '弯道由轨迹曲率与航向变化识别；横向 G 仅在传感器标定后显示。',
-              'Corners are detected from track curvature and heading change; lateral G shows only after calibration.',
+              '弯道由轨迹曲率与航向净变化识别，不依赖传感器标定；'
+                  '横向 G 优先用传感器实测，未标定时按 GPS 车速与航向角速度估算并标注“GPS 估算”。',
+              'Corners are detected from track curvature and net heading change, no calibration needed. '
+                  'Lateral G uses the IMU when calibrated; otherwise it is estimated from GPS speed and yaw rate and labelled as an estimate.',
             ),
             style: const TextStyle(color: Colors.white38, fontSize: 11),
           ),
@@ -962,17 +2665,18 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
 
   /// OBD 通道：只读本趟 [Trip.obdSamples]（每秒一条实测采样）。
   /// 有采样：画真实 OBD 车速曲线 + 极值（最高车速 / 转速 / 油门 /
-  /// 水温，缺值那项不写数、不编数）；无采样：保留占位文案。
+  /// 水温，缺值那项不写数、不编数）；无采样时整卡不渲染（状态行
+  /// 已并入上方「关键数据」，避免整张占位卡）。
   Widget _obdSection() {
     final tr = S.of(context);
     final samples = widget.trip.obdSamples;
-    final hasSamples = samples.isNotEmpty;
+    if (samples.isEmpty) return const SizedBox.shrink();
     List<double> speeds = const [];
     List<double> xs = const [];
     double? maxRpm;
     double? maxThr;
     double? maxCool;
-    if (hasSamples) {
+    {
       speeds = samples
           .map((s) => (s['vKmh'] as num?)?.toDouble() ?? 0)
           .toList();
@@ -1013,21 +2717,7 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
             ),
             style: const TextStyle(color: Colors.white70, fontSize: 13),
           ),
-          if (!hasSamples)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text(
-                widget.obdConnected
-                    ? tr.t('OBD 已连接，暂无数据', 'OBD connected, no data yet')
-                    : tr.t(
-                        '未连接 OBD，暂无此通道',
-                        'OBD not connected; channel unavailable',
-                      ),
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-            )
-          else ...[
-            const SizedBox(height: 8),
+          const SizedBox(height: 8),
             Wrap(
               spacing: 16,
               runSpacing: 8,
@@ -1066,7 +2756,6 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
               scrub: 0,
               unit: 'km/h',
             ),
-          ],
         ],
       ),
     );
@@ -1084,11 +2773,22 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   }
 
   void _zoomToSector(int index) {
-    final range = sectorFractionRange(_sectorData, index);
+    // 有赛道扇区分界就按其缩放；自建/无扇区数据但确有三段计时的圈，
+    // 按里程三等分缩放（与分段速览的着色口径一致）。
+    var range = sectorFractionRange(_sectorData, index);
+    final threeSectors = (_selected?.sectorsMs.length ?? 0) == 3;
+    if (range == null && threeSectors && index >= 0 && index <= 2) {
+      const b = [1 / 3, 2 / 3];
+      range = switch (index) {
+        0 => (start: 0.0, end: b[0]),
+        1 => (start: b[0], end: b[1]),
+        _ => (start: b[1], end: 1.0),
+      };
+    }
     if (range == null) return;
     setState(() {
       // 留一点边距，避免分段恰好贴边。
-      _viewStart = (range.start - 0.02).clamp(0.0, 1.0);
+      _viewStart = (range!.start - 0.02).clamp(0.0, 1.0);
       _viewEnd = (range.end + 0.02).clamp(0.0, 1.0);
     });
   }
@@ -1096,331 +2796,7 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   @override
   void dispose() {
     mapTileSourceStore.removeListener(_onMapSourceChanged);
-    _aiService.close();
     super.dispose();
-  }
-
-  Future<void> _openAiSettings() async {
-    await Navigator.of(context)
-        .push(DtPageRoute(builder: (_) => const AiSettingsPage()));
-    final settings = await AiSettingsStore.load();
-    if (!mounted) return;
-    setState(() => _aiSettings = settings);
-  }
-
-  Future<void> _runAiAnalysis() async {
-    if (_aiBusy) return;
-    final s = S.of(context);
-    final zh = LocaleScope.of(context).lang == AppLang.zh;
-    final facts = _aiFactsJson();
-    setState(() {
-      _aiBusy = true;
-      _aiError = null;
-      _aiResult = null;
-    });
-    try {
-      final text = await _aiService.analyze(
-        settings: _aiSettings,
-        factsJson: facts,
-        zh: zh,
-      );
-      if (!mounted) return;
-      setState(() {
-        _aiBusy = false;
-        _aiResult = text;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _aiBusy = false;
-        _aiError = e is AiAnalysisException
-            ? e.message
-            : s.t('AI 请求失败：$e', 'AI request failed: $e');
-      });
-    }
-  }
-
-  /// 组装发给 AI 的事实 JSON：只放本页实测值，缺失通道单独列出，
-  /// 明确告诉模型哪些不可用——避免它自行补数。
-  String _aiFactsJson() {
-    final trip = widget.trip;
-    final selected = _selected;
-    final reference = _reference;
-    final selSlice = selected == null ? null : _sliceLap(trip, selected);
-    final refSlice = reference == null ? null : _sliceLap(trip, reference);
-    final corners = selSlice == null
-        ? const <CornerAnalysis>[]
-        : analyzeCorners(selSlice.points);
-    final speedDelta =
-        (selSlice != null &&
-            refSlice != null &&
-            selected != null &&
-            reference != null &&
-            selected.number != reference.number)
-        ? compareLapSpeeds(
-            selDistances: selSlice.distances,
-            selSpeedsKmh: selSlice.points.map((p) => p.speed * 3.6).toList(),
-            refDistances: refSlice.distances,
-            refSpeedsKmh: refSlice.points.map((p) => p.speed * 3.6).toList(),
-          )
-        : null;
-
-    double? maxSpeedKmh;
-    double? avgSpeedKmh;
-    double? maxLateralG;
-    double? maxAccelG;
-    double? maxBrakeG;
-    if (selSlice != null && selSlice.points.isNotEmpty) {
-      var sum = 0.0;
-      var calibrated = false;
-      var accel = 0.0;
-      var brake = 0.0;
-      var lat = 0.0;
-      for (final p in selSlice.points) {
-        final kmh = p.speed * 3.6;
-        sum += kmh;
-        if (maxSpeedKmh == null || kmh > maxSpeedKmh) maxSpeedKmh = kmh;
-        if (!p.calibrated) continue;
-        calibrated = true;
-        if (p.longG > accel) accel = p.longG;
-        if (-p.longG > brake) brake = -p.longG;
-        if (p.latG.abs() > lat) lat = p.latG.abs();
-      }
-      avgSpeedKmh = sum / selSlice.points.length;
-      if (calibrated) {
-        maxLateralG = lat;
-        maxAccelG = accel;
-        maxBrakeG = brake;
-      }
-    }
-
-    final counted = widget.laps.where((l) => l.counted).toList();
-    final best = sessionBestLap(widget.laps);
-    final facts = <String, dynamic>{
-      'app': 'DriveTrack',
-      'mode': trip.mode.name,
-      'track': trip.trackName.isEmpty ? null : trip.trackName,
-      'session': {
-        'lapCount': counted.length,
-        'allLapCount': widget.laps.length,
-        'bestLapMs': best?.durationMs,
-        'laps': [
-          for (final l in counted)
-            {
-              'number': l.number,
-              'durationMs': l.durationMs,
-              'sectorsMs': l.sectorsMs,
-              'kind': l.kind.name,
-            },
-        ],
-      },
-      'analyzedLap': selected == null
-          ? null
-          : {
-              'number': selected.number,
-              'durationMs': selected.durationMs,
-              'sectorsMs': selected.sectorsMs,
-              'distanceM': selSlice?.totalDistance.round(),
-              'maxSpeedKmh': maxSpeedKmh == null ? null : maxSpeedKmh.round(),
-              'avgSpeedKmh': avgSpeedKmh == null ? null : avgSpeedKmh.round(),
-              'maxLateralG': maxLateralG == null
-                  ? null
-                  : double.parse(maxLateralG.toStringAsFixed(2)),
-              'maxAccelG': maxAccelG == null
-                  ? null
-                  : double.parse(maxAccelG.toStringAsFixed(2)),
-              'maxBrakeG': maxBrakeG == null
-                  ? null
-                  : double.parse(maxBrakeG.toStringAsFixed(2)),
-            },
-      'referenceLap': reference == null
-          ? null
-          : {'number': reference.number, 'durationMs': reference.durationMs},
-      'corners': [
-        for (final c in corners.take(20))
-          {
-            'index': c.index,
-            'direction': c.direction.name,
-            'entryKmh': double.parse(c.entryKmh.toStringAsFixed(0)),
-            'apexKmh': double.parse(c.apexKmh.toStringAsFixed(0)),
-            'exitKmh': double.parse(c.exitKmh.toStringAsFixed(0)),
-            'minKmh': double.parse(c.minKmh.toStringAsFixed(0)),
-            'lengthM': double.parse(c.lengthM.toStringAsFixed(0)),
-            'lineSpanM': double.parse(c.lineSpanM.toStringAsFixed(1)),
-            'maxLateralG': c.maxLateralG == null
-                ? null
-                : double.parse(c.maxLateralG!.toStringAsFixed(2)),
-          },
-      ],
-      'cornerCount': corners.length,
-      'speedDelta': speedDelta == null
-          ? null
-          : {
-              'avgDeltaKmh': double.parse(
-                speedDelta.avgDeltaKmh.toStringAsFixed(1),
-              ),
-              'medianDeltaKmh': double.parse(
-                speedDelta.medianDeltaKmh.toStringAsFixed(1),
-              ),
-              'maxGainKmh': double.parse(
-                speedDelta.maxGainKmh.toStringAsFixed(0),
-              ),
-              'maxGainAtPercent': (speedDelta.maxGainFraction * 100).round(),
-              'maxLossKmh': double.parse(
-                speedDelta.maxLossKmh.toStringAsFixed(0),
-              ),
-              'maxLossAtPercent': (speedDelta.maxLossFraction * 100).round(),
-            },
-      'unavailableChannels': const [
-        'steeringAngle',
-        'throttle',
-        'brakePedal',
-        'rpm',
-        'coolantTemp',
-        'tyreTemp',
-        'trackLimits',
-        'otherDrivers',
-      ],
-      'dataNote':
-          'Only fields present above are measured. Missing channels are unavailable '
-          'and must be reported as such, never estimated.',
-    };
-    return jsonEncode(facts);
-  }
-
-  Widget _aiAnalysisCard() {
-    final s = S.of(context);
-    final accent = Theme.of(context).colorScheme.primary;
-    final configured = _aiSettings.usable;
-    return _card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.auto_awesome, size: 18, color: accent),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  s.t('AI 分析', 'AI analysis'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              if (!configured)
-                Text(
-                  s.t('未配置', 'Not set up'),
-                  style: const TextStyle(color: Colors.white38, fontSize: 11),
-                ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            s.t(
-              '只把本页的实测摘要发给 AI（圈速、分段、速度/G 极值、弯角、速度差），不含账号与轨迹原始点。',
-              'Only the measured summary on this page is sent (laps, sectors, speed/G extremes, corners, speed delta); no account or raw track points.',
-            ),
-            style: const TextStyle(
-              color: Colors.white54,
-              fontSize: 11,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (!configured) ...[
-            Text(
-              s.t(
-                '尚未配置 AI 服务。配置 Base URL、API Key 与模型后即可在这里生成分析。',
-                'AI is not configured. Set the base URL, API key, and model to generate an analysis here.',
-              ),
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _openAiSettings,
-              icon: const Icon(Icons.settings, size: 18),
-              label: Text(s.t('打开 AI 设置', 'Open AI settings')),
-            ),
-          ] else if (_aiBusy) ...[
-            Row(
-              children: [
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  s.t('正在请求 AI…', 'Requesting AI…'),
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              ],
-            ),
-          ] else if (_aiResult != null) ...[
-            SelectableText(
-              _aiResult!,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                height: 1.6,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => VoiceService.instance.speakText(_aiResult!),
-                  icon: const Icon(Icons.volume_up, size: 18),
-                  label: Text(s.t('朗读', 'Read aloud')),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: _runAiAnalysis,
-                  icon: const Icon(Icons.refresh, size: 18),
-                  label: Text(s.t('重新生成', 'Regenerate')),
-                ),
-              ],
-            ),
-          ] else
-            FilledButton.icon(
-              onPressed: _runAiAnalysis,
-              icon: const Icon(Icons.auto_awesome, size: 18),
-              label: Text(s.t('生成 AI 分析', 'Generate AI analysis')),
-            ),
-          if (_aiError != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              _aiError!,
-              style: const TextStyle(
-                color: Colors.orangeAccent,
-                fontSize: 12,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 6),
-            TextButton(
-              onPressed: _openAiSettings,
-              child: Text(s.t('检查 AI 设置', 'Check AI settings')),
-            ),
-          ],
-          const SizedBox(height: 8),
-          Text(
-            s.t(
-              'AI 只依据上面这些实测值回答；未接入的通道会标注“无数据”，不会编造。结果仅供参考。',
-              'AI answers only from the measured values above. Missing channels are marked "no data"; nothing is invented. Results are for reference only.',
-            ),
-            style: const TextStyle(
-              color: Colors.white38,
-              fontSize: 10.5,
-              height: 1.4,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -1428,17 +2804,13 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     final s = S.of(context);
     final laps = widget.laps;
     final best = sessionBestLap(laps);
-    // v1.2.15：理论最佳圈与直播页同口径（见
+    // 理论最佳圈与直播页同口径（见
     // analysisTheoreticalBestLapMs）：先按最佳圈段数过滤，再加
     // 真实分段门控（最佳圈须 3 段）；无真实分段点时为 null，显示
     // 占位，不拿前后半圈拼一个假理论圈。
     final theoretical = analysisTheoreticalBestLapMs(laps);
     final counted = laps.where((l) => lapInvalidReason(l) == null).length;
     final sectorData = _sectorData;
-    final catalog = _catalogTrack;
-    final catalogOutline = (catalog != null && catalog.outline.length >= 3)
-        ? catalog.outline
-        : null;
     final selected = _selected;
     final reference = _reference;
 
@@ -1446,9 +2818,9 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     _LapSlice? refSlice;
     List<double> deltaCurve = const [];
     if (selected != null) {
-      selSlice = _sliceLap(widget.trip, selected);
+      selSlice = _sliceFor(selected);
       if (reference != null && reference != selected) {
-        refSlice = _sliceLap(widget.trip, reference);
+        refSlice = _sliceFor(reference);
         deltaCurve = [
           for (var i = 0; i < selSlice.points.length; i++)
             selSlice.elapsedMs[i].toDouble() -
@@ -1458,34 +2830,42 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
         deltaCurve = List<double>.filled(selSlice.points.length, 0);
       }
     }
-    final fractions = selSlice == null || selSlice.totalDistance <= 0
-        ? <double>[]
-        : selSlice.distances.map((d) => d / selSlice!.totalDistance).toList();
-    // v1.3.4：速度曲线参照圈第二条线——参照圈存在且不是当前分析圈
+    // 传感器曲线的数据切片：有分析圈用分析圈；无圈速时退回整节实测
+    // 轨迹，保证「速度 / 累计得失」常驻区不空着。
+    _LapSlice? sensorSlice = selSlice;
+    if (sensorSlice == null && widget.trip.points.length >= 2) {
+      final sp = widget.trip.points;
+      final sd = <double>[0];
+      for (var i = 1; i < sp.length; i++) {
+        sd.add(
+          sd.last +
+              haversineM(
+                sp[i - 1].lat,
+                sp[i - 1].lon,
+                sp[i].lat,
+                sp[i].lon,
+              ),
+        );
+      }
+      sensorSlice = _LapSlice(
+        sp,
+        sd,
+        [for (final p in sp) p.timeMs - sp.first.timeMs],
+      );
+    }
+    // 速度曲线参照圈第二条线——参照圈存在且不是当前分析圈
     // 且切片点数 >= 2 时才画；参照圈 = 分析圈时只画一条，不画假线。
     final showRefSpeedLine =
         selected != null &&
         reference != null &&
-        reference.number != selected.number &&
+        !_sameLap(reference, selected) &&
         refSlice != null &&
         refSlice.points.length >= 2 &&
         selSlice != null;
     final refSpeedValues = showRefSpeedLine
         ? [for (final d in selSlice.distances) _refSpeedAt(refSlice, d)]
         : null;
-    // scrub 最近点下标（联动读数与走线高亮）。
-    var scrubIndex = 0;
-    if (fractions.isNotEmpty) {
-      var bestDist = double.infinity;
-      for (var i = 0; i < fractions.length; i++) {
-        final d = (fractions[i] - _scrub).abs();
-        if (d < bestDist) {
-          bestDist = d;
-          scrubIndex = i;
-        }
-      }
-    }
-    // 弯角与速度差（v1.7.0）：只用分析圈的实测点，不补点、不猜值。
+    // 弯角与速度差：只用分析圈的实测点，不补点、不猜值。
     final corners = selSlice == null
         ? const <CornerAnalysis>[]
         : analyzeCorners(selSlice.points);
@@ -1502,57 +2882,36 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
             refSpeedsKmh: refSlice.points.map((p) => p.speed * 3.6).toList(),
           )
         : null;
-    // 最快 / 最慢分段高亮：只有真实分段点（sectorData 有边界）且本圈
-    // 三段用时齐全时才画。比较优先用“本圈 − 参照圈”，无参照圈时退回
-    // 本圈各段绝对用时；没有分段数据的赛道不画，避免编造。
-    final lapBands = <_LineBand>[];
-    String? bandLegend;
-    final refSectors = reference?.sectorsMs;
-    if (selected != null &&
-        selected.sectorsMs.length == 3 &&
-        sectorData != null &&
-        sectorData.hasBoundaries) {
-      final compareToRef = refSectors != null && refSectors.length == 3;
-      final values = <int>[
-        for (var i = 0; i < 3; i++)
-          compareToRef
-              ? selected.sectorsMs[i] - refSectors[i]
-              : selected.sectorsMs[i],
-      ];
-      var fastest = 0;
-      var slowest = 0;
-      for (var i = 1; i < 3; i++) {
-        if (values[i] < values[fastest]) fastest = i;
-        if (values[i] > values[slowest]) slowest = i;
-      }
-      if (fastest != slowest) {
-        final fastRange = sectorFractionRange(sectorData, fastest);
-        final slowRange = sectorFractionRange(sectorData, slowest);
-        if (fastRange != null) {
-          lapBands.add(
-            _LineBand(
-              start: fastRange.start,
-              end: fastRange.end,
-              color: _kGreen,
-            ),
-          );
-        }
-        if (slowRange != null) {
-          lapBands.add(
-            _LineBand(start: slowRange.start, end: slowRange.end, color: _kRed),
-          );
-        }
-        if (lapBands.isNotEmpty) {
-          bandLegend = s.t(
-            '绿 = 本圈最快分段 ${sectorData.sectorLabels[fastest]} · '
-                '红 = 最慢分段 ${sectorData.sectorLabels[slowest]}'
-                '（${compareToRef ? '相对参照圈' : '本圈用时'}）',
-            'Green = fastest sector ${sectorData.sectorLabels[fastest]} · '
-                'red = slowest ${sectorData.sectorLabels[slowest]} '
-                '(${compareToRef ? 'vs reference lap' : 'lap time'})',
-          );
-        }
-      }
+    // 弯道损失归因：与速度差同口径，只对比不同圈；同圈不编造结论。
+    final lossReport =
+        (selSlice != null &&
+            refSlice != null &&
+            selected != null &&
+            reference != null &&
+            !_sameLap(selected, reference) &&
+            deltaCurve.isNotEmpty)
+        ? buildCornerLossReport(
+            selPoints: selSlice.points,
+            selDistances: selSlice.distances,
+            selCorners: corners,
+            refPoints: refSlice.points,
+            refDistances: refSlice.distances,
+            refCorners: analyzeCorners(refSlice.points),
+            deltaMs: deltaCurve,
+          )
+        : null;
+    // 规则化圈速教练：数据不足时只给说明，不硬凑结论。
+    final coach = buildLapCoach(
+      report: lossReport,
+      selected: selected,
+      reference: reference,
+      laps: laps,
+      obdSamples: widget.trip.obdSamples,
+    );
+    // 已验证圈速计数（本机口径：外接 GPS ≥10Hz + 精度达标 + 有效计入圈）。
+    var verifiedCount = 0;
+    for (final l in laps) {
+      if (_verificationFor(l).verified) verifiedCount++;
     }
 
     return Scaffold(
@@ -1576,21 +2935,153 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              s.t('赛道模式不评分', 'Track mode is not scored'),
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
-            ),
-            const SizedBox(height: 8),
-            // v1.2.1：本节行程总览（传感器实测，永远展示）——无圈速时
-            // 本节同样有内容，结束页绝不只剩标题。图表复用街道详情页
-            // 的 TripOverviewCard / TripSpeedChartCard / TripGChartCard
-            // / TripAltitudeCard，不另造一套；走线复用本页 _TrackLineDiagram。
-            ..._tripOverviewSection(),
+            // 性能：SingleChildScrollView 只有一个绘制层时，滚动会整页重绘，
+            // 每帧都要重画所有 CustomPaint 与卫星瓦片，明显掉帧。这里给每个
+            // 区块包一层 RepaintBoundary（各自独立图层），滚动只做图层合成，
+            // 不再重复栅格化；单块内数据变化也只重绘该块。
+            // 顶部主视觉：走线图 + 3D 回放；下面紧跟圈速板。
+            for (final w in _trackLineSection()) _rb(w),
             const SizedBox(height: 12),
-            // OBD 通道（实测采样才画曲线）：有 obdSamples 时画真实
-            // OBD 车速曲线 + 极值；无采样时按 obdConnected 保留占位，
-            // 绝不反推油门/刹车/转速曲线。
-            _obdSection(),
+            // v1.8.7：赛道结束 / 分析页直接接视频同步入口，和记录详情同一条链。
+            if (widget.store != null) ...[
+              _rb(
+                Material(
+                  color: _kCard,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    onTap: _openVideoSync,
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: _kGhostCyan.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Icon(
+                              Icons.video_call_outlined,
+                              size: 20,
+                              color: _kGhostCyan,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.t('同步 / 添加视频', 'Sync / add video'),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  s.t(
+                                    '导入运动相机视频，编辑后可发布到动态',
+                                    'Import a action-cam clip, edit it, then share to Feed',
+                                  ),
+                                  style: const TextStyle(
+                                    color: Colors.white38,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right,
+                            color: Colors.white38,
+                            size: 18,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (selected != null) ...[
+              _rb(
+                _lapBoardCard(
+                  laps: laps,
+                  selected: selected,
+                  reference: reference,
+                  sectorData: sectorData,
+                  theoretical: theoretical,
+                  best: best,
+                  counted: counted,
+                ),
+              ),
+              const SizedBox(height: 12),
+              // 归因主卡：圈速板下方直接回答“慢在哪几个弯、慢多少、为什么”。
+              _rb(_cornerLossCard(lossReport, selected, reference)),
+              const SizedBox(height: 12),
+              // 圈速教练：逐弯给出 3~5 条可执行建议（数据不足直说）。
+              _rb(_coachCard(coach, verifiedCount)),
+              const SizedBox(height: 12),
+              if (widget.trip.trackId != null) ...[
+                _rb(_sectorDataCard(sectorData)),
+                const SizedBox(height: 12),
+                _rb(_sessionSetupCard()),
+                const SizedBox(height: 12),
+              ],
+            ],
+            // 1) 关键数据：常驻（里程/时长/极速/G 极值，不折叠）。
+            for (final w in _tripOverviewSection()) _rb(w),
+            const SizedBox(height: 12),
+            // 2) 传感器核心：速度 + 累计得失曲线，常驻。
+            _rb(
+              _sensorCurvesCard(
+                slice: sensorSlice,
+                deltaCurve: deltaCurve,
+                refSpeedValues: refSpeedValues,
+                showRefSpeedLine: showRefSpeedLine,
+                selected: selected,
+                reference: reference,
+                sectorData: sectorData,
+              ),
+            ),
+            const SizedBox(height: 12),
+            // 3) G 分析：G-G 散点 + 纵横 G 曲线 + 分布，常驻。
+            _rb(
+              TripGChartCard(points: selSlice?.points ?? widget.trip.points),
+            ),
+            const SizedBox(height: 12),
+            // 摩托专属：压弯倾角（时间曲线 / 倾角-速度 / 左右分布 /
+            // 每弯最大倾角），与街道详情同一套图表与门控。
+            if (widget.trip.mode == TripMode.moto) ...[
+              _rb(_leanConfirmCard()),
+              const SizedBox(height: 12),
+              _rb(
+                LeanChartSection(
+                  trip: widget.trip,
+                  isCalibratedAndMounted: _leanMountedConfirmed &&
+                      widget.trip.points.any((p) => p.calibrated),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            // 4) 海拔剖面：常驻（含弯段坡度）。
+            _rb(_elevationProfileCard(widget.trip.points)),
+            const SizedBox(height: 12),
+            // 5) OBD 实测采样：有采样才出卡（无采样只在关键数据下留一行）。
+            _rb(_obdSection()),
             const SizedBox(height: 12),
             if (selected == null) ...[
               Text(
@@ -1601,549 +3092,67 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                 style: const TextStyle(color: Colors.white54, fontSize: 13),
               ),
             ] else ...[
-              // 圈速总览。
-              _card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.t('圈速总览', 'Lap summary'),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _stat(
-                            s.t('最佳圈', 'Best lap'),
-                            best == null
-                                ? '--:--.---'
-                                : LapTimer.formatLapTime(best.durationMs),
-                          ),
+              // 次级模块：默认折叠，标题下只留一行摘要；点箭头展开。
+              _rb(
+                _sectionHeader(
+                  s.t('全场表现', 'Session summary'),
+                  'hide-summary',
+                  _hideSummary,
+                  (v) => setState(() => _hideSummary = v),
+                  summary: best == null
+                      ? s.t(
+                          '计入 $counted / ${laps.length} 圈',
+                          '$counted / ${laps.length} laps',
+                        )
+                      : s.t(
+                          '最佳 ${LapTimer.formatLapTime(best.durationMs)} · 计入 $counted / ${laps.length}',
+                          'Best ${LapTimer.formatLapTime(best.durationMs)} · $counted / ${laps.length}',
                         ),
-                        Expanded(
-                          child: _stat(
-                            s.t('理论最佳圈', 'Theoretical best'),
-                            theoretical == null
-                                ? '--:--.---'
-                                : LapTimer.formatLapTime(theoretical),
-                          ),
-                        ),
-                        Expanded(
-                          child: _stat(
-                            s.t('计入圈 / 全部', 'Counted / all'),
-                            '$counted / ${laps.length}',
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      s.t(
-                        '理论最佳圈 = 各分段最佳相加；无效圈不进统计',
-                        'Theoretical best = sum of best sectors; invalid laps are excluded',
-                      ),
-                      style: const TextStyle(
-                        color: Colors.white54,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
                 ),
               ),
+              if (!_hideSummary) _rb(_sessionSummaryCard(laps)),
               const SizedBox(height: 12),
-              // v1.5.7 完赛汇总：每圈条形（越高越快）+ 圈速标准差。
-              _sessionSummaryCard(laps),
-              const SizedBox(height: 12),
-              // 圈次与参照圈选择器。
-              _card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.t('分析圈', 'Analyzed lap'),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final l in laps)
-                          ChoiceChip(
-                            label: Text(
-                              '${s.t('第 ${l.number} 圈', 'Lap ${l.number}')}'
-                              '${lapInvalidReason(l) == null ? '' : s.t(' · 无效', ' · invalid')}',
-                            ),
-                            selected: selected.number == l.number,
-                            onSelected: (_) => setState(() {
-                              _selected = l;
-                              _scrub = 0;
-                            }),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      s.t(
-                        '参照圈（默认本节最佳圈）',
-                        'Reference lap (defaults to session best)',
-                      ),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final l in laps.where(
-                          (x) => lapInvalidReason(x) == null,
-                        ))
-                          ChoiceChip(
-                            label: Text(
-                              s.t('第 ${l.number} 圈', 'Lap ${l.number}'),
-                            ),
-                            selected: reference?.number == l.number,
-                            onSelected: (_) => setState(() => _reference = l),
-                          ),
-                      ],
-                    ),
-                  ],
+              _rb(
+                _sectionHeader(
+                  s.t('弯角分析', 'Corner analysis'),
+                  'hide-corners',
+                  _hideCorners,
+                  (v) => setState(() => _hideCorners = v),
+                  summary: s.t(
+                    '${corners.length} 个弯 · 横向 G 优先传感器实测',
+                    '${corners.length} corners · lateral G from IMU when calibrated',
+                  ),
                 ),
               ),
+              if (!_hideCorners)
+                _rb(
+                  _cornerAnalysisCard(
+                    corners,
+                    pointCount: selSlice?.points.length ?? 0,
+                    distanceM: selSlice?.totalDistance ?? 0,
+                  ),
+                ),
               const SizedBox(height: 12),
-              // 分段对比表（与赛中同色规则）。
-              _card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.t('分段对比', 'Sector comparison'),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      sectorData == null
-                          ? s.t(
-                              '扇区待核：未查到该赛道扇区数据，分段按计时分段显示',
-                              'Sector data pending: none found for this track; timing sectors are shown',
-                            )
-                          : sectorData.sourceLabel == '扇区待核'
-                          ? s.t(
-                              '${sectorData.note}分段按计时分段显示，不标官方 S1/S2/S3',
-                              '${sectorData.note}Timing sectors are shown; official S1/S2/S3 are not labeled.',
-                            )
-                          : '${_sectorSourceLabel(s, sectorData.sourceLabel)}：${sectorData.note}',
-                      style: const TextStyle(
-                        color: Colors.white54,
-                        fontSize: 11,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ..._sectorRows(selected, reference, sectorData),
-                  ],
+              _rb(
+                _sectionHeader(
+                  s.t('速度差与得失', 'Speed delta'),
+                  'hide-speed-delta',
+                  _hideSpeedDelta,
+                  (v) => setState(() => _hideSpeedDelta = v),
+                  summary: deltaCurve.isEmpty
+                      ? s.t('相对参照圈', 'Versus the reference lap')
+                      : s.t(
+                          '累计 ${deltaCurve.last >= 0 ? '+' : ''}'
+                              '${(deltaCurve.last / 1000).toStringAsFixed(3)} s',
+                          'Cumulative ${deltaCurve.last >= 0 ? '+' : ''}'
+                              '${(deltaCurve.last / 1000).toStringAsFixed(3)} s',
+                        ),
                 ),
               ),
-              const SizedBox(height: 12),
-              _cornerAnalysisCard(corners),
-              const SizedBox(height: 12),
-              _speedDeltaCard(speedDelta, deltaCurve, selected, reference),
-              const SizedBox(height: 12),
-              _aiAnalysisCard(),
-              const SizedBox(height: 12),
-              // 图表区：捏合缩放 + 双击复位 + 单指 scrub 联动。
-              _card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            s.t('曲线（距离轴）', 'Curves (distance)'),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _resetView,
-                          child: Text(s.t('整圈', 'Whole lap')),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      s.t(
-                        '捏合缩放 · 双击复位整圈 · 横向拖动联动图表与走线 · 点分段缩放到该分段',
-                        'Pinch to zoom · double-tap to reset · drag to scrub · tap a sector to zoom',
-                      ),
-                      style: const TextStyle(
-                        color: Colors.white54,
-                        fontSize: 11,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    if (sectorData != null && sectorData.hasBoundaries) ...[
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (var i = 0; i < 3; i++)
-                            ActionChip(
-                              label: Text('S${i + 1}'),
-                              onPressed: () => _zoomToSector(i),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                    ],
-                    GestureDetector(
-                      onDoubleTap: _resetView,
-                      onScaleUpdate: (d) {
-                        setState(() {
-                          if (d.scale != 1.0) {
-                            // 捏合缩放：以当前窗口中心缩放（手势区域宽度
-                            // 未经布局确认时，不用 focalPoint 猜比例）。
-                            final width = _viewEnd - _viewStart;
-                            final newWidth = (width / d.scale).clamp(0.05, 1.0);
-                            final center = (_viewStart + _viewEnd) / 2;
-                            _viewStart = (center - newWidth / 2).clamp(
-                              0.0,
-                              1.0,
-                            );
-                            _viewEnd = (_viewStart + newWidth).clamp(0.0, 1.0);
-                            if (_viewEnd - _viewStart < newWidth) {
-                              _viewStart = _viewEnd - newWidth;
-                            }
-                          }
-                          // scale == 1 时的单指拖动由
-                          // onHorizontalDragUpdate 处理为 scrub。
-                        });
-                      },
-                      onHorizontalDragUpdate: (d) {
-                        // 以拖动增量按当前窗口宽度换算 scrub 步进：
-                        // 整屏宽对应一个窗口宽度，方向与拖动一致。
-                        setState(() {
-                          _scrub =
-                              (_scrub +
-                                      d.delta.dx /
-                                          300 *
-                                          (_viewEnd - _viewStart))
-                                  .clamp(0.0, 1.0);
-                        });
-                      },
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _chartTitle(s.t('速度', 'Speed')),
-                          _SeriesChart(
-                            xs: fractions,
-                            series: [
-                              _Series(
-                                values: selSlice == null
-                                    ? const <double>[]
-                                    : selSlice.points
-                                          .map((p) => p.speed * 3.6)
-                                          .toList(),
-                                color: _kRed,
-                              ),
-                              // v1.3.4：参照圈速度线（青色虚线，按距离
-                              // 插值到分析圈的距离轴上；门控见
-                              // showRefSpeedLine）。
-                              if (showRefSpeedLine)
-                                _Series(
-                                  values: refSpeedValues!,
-                                  color: _kGhostCyan,
-                                  dashed: true,
-                                ),
-                            ],
-                            viewStart: _viewStart,
-                            viewEnd: _viewEnd,
-                            scrub: _scrub,
-                            sectorBoundaries:
-                                sectorData?.boundaries ?? const [],
-                            unit: 'km/h',
-                          ),
-                          // v1.3.4：速度曲线图例（只在画了第二条线时出现）。
-                          if (showRefSpeedLine)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                s.t(
-                                  '红色 = 第 ${selected.number} 圈 · 青色 = 参照圈（第 ${reference.number} 圈）',
-                                  'Red = lap ${selected.number} · cyan = reference lap (${reference.number})',
-                                ),
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
-                          const SizedBox(height: 8),
-                          _chartTitle(
-                            s.t(
-                              '累计得失（相对参照圈，负 = 更快）',
-                              'Cumulative delta (vs reference; negative = faster)',
-                            ),
-                          ),
-                          _SeriesChart(
-                            xs: fractions,
-                            series: [
-                              _Series(values: deltaCurve, color: _kGreen),
-                            ],
-                            viewStart: _viewStart,
-                            viewEnd: _viewEnd,
-                            scrub: _scrub,
-                            sectorBoundaries:
-                                sectorData?.boundaries ?? const [],
-                            unit: 's',
-                            isDeltaSeconds: true,
-                            showZeroLine: true,
-                          ),
-                          const SizedBox(height: 8),
-                          _chartTitle(
-                            s.t('横向 / 纵向 G', 'Lateral / longitudinal G'),
-                          ),
-                          _SeriesChart(
-                            xs: fractions,
-                            series: [
-                              _Series(
-                                values: selSlice == null
-                                    ? const <double>[]
-                                    : selSlice.points
-                                          .map((p) => p.latG)
-                                          .toList(),
-                                color: const Color(0xFF38BDF8),
-                              ),
-                              _Series(
-                                values: selSlice == null
-                                    ? const <double>[]
-                                    : selSlice.points
-                                          .map((p) => p.longG)
-                                          .toList(),
-                                color: const Color(0xFFF59E0B),
-                              ),
-                            ],
-                            viewStart: _viewStart,
-                            viewEnd: _viewEnd,
-                            scrub: _scrub,
-                            sectorBoundaries:
-                                sectorData?.boundaries ?? const [],
-                            unit: 'g',
-                            showZeroLine: true,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    // scrub 联动读数。
-                    if (selSlice != null && selSlice.points.isNotEmpty)
-                      Text(
-                        s.t(
-                          '进度：${(_scrub * 100).toStringAsFixed(0)}% · '
-                              '速度 ${(selSlice.points[scrubIndex].speed * 3.6).toStringAsFixed(0)} km/h · '
-                              '得失 ${deltaCurve.isEmpty ? '--' : '${deltaCurve[scrubIndex] >= 0 ? '+' : ''}${(deltaCurve[scrubIndex] / 1000).toStringAsFixed(3)}s'} · '
-                              '横向 G ${selSlice.points[scrubIndex].latG.toStringAsFixed(2)} · '
-                              '纵向 G ${selSlice.points[scrubIndex].longG.toStringAsFixed(2)}',
-                          'Progress: ${(_scrub * 100).toStringAsFixed(0)}% · '
-                              'speed ${(selSlice.points[scrubIndex].speed * 3.6).toStringAsFixed(0)} km/h · '
-                              'delta ${deltaCurve.isEmpty ? '--' : '${deltaCurve[scrubIndex] >= 0 ? '+' : ''}${(deltaCurve[scrubIndex] / 1000).toStringAsFixed(3)}s'} · '
-                              'lat G ${selSlice.points[scrubIndex].latG.toStringAsFixed(2)} · '
-                              'long G ${selSlice.points[scrubIndex].longG.toStringAsFixed(2)}',
-                        ),
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                        ),
-                      )
-                    else
-                      Text(
-                        s.t(
-                          '该圈暂无轨迹点，曲线为空',
-                          'No track points for this lap; curves are empty',
-                        ),
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontSize: 12,
-                        ),
-                      ),
-                  ],
+              if (!_hideSpeedDelta)
+                _rb(
+                  _speedDeltaCard(speedDelta, deltaCurve, selected, reference),
                 ),
-              ),
-              const SizedBox(height: 12),
-              // 走线图（按速度或 delta 着色）。
-              _card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.t('走线', 'Track line'),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        ChoiceChip(
-                          label: Text(s.t('按速度着色', 'Color by speed')),
-                          selected: _colorMode == TrackLineColorMode.speed,
-                          onSelected: (_) => setState(
-                            () => _colorMode = TrackLineColorMode.speed,
-                          ),
-                        ),
-                        ChoiceChip(
-                          label: Text(s.t('按 delta 着色', 'Color by delta')),
-                          selected: _colorMode == TrackLineColorMode.delta,
-                          onSelected: (_) => setState(
-                            () => _colorMode = TrackLineColorMode.delta,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    if (selSlice == null || selSlice.points.length < 2)
-                      Text(
-                        s.t(
-                          '该圈暂无轨迹点，走线为空',
-                          'No track points for this lap; line is empty',
-                        ),
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontSize: 12,
-                        ),
-                      )
-                    else
-                      _TrackLineDiagram(
-                        slice: selSlice,
-                        deltaCurve: deltaCurve,
-                        mode: _colorMode,
-                        scrubIndex: scrubIndex,
-                        catalogOutline: catalogOutline,
-                        bands: lapBands,
-                      ),
-                    if (bandLegend != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          bandLegend,
-                          style: const TextStyle(
-                            color: Colors.white54,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                    if (catalogOutline != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          s.t(
-                            '灰色细线 = 赛道库轮廓（同一 TrackInfo 数据源）',
-                            'Thin gray line = track library outline (same TrackInfo source)',
-                          ),
-                          style: const TextStyle(
-                            color: Colors.white38,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                    Text(
-                      s.t('仅作复盘示意，不用于计时判定', 'Review only, not for timing'),
-                      style: const TextStyle(
-                        color: Colors.white54,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              // 圈速列表 + 无效圈标注。
-              _card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.t('圈速列表', 'Lap list'),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    for (final l in laps)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                s.t('第 ${l.number} 圈', 'Lap ${l.number}'),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              LapTimer.formatLapTime(l.durationMs),
-                              style: TextStyle(
-                                color: best?.number == l.number
-                                    ? _kGreen
-                                    : Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            if (lapInvalidReason(l) != null)
-                              Text(
-                                _invalidReasonText(s, l),
-                                style: const TextStyle(
-                                  color: _kRed,
-                                  fontSize: 12,
-                                ),
-                              )
-                            else if (best?.number == l.number)
-                              Text(
-                                s.t('最佳圈', 'Best'),
-                                style: const TextStyle(
-                                  color: _kGreen,
-                                  fontSize: 12,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                s.t('第一版不做视频联动', 'No video sync in this version'),
-                style: const TextStyle(color: Colors.white54, fontSize: 11),
-              ),
             ],
           ],
         ),
@@ -2151,9 +3160,523 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     );
   }
 
-  /// v1.7.0 弯角分析卡：只用分析圈实测点；无弯或点数不足时明说，
-  /// 不补造弯角。OBD 转向角 / 油门 / 刹车尚未接入，卡内如实标注。
-  Widget _cornerAnalysisCard(List<CornerAnalysis> corners) {
+  /// 弯角分析卡：只用分析圈实测点；无弯或点数不足时明说并给出
+  /// 点数/里程诊断（便于判断是数据不足还是识别漏检），不补造弯角。
+  /// 横向 G 未标定时走 GPS 估算并逐条标注，不再写“仅标定后显示”。
+  /// 摩托压弯图表门控：用户确认手机固定后才展示倾角图表。
+  Widget _leanConfirmCard() {
+    final s = S.of(context);
+    return _card(
+      child: Row(
+        children: [
+          Checkbox(
+            value: _leanMountedConfirmed,
+            onChanged: (v) => setState(
+              () => _leanMountedConfirmed = v ?? false,
+            ),
+          ),
+          Expanded(
+            child: Text(
+              s.t(
+                '本次手机已固定在车上（勾选后显示压弯倾角）',
+                'The phone was fixed to the bike (check to show lean data)',
+              ),
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 弯道损失归因主卡（方案 A），底部带分段账本摘要（方案 B）。
+  ///
+  /// 只对比不同圈；同一圈时不产出结论，避免“自己比自己全是 0”。
+  Widget _cornerLossCard(
+    CornerLossReport? report,
+    Lap? selected,
+    Lap? reference,
+  ) {
+    final s = S.of(context);
+    final accent = Theme.of(context).colorScheme.primary;
+    final sameLap = selected == null ||
+        reference == null ||
+        _sameLap(selected, reference);
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  s.t('弯道损失归因', 'Corner loss attribution'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 7,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  s.t('本地规则', 'Local rules'),
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            sameLap
+                ? s.t(
+                    '参照圈与分析圈相同：在圈速板右上角「参照」菜单选另一圈。',
+                    'Reference and analyzed lap are the same; choose another lap from the lap board reference menu.',
+                  )
+                : s.t(
+                    '分析圈 − ${_refLabel(reference)} · 按距离对齐，正 = 慢',
+                    'Analyzed − ${_refLabel(reference)} · distance-aligned, positive = slower',
+                  ),
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+          const SizedBox(height: 10),
+          if (!sameLap && report != null) ...[
+            _lossSummary(report),
+            const SizedBox(height: 10),
+            ..._lossRows(report, s),
+            Divider(color: Colors.white12, height: 18),
+            _segmentLedger(report, s),
+            const SizedBox(height: 8),
+            Text(
+              s.t(
+                '刹车点由 GPS 速度峰值估算（未接 OBD 刹车信号）；走线偏移为弯心横向差。归因仅作复盘参考。',
+                'Brake point is estimated from the GPS speed peak (no OBD brake signal); line offset is the lateral apex difference. For review only.',
+              ),
+              style: const TextStyle(
+                color: Colors.white38,
+                fontSize: 10.5,
+                height: 1.4,
+              ),
+            ),
+          ] else if (!sameLap)
+            Text(
+              s.t(
+                '本圈未识别到弯角，无法做弯道归因。',
+                'No corners detected on this lap, so attribution is unavailable.',
+              ),
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _lossSummary(CornerLossReport report) {
+    final s = S.of(context);
+    final loss = report.totalLossMs;
+    final color = loss > 20
+        ? _kRed
+        : (loss < -20 ? _kGreen : Colors.white70);
+    final top = report.corners.where((c) => c.lossMs > 20).take(3).toList();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Text(
+            _fmtSignedSec(loss),
+            style: TextStyle(
+              color: color,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  top.isEmpty
+                      ? s.t(
+                          '没有明显丢时间的弯角',
+                          'No corner is losing noticeable time',
+                        )
+                      : s.t(
+                          '主要损失：${top.map((c) => 'T${c.corner.index}').join('、')}',
+                          'Main losses: ${top.map((c) => 'T${c.corner.index}').join(', ')}',
+                        ),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  s.t(
+                    '弯道合计 ${_fmtSignedSec(report.cornerLossMs)} · '
+                        '匹配 ${report.matchedCount}/${report.corners.length} 个弯',
+                    'Corners ${_fmtSignedSec(report.cornerLossMs)} · '
+                        'matched ${report.matchedCount}/${report.corners.length}',
+                  ),
+                  style: const TextStyle(
+                    color: Colors.white54,
+                    fontSize: 10.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _lossRows(CornerLossReport report, S s) {
+    if (report.corners.isEmpty) return const [];
+    final rows = report.corners.take(4).toList();
+    final rest = report.corners.skip(4).toList();
+    final restLoss = rest.fold<double>(0, (a, c) => a + c.lossMs);
+    return [
+      for (final l in rows) _lossRow(l, s),
+      if (rest.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            s.t(
+              '其余 ${rest.length} 个弯合计 ${_fmtSignedSec(restLoss)}',
+              'Other ${rest.length} corners ${_fmtSignedSec(restLoss)}',
+            ),
+            style: const TextStyle(color: Colors.white38, fontSize: 10.5),
+          ),
+        ),
+    ];
+  }
+
+  Widget _lossRow(CornerLoss l, S s) {
+    final c = l.corner;
+    final color = l.lossMs > 20
+        ? _kRed
+        : (l.lossMs < -20 ? _kGreen : Colors.white70);
+    final dir = c.direction == CornerDirection.right
+        ? s.t('右弯', 'Right')
+        : s.t('左弯', 'Left');
+    final details = _lossDetailText(l, s);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 34,
+                child: Text(
+                  'T${c.index}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Text(
+                '$dir · ${c.lengthM.toStringAsFixed(0)} m',
+                style: const TextStyle(color: Colors.white54, fontSize: 11),
+              ),
+              const Spacer(),
+              Text(
+                _fmtSignedSec(l.lossMs),
+                style: TextStyle(
+                  color: color,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Row(
+            children: [
+              _causeChip(l, s),
+              if (details.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    details,
+                    style: const TextStyle(
+                      color: Colors.white54,
+                      fontSize: 10.5,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _causeChip(CornerLoss l, S s) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final label = switch (l.cause) {
+      CornerLossCause.brakeEarly => s.t(
+        '刹车早 ${l.brakeZoneDeltaM.round()} m',
+        'Brake ${l.brakeZoneDeltaM.round()}m early',
+      ),
+      CornerLossCause.brakeLate => s.t(
+        '刹车晚 ${(-l.brakeZoneDeltaM).round()} m',
+        'Brake ${(-l.brakeZoneDeltaM).round()}m late',
+      ),
+      CornerLossCause.entrySlow => s.t(
+        '入弯慢 ${(-l.entryDiffKmh).toStringAsFixed(0)} km/h',
+        'Entry ${(-l.entryDiffKmh).toStringAsFixed(0)} km/h slow',
+      ),
+      CornerLossCause.apexSlow => s.t(
+        '弯心慢 ${(-l.minDiffKmh).toStringAsFixed(0)} km/h',
+        'Apex ${(-l.minDiffKmh).toStringAsFixed(0)} km/h slow',
+      ),
+      CornerLossCause.exitSlow => s.t(
+        '出弯慢 ${(-l.exitDiffKmh).toStringAsFixed(0)} km/h',
+        'Exit ${(-l.exitDiffKmh).toStringAsFixed(0)} km/h slow',
+      ),
+      CornerLossCause.lineOff => s.t(
+        '走线${l.lineInside ? '偏内' : '外抛'} ${l.lineOffsetM.toStringAsFixed(1)} m',
+        'Line ${l.lineInside ? 'inside' : 'wide'} ${l.lineOffsetM.toStringAsFixed(1)}m',
+      ),
+      CornerLossCause.none => l.lossMs > 20
+          ? s.t('差距分散', 'Mixed cause')
+          : s.t('快于参照', 'Faster than reference'),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: accent,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  /// 归因主因之外的次要差异，最多三条，避免一行塞满。
+  String _lossDetailText(CornerLoss l, S s) {
+    final items = <String>[];
+    if (l.cause != CornerLossCause.brakeEarly &&
+        l.cause != CornerLossCause.brakeLate &&
+        l.brakeZoneDeltaM.abs() >= 5) {
+      items.add(
+        l.brakeZoneDeltaM > 0
+            ? s.t(
+                '刹车早 ${l.brakeZoneDeltaM.round()} m',
+                'Brake ${l.brakeZoneDeltaM.round()}m early',
+              )
+            : s.t(
+                '刹车晚 ${(-l.brakeZoneDeltaM).round()} m',
+                'Brake ${(-l.brakeZoneDeltaM).round()}m late',
+              ),
+      );
+    }
+    if (l.cause != CornerLossCause.entrySlow && l.entryDiffKmh.abs() >= 2) {
+      items.add(
+        l.entryDiffKmh > 0
+            ? s.t(
+                '入弯快 ${l.entryDiffKmh.toStringAsFixed(0)} km/h',
+                'Entry ${l.entryDiffKmh.toStringAsFixed(0)} km/h faster',
+              )
+            : s.t(
+                '入弯慢 ${(-l.entryDiffKmh).toStringAsFixed(0)} km/h',
+                'Entry ${(-l.entryDiffKmh).toStringAsFixed(0)} km/h slow',
+              ),
+      );
+    }
+    if (l.cause != CornerLossCause.apexSlow && l.minDiffKmh.abs() >= 2) {
+      items.add(
+        l.minDiffKmh > 0
+            ? s.t(
+                '弯心快 ${l.minDiffKmh.toStringAsFixed(0)} km/h',
+                'Apex ${l.minDiffKmh.toStringAsFixed(0)} km/h faster',
+              )
+            : s.t(
+                '弯心慢 ${(-l.minDiffKmh).toStringAsFixed(0)} km/h',
+                'Apex ${(-l.minDiffKmh).toStringAsFixed(0)} km/h slow',
+              ),
+      );
+    }
+    if (l.cause != CornerLossCause.exitSlow && l.exitDiffKmh.abs() >= 2) {
+      items.add(
+        l.exitDiffKmh > 0
+            ? s.t(
+                '出弯快 ${l.exitDiffKmh.toStringAsFixed(0)} km/h',
+                'Exit ${l.exitDiffKmh.toStringAsFixed(0)} km/h faster',
+              )
+            : s.t(
+                '出弯慢 ${(-l.exitDiffKmh).toStringAsFixed(0)} km/h',
+                'Exit ${(-l.exitDiffKmh).toStringAsFixed(0)} km/h slow',
+              ),
+      );
+    }
+    if (l.cause != CornerLossCause.lineOff && l.lineOffsetM >= 1.5) {
+      items.add(
+        s.t(
+          '走线${l.lineInside ? '偏内' : '外抛'} ${l.lineOffsetM.toStringAsFixed(1)} m',
+          'Line ${l.lineInside ? 'inside' : 'wide'} ${l.lineOffsetM.toStringAsFixed(1)}m',
+        ),
+      );
+    }
+    return items.take(3).join(' · ');
+  }
+
+  Widget _segmentLedger(CornerLossReport report, S s) {
+    final rows = report.segments.take(4).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              s.t('分段账本', 'Segment ledger'),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              s.t('正 = 慢 · 弯段/直道', 'positive = slower'),
+              style: const TextStyle(color: Colors.white38, fontSize: 10),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        if (rows.isEmpty)
+          Text(
+            s.t('暂无分段数据。', 'No segment data.'),
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
+          )
+        else
+          for (final seg in rows) _segmentRow(seg, s),
+      ],
+    );
+  }
+
+  Widget _segmentRow(SegmentLoss seg, S s) {
+    final color = seg.lossMs > 20
+        ? _kRed
+        : (seg.lossMs < -20 ? _kGreen : Colors.white70);
+    final tag = switch (seg.kind) {
+      SegmentKind.corner => s.t('弯段', 'Corner'),
+      SegmentKind.straight => s.t('直道', 'Straight'),
+      SegmentKind.leadIn => s.t('起步', 'Lead-in'),
+      SegmentKind.runOut => s.t('收尾', 'Run-out'),
+    };
+    final name = switch (seg.kind) {
+      SegmentKind.corner => 'T${seg.fromCornerNo}',
+      SegmentKind.straight => 'T${seg.fromCornerNo}→T${seg.toCornerNo}',
+      SegmentKind.leadIn => s.t(
+        '起点→T${seg.toCornerNo}',
+        'Start→T${seg.toCornerNo}',
+      ),
+      SegmentKind.runOut => seg.fromCornerNo == null
+          ? s.t('起点→终点', 'Start→Finish')
+          : s.t(
+              'T${seg.fromCornerNo}→终点',
+              'T${seg.fromCornerNo}→Finish',
+            ),
+    };
+    final speedNote = seg.worstSpeedDiffKmh.abs() >= 3
+        ? s.t(
+            ' · ${seg.worstSpeedDiffKmh > 0 ? '快' : '慢'} '
+                '${seg.worstSpeedDiffKmh.abs().toStringAsFixed(0)} km/h',
+            ' · ${seg.worstSpeedDiffKmh > 0 ? 'faster' : 'slower'} '
+                '${seg.worstSpeedDiffKmh.abs().toStringAsFixed(0)} km/h',
+          )
+        : '';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 80,
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text(
+              tag,
+              style: const TextStyle(color: Colors.white54, fontSize: 9.5),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '${seg.lengthM.toStringAsFixed(0)} m · '
+              '${s.t('最伤点', 'worst')} '
+              '${(seg.worstAtM / 1000).toStringAsFixed(2)} km$speedNote',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white38, fontSize: 10),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            _fmtSignedSec(seg.lossMs),
+            style: TextStyle(
+              color: color,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 正负号固定三位小数；接近 0 时不显示 +0.000 / -0.000。
+  String _fmtSignedSec(double ms) {
+    if (!ms.isFinite || ms.abs() < 0.5) return '0.000 s';
+    final sec = ms / 1000;
+    return '${sec > 0 ? '+' : ''}${sec.toStringAsFixed(3)} s';
+  }
+
+  Widget _cornerAnalysisCard(
+    List<CornerAnalysis> corners, {
+    int pointCount = 0,
+    double distanceM = 0,
+  }) {
     final s = S.of(context);
     return _card(
       child: Column(
@@ -2182,8 +3705,10 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
           const SizedBox(height: 4),
           Text(
             s.t(
-              '按轨迹曲率与航向变化识别；速度为 GPS 实测，横向 G 仅在传感器标定后显示。',
-              'Detected from track curvature and heading change; speed is GPS-measured, lateral G shows only after calibration.',
+              '按轨迹曲率与航向净变化识别，不依赖传感器标定；速度为 GPS 实测，'
+                  '横向 G 优先用传感器实测，未标定时按 GPS 估算并标注。',
+              'Detected from track curvature and net heading change, no calibration needed. '
+                  'Speed is GPS-measured; lateral G uses the IMU when calibrated, otherwise a labelled GPS estimate.',
             ),
             style: const TextStyle(color: Colors.white54, fontSize: 11),
           ),
@@ -2191,8 +3716,12 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
           if (corners.isEmpty)
             Text(
               s.t(
-                '本圈未识别到弯角：轨迹点不足，或全程为直道。',
-                'No corners on this lap: too few points or a straight route.',
+                '本圈未识别到弯角（分析圈 ${pointCount.toStringAsFixed(0)} 个轨迹点 · '
+                    '${distanceM.toStringAsFixed(0)} m）：轨迹点太少、全为直道，或单圈距离过短。'
+                    '可换一条完整圈或增大采样率后重试。',
+                'No corners on this lap (${pointCount.toStringAsFixed(0)} points · '
+                    '${distanceM.toStringAsFixed(0)} m): too few points, a straight route, or a very short lap. '
+                    'Try a complete lap or a higher sample rate.',
               ),
               style: const TextStyle(color: Colors.white54, fontSize: 12),
             )
@@ -2235,8 +3764,10 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     final lat = c.maxLateralG == null
         ? s.t('横向 G —', 'Lat G —')
         : s.t(
-            '横向 G ${c.maxLateralG!.toStringAsFixed(2)}',
-            'Lat G ${c.maxLateralG!.toStringAsFixed(2)}',
+            '横向 G ${c.maxLateralG!.toStringAsFixed(2)}'
+                '${c.lateralGEstimated ? '（GPS 估算）' : ''}',
+            'Lat G ${c.maxLateralG!.toStringAsFixed(2)}'
+                '${c.lateralGEstimated ? ' (GPS est.)' : ''}',
           );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -2294,7 +3825,7 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     );
   }
 
-  /// v1.7.0 速度差分析卡：分析圈相对参照圈，按距离对齐后的速度差，
+  /// 速度差分析卡：分析圈相对参照圈，按距离对齐后的速度差，
   /// 作为评估项展示。只统计两圈都有数据的区间。
   Widget _speedDeltaCard(
     LapSpeedDeltaSummary? summary,
@@ -2307,10 +3838,7 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
         : deltaCurve.last; // 分析圈 − 参照圈
     final s = S.of(context);
     final hasBoth = selected != null && reference != null;
-    final sameLap =
-        selected != null &&
-        reference != null &&
-        selected.number == reference.number;
+    final sameLap = _sameLap(selected, reference);
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2327,8 +3855,8 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
           Text(
             (selected != null && reference != null)
                 ? s.t(
-                    '第 ${selected.number} 圈 − 第 ${reference.number} 圈（按距离对齐，正值 = 分析圈更快）',
-                    'Lap ${selected.number} − lap ${reference.number} (distance-aligned; positive = analyzed lap faster)',
+                    '第 ${selected.number} 圈 − ${_refLabel(reference)}（按距离对齐，正值 = 分析圈更快）',
+                    'Lap ${selected.number} − ${_refLabel(reference)} (distance-aligned; positive = analyzed lap faster)',
                   )
                 : s.t(
                     '需要同时选中分析圈与参照圈才能比较。',
@@ -2623,6 +4151,9 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     );
   }
 
+  /// 独立绘制层：滚动时复用已栅格化的区块，避免整页每帧重绘。
+  Widget _rb(Widget child) => RepaintBoundary(child: child);
+
   Widget _card({required Widget child}) {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -2799,83 +4330,6 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
       ),
     );
   }
-
-  List<Widget> _sectorRows(
-    Lap selected,
-    Lap? reference,
-    TrackSectorData? sectorData,
-  ) {
-    final n = math.max(
-      selected.sectorsMs.length,
-      reference?.sectorsMs.length ?? 0,
-    );
-    final s = S.of(context);
-    if (n == 0) {
-      return [
-        Text(
-          s.t('暂无分段数据', 'No sector data'),
-          style: const TextStyle(color: Colors.white54, fontSize: 13),
-        ),
-      ];
-    }
-    final rows = <Widget>[];
-    for (var i = 0; i < n; i++) {
-      final label = sectorData != null && sectorData.hasBoundaries && n == 3
-          ? sectorData.sectorLabels[i]
-          : s.t('第 ${i + 1} 段', 'Sector ${i + 1}');
-      final sel = i < selected.sectorsMs.length ? selected.sectorsMs[i] : null;
-      final ref = reference != null && i < reference.sectorsMs.length
-          ? reference.sectorsMs[i]
-          : null;
-      final delta = (sel != null && ref != null) ? sel - ref : null;
-      rows.add(
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 56,
-                child: Text(
-                  label,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  sel == null ? '--' : LapTimer.formatLapTime(sel),
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  ref == null
-                      ? '--'
-                      : s.t(
-                          '参照 ${LapTimer.formatLapTime(ref)}',
-                          'Ref ${LapTimer.formatLapTime(ref)}',
-                        ),
-                  style: const TextStyle(color: Colors.white54, fontSize: 12),
-                ),
-              ),
-              SizedBox(
-                width: 96,
-                child: Text(
-                  LapTimer.formatDelta(delta),
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    color: sectorDeltaColor(delta),
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    return rows;
-  }
 }
 
 /// 圈速折线图：X 为圈序，Y 为圈速（越高越慢）；最佳圈红点 + 红色虚线，
@@ -3031,7 +4485,7 @@ class _Series {
   final List<double> values;
   final Color color;
 
-  /// v1.3.4：虚线（参照圈速度线用，与分析圈实线区分）。
+  /// 虚线（参照圈速度线用，与分析圈实线区分）。
   final bool dashed;
   const _Series({
     required this.values,
@@ -3201,7 +4655,7 @@ class _SeriesPainter extends CustomPainter {
         ..strokeWidth = 2
         ..strokeJoin = StrokeJoin.round;
       if (s.dashed) {
-        // v1.3.4：虚线（6px 线 / 4px 空，跨段连续不断档）。
+        // 虚线（6px 线 / 4px 空，跨段连续不断档）。
         var drawOn = true;
         var remaining = 6.0;
         for (var i = 1; i < pts.length; i++) {
@@ -3249,18 +4703,108 @@ class _SeriesPainter extends CustomPainter {
   bool shouldRepaint(covariant _SeriesPainter old) => true;
 }
 
-/// 走线上的一段高亮范围（累计距离占比 0..1），用于标记本圈最快 /
-/// 最慢分段；只作复盘示意，不参与任何计时口径。
-class _LineBand {
-  const _LineBand({
-    required this.start,
-    required this.end,
-    required this.color,
-  });
+/// 走线图标注点（弯角号 / 分段起点）：地理坐标由调用方按分析圈算好，
+/// 卫星底图与示意走线共用同一批点，避免两种画法各算一遍、位置对不上。
+class _TrackMark {
+  final double lat;
+  final double lon;
+  final String label;
 
-  final double start;
-  final double end;
-  final Color color;
+  /// true = 弯角号（橙底白字圆点）；false = 分段起点（黄色菱形）。
+  final bool corner;
+
+  const _TrackMark(this.lat, this.lon, this.label, {required this.corner});
+}
+
+/// 弯角号标记：取分析圈实测点的弯心位置，按出现顺序编号（1..N）。
+/// 点不足 5 个时 [analyzeCorners] 返回空表，这里同样不编造。
+List<_TrackMark> _cornerMarksFor(_LapSlice slice) {
+  if (slice.points.length < 5) return const [];
+  final out = <_TrackMark>[];
+  for (final c in analyzeCorners(slice.points)) {
+    if (c.apexIndex < 0 || c.apexIndex >= slice.points.length) continue;
+    final p = slice.points[c.apexIndex];
+    out.add(_TrackMark(p.lat, p.lon, '${c.index}', corner: true));
+  }
+  return out;
+}
+
+/// 分段起点标记：按圈距离分数在实测走线上取最近点，标签 S2/S3
+/// （第一个分界点是 S2 的起点，第二个是 S3 的起点）。无分界点
+/// （扇区待核）时返回空表，不硬标 S1/S2/S3。
+List<_TrackMark> _sectorMarksFor(_LapSlice slice, TrackSectorData? data) {
+  if (data == null || !data.hasBoundaries || slice.totalDistance <= 0) {
+    return const [];
+  }
+  final out = <_TrackMark>[];
+  for (var i = 0; i < data.boundaries.length; i++) {
+    final target = data.boundaries[i] * slice.totalDistance;
+    var idx = 0;
+    var best = double.infinity;
+    for (var k = 0; k < slice.distances.length; k++) {
+      final d = (slice.distances[k] - target).abs();
+      if (d < best) {
+        best = d;
+        idx = k;
+      }
+    }
+    final p = slice.points[idx];
+    out.add(_TrackMark(p.lat, p.lon, 'S${i + 2}', corner: false));
+  }
+  return out;
+}
+
+/// 弯角号徽标：黑边 + 橙底 + 深色数字（区别于起终点 S/F）。
+void _paintCornerBadge(Canvas canvas, Offset center, String text) {
+  canvas.drawCircle(
+    center,
+    8,
+    Paint()..color = Colors.black.withValues(alpha: 0.55),
+  );
+  canvas.drawCircle(center, 6.5, Paint()..color = const Color(0xFFF59E0B));
+  final tp = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: const TextStyle(
+        color: Colors.black,
+        fontSize: 8,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
+}
+
+/// 分段起点：黄色菱形 + 右侧标签（与赛道库示意图同色）。
+void _paintSectorMark(Canvas canvas, Offset center, String text) {
+  final diamond = Path()
+    ..moveTo(center.dx, center.dy - 6)
+    ..lineTo(center.dx + 6, center.dy)
+    ..lineTo(center.dx, center.dy + 6)
+    ..lineTo(center.dx - 6, center.dy)
+    ..close();
+  canvas.drawPath(diamond, Paint()..color = const Color(0xFFEAB308));
+  final tp = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 9,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  final pos = Offset(center.dx + 8, center.dy - tp.height / 2);
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      Rect.fromLTWH(pos.dx - 2, pos.dy - 1, tp.width + 4, tp.height + 2),
+      const Radius.circular(3),
+    ),
+    Paint()..color = Colors.black.withValues(alpha: 0.55),
+  );
+  tp.paint(canvas, pos);
 }
 
 /// 起终点徽标：深色描边 + 实色圆 + 白字（S = 起点，F = 终点）。
@@ -3292,7 +4836,7 @@ void _paintTrackEndpointBadge(
 
 /// 走线图：归一化实测轨迹，按速度（白→红）或 delta（绿/红/灰）着色，
 /// scrub 点画白芯红边圆点。
-/// v1.3.4：[referenceSlice] 非 null 时把参照圈轨迹以青色单色线叠在
+/// [referenceSlice] 非 null 时把参照圈轨迹以青色单色线叠在
 /// 其上（3px，与主线区分；全程走线卡的卫星回落 / 示意模式共用）。
 class _TrackLineDiagram extends StatefulWidget {
   final _LapSlice slice;
@@ -3305,11 +4849,14 @@ class _TrackLineDiagram extends StatefulWidget {
   /// 叠在实测走线下方，让结算页与赛道库看到同一形状。
   final List<OutlinePoint>? catalogOutline;
 
-  /// 最快 / 最慢分段高亮（累计距离占比）；空列表时不画。
-  final List<_LineBand> bands;
+  /// 弯角号 / 分段起点标注；空列表时不画。
+  final List<_TrackMark> marks;
 
   /// 是否开启缩放 / 拖动交互（分析页主示意开启；每圈小卡片关闭）。
   final bool interactive;
+
+  /// 画布高度（置顶主图放大到 340；小卡片保持 220）。
+  final double height;
 
   _TrackLineDiagram({
     required this.slice,
@@ -3318,8 +4865,9 @@ class _TrackLineDiagram extends StatefulWidget {
     required this.scrubIndex,
     this.referenceSlice,
     this.catalogOutline,
-    this.bands = const [],
+    this.marks = const [],
     this.interactive = false,
+    this.height = 220,
   });
 
   @override
@@ -3362,7 +4910,7 @@ class _TrackLineDiagramState extends State<_TrackLineDiagram> {
       builder: (context, constraints) {
         _viewport = Size(
           constraints.maxWidth.isFinite ? constraints.maxWidth : 320,
-          220,
+          widget.height,
         );
         final painter = _TrackLinePainter(
           slice: widget.slice,
@@ -3371,14 +4919,14 @@ class _TrackLineDiagramState extends State<_TrackLineDiagram> {
           scrubIndex: widget.scrubIndex,
           referenceSlice: widget.referenceSlice,
           catalogOutline: widget.catalogOutline,
-          bands: widget.bands,
+          marks: widget.marks,
           useGcj: _useGcj,
           scale: _view.scale,
           translate: _view.translate,
           showLegend: widget.interactive,
         );
         final box = Container(
-          height: 220,
+          height: widget.height,
           decoration: BoxDecoration(
             color: const Color(0xFF0A0A0A),
             borderRadius: BorderRadius.circular(10),
@@ -3413,14 +4961,15 @@ class _TrackLineDiagramState extends State<_TrackLineDiagram> {
               child: GestureDetector(
                 onTap: _resetView,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.45),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: Text(
-                    '${_view.scale.toStringAsFixed(1)}× · 双击复位',
+                  child: Text('${_view.scale.toStringAsFixed(1)}× · 双击复位',
                     style: const TextStyle(color: Colors.white70, fontSize: 10),
                   ),
                 ),
@@ -3432,14 +4981,18 @@ class _TrackLineDiagramState extends State<_TrackLineDiagram> {
               bottom: 8,
               child: IgnorePointer(
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.4),
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: const Text(
-                    '双指缩放 · 单指拖动 · 双击复位 · 白→红 = 慢→快',
+                    // 只留手势说明：颜色含义由右下速度色标（白→红 + 刻度）
+                    // 表达，避免窄屏下提示文字压到色标。
+                    '双指缩放 · 单指拖动 · 双击复位',
                     style: TextStyle(color: Colors.white60, fontSize: 9),
                   ),
                 ),
@@ -3459,7 +5012,7 @@ class _TrackLinePainter extends CustomPainter {
   final int scrubIndex;
   final _LapSlice? referenceSlice;
   final List<OutlinePoint>? catalogOutline;
-  final List<_LineBand> bands;
+  final List<_TrackMark> marks;
   final bool useGcj;
   final double scale;
   final Offset translate;
@@ -3472,7 +5025,7 @@ class _TrackLinePainter extends CustomPainter {
     required this.scrubIndex,
     this.referenceSlice,
     this.catalogOutline,
-    this.bands = const [],
+    this.marks = const [],
     this.useGcj = false,
     this.scale = 1.0,
     this.translate = Offset.zero,
@@ -3509,36 +5062,22 @@ class _TrackLinePainter extends CustomPainter {
     final fit = math.min(w / spanLon, h / spanLat);
     final offX = pad + (w - spanLon * fit) / 2;
     final offY = pad + (h - spanLat * fit) / 2;
-    Offset toOffset((double lat, double lon) g) => Offset(
-          offX + (g.$2 - minLon) * fit,
-          offY + (maxLat - g.$1) * fit,
-        );
+    Offset toOffset((double lat, double lon) g) =>
+        Offset(offX + (g.$2 - minLon) * fit, offY + (maxLat - g.$1) * fit);
     final offsets = geo.map(toOffset).toList();
 
     // 缩放 / 拖动交互：以画布中心为缩放原点，再叠加平移；1×/零平移时
     // 与原渲染完全一致，向后兼容。
     canvas.save();
-    canvas.translate(size.width / 2 + translate.dx, size.height / 2 + translate.dy);
+    canvas.translate(
+      size.width / 2 + translate.dx,
+      size.height / 2 + translate.dy,
+    );
     canvas.scale(scale, scale);
     canvas.translate(-size.width / 2, -size.height / 2);
 
-    // 最佳 / 最差分段高亮：按累计距离占比铺宽线，压在主走线下面。
-    final totalM = slice.totalDistance;
-    if (bands.isNotEmpty &&
-        totalM > 0 &&
-        offsets.length == slice.distances.length) {
-      for (final band in bands) {
-        final paint = Paint()
-          ..color = band.color.withValues(alpha: 0.42)
-          ..strokeWidth = 9
-          ..strokeCap = StrokeCap.round;
-        for (var i = 1; i < offsets.length; i++) {
-          final f = (slice.distances[i - 1] + slice.distances[i]) / 2 / totalM;
-          if (f < band.start || f > band.end) continue;
-          canvas.drawLine(offsets[i - 1], offsets[i], paint);
-        }
-      }
-    }
+    // 最佳 / 最差分段高亮已随重复的「走线」卡移除；置顶主图不再
+    // 叠加分段色带，避免同一批点在两处各画一套。
 
     // 赛道库轮廓：按实测轨迹的包围盒等比铺开，灰色细线画在最底层。
     // 轮廓与轨迹都是归一化/实测独立数据，此处只做形状对照示意。
@@ -3601,14 +5140,14 @@ class _TrackLinePainter extends CustomPainter {
           ..strokeCap = StrokeCap.round,
       );
     }
-    // v1.3.4：参照圈叠加（青色单色 3px，画在主线之上；点数 < 2 不画）。
+    // 参照圈叠加（青色单色 3px，画在主线之上；点数 < 2 不画）。
     // 参照圈与主线同一坐标系（useGcj 同步转换），保证对齐。
     final refPts = referenceSlice?.points;
     final refGeo = refPts == null
         ? null
         : conv
-            ? [for (final p in refPts) wgsToGcjLocal(p.lat, p.lon)]
-            : [for (final p in refPts) (p.lat, p.lon)];
+        ? [for (final p in refPts) wgsToGcjLocal(p.lat, p.lon)]
+        : [for (final p in refPts) (p.lat, p.lon)];
     if (refGeo != null && refGeo.length >= 2) {
       final refOffsets = refGeo.map(toOffset).toList();
       for (var i = 1; i < refOffsets.length; i++) {
@@ -3620,6 +5159,28 @@ class _TrackLinePainter extends CustomPainter {
             ..strokeWidth = 3
             ..strokeCap = StrokeCap.round,
         );
+      }
+    }
+    // 弯角号 / 分段起点：与走线同一坐标口径（useGcj 同步转换）。
+    // 多圈整节轨迹上同一弯会重复命中，像素距离过近只标第一个。
+    if (marks.isNotEmpty) {
+      final drawn = <Offset>[];
+      for (final m in marks) {
+        final g = conv ? wgsToGcjLocal(m.lat, m.lon) : (m.lat, m.lon);
+        final p = toOffset(g);
+        if (p.dx < -8 ||
+            p.dy < -8 ||
+            p.dx > size.width + 8 ||
+            p.dy > size.height + 8) {
+          continue;
+        }
+        if (drawn.any((q) => (q - p).distance < 13)) continue;
+        drawn.add(p);
+        if (m.corner) {
+          _paintCornerBadge(canvas, p, m.label);
+        } else {
+          _paintSectorMark(canvas, p, m.label);
+        }
       }
     }
     if (scrubIndex >= 0 && scrubIndex < offsets.length) {
@@ -3643,7 +5204,12 @@ class _TrackLinePainter extends CustomPainter {
   }
 
   /// 右下速度图例：白→红渐变条 + 最低/最高时速（km/h）。
-  void _paintSpeedLegend(Canvas canvas, Size size, double minSpeed, double maxSpeed) {
+  void _paintSpeedLegend(
+    Canvas canvas,
+    Size size,
+    double minSpeed,
+    double maxSpeed,
+  ) {
     const barW = 120.0;
     const barH = 6.0;
     final left = size.width - barW - 12;
@@ -3666,7 +5232,10 @@ class _TrackLinePainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout();
     final maxTp = TextPainter(
-      text: TextSpan(text: '${(maxSpeed * 3.6).toStringAsFixed(0)} km/h', style: ts),
+      text: TextSpan(
+        text: '${(maxSpeed * 3.6).toStringAsFixed(0)} km/h',
+        style: ts,
+      ),
       textDirection: TextDirection.ltr,
     )..layout();
     minTp.paint(canvas, Offset(left, top - 12));
@@ -3677,7 +5246,7 @@ class _TrackLinePainter extends CustomPainter {
   bool shouldRepaint(covariant _TrackLinePainter old) => true;
 }
 
-/// v1.3.1：全程走线卫星底图（地理版）。
+/// 全程走线卫星底图（地理版）。
 ///
 /// 瓦片走 lib/satellite_tiles.dart 的高德卫星瓦片（GCJ-02，z ≤ 17），
 /// 因此先把 WGS-84 轨迹转成 GCJ-02 再投影，保证轨迹压在真实道路上。
@@ -3691,7 +5260,7 @@ class _TrackLinePainter extends CustomPainter {
 /// “卫星图未加载，已显示示意图”；卫星显示时写明署名
 /// [satelliteTileAttribution]。不做离线瓦片下载，不做 3D 回放。
 ///
-/// v1.3.4：参考圈叠加——[referenceSlice] 非 null 且
+/// 参考圈叠加——[referenceSlice] 非 null 且
 /// [showReferenceOverlay] 为真时，参照圈轨迹以青色单色线（3px）
 /// 叠在速度彩虹轨迹之上；回落示意图时同样经 _TrackLineDiagram
 /// 叠加，不丢参考圈。图例在调用方卡片内统一写（不冒充最佳圈）。
@@ -3709,6 +5278,12 @@ class _SatelliteTrackMap extends StatefulWidget {
   /// 为空则用 [slice]（整节轨迹）。
   final _LapSlice? fallbackSlice;
 
+  /// 地图高度（置顶主图放大到 340）。
+  final double height;
+
+  /// 弯角号 / 分段起点标注（与示意走线共用同一批地理点）。
+  final List<_TrackMark> marks;
+
   const _SatelliteTrackMap({
     required this.slice,
     this.referenceSlice,
@@ -3716,6 +5291,8 @@ class _SatelliteTrackMap extends StatefulWidget {
     this.showReferenceOverlay = true,
     this.catalog,
     this.fallbackSlice,
+    this.height = 220,
+    this.marks = const [],
   });
 
   @override
@@ -3800,6 +5377,7 @@ class _SatelliteTrackMapState extends State<_SatelliteTrackMap> {
             scrubIndex: 0,
             referenceSlice: showRef ? refSlice : null,
             catalogOutline: hasOutline ? outline : null,
+            marks: widget.marks,
           ),
           const SizedBox(height: 6),
           Text(
@@ -3837,14 +5415,14 @@ class _SatelliteTrackMapState extends State<_SatelliteTrackMap> {
     final refGeo = refPoints == null
         ? null
         : useGcj
-            ? [for (final p in refPoints) wgsToGcjLocal(p.lat, p.lon)]
-            : [for (final p in refPoints) (p.lat, p.lon)];
+        ? [for (final p in refPoints) wgsToGcjLocal(p.lat, p.lon)]
+        : [for (final p in refPoints) (p.lat, p.lon)];
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : 320.0;
-        const height = 220.0;
+        final height = widget.height;
         final bounds = analysisGeoBounds(
           geo.map((g) => (lat: g.$1, lon: g.$2)).toList(),
         );
@@ -3866,6 +5444,18 @@ class _SatelliteTrackMapState extends State<_SatelliteTrackMap> {
           zoom: zoom,
           size: Size(width, height),
         );
+        // 标注点与轨迹同一坐标口径：高德卫星先转 GCJ-02 再投影。
+        final markViews = <({Offset at, String label, bool corner})>[
+          for (final m in widget.marks)
+            (
+              at: projector.project(
+                useGcj ? wgsToGcjLocal(m.lat, m.lon).$1 : m.lat,
+                useGcj ? wgsToGcjLocal(m.lat, m.lon).$2 : m.lon,
+              ),
+              label: m.label,
+              corner: m.corner,
+            ),
+        ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -3914,13 +5504,14 @@ class _SatelliteTrackMapState extends State<_SatelliteTrackMap> {
                       speedsKmh: speedsKmh,
                       minKmh: minKmh,
                       maxKmh: maxKmh,
-                      // v1.3.4：参考圈叠加（青色单色线，画在彩虹轨迹之上）。
+                      // 参考圈叠加（青色单色线，画在彩虹轨迹之上）。
                       referenceOffsets: refGeo == null
                           ? null
                           : [
                               for (final g in refGeo)
                                 projector.project(g.$1, g.$2),
                             ],
+                      marks: markViews,
                     ),
                   ),
                 ],
@@ -3970,7 +5561,7 @@ class _SatelliteTrackMapState extends State<_SatelliteTrackMap> {
 }
 
 /// 地理版速度着色轨迹：按实测点投影落点，逐段彩虹着色。
-/// v1.3.4：[referenceOffsets] 非 null 时再叠一条青色单色参考圈轨迹。
+/// [referenceOffsets] 非 null 时再叠一条青色单色参考圈轨迹。
 class _GeoTrackPainter extends CustomPainter {
   final List<Offset> offsets;
   final List<double> speedsKmh;
@@ -3978,12 +5569,16 @@ class _GeoTrackPainter extends CustomPainter {
   final double maxKmh;
   final List<Offset>? referenceOffsets;
 
+  /// 弯角号 / 分段起点（已按底图坐标系投影）。
+  final List<({Offset at, String label, bool corner})> marks;
+
   _GeoTrackPainter({
     required this.offsets,
     required this.speedsKmh,
     required this.minKmh,
     required this.maxKmh,
     this.referenceOffsets,
+    this.marks = const [],
   });
 
   @override
@@ -4010,6 +5605,24 @@ class _GeoTrackPainter extends CustomPainter {
             ..strokeWidth = 3
             ..strokeCap = StrokeCap.round,
         );
+      }
+    }
+    // 弯角号 / 分段起点：与轨迹同层，像素过近只标第一个（多圈防重叠）。
+    final drawn = <Offset>[];
+    for (final m in marks) {
+      final p = m.at;
+      if (p.dx < -8 ||
+          p.dy < -8 ||
+          p.dx > size.width + 8 ||
+          p.dy > size.height + 8) {
+        continue;
+      }
+      if (drawn.any((q) => (q - p).distance < 13)) continue;
+      drawn.add(p);
+      if (m.corner) {
+        _paintCornerBadge(canvas, p, m.label);
+      } else {
+        _paintSectorMark(canvas, p, m.label);
       }
     }
     // 起终点标记：S 绿 / F 红；卫星底图上同样需要，便于对照真实位置。

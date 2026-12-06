@@ -8,7 +8,7 @@
 /// - 赛道模式下不套用街道驾驶评分：本文件只输出圈速与圈速稳定性指标
 ///   （[LapStability]：圈速标准差 / 极差 / 平均圈速），评分字段由接线方
 ///   在赛道模式下留空或标注“赛道模式不评分”，不得把街道评分混进来。
-/// - 越线检测（v1.2.14）：每条计时线 = “点 + 方向”，方向取包中心线在
+/// - 越线检测：每条计时线 = “点 + 方向”，方向取包中心线在
 ///   该点最近线段处的切线方向（纯函数 [tangentAtPoint]，可单测）。
 ///   计时线过该点、垂直于行进方向、横 across 赛道。连续两定位点到
 ///   计时线的带符号距离变号，且位移方向与赛道方向一致（点积 > 0），
@@ -21,7 +21,7 @@
 ///   自动取反；无分段点时无法纠正，须保证中心线本身按行车方向。
 ///   由调用方在构造 [LapTimer] 时传入。本文件不猜、不内置任何赛道坐标
 ///   （目录文件 track_catalog.dart 也故意不含坐标，见其文件头注释）。
-/// - 维修区检测（v1.2.17）：构造时另传 [LapTimer.pitIn] / [LapTimer.pitOut]
+/// - 维修区检测：构造时另传 [LapTimer.pitIn] / [LapTimer.pitOut]
 ///   （维修区入口 / 出口点），仅两者均非 null 且中心线可用时生效，
 ///   否则整个维修区逻辑关闭。入口 / 出口各为一条计时线（方向取中心线
 ///   在该点处最近点的切线，与起终点 / 分段线同一做法，横向半宽同样
@@ -31,10 +31,10 @@
 ///   [Lap.kind]（出站圈优先于进站圈）。停车 30 秒自动暂停与
 ///   dwellNotCounted 规则原样保留，在维修区里停着的圈仍按 dwell
 ///   规则不计成绩。
-/// - 段速（v1.2.17）：[LapTimer.sectorSpeeds] 与分段标签等长，
+/// - 段速：[LapTimer.sectorSpeeds] 与分段标签等长，
 ///   每段取该段内已喂入轨迹点速度的最低 / 最高（km/h），尚未开始
 ///   的段为 null；无分段点时为空列表，不拼假段。
-/// - 到下一计时线距离（v1.2.17）：[LapTimer.nextLineDistanceM] 为
+/// - 到下一计时线距离：[LapTimer.nextLineDistanceM] 为
 ///   当前位置沿中心线到按行进方向最近的下一个边界点（分段点或
 ///   起终点）的米数；无中心线或无任何边界点时为 null，不编数。
 
@@ -187,7 +187,7 @@ double _centerlineTotalLengthM(List<GeoPoint> centerline) {
   return total;
 }
 
-/// 一圈的种类（v1.2.17）：
+/// 一圈的种类：
 /// - [flying]：飞驰圈（本圈内未穿越维修区出 / 入口线）；
 /// - [outLap]：出站圈（本圈内穿越过维修区出口线）；
 /// - [inLap]：进站圈（本圈内穿越过维修区入口线、未穿越出口线）。
@@ -211,6 +211,10 @@ class Lap {
   /// 不进入最快圈、圈速榜与圈速稳定性统计（但仍保留在 [LapTimer.laps] 里备查）。
   final bool dwellNotCounted;
 
+  /// 是否被用户的计时圈规则排除（首个计时圈 / 出站圈 / 进站圈）。
+  /// 被排除的圈仍保留在 laps 中供核对，但不进最佳圈、圈速榜和稳定性。
+  final bool ruleNotCounted;
+
   /// 分段用时（ms）：
   /// - 若构造时给了 2 个分段点：[S1, S2, S3]，共 3 段；
   /// - 若无分段点：按圈时长中点切成 2 段 [前半圈, 后半圈]（见文件头与
@@ -220,7 +224,7 @@ class Lap {
   ///   小于应有段数，调用方按实际长度显示，不得脑补。
   final List<int> sectorsMs;
 
-  /// 圈种（v1.2.17）：默认 [LapKind.flying]；完圈时由 [LapTimer]
+  /// 圈种：默认 [LapKind.flying]；完圈时由 [LapTimer]
   /// 按本圈内是否穿越过维修区出 / 入口线定（出站圈优先于进站圈）。
   final LapKind kind;
 
@@ -231,12 +235,13 @@ class Lap {
     required this.durationMs,
     required this.pausedMs,
     required this.dwellNotCounted,
+    this.ruleNotCounted = false,
     required this.sectorsMs,
     this.kind = LapKind.flying,
   });
 
-  /// 是否计入成绩（未停留的圈才计入）。
-  bool get counted => !dwellNotCounted;
+  /// 是否计入成绩（未停留且未被用户规则排除的圈才计入）。
+  bool get counted => !dwellNotCounted && !ruleNotCounted;
 
   Map<String, dynamic> toJson() => {
     'n': number,
@@ -245,6 +250,7 @@ class Lap {
     'd': durationMs,
     'paused': pausedMs,
     'dwell': dwellNotCounted,
+    'rule': ruleNotCounted,
     'sec': sectorsMs,
     'k': switch (kind) {
       LapKind.flying => 'flying',
@@ -260,6 +266,7 @@ class Lap {
     durationMs: (j['d'] as num).toInt(),
     pausedMs: (j['paused'] as num?)?.toInt() ?? 0,
     dwellNotCounted: (j['dwell'] as bool?) ?? false,
+    ruleNotCounted: (j['rule'] as bool?) ?? false,
     sectorsMs: ((j['sec'] as List?) ?? [])
         .map((e) => (e as num).toInt())
         .toList(),
@@ -272,7 +279,7 @@ class Lap {
   );
 }
 
-/// 一段内的速度区间（km/h，v1.2.17）：该段内已喂入轨迹点速度的
+/// 一段内的速度区间（km/h）：该段内已喂入轨迹点速度的
 /// 最低 / 最高值。供 [LapTimer.sectorSpeeds] 返回；尚未开始的段
 /// 为 null，不拼假段。
 class SectorSpeed {
@@ -325,14 +332,14 @@ class LapStability {
 /// - 越线模式：构造时传 [centerline]（包中心线，内部按最近线段算切线）
 ///   或直接传 [startFinishTangent] / [sectorTangents]（显式切线优先于
 ///   中心线）；任一边界无切线时该边界单独回落半径法，其余边界不受影响。
-/// - 维修区检测（v1.2.17）：构造时另传 [pitIn] / [pitOut]，仅两者均
+/// - 维修区检测：构造时另传 [pitIn] / [pitOut]，仅两者均
 ///   非 null 且中心线可用（中心线非 null 且两点处均能算出切线）时
 ///   生效，否则整个维修区逻辑关闭。入口 / 出口线方向同样取中心线
 ///   最近线段切线（中心线反向时与起终点 / 分段线一同取反），横向
 ///   半宽复用 [crossingRadiusM]；判定复用越线 machinery。
-/// - 段速（v1.2.17）：[sectorSpeeds] 与分段标签等长，只取 GPS 实测点；
+/// - 段速：[sectorSpeeds] 与分段标签等长，只取 GPS 实测点；
 ///   无分段点时为空列表。
-/// - 到下一计时线距离（v1.2.17）：[nextLineDistanceM] 沿中心线弧长算，
+/// - 到下一计时线距离：[nextLineDistanceM] 沿中心线弧长算，
 ///   环形赛道按起终点处绕回；无中心线时为 null。
 class LapTimer {
   /// 起终点经纬度（调用方传入：赛道起终点或用户点选的起终点）。
@@ -350,7 +357,7 @@ class LapTimer {
   /// 停车判定持续时长（ms），默认 30 秒。
   final int dwellThresholdMs;
 
-  /// 赛道自动暂停（v1.5.4 攒版）：三者全传才启用。停车低于
+  /// 赛道自动暂停：三者全传才启用。停车低于
   /// [autoPauseSpeedMs] 满 [autoPauseThresholdMs] 即自动暂停计时，
   /// 速度回升到 [autoResumeSpeedMs] 以上才恢复（迟滞防抖动）。
   /// 未传时走旧 dwell 规则（停车满 dwellThresholdMs 暂停、本圈
@@ -360,14 +367,21 @@ class LapTimer {
   final double? autoPauseSpeedMs;
   final double? autoResumeSpeedMs;
 
+  /// 计时圈计入规则。默认全部计入，保持旧数据口径。
+  /// countFirstLap 指第一次过线后开始、再一次过线完成的第 1 个计时圈，
+  /// 不是第一次过线前不产生 Lap 的发车圈。
+  final bool countFirstLap;
+  final bool countOutLaps;
+  final bool countInLaps;
+
   /// 分段点：空 = 无分段点（退化两段）；1 个 = S1/S2 两段；
   /// 2 个 = S1/S2/S3 三段。多于 2 个只取前 2 个。
   final List<GeoPoint> sectorPoints;
 
-  /// 维修区入口点（v1.2.17）：仅与 [pitOut] 同传且中心线可用时生效。
+  /// 维修区入口点：仅与 [pitOut] 同传且中心线可用时生效。
   final GeoPoint? pitIn;
 
-  /// 维修区出口点（v1.2.17）：仅与 [pitIn] 同传且中心线可用时生效。
+  /// 维修区出口点：仅与 [pitIn] 同传且中心线可用时生效。
   final GeoPoint? pitOut;
 
   /// 包中心线（原样保存，供 [nextLineDistanceM] 沿线算距）。
@@ -411,6 +425,9 @@ class LapTimer {
     this.autoPauseThresholdMs,
     this.autoPauseSpeedMs,
     this.autoResumeSpeedMs,
+    this.countFirstLap = true,
+    this.countOutLaps = true,
+    this.countInLaps = true,
     List<GeoPoint> sectorPoints = const [],
     List<GeoPoint>? centerline,
     TrackDirection? startFinishTangent,
@@ -475,7 +492,7 @@ class LapTimer {
     return d1 > d2;
   }
 
-  /// 解析维修区出入线的切线方向（v1.2.17）：入口 / 出口各为一条
+  /// 解析维修区出入线的切线方向：入口 / 出口各为一条
   /// 计时线，方向取中心线在该点处最近线段的切线，与起终点 / 分段线
   /// 同一做法；中心线反向时切线与主边界一同取反。
   /// pitIn 与 pitOut 任一缺失、中心线缺失或不足 2 点、任一点处
@@ -570,7 +587,7 @@ class LapTimer {
   int? _lowSpeedSinceMs;
   final List<int> _sectorSplitElapsed = [];
 
-  // --- 维修区检测状态（v1.2.17） ---
+  // --- 维修区检测状态 ---
   /// 是否正在维修区内（穿越入口线后、出口线前，与圈无关）。
   bool _inPit = false;
 
@@ -582,7 +599,7 @@ class LapTimer {
   bool _crossedPitInCurrentLap = false;
   bool _crossedPitOutCurrentLap = false;
 
-  // --- 段速状态（v1.2.17） ---
+  // --- 段速状态 ---
   /// 当前圈各段内已喂入点的速度最低 / 最高（km/h），长度 =
   /// 分段数（sectorPoints.length + 1）；尚未喂入点的段为 null。
   final List<double?> _sectorMinKmh = [];
@@ -603,7 +620,7 @@ class LapTimer {
     return ms < 0 ? 0 : ms;
   }
 
-  /// 当前圈各段的速度区间（v1.2.17）：与分段标签等长（2 分段点 →
+  /// 当前圈各段的速度区间：与分段标签等长（2 分段点 →
   /// 3 段，1 分段点 → 2 段），每段取该段内已喂入轨迹点速度
   /// （m/s 转 km/h）的最低 / 最高；尚未开始的段为 null。
   /// 无分段点时为空列表，不拼假段。只读快照，不改动计时状态。
@@ -619,7 +636,7 @@ class LapTimer {
     });
   }
 
-  /// 到下一计时线的距离（m，v1.2.17）：当前位置沿中心线到按行进
+  /// 到下一计时线的距离（m）：当前位置沿中心线到按行进
   /// 方向最近的下一个边界点（分段点或起终点）的米数；沿中心线
   /// 弧长算，环形赛道按起终点处绕回。无中心线、无已喂入点、
   /// 中心线总长为 0、或无任何边界点时返回 null，不编数。
@@ -674,7 +691,7 @@ class LapTimer {
 
   /// 是否已第一次通过起终点线：发车圈（currentLapNumber == 0）时为假，
   /// 第 1 圈开始计时起为真，之后保持真到本节结束。只读派生状态，
-  /// 不改计时判定。v1.3.5：Map 页赛道叠加层门控用——与幽灵车门控
+  /// 不改计时判定。Map 页赛道叠加层门控用——与幽灵车门控
   /// “有最佳圈”（bestLap != null）不是同一个状态：发车圈过线后
   /// 第 1 圈才开始，此时有过线、无最佳圈，叠加层已出现、幽灵车未出现。
   bool get hasCrossedStartLine => _currentLapNumber >= 1;
@@ -731,52 +748,37 @@ class LapTimer {
     return cur - done;
   }
 
-  /// 进行中圈已完成分段相对本节最佳圈的 delta（ms）：
-  /// 第 i 项 = 本圈第 i 段实测 - 最佳圈第 i 段；负 = 更快，正 = 更慢。
-  /// 长度 = 已完成分段数；对应位置无参照数据时（无最佳圈，或
-  /// 最佳圈没有该段——分段口径不一致时）该项为 null，不得拿
-  /// 错位的段相减。只读，参照圈固定为 [bestLap]，调用方不得
-  /// 在此改参照口径。
-  List<int?> get currentSectorDeltasVsBest {
+  /// 进行中圈已完成分段相对指定参照圈的 delta（ms）。
+  /// 参照圈缺段时对应项为 null，绝不错位相减。
+  List<int?> currentSectorDeltasVs(Lap? reference) {
     final completed = currentCompletedSectorsMs;
-    final best = bestLap;
     return List<int?>.generate(completed.length, (i) {
-      if (best == null || i >= best.sectorsMs.length) return null;
-      return completed[i] - best.sectorsMs[i];
+      if (reference == null || i >= reference.sectorsMs.length) return null;
+      return completed[i] - reference.sectorsMs[i];
     });
   }
 
-  /// 预测圈（ms，参照圈默认本节最佳圈）：
-  /// = 已完成分段实测之和 + 参照圈从当前分段起的各段用时。
-  /// 等价于参照圈总圈速 + 已完成分段 delta 之和：当前分段按
-  /// 参照圈 pace 投影，当前分段已用耗时不另加——若在
-  /// [currentLapMs] 之外再加参照圈剩余段，会把当前分段算两次；
-  /// 若只加当前分段之后的参照段，则等于默认当前分段立即结束，
-  /// 会系统性低估。两种错误算法本 getter 一律不用。
-  /// 返回 null 的情形（不编数）：未开始计时；无最佳圈；参照圈
-  /// 无分段数据；参照圈分段数 <= 已完成分段数（无剩余分段可
-  /// 投影，或分段口径不一致）；无真实分段点（v1.2.15：无分段点
-  /// 时已完成分段恒为空，本 getter 原会退化成“预测圈 = 最佳圈
-  /// 总时长”，那个数不是预测，是把最佳圈原样复读，界面须显示
-  /// 占位，不得拿它冒充预测圈）。
-  int? get predictedLapMsVsBest {
-    if (currentLapMs == null) return null;
-    // v1.2.15：无真实分段点时不预测（见本 getter 文档）。
-    if (sectorPoints.isEmpty) return null;
-    final best = bestLap;
-    if (best == null || best.sectorsMs.isEmpty) return null;
+  List<int?> get currentSectorDeltasVsBest => currentSectorDeltasVs(bestLap);
+
+  /// 预测圈：已完成分段实测 + 指定参照圈剩余分段。
+  /// 当前分段按参照圈 pace 投影，不重复计入当前分段已用耗时。
+  int? predictedLapMsVs(Lap? reference) {
+    if (currentLapMs == null || sectorPoints.isEmpty) return null;
+    if (reference == null || reference.sectorsMs.isEmpty) return null;
     final completed = currentCompletedSectorsMs;
     final k = completed.length;
-    if (best.sectorsMs.length <= k) return null;
+    if (reference.sectorsMs.length <= k) return null;
     var sum = 0;
     for (final s in completed) {
       sum += s;
     }
-    for (var i = k; i < best.sectorsMs.length; i++) {
-      sum += best.sectorsMs[i];
+    for (var i = k; i < reference.sectorsMs.length; i++) {
+      sum += reference.sectorsMs[i];
     }
     return sum;
   }
+
+  int? get predictedLapMsVsBest => predictedLapMsVs(bestLap);
 
   /// 圈速稳定性（只统计计入圈）；计入圈不足 2 圈时为 null。
   LapStability? get stability {
@@ -818,7 +820,7 @@ class LapTimer {
     // 1) 停车 / 恢复判定（用当前点速度与时间戳；暂停时长在取值时统一扣除）。
     _updateDwell(p);
 
-    // 2) 维修区出入线穿越判定（v1.2.17）：复用越线 machinery
+    // 2) 维修区出入线穿越判定：复用越线 machinery
     // （[_crossingTimeMs]），在起终点判定之前跑，使同一点同时
     // 穿越入站线与起终点时，圈种先记到正在关闭的这一圈上。
     // 维修区检测未生效时 [_pitBoundaries] 为 null，本步为空操作。
@@ -837,33 +839,12 @@ class LapTimer {
       }
     }
 
-    // 3) 起终点穿越判定：有切线时为越线检测（返回插值过线时刻），
-    // 无切线时回落半径法（返回当前点时刻，与旧行为一致）。
-    final crossMs =
-        _crossingTimeMs(_boundaries[0], prev, p, assist: true);
-    // 离开起终点 2 倍半径之外后，才重新获得穿越资格。
-    if (_distanceM(p, startFinish) > crossingRadiusM * 2) {
-      _canCross = true;
-    }
-
-    if (crossMs != null && _canCross) {
-      if (_lapStartMs == null) {
-        // 第一次穿越：发车圈结束，开始第 1 圈计时。
-        _startLap(crossMs, 1);
-        _canCross = false;
-        _lastCrossingAltM = p.altM ?? _lastCrossingAltM;
-      } else if (crossMs - _lapStartMs! >= minLapMs) {
-        // 完成一圈，立即开始下一圈（穿越点归属新圈）。
-        _closeLap(crossMs);
-        _startLap(crossMs, _currentLapNumber + 1);
-        _canCross = false;
-        _lastCrossingAltM = p.altM ?? _lastCrossingAltM;
-      }
-      // 30 秒内的再次穿越：忽略（GPS 抖动），不关闭、不重启。
-    }
-
-    // 4) 分段点穿越判定（同样越线检测 / 半径法回落；每圈每段只记一次）。
+    // 3) 分段点穿越判定（同样越线检测 / 半径法回落；每圈每段只记一次）。
     // 分段时刻同样用插值过线时刻，S1/S2/S3 由此切分。
+    // 关键顺序：必须先于起终点判定。若同一批定位点同时跨过最后一个
+    // 分段点和起终点线，先关圈会把还没入账的 S2 留给新圈，旧圈只剩
+    // 两段、第三段（S3）永远缺失——用户反馈的“只显示前两段”即此因。
+    // 发车圈时 _lapStartMs 为 null，这里自动跳过，不会误记。
     if (_lapStartMs != null && sectorPoints.isNotEmpty) {
       for (var i = 0; i < sectorPoints.length; i++) {
         if (_sectorCrossed[i]) continue;
@@ -877,9 +858,35 @@ class LapTimer {
       }
     }
 
-    // 5) 记录当前段速度（v1.2.17）：点归属其穿越后所在的段
-    // （分段点穿越已在步骤 4 更新 _sectorSplitElapsed；起终点
-    // 穿越已在步骤 3 开新圈并清零段速）。
+    // 4) 起终点穿越判定：有切线时为越线检测（返回插值过线时刻），
+    // 无切线时回落半径法（返回当前点时刻，与旧行为一致）。
+    final crossMs = _crossingTimeMs(_boundaries[0], prev, p, assist: true);
+    // 离开起终点 2 倍半径之外后，才重新获得穿越资格。
+    if (_distanceM(p, startFinish) > crossingRadiusM * 2) {
+      _canCross = true;
+    }
+
+    if (crossMs != null && _canCross) {
+      if (_lapStartMs == null) {
+        // 第一次穿越：发车圈结束，开始第 1 圈计时。
+        _startLap(crossMs, 1);
+        _canCross = false;
+        _lastCrossingAltM = p.altM ?? _lastCrossingAltM;
+      } else if (crossMs - _lapStartMs! >= minLapMs) {
+        // 完成一圈，立即开始下一圈（穿越点归属新圈）。
+        // 此时本圈所有已过线分段点（含 S2）已在步骤 3 入账，_closeLap
+        // 能算出完整的 S1/S2/S3 三段。
+        _closeLap(crossMs);
+        _startLap(crossMs, _currentLapNumber + 1);
+        _canCross = false;
+        _lastCrossingAltM = p.altM ?? _lastCrossingAltM;
+      }
+      // 30 秒内的再次穿越：忽略（GPS 抖动），不关闭、不重启。
+    }
+
+    // 5) 记录当前段速度：点归属其穿越后所在的段
+    // （分段点穿越已在步骤 3 更新 _sectorSplitElapsed；起终点
+    // 穿越已在步骤 4 开新圈并清零段速）。
     if (_lapStartMs != null && sectorPoints.isNotEmpty) {
       final seg = _sectorSplitElapsed.length;
       if (seg < _sectorMinKmh.length) {
@@ -905,14 +912,18 @@ class LapTimer {
   /// 单条边界的穿越判定，返回过线时刻（ms），未穿越返回 null。
   /// - 有切线：越线检测（见 [_lineCrossingMs]），时刻为两点间插值；
   /// - 无切线：半径法回落（线段到边界点最短距离 < 半径即命中），
-  ///   时刻取当前点时间，与 v1.2.13 及之前行为一致。
+  ///   时刻取当前点时间，与行为一致。
   ///
   /// [assist] 为 true 时（仅起终点线）叠加传感器辅助：
   /// 1. 几何命中后校验气压高度一致性，突变视为多路径并拒绝；
   /// 2. 几何未命中但贴近计时线、IMU 纵向加速度突变、姿态稳定、
   ///    气压一致时补判过线，降低漏触发。
-  int? _crossingTimeMs(_Boundary b, TimedPoint? prev, TimedPoint cur,
-      {bool assist = false}) {
+  int? _crossingTimeMs(
+    _Boundary b,
+    TimedPoint? prev,
+    TimedPoint cur, {
+    bool assist = false,
+  }) {
     int? hit;
     if (b.tangent == null) {
       final near = prev == null
@@ -1070,7 +1081,7 @@ class LapTimer {
     final paused = _effectivePausedMs(endMs);
     final duration = endMs - start - paused;
     final sectors = _buildSectors(duration);
-    // 圈种（v1.2.17）：本圈内穿越过出口线 → 出站圈；否则本圈内
+    // 圈种：本圈内穿越过出口线 → 出站圈；否则本圈内
     // 穿越过入口线 → 进站圈；否则飞驰圈。同圈双穿时出站圈优先。
     // 停车 30 秒自动暂停与 dwellNotCounted 规则原样保留。
     final kind = _crossedPitOutCurrentLap
@@ -1086,6 +1097,10 @@ class LapTimer {
         durationMs: duration,
         pausedMs: paused,
         dwellNotCounted: _dwellInCurrentLap,
+        ruleNotCounted:
+            (_currentLapNumber == 1 && !countFirstLap) ||
+            (kind == LapKind.outLap && !countOutLaps) ||
+            (kind == LapKind.inLap && !countInLaps),
         sectorsMs: sectors,
         kind: kind,
       ),
@@ -1180,9 +1195,175 @@ class LapTimer {
   }
 }
 
-/// 一条计时边界：点 + 切线方向（null = 无切线，该边界用半径法回落）。
-/// [prevSignedM] 为上一轨迹点到计时线的带符号距离（仅越线模式使用，
-/// 逐点更新；变号即过线）。
+/// 自动记录使用的定位样本。receivedMs 是 App 收到样本的墙上时钟，
+/// 用来拒绝缓存定位；hAcc 缺失时一律不参与自动触发。
+class TrackGeofenceSample {
+  final GeoPoint point;
+  final int timeMs;
+  final int receivedMs;
+  final double speedMs;
+  final double? hAccM;
+
+  const TrackGeofenceSample({
+    required this.point,
+    required this.timeMs,
+    required this.receivedMs,
+    required this.speedMs,
+    required this.hAccM,
+  });
+}
+
+/// 起终点 / 离场围栏的连续样本确认器。所有状态都可用 reset 清空，
+/// 手机与外接 GPS 共用同一套判定，不依赖 Flutter。
+class TrackGeofenceMonitor {
+  static const int freshWindowMs = 3000;
+  static const int startConfirmMs = 1000;
+  static const int stopConfirmMs = 20000;
+  static const double stopDistanceM = 200;
+  static const double maxAccuracyM = 50;
+
+  GeoPoint? _startLast;
+  int? _startSince;
+  int? _startLastMs;
+  double _startPathM = 0;
+  int _startCount = 0;
+
+  GeoPoint? _stopLast;
+  int? _stopSince;
+  int? _stopLastMs;
+  double _stopPathM = 0;
+  int _stopCount = 0;
+
+  void resetStart() {
+    _startLast = null;
+    _startSince = null;
+    _startLastMs = null;
+    _startPathM = 0;
+    _startCount = 0;
+  }
+
+  void resetStop() {
+    _stopLast = null;
+    _stopSince = null;
+    _stopLastMs = null;
+    _stopPathM = 0;
+    _stopCount = 0;
+  }
+
+  void reset() {
+    resetStart();
+    resetStop();
+  }
+
+  bool _freshAndAccurate(TrackGeofenceSample s) {
+    final age = s.receivedMs - s.timeMs;
+    return age >= -1000 &&
+        age <= freshWindowMs &&
+        s.hAccM != null &&
+        s.hAccM! > 0 &&
+        s.hAccM! <= maxAccuracyM &&
+        s.point.lat.abs() <= 90 &&
+        s.point.lon.abs() <= 180 &&
+        (s.point.lat != 0 || s.point.lon != 0);
+  }
+
+  /// 围栏内连续移动至少 1 秒、至少两个样本且累计位移 5 米才自动开始。
+  bool updateStart(
+    TrackGeofenceSample s,
+    GeoPoint startFinish,
+    double radiusM,
+  ) {
+    if (!_freshAndAccurate(s) ||
+        s.speedMs < 1.4 ||
+        geoDistanceM(s.point, startFinish) > radiusM) {
+      resetStart();
+      return false;
+    }
+    if (_startLastMs != null && s.timeMs <= _startLastMs!) {
+      return false;
+    }
+    if (_startLast != null) {
+      _startPathM += geoDistanceM(_startLast!, s.point);
+    }
+    _startLast = s.point;
+    _startLastMs = s.timeMs;
+    _startSince ??= s.timeMs;
+    _startCount++;
+    final confirmed =
+        _startCount >= 2 &&
+        s.timeMs - _startSince! >= startConfirmMs &&
+        _startPathM >= 5;
+    if (confirmed) resetStart();
+    return confirmed;
+  }
+
+  /// 距中心线连续超过 200 米满 20 秒、至少三个样本且累计移动 50 米。
+  /// 无中心线时始终不触发；任一样本回到 200 米内即重新确认。
+  bool updateStop(TrackGeofenceSample s, List<GeoPoint> centerline) {
+    if (centerline.length < 2 ||
+        !_freshAndAccurate(s) ||
+        s.speedMs < 1.4 ||
+        (distanceToCenterlineM(s.point, centerline) ?? 0) <= stopDistanceM) {
+      resetStop();
+      return false;
+    }
+    if (_stopLastMs != null && s.timeMs <= _stopLastMs!) {
+      return false;
+    }
+    if (_stopLast != null) {
+      _stopPathM += geoDistanceM(_stopLast!, s.point);
+    }
+    _stopLast = s.point;
+    _stopLastMs = s.timeMs;
+    _stopSince ??= s.timeMs;
+    _stopCount++;
+    final confirmed =
+        _stopCount >= 3 &&
+        s.timeMs - _stopSince! >= stopConfirmMs &&
+        _stopPathM >= 50;
+    if (confirmed) resetStop();
+    return confirmed;
+  }
+}
+
+/// 赛道尺度下的球面距离（米）。
+double geoDistanceM(GeoPoint a, GeoPoint b) {
+  const r = 6371000.0;
+  final dLat = _rad(b.lat - a.lat);
+  final dLon = _rad(b.lon - a.lon);
+  final h =
+      math.sin(dLat / 2) * math.sin(dLat / 2) +
+      math.cos(_rad(a.lat)) *
+          math.cos(_rad(b.lat)) *
+          math.sin(dLon / 2) *
+          math.sin(dLon / 2);
+  return 2 * r * math.asin(math.sqrt(h.clamp(0.0, 1.0)));
+}
+
+/// 点到中心线各线段的最短距离；不足两点返回 null，不编造离场距离。
+double? distanceToCenterlineM(GeoPoint p, List<GeoPoint> centerline) {
+  if (centerline.length < 2) return null;
+  final lat0 = _rad(p.lat);
+  var best = double.infinity;
+  for (var i = 0; i + 1 < centerline.length; i++) {
+    final a = centerline[i];
+    final b = centerline[i + 1];
+    final ax = (a.lon - p.lon) * math.cos(lat0) * 111320;
+    final ay = (a.lat - p.lat) * 110540;
+    final bx = (b.lon - p.lon) * math.cos(lat0) * 111320;
+    final by = (b.lat - p.lat) * 110540;
+    final dx = bx - ax;
+    final dy = by - ay;
+    final lenSq = dx * dx + dy * dy;
+    var t = lenSq <= 0 ? 0.0 : (-ax * dx - ay * dy) / lenSq;
+    t = t.clamp(0.0, 1.0);
+    final px = ax + t * dx;
+    final py = ay + t * dy;
+    best = math.min(best, math.sqrt(px * px + py * py));
+  }
+  return best;
+}
+
 class _Boundary {
   final GeoPoint point;
   final TrackDirection? tangent;

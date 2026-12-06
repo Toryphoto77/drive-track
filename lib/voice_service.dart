@@ -1,3 +1,5 @@
+import 'app_locale.dart';
+import 'crash_log.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -37,8 +39,37 @@ import 'native.dart';
 /// 调用方展示的播报规则文案（原样展示）：振动 / 静音模式下照常
 /// 播报，只有媒体音量为 0 时才不播报。旧的 voiceMutedNote
 /// （“仅在非静音模式播报”）已在 v1.2.1 删除，那是误导文案。
-const String voiceMuteRuleNote =
-    '振动 / 静音模式下照常播报，只有媒体音量为 0 时才不播报。';
+const String voiceMuteRuleNote = '振动 / 静音模式下照常播报，只有媒体音量为 0 时才不播报。';
+
+/// 语音播报详略：只保留三档，避免驾驶时分心。
+/// - key：只播安全关键（超速、GPS 丢失、行程总结）；
+/// - standard：关键 + 急加速/急刹/压弯 + 起步 + 里程时间；
+/// - detailed：在 standard 上增加低精度、分段/圈速等细节。
+enum VoiceDetailLevel { key, standard, detailed }
+
+extension VoiceDetailLevelLabel on VoiceDetailLevel {
+  String get label => switch (this) {
+    VoiceDetailLevel.key => '关键',
+    VoiceDetailLevel.standard => '标准',
+    VoiceDetailLevel.detailed => '详细',
+  };
+}
+
+/// 语音设置场景。街道 / 赛道各存一份播报开关与阈值，声音、供应商等
+/// 共用配置按场景分别保存在各自那份里，改一边不影响另一边。
+enum VoiceScene { street, track }
+
+extension VoiceSceneLabel on VoiceScene {
+  String get label => switch (this) {
+    VoiceScene.street => '街道',
+    VoiceScene.track => '赛道',
+  };
+
+  String get englishLabel => switch (this) {
+    VoiceScene.street => 'Street',
+    VoiceScene.track => 'Track',
+  };
+}
 
 /// 语音设置：默认总开关开启（见 [VoiceSettings.defaults]）。
 class VoiceSettings {
@@ -97,6 +128,38 @@ class VoiceSettings {
   /// 精度恢复后不再重复。默认 true；仅街道模式播报。
   final bool announceLowAccuracy;
 
+  /// 是否播报急变线：横向 G 短时间内左右反转（快速打方向）。
+  /// 默认 true；仅街道模式播报，受 [announceEvents] 总门控。
+  final bool announceLaneChange;
+
+  /// 是否播报高 G 过弯：横向 G 超过当前模式过弯阈值且速度足够。
+  /// 默认 true；仅街道模式播报，受 [announceEvents] 总门控。
+  final bool announceHighGCorner;
+
+  /// 街道驾驶事件的最低播报速度（km/h），10–80，默认 25。
+  /// 低于该速度不播急加速 / 急刹 / 急变线 / 高 G 过弯，
+  /// 避免等红灯、低速挪车与路面颠簸造成误报。
+  final double streetEventMinSpeedKmh;
+
+  /// 是否播报低电量（手机与自研硬件各算一路）。默认 true。
+  /// 属于安全提醒：关键档与夜间静默也照播，两种模式共用。
+  final bool announceLowBattery;
+
+  /// 低电量阈值（%），5–50，默认 20。电量回升到阈值 +5 才复位。
+  final int lowBatteryPercent;
+
+  /// 播报详略（关键/标准/详细），默认标准。
+  final VoiceDetailLevel detailLevel;
+
+  /// 同类播报的最小间隔（秒，5–120），默认 20 秒。
+  final int announceIntervalSec;
+
+  /// 夜间静默：默认关闭。开启后 [nightStartHour]–[nightEndHour]
+  /// 之间只保留安全关键播报。
+  final bool nightSilence;
+  final int nightStartHour;
+  final int nightEndHour;
+
   const VoiceSettings({
     required this.enabled,
     required this.rate,
@@ -113,6 +176,16 @@ class VoiceSettings {
     required this.speedLimitKmh,
     required this.announceMilestones,
     required this.announceLowAccuracy,
+    this.announceLaneChange = true,
+    this.announceHighGCorner = true,
+    this.streetEventMinSpeedKmh = 25,
+    this.announceLowBattery = true,
+    this.lowBatteryPercent = 20,
+    this.detailLevel = VoiceDetailLevel.standard,
+    this.announceIntervalSec = 20,
+    this.nightSilence = false,
+    this.nightStartHour = 22,
+    this.nightEndHour = 7,
   });
 
   /// 默认值：总开关开启，其余全部开启，语速/音调 1.0，音量 1.0，
@@ -133,6 +206,16 @@ class VoiceSettings {
     speedLimitKmh: 120,
     announceMilestones: true,
     announceLowAccuracy: true,
+    announceLaneChange: true,
+    announceHighGCorner: true,
+    streetEventMinSpeedKmh: 25,
+    announceLowBattery: true,
+    lowBatteryPercent: 20,
+    detailLevel: VoiceDetailLevel.standard,
+    announceIntervalSec: 20,
+    nightSilence: false,
+    nightStartHour: 22,
+    nightEndHour: 7,
   );
 
   VoiceSettings copyWith({
@@ -151,65 +234,142 @@ class VoiceSettings {
     double? speedLimitKmh,
     bool? announceMilestones,
     bool? announceLowAccuracy,
-  }) =>
-      VoiceSettings(
-        enabled: enabled ?? this.enabled,
-        rate: _clamp(rate ?? this.rate, 0.5, 2.0),
-        pitch: _clamp(pitch ?? this.pitch, 0.5, 2.0),
-        volume: _clamp(volume ?? this.volume, 0.0, 1.0),
-        announceEvents: announceEvents ?? this.announceEvents,
-        announceLaps: announceLaps ?? this.announceLaps,
-        announceSectors: announceSectors ?? this.announceSectors,
-        announceSummary: announceSummary ?? this.announceSummary,
-        announceStart: announceStart ?? this.announceStart,
-        announceGps: announceGps ?? this.announceGps,
-        announceFirstFix: announceFirstFix ?? this.announceFirstFix,
-        announceSpeeding: announceSpeeding ?? this.announceSpeeding,
-        speedLimitKmh:
-            _clamp(speedLimitKmh ?? this.speedLimitKmh, 20, 200),
-        announceMilestones: announceMilestones ?? this.announceMilestones,
-        announceLowAccuracy: announceLowAccuracy ?? this.announceLowAccuracy,
-      );
+    bool? announceLaneChange,
+    bool? announceHighGCorner,
+    double? streetEventMinSpeedKmh,
+    bool? announceLowBattery,
+    int? lowBatteryPercent,
+    VoiceDetailLevel? detailLevel,
+    int? announceIntervalSec,
+    bool? nightSilence,
+    int? nightStartHour,
+    int? nightEndHour,
+  }) => VoiceSettings(
+    enabled: enabled ?? this.enabled,
+    rate: _clamp(rate ?? this.rate, 0.5, 2.0),
+    pitch: _clamp(pitch ?? this.pitch, 0.5, 2.0),
+    volume: _clamp(volume ?? this.volume, 0.0, 1.0),
+    announceEvents: announceEvents ?? this.announceEvents,
+    announceLaps: announceLaps ?? this.announceLaps,
+    announceSectors: announceSectors ?? this.announceSectors,
+    announceSummary: announceSummary ?? this.announceSummary,
+    announceStart: announceStart ?? this.announceStart,
+    announceGps: announceGps ?? this.announceGps,
+    announceFirstFix: announceFirstFix ?? this.announceFirstFix,
+    announceSpeeding: announceSpeeding ?? this.announceSpeeding,
+    speedLimitKmh: _clamp(speedLimitKmh ?? this.speedLimitKmh, 20, 200),
+    announceMilestones: announceMilestones ?? this.announceMilestones,
+    announceLowAccuracy: announceLowAccuracy ?? this.announceLowAccuracy,
+    announceLaneChange: announceLaneChange ?? this.announceLaneChange,
+    announceHighGCorner: announceHighGCorner ?? this.announceHighGCorner,
+    streetEventMinSpeedKmh: _clamp(
+      streetEventMinSpeedKmh ?? this.streetEventMinSpeedKmh,
+      10,
+      80,
+    ),
+    announceLowBattery: announceLowBattery ?? this.announceLowBattery,
+    lowBatteryPercent: (lowBatteryPercent ?? this.lowBatteryPercent)
+        .clamp(5, 50),
+    detailLevel: detailLevel ?? this.detailLevel,
+    announceIntervalSec: (announceIntervalSec ?? this.announceIntervalSec)
+        .clamp(5, 120),
+    nightSilence: nightSilence ?? this.nightSilence,
+    nightStartHour: (nightStartHour ?? this.nightStartHour).clamp(0, 23),
+    nightEndHour: (nightEndHour ?? this.nightEndHour).clamp(0, 23),
+  );
 
   Map<String, dynamic> toJson() => {
-        'enabled': enabled,
-        'rate': rate,
-        'pitch': pitch,
-        'volume': volume,
-        'announceEvents': announceEvents,
-        'announceLaps': announceLaps,
-        'announceSectors': announceSectors,
-        'announceSummary': announceSummary,
-        'announceStart': announceStart,
-        'announceGps': announceGps,
-        'announceFirstFix': announceFirstFix,
-        'announceSpeeding': announceSpeeding,
-        'speedLimitKmh': speedLimitKmh,
-        'announceMilestones': announceMilestones,
-        'announceLowAccuracy': announceLowAccuracy,
-      };
+    'enabled': enabled,
+    'rate': rate,
+    'pitch': pitch,
+    'volume': volume,
+    'announceEvents': announceEvents,
+    'announceLaps': announceLaps,
+    'announceSectors': announceSectors,
+    'announceSummary': announceSummary,
+    'announceStart': announceStart,
+    'announceGps': announceGps,
+    'announceFirstFix': announceFirstFix,
+    'announceSpeeding': announceSpeeding,
+    'speedLimitKmh': speedLimitKmh,
+    'announceMilestones': announceMilestones,
+    'announceLowAccuracy': announceLowAccuracy,
+    'announceLaneChange': announceLaneChange,
+    'announceHighGCorner': announceHighGCorner,
+    'streetEventMinSpeedKmh': streetEventMinSpeedKmh,
+    'announceLowBattery': announceLowBattery,
+    'lowBatteryPercent': lowBatteryPercent,
+    'detailLevel': detailLevel.name,
+    'announceIntervalSec': announceIntervalSec,
+    'nightSilence': nightSilence,
+    'nightStartHour': nightStartHour,
+    'nightEndHour': nightEndHour,
+  };
 
   static VoiceSettings fromJson(Map<String, dynamic> j) => VoiceSettings(
-        enabled: (j['enabled'] as bool?) ?? true,
-        rate: _clamp((j['rate'] as num?)?.toDouble() ?? 1.0, 0.5, 2.0),
-        pitch: _clamp((j['pitch'] as num?)?.toDouble() ?? 1.0, 0.5, 2.0),
-        volume: _clamp((j['volume'] as num?)?.toDouble() ?? 1.0, 0.0, 1.0),
-        announceEvents: (j['announceEvents'] as bool?) ?? true,
-        announceLaps: (j['announceLaps'] as bool?) ?? true,
-        announceSectors: (j['announceSectors'] as bool?) ?? true,
-        announceSummary: (j['announceSummary'] as bool?) ?? true,
-        announceStart: (j['announceStart'] as bool?) ?? true,
-        announceGps: (j['announceGps'] as bool?) ?? true,
-        announceFirstFix: (j['announceFirstFix'] as bool?) ?? true,
-        announceSpeeding: (j['announceSpeeding'] as bool?) ?? true,
-        speedLimitKmh:
-            _clamp((j['speedLimitKmh'] as num?)?.toDouble() ?? 120, 20, 200),
-        announceMilestones: (j['announceMilestones'] as bool?) ?? true,
-        announceLowAccuracy: (j['announceLowAccuracy'] as bool?) ?? true,
-      );
+    enabled: (j['enabled'] as bool?) ?? true,
+    rate: _clamp((j['rate'] as num?)?.toDouble() ?? 1.0, 0.5, 2.0),
+    pitch: _clamp((j['pitch'] as num?)?.toDouble() ?? 1.0, 0.5, 2.0),
+    volume: _clamp((j['volume'] as num?)?.toDouble() ?? 1.0, 0.0, 1.0),
+    announceEvents: (j['announceEvents'] as bool?) ?? true,
+    announceLaps: (j['announceLaps'] as bool?) ?? true,
+    announceSectors: (j['announceSectors'] as bool?) ?? true,
+    announceSummary: (j['announceSummary'] as bool?) ?? true,
+    announceStart: (j['announceStart'] as bool?) ?? true,
+    announceGps: (j['announceGps'] as bool?) ?? true,
+    announceFirstFix: (j['announceFirstFix'] as bool?) ?? true,
+    announceSpeeding: (j['announceSpeeding'] as bool?) ?? true,
+    speedLimitKmh: _clamp(
+      (j['speedLimitKmh'] as num?)?.toDouble() ?? 120,
+      20,
+      200,
+    ),
+    announceMilestones: (j['announceMilestones'] as bool?) ?? true,
+    announceLowAccuracy: (j['announceLowAccuracy'] as bool?) ?? true,
+    announceLaneChange: (j['announceLaneChange'] as bool?) ?? true,
+    announceHighGCorner: (j['announceHighGCorner'] as bool?) ?? true,
+    streetEventMinSpeedKmh: _clamp(
+      (j['streetEventMinSpeedKmh'] as num?)?.toDouble() ?? 25,
+      10,
+      80,
+    ),
+    announceLowBattery: (j['announceLowBattery'] as bool?) ?? true,
+    lowBatteryPercent:
+        ((j['lowBatteryPercent'] as num?)?.toInt() ?? 20).clamp(5, 50),
+    detailLevel: _detailLevelFrom(j['detailLevel'] as String?),
+    announceIntervalSec: ((j['announceIntervalSec'] as num?)?.toInt() ?? 20)
+        .clamp(5, 120),
+    nightSilence: (j['nightSilence'] as bool?) ?? false,
+    nightStartHour: ((j['nightStartHour'] as num?)?.toInt() ?? 22).clamp(0, 23),
+    nightEndHour: ((j['nightEndHour'] as num?)?.toInt() ?? 7).clamp(0, 23),
+  );
 }
 
-double _clamp(double v, double lo, double hi) => v < lo ? lo : (v > hi ? hi : v);
+/// 旧版 voice_settings.json 没有 profiles：街道沿用旧配置，赛道只继承
+/// 声音 / 详略 / 夜间 / 间隔这些公共项，播报开关恢复默认值，避免把街道
+/// 超速等专属开关悄悄带到赛道。
+VoiceSettings _trackSettingsFromLegacy(VoiceSettings street) =>
+    VoiceSettings.defaults.copyWith(
+      enabled: street.enabled,
+      rate: street.rate,
+      pitch: street.pitch,
+      volume: street.volume,
+      detailLevel: street.detailLevel,
+      announceIntervalSec: street.announceIntervalSec,
+      nightSilence: street.nightSilence,
+      nightStartHour: street.nightStartHour,
+      nightEndHour: street.nightEndHour,
+    );
+
+VoiceDetailLevel _detailLevelFrom(String? name) {
+  for (final v in VoiceDetailLevel.values) {
+    if (v.name == name) return v;
+  }
+  return VoiceDetailLevel.standard;
+}
+
+double _clamp(double v, double lo, double hi) =>
+    v < lo ? lo : (v > hi ? hi : v);
 
 /// v0.1.9 自定义语音服务配置（设置页“自定义语音服务”区）。
 ///
@@ -292,13 +452,13 @@ class CustomVoiceConfig {
   }
 
   Map<String, dynamic> toJson() => {
-        'enabled': enabled,
-        'endpoint': endpoint,
-        'apiKey': apiKey,
-        'provider': provider,
-        'mimoVoice': mimoVoice,
-        'voice': voice,
-      };
+    'enabled': enabled,
+    'endpoint': endpoint,
+    'apiKey': apiKey,
+    'provider': provider,
+    'mimoVoice': mimoVoice,
+    'voice': voice,
+  };
 
   static CustomVoiceConfig fromJson(Map<String, dynamic>? j) {
     if (j == null) return const CustomVoiceConfig();
@@ -326,12 +486,12 @@ const mimoTtsVoices = ['冰糖', '茉莉', '苏打', '白桦'];
 /// 消息可选（风格指令），驾驶播报不写风格指令、只传目标文本；
 /// audio.format 取 wav（回包 base64 可直接存 wav 播放）。
 Map<String, Object> mimoChatRequest(String text, String voice) => {
-      'model': mimoTtsModel,
-      'messages': [
-        {'role': 'assistant', 'content': text},
-      ],
-      'audio': {'format': 'wav', 'voice': voice},
-    };
+  'model': mimoTtsModel,
+  'messages': [
+    {'role': 'assistant', 'content': text},
+  ],
+  'audio': {'format': 'wav', 'voice': voice},
+};
 
 /// 从 MiMo 非流式回包里取 base64 音频；结构不对返回 null。
 String? mimoAudioDataFromJson(Map<String, dynamic> json) {
@@ -360,7 +520,7 @@ String? mimoErrorFromJson(Map<String, dynamic> json) {
       final msg = error['message'];
       if (msg is String && msg.isNotEmpty) return msg;
     }
-  } catch (_) {}
+  } catch (e, st) { CrashLog.ignore(e, st); }
   return null;
 }
 
@@ -380,17 +540,18 @@ const openAiTtsVoices = ['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'];
 
 /// OpenAI TTS 非流式请求体（纯函数，可单测）。
 Map<String, Object> openAiTtsRequest(String text, String voice) => {
-      'model': openAiTtsModel,
-      'input': text,
-      'voice': voice,
-      'response_format': 'mp3',
-    };
+  'model': openAiTtsModel,
+  'input': text,
+  'voice': voice,
+  'response_format': 'mp3',
+};
 
 /// Google Cloud TTS：POST /v1/text:synthesize，API Key 走
 /// X-goog-api-key 请求头，JSON {input, voice, audioConfig}，
 /// 回包 JSON 的 audioContent 为 base64 mp3
 /// （cloud.google.com/text-to-speech/docs/how-to）。
-const googleTtsEndpoint = 'https://texttospeech.googleapis.com/v1/text:synthesize';
+const googleTtsEndpoint =
+    'https://texttospeech.googleapis.com/v1/text:synthesize';
 
 /// Google Cloud TTS 中文（普通话）音色：languageCode 一律 cmn-CN
 /// （voice 名即 cmn-CN-Standard/Wavenet-*，官方音色表）。
@@ -403,17 +564,17 @@ const googleTtsVoices = [
 
 /// Google Cloud TTS 请求体（纯函数，可单测）。
 Map<String, Object> googleTtsRequest(String text, String voice) => {
-      'input': {'text': text},
-      'voice': {'languageCode': 'cmn-CN', 'name': voice},
-      'audioConfig': {'audioEncoding': 'MP3'},
-    };
+  'input': {'text': text},
+  'voice': {'languageCode': 'cmn-CN', 'name': voice},
+  'audioConfig': {'audioEncoding': 'MP3'},
+};
 
 /// 从 Google Cloud TTS 回包里取 base64 音频；结构不对返回 null。
 String? googleAudioDataFromJson(Map<String, dynamic> json) {
   try {
     final data = json['audioContent'];
     if (data is String && data.isNotEmpty) return data;
-  } catch (_) {}
+  } catch (e, st) { CrashLog.ignore(e, st); }
   return null;
 }
 
@@ -462,12 +623,12 @@ const minimaxTtsVoices = ['male-qn-qingse', 'Chinese (Mandarin)_Crisp_Girl'];
 
 /// MiniMax T2A v2 请求体（纯函数，可单测）。
 Map<String, Object> minimaxTtsRequest(String text, String voice) => {
-      'model': minimaxTtsModel,
-      'text': text,
-      'voice_setting': {'voice_id': voice},
-      'audio_setting': {'format': 'mp3', 'sample_rate': 32000},
-      'output_format': 'hex',
-    };
+  'model': minimaxTtsModel,
+  'text': text,
+  'voice_setting': {'voice_id': voice},
+  'audio_setting': {'format': 'mp3', 'sample_rate': 32000},
+  'output_format': 'hex',
+};
 
 /// 从 MiniMax 回包里取 hex 音频；结构不对返回 null。
 /// 另须查 base_resp.status_code（见 [_speakViaMiniMax]）。
@@ -477,7 +638,7 @@ String? minimaxAudioHexFromJson(Map<String, dynamic> json) {
     if (data is! Map) return null;
     final audio = data['audio'];
     if (audio is String && audio.isNotEmpty) return audio;
-  } catch (_) {}
+  } catch (e, st) { CrashLog.ignore(e, st); }
   return null;
 }
 
@@ -497,10 +658,10 @@ const elevenLabsDefaultVoiceId = '21m00Tcm4TlvDq8ikWAM';
 
 /// ElevenLabs TTS 请求体（纯函数，可单测）。
 Map<String, Object> elevenLabsTtsRequest(String text) => {
-      'text': text,
-      'model_id': elevenLabsTtsModel,
-      'output_format': 'mp3_44100_128',
-    };
+  'text': text,
+  'model_id': elevenLabsTtsModel,
+  'output_format': 'mp3_44100_128',
+};
 
 /// Fish Audio：POST https://api.fish.audio/v1/tts，Bearer 鉴权，
 /// 模型走 `model` 请求头（s2.1-pro），JSON {text, reference_id,
@@ -515,11 +676,11 @@ const fishTtsModel = 's2.1-pro';
 
 /// Fish Audio TTS 请求体（纯函数，可单测；referenceId 为空时不传该键）。
 Map<String, Object> fishTtsRequest(String text, String referenceId) => {
-      'text': text,
-      if (referenceId.isNotEmpty) 'reference_id': referenceId,
-      'format': 'mp3',
-      'latency': 'normal',
-    };
+  'text': text,
+  if (referenceId.isNotEmpty) 'reference_id': referenceId,
+  'format': 'mp3',
+  'latency': 'normal',
+};
 
 /// 火山引擎豆包语音合成 V3（单向流式 HTTP）：
 /// POST https://openspeech.bytedance.com/api/v3/tts/unidirectional，
@@ -532,7 +693,8 @@ Map<String, Object> fishTtsRequest(String text, String referenceId) => {
 /// 响应帧格式未在文档页正文里写死：本 App 按音频流优先解析，
 /// JSON/SSE 形态作兜底（见 [doubaoAudioFromBytes]），失败时
 /// 明确报错回落原生 TTS，需用户拿真实 Key 实测确认。
-const doubaoTtsEndpoint = 'https://openspeech.bytedance.com/api/v3/tts/unidirectional';
+const doubaoTtsEndpoint =
+    'https://openspeech.bytedance.com/api/v3/tts/unidirectional';
 const doubaoTtsResource = 'seed-tts-2.0';
 const doubaoTtsCloneResource = 'seed-icl-1.0';
 
@@ -551,13 +713,13 @@ String doubaoTtsResourceFor(String speaker) =>
 
 /// 豆包 V3 请求体（纯函数，可单测）。
 Map<String, Object> doubaoTtsRequest(String text, String speaker) => {
-      'user': {'uid': 'drivetrack'},
-      'req_params': {
-        'text': text,
-        'speaker': speaker,
-        'audio_params': {'format': 'mp3', 'sample_rate': 24000},
-      },
-    };
+  'user': {'uid': 'drivetrack'},
+  'req_params': {
+    'text': text,
+    'speaker': speaker,
+    'audio_params': {'format': 'mp3', 'sample_rate': 24000},
+  },
+};
 
 /// 从豆包 V3 回包字节里取 mp3 音频（纯函数，可单测）：
 /// 1) Content-Type 是 audio/* → 原样当音频；
@@ -578,10 +740,10 @@ List<int>? doubaoAudioFromBytes(List<int> bytes, String contentType) {
         if (b64 != null) {
           try {
             return base64Decode(b64);
-          } catch (_) {}
+          } catch (e, st) { CrashLog.ignore(e, st); }
         }
       }
-    } catch (_) {}
+    } catch (e, st) { CrashLog.ignore(e, st); }
     return null;
   }
   if (text.startsWith('data:')) {
@@ -598,10 +760,10 @@ List<int>? doubaoAudioFromBytes(List<int> bytes, String contentType) {
           if (b64 != null) {
             try {
               out.addAll(base64Decode(b64));
-            } catch (_) {}
+            } catch (e, st) { CrashLog.ignore(e, st); }
           }
         }
-      } catch (_) {}
+      } catch (e, st) { CrashLog.ignore(e, st); }
     }
     return out.isEmpty ? null : out;
   }
@@ -640,9 +802,9 @@ const cosyVoiceDefaultVoice = 'longanyang';
 
 /// CosyVoice 请求体（纯函数，可单测）。
 Map<String, Object> cosyVoiceTtsRequest(String text, String voice) => {
-      'model': cosyVoiceTtsModel,
-      'input': {'text': text, 'voice': voice, 'format': 'mp3'},
-    };
+  'model': cosyVoiceTtsModel,
+  'input': {'text': text, 'voice': voice, 'format': 'mp3'},
+};
 
 /// 从 CosyVoice 回包里取音频下载链接；结构不对返回 null。
 String? cosyVoiceAudioUrlFromJson(Map<String, dynamic> json) {
@@ -653,7 +815,7 @@ String? cosyVoiceAudioUrlFromJson(Map<String, dynamic> json) {
     if (audio is! Map) return null;
     final url = audio['url'];
     if (url is String && url.isNotEmpty) return url;
-  } catch (_) {}
+  } catch (e, st) { CrashLog.ignore(e, st); }
   return null;
 }
 
@@ -667,7 +829,7 @@ String? cosyVoiceAudioDataFromJson(Map<String, dynamic> json) {
     if (audio is! Map) return null;
     final data = audio['data'];
     if (data is String && data.isNotEmpty) return data;
-  } catch (_) {}
+  } catch (e, st) { CrashLog.ignore(e, st); }
   return null;
 }
 
@@ -678,6 +840,10 @@ enum VoiceEventKind {
   corner,
   leanOver,
   lapDone,
+  /// 急变线：横向 G 短时间内左右反转（街道模式专属）。
+  laneChange,
+  /// 高 G 过弯：横向 G 超阈值且速度足够（街道模式专属）。
+  highGCorner,
 }
 
 /// 队列里的一条语音。[epoch] 是入队时的播报世代：倒计时页进入
@@ -698,7 +864,25 @@ class VoiceService extends ChangeNotifier {
   /// 约定一致：本文件自己读写，不经过 main.dart 的 AppPrefs。
   static const String fileName = 'voice_settings.json';
 
-  VoiceSettings settings = VoiceSettings.defaults;
+  VoiceSettings _streetSettings = VoiceSettings.defaults;
+  VoiceSettings _trackSettings = VoiceSettings.defaults;
+  VoiceScene _scene = VoiceScene.street;
+
+  /// 当前场景的设置。设置页顶部切换场景、开始记录时按模式自动切换。
+  VoiceSettings get settings => _scene == VoiceScene.track
+      ? _trackSettings
+      : _streetSettings;
+  set settings(VoiceSettings next) {
+    if (_scene == VoiceScene.track) {
+      _trackSettings = next;
+    } else {
+      _streetSettings = next;
+    }
+  }
+
+  VoiceSettings get streetSettings => _streetSettings;
+  VoiceSettings get trackSettings => _trackSettings;
+  VoiceScene get scene => _scene;
 
   /// v0.1.9：用户自填的自定义语音服务配置（默认未启用、未填写）。
   CustomVoiceConfig customVoice = const CustomVoiceConfig();
@@ -796,6 +980,38 @@ class VoiceService extends ChangeNotifier {
   bool _speedingActive = false;
   int _lastSpeedingMs = 0;
 
+  /// 当前路段限速（km/h）；来自缓存路网，缺失时用 settings.speedLimitKmh。
+  double? _segmentLimitKmh;
+  bool _segmentFromRoad = false;
+
+  /// 由 main 每次定位更新：路段限速优先，缺失回退用户阈值。
+  /// 迟滞（-5 复位）与 60 秒补报逻辑保持不变。
+  void setSegmentLimitKmh(double? kmh, {bool fromSegment = false}) {
+    final next = (kmh != null && kmh.isFinite && kmh > 0) ? kmh : null;
+    final nextFrom = next != null && fromSegment;
+    if (next == _segmentLimitKmh && nextFrom == _segmentFromRoad) return;
+    _segmentLimitKmh = next;
+    _segmentFromRoad = nextFrom;
+  }
+
+  double get effectiveSpeedLimitKmh =>
+      (_segmentFromRoad && _segmentLimitKmh != null)
+      ? _segmentLimitKmh!
+      : settings.speedLimitKmh;
+
+  /// 夜间静默时段（跨午夜也正确）。
+  bool get _nightSilentNow {
+    if (!settings.nightSilence) return false;
+    final h = DateTime.now().hour;
+    final a = settings.nightStartHour;
+    final b = settings.nightEndHour;
+    if (a == b) return false;
+    return a < b ? (h >= a && h < b) : (h >= a || h < b);
+  }
+
+  bool _allowsDetail(VoiceDetailLevel need) =>
+      settings.detailLevel.index >= need.index;
+
   /// 下一个里程 / 时间整点：每 5 公里、每 10 分钟各播一次。
   double _nextMilestoneKm = 5;
   int _nextMilestoneMin = 10;
@@ -804,6 +1020,19 @@ class VoiceService extends ChangeNotifier {
   /// 最多补报一次，精度恢复（≤ 30 米）即复位。
   bool _lowAccuracyActive = false;
   int _lastLowAccuracyMs = 0;
+
+  /// 急变线检测：记住上一个显著横向 G 的方向与时刻，短窗口内反向即播报。
+  /// 阈值 0.14g 高于正常车道保持的微小修正，又低于过弯阈值。
+  static const double _laneFlipG = 0.14;
+  static const int _laneFlipWindowMs = 1500;
+  double _lastLaneSignG = 0;
+  int _lastLaneSignMs = 0;
+
+  /// 低电量播报状态：手机与自研硬件各一路，避免互相压制。
+  bool _phoneLowActive = false;
+  int _lastPhoneLowMs = 0;
+  bool _hwLowActive = false;
+  int _lastHwLowMs = 0;
 
   int get queueLength => _queue.length;
   bool get isSpeaking => _speaking;
@@ -817,21 +1046,38 @@ class VoiceService extends ChangeNotifier {
       final dir = await Native.getFilesDir();
       final f = File('$dir/$fileName');
       if (!await f.exists()) {
-        settings = VoiceSettings.defaults;
+        _streetSettings = VoiceSettings.defaults;
+        _trackSettings = VoiceSettings.defaults;
         customVoice = const CustomVoiceConfig();
         preferredTtsEngine = null;
         preferredEngineMissing = false;
       } else {
         final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
-        settings = VoiceSettings.fromJson(j);
+        final profiles = j['profiles'] as Map?;
+        if (profiles != null) {
+          final sj = (profiles['street'] as Map?)?.cast<String, dynamic>();
+          final tj = (profiles['track'] as Map?)?.cast<String, dynamic>();
+          _streetSettings = sj != null
+              ? VoiceSettings.fromJson(sj)
+              : VoiceSettings.fromJson(j);
+          _trackSettings = tj != null
+              ? VoiceSettings.fromJson(tj)
+              : _trackSettingsFromLegacy(_streetSettings);
+        } else {
+          // 旧版单套配置：街道原样继承，赛道只继承公共声音项。
+          _streetSettings = VoiceSettings.fromJson(j);
+          _trackSettings = _trackSettingsFromLegacy(_streetSettings);
+        }
         customVoice = CustomVoiceConfig.fromJson(
-            (j['customVoice'] as Map?)?.cast<String, dynamic>());
+          (j['customVoice'] as Map?)?.cast<String, dynamic>(),
+        );
         final saved = (j['preferredTtsEngine'] as String?)?.trim();
         preferredTtsEngine = (saved != null && saved.isNotEmpty) ? saved : null;
         preferredEngineMissing = false;
       }
     } catch (_) {
-      settings = VoiceSettings.defaults;
+      _streetSettings = VoiceSettings.defaults;
+      _trackSettings = VoiceSettings.defaults;
       customVoice = const CustomVoiceConfig();
       preferredTtsEngine = null;
       preferredEngineMissing = false;
@@ -850,11 +1096,18 @@ class VoiceService extends ChangeNotifier {
   Future<void> save() async {
     try {
       final dir = await Native.getFilesDir();
-      await File('$dir/$fileName').writeAsString(jsonEncode({
-            ...settings.toJson(),
-            'customVoice': customVoice.toJson(),
-            'preferredTtsEngine': preferredTtsEngine,
-          }));
+      await File('$dir/$fileName').writeAsString(
+        jsonEncode({
+          // 根级保留街道配置，旧版 App 读这个文件仍只认这一套。
+          ..._streetSettings.toJson(),
+          'profiles': {
+            'street': _streetSettings.toJson(),
+            'track': _trackSettings.toJson(),
+          },
+          'customVoice': customVoice.toJson(),
+          'preferredTtsEngine': preferredTtsEngine,
+        }),
+      );
     } catch (_) {
       // 本机写盘失败不阻塞播报；设置本次会话内仍生效。
     }
@@ -894,7 +1147,7 @@ class VoiceService extends ChangeNotifier {
       await save();
       try {
         await Native.ttsSetEngine('');
-      } catch (_) {}
+      } catch (e, st) { CrashLog.ignore(e, st); }
       try {
         final r = await Native.ttsEngines();
         final raw = r['engines'];
@@ -903,7 +1156,7 @@ class VoiceService extends ChangeNotifier {
             : <String>[];
         final cur = r['current'] as String?;
         ttsEngineCurrent = (cur != null && cur.isNotEmpty) ? cur : null;
-      } catch (_) {}
+      } catch (e, st) { CrashLog.ignore(e, st); }
     } else {
       preferredEngineMissing = false;
     }
@@ -928,7 +1181,7 @@ class VoiceService extends ChangeNotifier {
       if (previousPreferred != packageName) {
         try {
           await Native.ttsSetEngine(previousPreferred ?? '');
-        } catch (_) {}
+        } catch (e, st) { CrashLog.ignore(e, st); }
         ttsEngineCurrent = previousPreferred;
         await ensureAvailable();
       }
@@ -955,12 +1208,32 @@ class VoiceService extends ChangeNotifier {
       final r = await Native.audioMuted();
       audioRingerMode = r['ringerMode'] as String?;
       audioMusicVolume = (r['musicVolume'] as num?)?.toInt();
-    } catch (_) {}
+    } catch (e, st) { CrashLog.ignore(e, st); }
     notifyListeners();
   }
 
-  Future<void> updateSettings(VoiceSettings next) async {
-    settings = next;
+  Future<void> updateSettings(VoiceSettings next, {VoiceScene? scene}) async {
+    final target = scene ?? _scene;
+    if (target == VoiceScene.track) {
+      _trackSettings = next;
+    } else {
+      _streetSettings = next;
+    }
+    // 低电量是跨场景安全提醒：改任一份都同步到另一份，
+    // 与设置页"两模式共用"的文案一致。
+    final other = target == VoiceScene.track ? _streetSettings : _trackSettings;
+    if (other.announceLowBattery != next.announceLowBattery ||
+        other.lowBatteryPercent != next.lowBatteryPercent) {
+      final synced = other.copyWith(
+        announceLowBattery: next.announceLowBattery,
+        lowBatteryPercent: next.lowBatteryPercent,
+      );
+      if (target == VoiceScene.track) {
+        _streetSettings = synced;
+      } else {
+        _trackSettings = synced;
+      }
+    }
     try {
       await Native.ttsSetRate(next.rate);
       await Native.ttsSetPitch(next.pitch);
@@ -972,14 +1245,29 @@ class VoiceService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 切换设置页正在编辑的场景。记录开始时也会由 [setTripActive] 自动切到
+  /// 对应场景，不需要用户手动切。
+  Future<void> setScene(VoiceScene scene) async {
+    if (_scene == scene) return;
+    _scene = scene;
+    try {
+      await Native.ttsSetRate(settings.rate);
+      await Native.ttsSetPitch(settings.pitch);
+      await Native.ttsSetVolume(settings.volume);
+    } catch (_) {}
+    await save();
+    notifyListeners();
+  }
+
   /// 探测原生 TTS 是否可用。返回 false 时 [lastError] 说明原因，
   /// 调用方应如实展示，不得假装播报成功。
   Future<bool> ensureAvailable() async {
     try {
       // 原生 TTS 初始化是异步的；10 秒无回执即视为不可用，不无限挂起。
       final r = await Native.ttsIsAvailable().timeout(
-          const Duration(seconds: 10),
-          onTimeout: () => {'available': false, 'error': 'tts_timeout'});
+        const Duration(seconds: 10),
+        onTimeout: () => {'available': false, 'error': 'tts_timeout'},
+      );
       ttsAvailable = (r['available'] as bool?) ?? false;
       ttsLanguage = r['language'] as String?;
       if (ttsAvailable != true) {
@@ -1094,15 +1382,14 @@ class VoiceService extends ChangeNotifier {
       return (
         false,
         '无可用语音引擎：请在系统设置中安装中文 '
-            'TTS 语音数据，或换一个已装引擎。'
+            'TTS 语音数据，或换一个已装引擎。',
       );
     }
     final utteranceId = 'dt_test_${++_seq}';
     final waiter = Completer<(String, int?, String?)>();
     _utteranceWaiters[utteranceId] = waiter;
     _listenTtsEvents();
-    _queue.add(
-        _QueuedSpeech('语音播报已开启，当前语速正常。', utteranceId, _speechEpoch));
+    _queue.add(_QueuedSpeech('语音播报已开启，当前语速正常。', utteranceId, _speechEpoch));
     _pump();
     late final (String, int?, String?) result;
     try {
@@ -1114,7 +1401,7 @@ class VoiceService extends ChangeNotifier {
       return (
         false,
         '试听超时：引擎可能无响应，'
-            '请点“重新探测”后再试。'
+            '请点“重新探测”后再试。',
       );
     }
     if (result.$1 == 'done') {
@@ -1122,17 +1409,13 @@ class VoiceService extends ChangeNotifier {
         return (
           true,
           '试听完成，但媒体音量为 0，当前听不到声音，'
-              '请调大媒体音量。'
+              '请调大媒体音量。',
         );
       }
       return (true, '试听完成。');
     }
-    final detail =
-        result.$3 != null ? '（${result.$3}）' : '';
-    return (
-      false,
-      '试听失败$detail，请换一个已装引擎或点“重新探测”后再试。'
-    );
+    final detail = result.$3 != null ? '（${result.$3}）' : '';
+    return (false, '试听失败$detail，请换一个已装引擎或点“重新探测”后再试。');
   }
 
   /// v0.1.9 自定义服务测试：只测用户自己填的端点，不用示例 Key。
@@ -1141,13 +1424,11 @@ class VoiceService extends ChangeNotifier {
       return (
         false,
         switch (customVoice.provider) {
-          'mimo' =>
-            '请先填写小米 MiMo 的 API Key（小米 MiMo 开放平台申请，只存本机）。',
-          'azure' =>
-            '请先填写 Azure 区域端点与资源 Key（Azure 门户 Speech 资源页获取，只存本机）。',
+          'mimo' => '请先填写小米 MiMo 的 API Key（小米 MiMo 开放平台申请，只存本机）。',
+          'azure' => '请先填写 Azure 区域端点与资源 Key（Azure 门户 Speech 资源页获取，只存本机）。',
           'generic' => '请先填写接口地址与 Key（Key 只存本机）。',
           _ => '请先填写该提供方的 API Key（只存本机）。',
-        }
+        },
       );
     }
     final r = await _speakViaCustom('自定义语音服务测试，当前语速正常。');
@@ -1193,7 +1474,7 @@ class VoiceService extends ChangeNotifier {
         final detail = _cloudErrorFromJson(decoded);
         if (detail != null) return '：$detail';
       }
-    } catch (_) {}
+    } catch (e, st) { CrashLog.ignore(e, st); }
     return '，请检查 Key 是否正确';
   }
 
@@ -1221,14 +1502,18 @@ class VoiceService extends ChangeNotifier {
         final msg = baseResp['status_msg'];
         if (msg is String && msg.isNotEmpty) return msg;
       }
-    } catch (_) {}
+    } catch (e, st) { CrashLog.ignore(e, st); }
     return null;
   }
 
   /// 云端音频落盘并播放（新提供方共用）：先写文件、再核对播报世代、
   /// 最后经原生播放；任一步失败都返回明确原因（调用方回落原生 TTS）。
   Future<(bool, String)> _saveAndPlayAudio(
-      List<int> bytes, String ext, int epoch, String label) async {
+    List<int> bytes,
+    String ext,
+    int epoch,
+    String label,
+  ) async {
     if (bytes.isEmpty) return (false, '$label 返回了空音频。');
     final dir = await Native.getFilesDir();
     final path = '$dir/custom_voice_last.$ext';
@@ -1266,7 +1551,8 @@ class VoiceService extends ChangeNotifier {
         ? customVoice.voice
         : 'alloy';
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 10);
       try {
         final req = await client.postUrl(Uri.parse(openAiTtsEndpoint));
         req.headers.contentType = ContentType.json;
@@ -1278,7 +1564,10 @@ class VoiceService extends ChangeNotifier {
               .transform(utf8.decoder)
               .join()
               .timeout(const Duration(seconds: 10));
-          return (false, 'OpenAI 返回 HTTP ${resp.statusCode}${_cloudErrorSuffix(body)}');
+          return (
+            false,
+            'OpenAI 返回 HTTP ${resp.statusCode}${_cloudErrorSuffix(body)}',
+          );
         }
         final bytes = <int>[];
         await for (final chunk in resp) {
@@ -1307,7 +1596,8 @@ class VoiceService extends ChangeNotifier {
         ? customVoice.voice
         : 'zh-CN-XiaoxiaoNeural';
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 10);
       try {
         final req = await client.postUrl(Uri.parse(endpoint));
         req.headers.set('Content-Type', 'application/ssml+xml');
@@ -1317,10 +1607,7 @@ class VoiceService extends ChangeNotifier {
         final resp = await req.close().timeout(const Duration(seconds: 30));
         if (resp.statusCode != 200) {
           await resp.drain<void>();
-          return (
-            false,
-            'Azure 返回 HTTP ${resp.statusCode}，请检查区域端点与 Key 是否正确'
-          );
+          return (false, 'Azure 返回 HTTP ${resp.statusCode}，请检查区域端点与 Key 是否正确');
         }
         final bytes = <int>[];
         await for (final chunk in resp) {
@@ -1348,7 +1635,8 @@ class VoiceService extends ChangeNotifier {
         ? customVoice.voice
         : 'cmn-CN-Standard-A';
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 10);
       try {
         final req = await client.postUrl(Uri.parse(googleTtsEndpoint));
         req.headers.contentType = ContentType.json;
@@ -1360,7 +1648,10 @@ class VoiceService extends ChangeNotifier {
             .join()
             .timeout(const Duration(seconds: 10));
         if (resp.statusCode != 200) {
-          return (false, 'Google 返回 HTTP ${resp.statusCode}${_cloudErrorSuffix(body)}');
+          return (
+            false,
+            'Google 返回 HTTP ${resp.statusCode}${_cloudErrorSuffix(body)}',
+          );
         }
         final decoded = jsonDecode(body);
         final data = decoded is Map<String, dynamic>
@@ -1395,7 +1686,8 @@ class VoiceService extends ChangeNotifier {
         ? 'male-qn-qingse'
         : customVoice.voice.trim();
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 10);
       try {
         final req = await client.postUrl(Uri.parse(minimaxTtsEndpoint));
         req.headers.contentType = ContentType.json;
@@ -1407,7 +1699,10 @@ class VoiceService extends ChangeNotifier {
             .join()
             .timeout(const Duration(seconds: 10));
         if (resp.statusCode != 200) {
-          return (false, 'MiniMax 返回 HTTP ${resp.statusCode}${_cloudErrorSuffix(body)}');
+          return (
+            false,
+            'MiniMax 返回 HTTP ${resp.statusCode}${_cloudErrorSuffix(body)}',
+          );
         }
         final decoded = jsonDecode(body);
         if (decoded is! Map<String, dynamic>) {
@@ -1420,7 +1715,7 @@ class VoiceService extends ChangeNotifier {
             final msg = baseResp['status_msg'];
             return (
               false,
-              'MiniMax 返回错误${msg is String && msg.isNotEmpty ? '：$msg' : ''}，请检查 Key 与音色是否正确'
+              'MiniMax 返回错误${msg is String && msg.isNotEmpty ? '：$msg' : ''}，请检查 Key 与音色是否正确',
             );
           }
         }
@@ -1454,10 +1749,10 @@ class VoiceService extends ChangeNotifier {
         ? elevenLabsDefaultVoiceId
         : customVoice.voice.trim();
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 10);
       try {
-        final url =
-            '$elevenLabsTtsBase/${Uri.encodeComponent(voiceId)}';
+        final url = '$elevenLabsTtsBase/${Uri.encodeComponent(voiceId)}';
         final req = await client.postUrl(Uri.parse(url));
         req.headers.contentType = ContentType.json;
         req.headers.set('xi-api-key', key);
@@ -1471,7 +1766,7 @@ class VoiceService extends ChangeNotifier {
               .timeout(const Duration(seconds: 10));
           return (
             false,
-            'ElevenLabs 返回 HTTP ${resp.statusCode}${_cloudErrorSuffix(body)}'
+            'ElevenLabs 返回 HTTP ${resp.statusCode}${_cloudErrorSuffix(body)}',
           );
         }
         final bytes = <int>[];
@@ -1497,14 +1792,14 @@ class VoiceService extends ChangeNotifier {
       return (false, '请先填写 Fish Audio 的 API Key（只存本机）。');
     }
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 10);
       try {
         final req = await client.postUrl(Uri.parse(fishTtsEndpoint));
         req.headers.contentType = ContentType.json;
         req.headers.set('Authorization', 'Bearer $key');
         req.headers.set('model', fishTtsModel);
-        req.write(
-            jsonEncode(fishTtsRequest(text, customVoice.voice.trim())));
+        req.write(jsonEncode(fishTtsRequest(text, customVoice.voice.trim())));
         final resp = await req.close().timeout(const Duration(seconds: 30));
         if (resp.statusCode != 200) {
           final body = await resp
@@ -1513,7 +1808,7 @@ class VoiceService extends ChangeNotifier {
               .timeout(const Duration(seconds: 10));
           return (
             false,
-            'Fish Audio 返回 HTTP ${resp.statusCode}${_cloudErrorSuffix(body)}'
+            'Fish Audio 返回 HTTP ${resp.statusCode}${_cloudErrorSuffix(body)}',
           );
         }
         final bytes = <int>[];
@@ -1543,14 +1838,17 @@ class VoiceService extends ChangeNotifier {
         ? 'zh_female_vv_uranus_bigtts'
         : customVoice.voice.trim();
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 10);
       try {
         final req = await client.postUrl(Uri.parse(doubaoTtsEndpoint));
         req.headers.contentType = ContentType.json;
         req.headers.set('X-Api-Key', key);
         req.headers.set('X-Api-Resource-Id', doubaoTtsResourceFor(speaker));
-        req.headers.set('X-Api-Request-Id',
-            'dt-${DateTime.now().millisecondsSinceEpoch}-${++_seq}');
+        req.headers.set(
+          'X-Api-Request-Id',
+          'dt-${DateTime.now().millisecondsSinceEpoch}-${++_seq}',
+        );
         req.write(jsonEncode(doubaoTtsRequest(text, speaker)));
         final resp = await req.close().timeout(const Duration(seconds: 30));
         if (resp.statusCode != 200) {
@@ -1560,7 +1858,7 @@ class VoiceService extends ChangeNotifier {
               .timeout(const Duration(seconds: 10));
           return (
             false,
-            '豆包语音返回 HTTP ${resp.statusCode}${_cloudErrorSuffix(body)}'
+            '豆包语音返回 HTTP ${resp.statusCode}${_cloudErrorSuffix(body)}',
           );
         }
         final raw = <int>[];
@@ -1568,7 +1866,9 @@ class VoiceService extends ChangeNotifier {
           raw.addAll(chunk);
         }
         final bytes = doubaoAudioFromBytes(
-            raw, resp.headers.contentType?.mimeType ?? '');
+          raw,
+          resp.headers.contentType?.mimeType ?? '',
+        );
         if (bytes == null) {
           return (false, '豆包语音未返回可解析的音频，请检查 Key 与音色是否正确。');
         }
@@ -1595,7 +1895,8 @@ class VoiceService extends ChangeNotifier {
         ? cosyVoiceDefaultVoice
         : customVoice.voice.trim();
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 10);
       try {
         final req = await client.postUrl(Uri.parse(cosyVoiceTtsEndpoint));
         req.headers.contentType = ContentType.json;
@@ -1609,7 +1910,7 @@ class VoiceService extends ChangeNotifier {
         if (resp.statusCode != 200) {
           return (
             false,
-            'CosyVoice 返回 HTTP ${resp.statusCode}${_cloudErrorSuffix(body)}'
+            'CosyVoice 返回 HTTP ${resp.statusCode}${_cloudErrorSuffix(body)}',
           );
         }
         final decoded = jsonDecode(body);
@@ -1631,12 +1932,13 @@ class VoiceService extends ChangeNotifier {
           final detail = _cloudErrorFromJson(decoded);
           return (
             false,
-            'CosyVoice 未返回音频链接${detail == null ? '，请检查 Key 与音色是否正确' : '：$detail'}'
+            'CosyVoice 未返回音频链接${detail == null ? '，请检查 Key 与音色是否正确' : '：$detail'}',
           );
         }
         final audioReq = await client.getUrl(Uri.parse(url));
-        final audioResp =
-            await audioReq.close().timeout(const Duration(seconds: 30));
+        final audioResp = await audioReq.close().timeout(
+          const Duration(seconds: 30),
+        );
         if (audioResp.statusCode != 200) {
           await audioResp.drain<void>();
           return (false, 'CosyVoice 音频下载失败（HTTP ${audioResp.statusCode}）。');
@@ -1668,7 +1970,8 @@ class VoiceService extends ChangeNotifier {
         ? customVoice.mimoVoice
         : '冰糖';
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 10);
       try {
         final req = await client.postUrl(Uri.parse(mimoTtsEndpoint));
         req.headers.contentType = ContentType.json;
@@ -1686,11 +1989,11 @@ class VoiceService extends ChangeNotifier {
             if (decoded is Map<String, dynamic>) {
               detail = mimoErrorFromJson(decoded);
             }
-          } catch (_) {}
+          } catch (e, st) { CrashLog.ignore(e, st); }
           return (
             false,
             '小米 MiMo 返回 HTTP ${resp.statusCode}'
-                '${detail == null ? '，请检查 Key 是否正确' : '：$detail'}'
+                '${detail == null ? '，请检查 Key 是否正确' : '：$detail'}',
           );
         }
         final decoded = jsonDecode(body);
@@ -1733,7 +2036,8 @@ class VoiceService extends ChangeNotifier {
     final epoch = _speechEpoch;
     final endpoint = customVoice.endpoint.trim();
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 10);
       try {
         final req = await client.postUrl(Uri.parse(endpoint));
         req.headers.contentType = ContentType.json;
@@ -1746,10 +2050,7 @@ class VoiceService extends ChangeNotifier {
         }
         if (!ct.startsWith('audio/')) {
           await resp.drain<void>();
-          return (
-            false,
-            '自定义服务未返回音频：请确认该端点协议是否相符'
-          );
+          return (false, '自定义服务未返回音频：请确认该端点协议是否相符');
         }
         final bytes = <int>[];
         await for (final chunk in resp) {
@@ -1785,30 +2086,56 @@ class VoiceService extends ChangeNotifier {
     double? speedKmh,
     double? leanDeg,
   }) async {
-    if (!settings.announceEvents) return false;
+    final extraAllowed = switch (kind) {
+      VoiceEventKind.laneChange => settings.announceLaneChange,
+      VoiceEventKind.highGCorner => settings.announceHighGCorner,
+      _ => true,
+    };
+    if (!settings.announceEvents || !extraAllowed) return false;
+    // 关键档不播事件；标准档不播压弯细节；夜间静默只保留急刹。
+    if (settings.detailLevel == VoiceDetailLevel.key) return false;
+    if (settings.detailLevel != VoiceDetailLevel.detailed &&
+        kind == VoiceEventKind.leanOver) {
+      return false;
+    }
+    if (_nightSilentNow && kind != VoiceEventKind.harshBrake) return false;
     if (kind != VoiceEventKind.lapDone) {
       final now = DateTime.now().millisecondsSinceEpoch;
       final last = _lastSpokenKindMs[kind];
-      if (last != null && now - last < 3000) return false;
+      final minGap = kind == VoiceEventKind.harshBrake
+          ? 3000
+          : (settings.announceIntervalSec * 1000 > 3000
+                ? settings.announceIntervalSec * 1000
+                : 3000);
+      if (last != null && now - last < minGap) return false;
       _lastSpokenKindMs[kind] = now;
     }
-    final g = (kind == VoiceEventKind.harshAccel ||
-            kind == VoiceEventKind.harshBrake)
+    final g =
+        (kind == VoiceEventKind.harshAccel || kind == VoiceEventKind.harshBrake)
         ? longG
         : latG;
     final gText = g == null ? '' : '，${g.abs().toStringAsFixed(2)}g';
-    final vText =
-        speedKmh == null ? '' : '，速度 ${speedKmh.round()}';
-    final leanText =
-        leanDeg == null ? '' : '，压弯 ${leanDeg.abs().toStringAsFixed(0)}度';
+    final vText = speedKmh == null ? '' : '，速度 ${speedKmh.round()}';
+    final leanText = leanDeg == null
+        ? ''
+        : '，压弯 ${leanDeg.abs().toStringAsFixed(0)}度';
     final text = switch (kind) {
       VoiceEventKind.harshAccel => '急加速$gText$vText',
       VoiceEventKind.harshBrake => '急刹车$gText$vText',
       VoiceEventKind.corner => '过弯$gText$vText',
       VoiceEventKind.leanOver => '压弯过大$leanText$vText',
       VoiceEventKind.lapDone => '过弯完成$vText',
+      VoiceEventKind.laneChange => '急变线$gText$vText',
+      VoiceEventKind.highGCorner => '高G过弯$gText$vText',
     };
     return speakText(text);
+  }
+
+  /// 一键标记后的短确认。关键档/夜间静默不播，避免打扰。
+  Future<bool> announceMarker() async {
+    if (settings.detailLevel == VoiceDetailLevel.key) return false;
+    if (_nightSilentNow) return false;
+    return speakText(S.current.t('已标记', 'Marked'));
   }
 
   /// 每圈完成播报。lapMs 为毫秒；isBest 为 true 时追加“最快圈”。
@@ -1824,14 +2151,14 @@ class VoiceService extends ChangeNotifier {
   }) async {
     if (!settings.announceLaps) return false;
     if (isBest) {
-      return speakText(
-          '第 $lapNumber 圈完成，${_fmtDuration(lapMs, withMillis: true)}，最快圈');
+      return speakText('第 $lapNumber 圈完成，${_fmtDuration(lapMs, withMillis: true)}，最快圈',
+      );
     }
     final delta = deltaVsBestMs != null && deltaVsBestMs >= 100
         ? '，比最快圈慢 ${(deltaVsBestMs / 1000).toStringAsFixed(1)} 秒'
         : '';
-    return speakText(
-        '第 $lapNumber 圈完成，${_fmtDuration(lapMs, withMillis: true)}$delta');
+    return speakText('第 $lapNumber 圈完成，${_fmtDuration(lapMs, withMillis: true)}$delta',
+    );
   }
 
   /// 分段 Delta 播报（赛道模式）：过 S1/S2 分段点时报本段相对
@@ -1845,8 +2172,8 @@ class VoiceService extends ChangeNotifier {
     if (!settings.announceSectors) return false;
     if (deltaMs.abs() < 100) return false;
     final dir = deltaMs < 0 ? '快' : '慢';
-    return speakText(
-        'S${sectorIndex + 1} $dir ${(deltaMs.abs() / 1000).toStringAsFixed(1)} 秒');
+    return speakText('S${sectorIndex + 1} $dir ${(deltaMs.abs() / 1000).toStringAsFixed(1)} 秒',
+    );
   }
 
   /// 发车圈第一次穿越起终点、开始计时时播一次（赛道模式）。
@@ -1854,7 +2181,13 @@ class VoiceService extends ChangeNotifier {
   /// 本播报只在真正开始计时那一刻报。共用圈速播报开关。
   Future<bool> announceTimingStarted() async {
     if (!settings.announceLaps) return false;
-    return speakText('开始计时，第一圈');
+    return speakText(S.current.t('开始计时，第一圈', 'Timing started, lap one'));
+  }
+
+  /// 本节目标的最后 1 圈 / 最后 1 分钟提醒。调用方保证每节只调一次。
+  Future<bool> announceSessionGoalReminder({required bool laps}) async {
+    if (!settings.announceLaps) return false;
+    return speakText(laps ? '本节目标还剩最后一圈' : '本节目标还剩最后一分钟');
   }
 
   /// 外接 GPS 定位心跳：只刷新 GPS 看门狗的最近定位时刻；
@@ -1879,11 +2212,10 @@ class VoiceService extends ChangeNotifier {
     int? bestLapMs,
   }) async {
     if (!settings.announceSummary) return false;
-    final best =
-        bestLapMs == null ? '' : '，最快圈 ${_fmtDuration(bestLapMs)}';
-    return speakText(
-        '行程结束，共 ${distanceKm.toStringAsFixed(1)} 公里，'
-        '用时 ${_fmtDuration(durationMs)}，评分 ${score.round()} 分$best');
+    final best = bestLapMs == null ? '' : '，最快圈 ${_fmtDuration(bestLapMs)}';
+    return speakText('行程结束，共 ${distanceKm.toStringAsFixed(1)} 公里，'
+      '用时 ${_fmtDuration(durationMs)}，评分 ${score.round()} 分$best',
+    );
   }
 
   /// Recorder 缺口状态同步入口（main.dart 监听 Recorder.gapStatus
@@ -1909,8 +2241,25 @@ class VoiceService extends ChangeNotifier {
     _gpsWatchdog = null;
     _tripActive = active;
     _tripIsTrack = isTrack;
-    _lastFixMs =
-        active ? DateTime.now().millisecondsSinceEpoch : 0;
+    if (active) {
+      // 开始记录即切到对应场景的设置，播报自动用那套开关与阈值。
+      final target = isTrack ? VoiceScene.track : VoiceScene.street;
+      if (_scene != target) {
+        _scene = target;
+        unawaited(save());
+      }
+    }
+    _lastLaneSignG = 0;
+    _lastLaneSignMs = 0;
+    // 新行程重新开始节流，避免上一行程刚播过的事件在本行程被吞掉。
+    if (active) {
+      _lastSpokenKindMs.clear();
+      _phoneLowActive = false;
+      _lastPhoneLowMs = 0;
+      _hwLowActive = false;
+      _lastHwLowMs = 0;
+    }
+    _lastFixMs = active ? DateTime.now().millisecondsSinceEpoch : 0;
     _gpsLost = false;
     _firstFixAnnounced = false;
     _speedingActive = false;
@@ -1931,6 +2280,126 @@ class VoiceService extends ChangeNotifier {
       });
     }
     notifyListeners();
+  }
+
+  /// 低电量提醒。手机与自研硬件各走一路，互不压制。
+  /// 属于安全提醒：关键档与夜间静默照播；充电或回升到阈值 +5 复位，
+  /// 持续低电量每 10 分钟最多补报一次。
+  Future<bool> noteBatteryLevel(
+    int percent, {
+    bool isHardware = false,
+    bool charging = false,
+  }) async {
+    if (!_tripActive || !settings.enabled || !settings.announceLowBattery) {
+      return false;
+    }
+    final threshold = settings.lowBatteryPercent;
+    final active = isHardware ? _hwLowActive : _phoneLowActive;
+    final lastMs = isHardware ? _lastHwLowMs : _lastPhoneLowMs;
+    if (charging || percent > threshold + 5) {
+      if (isHardware) {
+        _hwLowActive = false;
+        _lastHwLowMs = 0;
+      } else {
+        _phoneLowActive = false;
+        _lastPhoneLowMs = 0;
+      }
+      return false;
+    }
+    if (percent > threshold) return false;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (active && now - lastMs < 600000) return false;
+    if (isHardware) {
+      _hwLowActive = true;
+      _lastHwLowMs = now;
+    } else {
+      _phoneLowActive = true;
+      _lastPhoneLowMs = now;
+    }
+    final label = isHardware
+        ? S.current.t('设备', 'Device')
+        : S.current.t('手机', 'Phone');
+    return speakText(
+      S.current.t('$label电量 $percent%', '$label battery $percent%'),
+    );
+  }
+
+  /// 街道驾驶事件入口：每个定位点（约 1Hz）调一次，传入平滑后的纵 /
+  /// 横向 G 与车速，以及当前模式的三项阈值（单位 g）。低速门控、夜间
+  /// 静默与同类节流都在这里和 [announceEvent] 内完成；只读实时传感值，
+  /// 不改轨迹、不改落盘数据。
+  Future<void> noteStreetDynamics({
+    required double latG,
+    required double longG,
+    required double speedKmh,
+    required double harshAccelG,
+    required double harshBrakeG,
+    required double harshCornerG,
+  }) async {
+    if (!_tripActive || _tripIsTrack || !settings.enabled) return;
+    if (speedKmh < settings.streetEventMinSpeedKmh) {
+      _lastLaneSignG = 0;
+      _lastLaneSignMs = 0;
+      return;
+    }
+    if (_nightSilentNow) {
+      // 夜间静默只保留急刹这一条安全播报。
+      if (settings.announceEvents && longG < harshBrakeG) {
+        unawaited(announceEvent(
+          kind: VoiceEventKind.harshBrake,
+          longG: longG,
+          speedKmh: speedKmh,
+        ));
+      }
+      return;
+    }
+    if (settings.announceEvents) {
+      if (longG > harshAccelG) {
+        unawaited(announceEvent(
+          kind: VoiceEventKind.harshAccel,
+          longG: longG,
+          speedKmh: speedKmh,
+        ));
+      } else if (longG < harshBrakeG) {
+        unawaited(announceEvent(
+          kind: VoiceEventKind.harshBrake,
+          longG: longG,
+          speedKmh: speedKmh,
+        ));
+      }
+    }
+    if (latG.abs() > harshCornerG) {
+      unawaited(announceEvent(
+        kind: VoiceEventKind.highGCorner,
+        latG: latG,
+        speedKmh: speedKmh,
+      ));
+      // 持续过弯不算变线，清掉变线状态避免出弯回正误判。
+      _lastLaneSignG = 0;
+      _lastLaneSignMs = 0;
+      return;
+    }
+    if (latG.abs() < _laneFlipG) {
+      // 回正到很小值不清状态：一次变线常是"打方向—回正—反向"，
+      // 1.5 秒窗口内保留上一次方向才能抓到左右快速反转。
+      return;
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final sign = latG > 0 ? 1.0 : -1.0;
+    if (_lastLaneSignMs != 0 &&
+        _lastLaneSignG.sign != sign &&
+        now - _lastLaneSignMs <= _laneFlipWindowMs) {
+      unawaited(announceEvent(
+        kind: VoiceEventKind.laneChange,
+        latG: latG,
+        speedKmh: speedKmh,
+      ));
+      _lastLaneSignG = 0;
+      _lastLaneSignMs = 0;
+    } else {
+      _lastLaneSignG = latG;
+      _lastLaneSignMs = now;
+    }
   }
 
   /// 街道模式定位事件入口：调用方（main.dart 定位回调）在记录中
@@ -1961,28 +2430,33 @@ class VoiceService extends ChangeNotifier {
       _firstFixAnnounced = true;
       unawaited(announceFirstFix());
     }
-    if (speedKmh < settings.speedLimitKmh - 5) {
+    if (speedKmh < effectiveSpeedLimitKmh - 5) {
       _speedingActive = false;
     } else if (settings.announceSpeeding &&
-        speedKmh > settings.speedLimitKmh) {
+        speedKmh > effectiveSpeedLimitKmh) {
       if (!_speedingActive || now - _lastSpeedingMs >= 60000) {
         _speedingActive = true;
         _lastSpeedingMs = now;
-        unawaited(
-            speakText('超速，当前时速 ${speedKmh.round()} 公里'));
+        final limitText = _segmentFromRoad
+            ? '，本路段限速 ${effectiveSpeedLimitKmh.round()}'
+            : '';
+        unawaited(speakText(S.current.t('超速$limitText，当前时速 ${speedKmh.round()} 公里', 'Over $limitText, now ${speedKmh.round()} km/h')));
       }
     }
-    if (settings.announceMilestones) {
+    if (settings.announceMilestones &&
+        _allowsDetail(VoiceDetailLevel.standard) &&
+        !_nightSilentNow) {
       if (distanceKm >= _nextMilestoneKm) {
-        unawaited(speakText('已行驶 ${_nextMilestoneKm.round()} 公里'));
+        unawaited(speakText(S.current.t('已行驶 ${_nextMilestoneKm.round()} 公里', '${_nextMilestoneKm.round()} km traveled')));
         _nextMilestoneKm += 5;
       }
       if (elapsedMs >= _nextMilestoneMin * 60000) {
-        unawaited(speakText('已用时 $_nextMilestoneMin 分钟'));
+        unawaited(speakText(S.current.t('已用时 $_nextMilestoneMin 分钟', '$_nextMilestoneMin minutes elapsed')));
         _nextMilestoneMin += 10;
       }
     }
     if (hAcc > 50 && hAcc < 900) {
+      if (!_allowsDetail(VoiceDetailLevel.detailed) || _nightSilentNow) return;
       if (!_lowAccuracyActive) {
         _lowAccuracyActive = true;
         _lastLowAccuracyMs = now;
@@ -2000,31 +2474,31 @@ class VoiceService extends ChangeNotifier {
   /// （调用方在回落处调，只在街道模式、记录中调）。
   Future<bool> announceGpsFallback() async {
     if (!settings.announceGps) return false;
-    return speakText('外接 GPS 信号丢失，已切回手机定位');
+    return speakText(S.current.t('GPS模块信号丢失，已切回手机定位', 'GPS module lost, back to phone GPS'));
   }
 
   /// 手机 GPS 信号丢失：看门狗 10 秒无新定位时播一次。
   Future<bool> announceGpsLost() async {
     if (!settings.announceGps) return false;
-    return speakText('GPS 信号丢失，正在等待定位');
+    return speakText(S.current.t('GPS 信号丢失，正在等待定位', 'GPS signal lost, waiting'));
   }
 
   /// GPS 信号恢复：丢失后再次拿到定位时播一次。
   Future<bool> announceGpsRestored() async {
     if (!settings.announceGps) return false;
-    return speakText('GPS 信号已恢复');
+    return speakText(S.current.t('GPS 信号已恢复', 'GPS signal restored'));
   }
 
   /// 起步提示：开始记录后第一次拿到有效定位时播一次。
   Future<bool> announceFirstFix() async {
     if (!settings.announceFirstFix) return false;
-    return speakText('定位已就绪');
+    return speakText(S.current.t('定位已就绪', 'Position ready'));
   }
 
   /// 低精度提醒：定位精度差时播报，精度恢复后不再重复。
   Future<bool> announceLowAccuracy() async {
     if (!settings.announceLowAccuracy) return false;
-    return speakText('定位精度较低，轨迹可能有偏差');
+    return speakText(S.current.t('定位精度较低，轨迹可能有偏差', 'Low accuracy, track may be off'));
   }
 
   /// 随时静音并取消：清队列 + 停原生当前播报。调用方“静音”按钮调这个。
@@ -2035,7 +2509,7 @@ class VoiceService extends ChangeNotifier {
     _speaking = false;
     try {
       await Native.ttsStop();
-    } catch (_) {}
+    } catch (e, st) { CrashLog.ignore(e, st); }
     notifyListeners();
   }
 
@@ -2081,7 +2555,11 @@ class VoiceService extends ChangeNotifier {
   }
 
   void _completeWaiter(
-      String utteranceId, String type, int? errorCode, String? error) {
+    String utteranceId,
+    String type,
+    int? errorCode,
+    String? error,
+  ) {
     final waiter = _utteranceWaiters.remove(utteranceId);
     if (waiter != null && !waiter.isCompleted) {
       waiter.complete((type, errorCode, error));
@@ -2105,8 +2583,10 @@ class VoiceService extends ChangeNotifier {
       await Native.ttsSetPitch(settings.pitch);
       await Native.ttsSetVolume(settings.volume);
       final r = await Native.ttsSpeak(next.text, utteranceId: next.utteranceId)
-          .timeout(const Duration(seconds: 10),
-              onTimeout: () => {'ok': false, 'error': 'tts_timeout'});
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: () => {'ok': false, 'error': 'tts_timeout'},
+          );
       if ((r['ok'] as bool?) != true) {
         // 原生明确失败（如无引擎）：不静默假装，记错误并推进下一条；
         // 若该条是试听，立刻以报错完成等待者，不让试听等满 8 秒超时。

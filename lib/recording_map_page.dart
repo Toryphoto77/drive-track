@@ -41,6 +41,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'amap_service.dart';
+import 'cached_map_tile.dart';
+import 'cellular_image.dart';
 import 'map_tile_source.dart';
 import 'models.dart';
 import 'satellite_tiles.dart';
@@ -405,6 +407,10 @@ class RecordingMapPage extends StatefulWidget {
   /// 调用方算好的紧凑状态行文本。
   final String statusLine;
 
+  /// 是否加载在线瓦片底图。赛道记录页传 false：只画矢量赛道轮廓 /
+  /// 轨迹 / 箭头，避免瓦片加载失败时整屏发黑，也无需网络。
+  final bool useTiles;
+
   const RecordingMapPage({
     super.key,
     required this.isTrack,
@@ -422,6 +428,7 @@ class RecordingMapPage extends StatefulWidget {
     this.ghostHeading,
     this.showTrackOverlay = true,
     required this.statusLine,
+    this.useTiles = true,
   });
 
   @override
@@ -434,7 +441,9 @@ class _RecordingMapPageState extends State<RecordingMapPage> {
   final Set<String> _failedTileUrls = {};
 
   /// 街道当前底图源（整幅切换）与该源已失败瓦片数。
-  StreetTileSource _streetSource = StreetTileSource.amap;
+  // v1.8.5 test29：街道默认从高德改成 OSM。OSM WGS-84 与手机 GPS / 硬件
+  // GNSS 坐标系天然对齐，没有 GCJ-02 偏移；高德默认 GCJ-02 偏 500m。
+  StreetTileSource _streetSource = StreetTileSource.osm;
   final Set<String> _streetFailedUrls = {};
 
   /// 街道源连续失败达阈值（3 张）且还有下一源时整幅切源；
@@ -445,7 +454,9 @@ class _RecordingMapPageState extends State<RecordingMapPage> {
       _streetSource == StreetTileSource.osm &&
       _streetFailedUrls.length >= _streetSwitchFailures;
 
-  bool get _fallback => widget.isTrack
+  /// 在线瓦片是否已失败到需要回落。与 [RecordingMapPage.useTiles]
+  /// 无关：关闭瓦片时本页不算“失败”，也不显示失败提示。
+  bool get _tileFallback => widget.isTrack
       ? shouldFallbackToSchematic(_failedTileUrls.length)
       : _streetExhausted;
 
@@ -464,22 +475,39 @@ class _RecordingMapPageState extends State<RecordingMapPage> {
     _streetFailedUrls.add(url);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // 同一源失败 3 张即整幅切下一源（google → amap → carto → osm），
-      // 不逐张混源，避免坐标系混用。已是 OSM 时由 _fallback 回落。
-      if (_streetFailedUrls.length >= _streetSwitchFailures &&
-          _streetSource != StreetTileSource.osm) {
-        _streetSource = StreetTileSource.values[_streetSource.index + 1];
+      // 同一源连续失败 3 张即整幅切下一源，不逐张混源避免坐标系混用。
+      // v1.8.5 test29：默认 OSM，回退链 osm → carto → amap → (示意图)。
+      // 谷歌是独立入口，谷歌失败 → amap → carto → osm。
+      final next = _nextStreetSource(_streetSource);
+      if (next != null && _streetFailedUrls.length >= _streetSwitchFailures) {
+        _streetSource = next;
         _streetFailedUrls.clear();
       }
       setState(() {});
     });
   }
 
-  /// 用户在设置页选择的主源（高德默认 / 谷歌）。
+  /// 回退链：osm → carto → amap；google → amap → carto → osm。
+  /// 返回 null 时已到链尾，应回落示意图。
+  static StreetTileSource? _nextStreetSource(StreetTileSource current) {
+    switch (current) {
+      case StreetTileSource.osm:
+        return StreetTileSource.carto;
+      case StreetTileSource.carto:
+        return StreetTileSource.amap;
+      case StreetTileSource.amap:
+        return null; // 最后兜底是示意图
+      case StreetTileSource.google:
+        return StreetTileSource.amap;
+    }
+  }
+
+  /// 用户在设置页选择的主源。默认 OSM（v1.8.5 test29 起）；显式选谷歌时
+  /// 街道固定以 OSM 为主源；仅用户明确选择谷歌时沿用谷歌。
   StreetTileSource _streetSourceForGlobal() =>
       mapTileSourceStore.source == MapTileSource.google
-          ? StreetTileSource.google
-          : StreetTileSource.amap;
+      ? StreetTileSource.google
+      : StreetTileSource.osm;
 
   /// 赛道卫星瓦片 URL：按地图源设置选高德（GCJ-02，z 限 17）或谷歌
   /// （WGS-84，z 限 19）。切源时调用方须同步切换叠加层坐标口径
@@ -494,8 +522,14 @@ class _RecordingMapPageState extends State<RecordingMapPage> {
   }
 
   /// 赛道卫星是否用 GCJ-02（仅高德国内瓦片需要）。
-  bool get _trackUsesGcj =>
-      widget.isTrack && mapTileSourceStore.source.usesGcj;
+  bool get _trackUsesGcj => widget.isTrack && mapTileSourceStore.source.usesGcj;
+
+  /// 轨迹 GCJ 坐标转换缓存：wgsToGcjLocal 含三角函数，整条轨迹每帧重算
+  /// 在长轨迹下很贵。rec.points 只增不减，这里只追加新点；仅在坐标系口径
+  /// 切换（useGcj 变化）或轨迹被截断（长度回缩）时全量重建。
+  List<GeoPoint>? _cachedMapTrail;
+  bool _cachedMapTrailGcj = false;
+  int _cachedMapTrailLen = -1;
 
   @override
   void initState() {
@@ -546,7 +580,22 @@ class _RecordingMapPageState extends State<RecordingMapPage> {
     }
 
     final mapCenterline = overlayCenterline.map(toMapPoint).toList();
-    final mapTrail = widget.trail.map(toMapPoint).toList();
+    // 只追加新点，避免每帧对整条轨迹做含三角函数的 GCJ 转换。
+    List<GeoPoint> mapTrail;
+    if (_cachedMapTrail == null ||
+        _cachedMapTrailGcj != useGcj ||
+        widget.trail.length < _cachedMapTrailLen) {
+      _cachedMapTrailGcj = useGcj;
+      _cachedMapTrailLen = widget.trail.length;
+      _cachedMapTrail = widget.trail.map(toMapPoint).toList();
+      mapTrail = _cachedMapTrail!;
+    } else {
+      for (var i = _cachedMapTrailLen; i < widget.trail.length; i++) {
+        _cachedMapTrail!.add(toMapPoint(widget.trail[i]));
+      }
+      _cachedMapTrailLen = widget.trail.length;
+      mapTrail = _cachedMapTrail!;
+    }
     final mapStart = overlayStart == null ? null : toMapPoint(overlayStart);
     final mapFinish = overlayFinish == null ? null : toMapPoint(overlayFinish);
     final mapSectors = overlaySectors.map(toMapPoint).toList();
@@ -588,8 +637,7 @@ class _RecordingMapPageState extends State<RecordingMapPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text(
-              '暂无位置，等待定位',
+            Text('暂无位置，等待定位',
               style: TextStyle(color: Colors.white54, fontSize: 13),
             ),
             const SizedBox(height: 8),
@@ -619,7 +667,7 @@ class _RecordingMapPageState extends State<RecordingMapPage> {
           zoom: zoom,
           size: Size(width, height),
         );
-        final satelliteOn = !_fallback;
+        final satelliteOn = widget.useTiles && !_tileFallback;
         return Column(
           children: [
             Expanded(
@@ -640,34 +688,40 @@ class _RecordingMapPageState extends State<RecordingMapPage> {
                         )
                           Positioned.fromRect(
                             rect: projector.tileScreenRect(x, y),
-                            child: Image.network(
-                              widget.isTrack
-                                  ? _trackSatelliteUrl(zoom, x, y)
-                                  : _streetTileUrl(_streetSource, zoom, x, y),
-                              key: ValueKey(
-                                'recmap-'
-                                '${widget.isTrack ? mapTileSourceStore.source.name : _streetSource.name}'
-                                '-$zoom-$x-$y',
-                              ),
-                              headers: const {'User-Agent': 'DriveTrack/1.8.4'},
-                              fit: BoxFit.fill,
-                              gaplessPlayback: true,
-                              errorBuilder: (_, _, _) {
+                            child: Builder(
+                              builder: (_) {
                                 final url = widget.isTrack
                                     ? _trackSatelliteUrl(zoom, x, y)
-                                    : _streetTileUrl(
-                                        _streetSource,
-                                        zoom,
-                                        x,
-                                        y,
-                                      );
-                                if (widget.isTrack) {
-                                  _onTrackTileError(url);
-                                } else {
-                                  _onStreetTileError(url);
-                                }
-                                return Container(
-                                  color: const Color(0xFF0A0A0A),
+                                    : _streetTileUrl(_streetSource, zoom, x, y);
+                                // 与行程详情页共用同一套磁盘瓦片缓存：
+                                // 记录页原先直接 Image.network，离线/弱网
+                                // 每次都要重下；现在先读 MapTileCache 落盘
+                                // 的同一份文件，失败仍走蜂窝兜底与切源计数。
+                                return CachedMapTile(
+                                  key: ValueKey(
+                                    'recmap-'
+                                    '${widget.isTrack ? mapTileSourceStore.source.name : _streetSource.name}'
+                                    '-$zoom-$x-$y',
+                                  ),
+                                  url: url,
+                                  headers: const {
+                                    'User-Agent': 'DriveTrack/1.8.5',
+                                  },
+                                  fit: BoxFit.fill,
+                                  background: const Color(0xFF0A0A0A),
+                                  onFailed: () {
+                                    if (widget.isTrack) {
+                                      _onTrackTileError(url);
+                                    } else {
+                                      _onStreetTileError(url);
+                                    }
+                                  },
+                                  // 设备热点无外网时改走手机流量重拉。
+                                  failedBuilder: () => CellularImageFallback(
+                                    url: url,
+                                    fit: BoxFit.fill,
+                                    background: const Color(0xFF0A0A0A),
+                                  ),
                                 );
                               },
                             ),
@@ -711,8 +765,7 @@ class _RecordingMapPageState extends State<RecordingMapPage> {
                             color: Colors.black.withValues(alpha: 0.55),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: const Text(
-                            '◇ 幽灵车 · 参考圈',
+                          child: Text('◇ 幽灵车 · 参考圈',
                             style: TextStyle(
                               color: Colors.white70,
                               fontSize: 11,
@@ -803,7 +856,7 @@ class _RecordingMapPageState extends State<RecordingMapPage> {
                 ),
               ),
             ),
-            if (widget.statusLine.isNotEmpty || _fallback)
+            if (widget.statusLine.isNotEmpty || _tileFallback)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
@@ -812,7 +865,7 @@ class _RecordingMapPageState extends State<RecordingMapPage> {
                 ),
                 color: const Color(0xFF111111),
                 child: Text(
-                  _fallback
+                  _tileFallback
                       ? '${widget.statusLine}${widget.statusLine.isEmpty ? '' : ' · '}地图未加载，已显示示意图'
                       : widget.statusLine,
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
@@ -953,24 +1006,32 @@ class RecordingMapPainter extends CustomPainter {
       _drawDot(canvas, pt(sectorPoints[i]), Colors.blue, 'S${i + 1}');
     }
 
-    // 当前位置箭头：带朝向的红色三角形（白边）；无有效位置时不画。
+    // TEST82：当前位置车标与 WebView 高德地图统一为蓝色带光晕箭头
+    // （尖角朝前 + 尾部凹口），朝向沿用同一套 0°=北/顺时针约定。
+    // 无有效位置时不画。
     if (hasValidPosition) {
       final center = pt(GeoPoint(curLat, curLon));
       final v = recordingMapArrowVertices(center, curHeading);
+      final rad = curHeading * math.pi / 180;
+      final f = Offset(math.sin(rad), -math.cos(rad));
+      final notch = center - f * 4;
+      // 径向光晕：中心不透明度 0.35，边缘全透明，对齐 SVG 的 halo。
+      final haloR = 14.0;
+      canvas.drawCircle(
+        center,
+        haloR,
+        Paint()
+          ..shader = const RadialGradient(
+            colors: [Color(0x590A84FF), Color(0x000A84FF)],
+          ).createShader(Rect.fromCircle(center: center, radius: haloR)),
+      );
       final path = Path()
         ..moveTo(v.tip.dx, v.tip.dy)
         ..lineTo(v.baseRight.dx, v.baseRight.dy)
+        ..lineTo(notch.dx, notch.dy)
         ..lineTo(v.baseLeft.dx, v.baseLeft.dy)
         ..close();
-      canvas.drawPath(path, Paint()..color = const Color(0xFFE10600));
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = Colors.white
-          ..strokeWidth = 2
-          ..style = PaintingStyle.stroke
-          ..strokeJoin = StrokeJoin.round,
-      );
+      canvas.drawPath(path, Paint()..color = const Color(0xFF0A84FF));
     }
 
     // v1.3.4：幽灵车空心箭头——只描边不填充，青色描边 + 白边，
@@ -1072,4 +1133,88 @@ class RecordingMapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant RecordingMapPainter old) => true;
+}
+
+/// 街道记录页「地图」分页的行车数据 HUD（TEST82）。
+///
+/// 深色半透明胶囊叠在地图角上：大号实时车速 + 里程 / 用时 / 精度 / 限速。
+/// 数值全部由调用方从 recorder 读好后传入，组件本身不读全局、不产数，
+/// 便于单测。调用方需用 IgnorePointer 包住，避免吞掉计时 / 地图页横划手势。
+/// 仅街道模式使用；赛道模式有自己的计时 HUD，不叠加本组件。
+class StreetDriveHud extends StatelessWidget {
+  const StreetDriveHud({
+    super.key,
+    required this.speedKmh,
+    required this.speedColor,
+    required this.distanceKm,
+    required this.elapsedLabel,
+    required this.accuracyLabel,
+    required this.limitLabel,
+  });
+
+  final double speedKmh;
+  final Color speedColor;
+  final double distanceKm;
+  final String elapsedLabel;
+  final String accuracyLabel;
+  final String limitLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final readable = '实时车速 ${speedKmh.toStringAsFixed(0)} 公里每小时'
+        ' · 里程 ${distanceKm.toStringAsFixed(2)} 公里 · 用时 $elapsedLabel';
+    return Semantics(
+      label: readable,
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.58),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  speedKmh.toStringAsFixed(0),
+                  style: TextStyle(
+                    color: speedColor,
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    height: 1,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Text(
+                  'km/h',
+                  style: TextStyle(color: Colors.white70, fontSize: 11),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${distanceKm.toStringAsFixed(2)} km · $elapsedLabel',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.87),
+                fontSize: 11,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '$accuracyLabel · $limitLabel',
+              style: const TextStyle(color: Colors.white60, fontSize: 10),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

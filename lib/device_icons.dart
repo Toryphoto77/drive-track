@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// 设备线性图标（v1.7.x）：运动相机 / 外接 GPS / OBD / 视频同步，按参考图
+/// 设备线性图标：运动相机 / 外接 GPS / OBD / 视频同步，按参考图
 /// 的实物轮廓手绘，单色描边、无外框。只做外观还原，不引入图片资源。
 enum DeviceGlyphKind { actionCam, gpsModule, obd, video }
 
@@ -61,7 +61,13 @@ class _DeviceGlyphPainter extends CustomPainter {
 
   /// 运动相机：方形机身 + 左侧镜头圆 + 顶部小提手。
   void _paintActionCam(Canvas canvas, Paint paint) {
-    final body = RRect.fromLTRBR(0.10, 0.30, 0.90, 0.82, const Radius.circular(0.12));
+    final body = RRect.fromLTRBR(
+      0.10,
+      0.30,
+      0.90,
+      0.82,
+      const Radius.circular(0.12),
+    );
     canvas.drawRRect(body, paint);
     canvas.drawCircle(const Offset(0.36, 0.56), 0.14, paint);
     // 顶部提手
@@ -77,19 +83,41 @@ class _DeviceGlyphPainter extends CustomPainter {
     canvas.drawCircle(const Offset(0.74, 0.56), 0.05, paint);
   }
 
-  /// 外接 GPS：竖长机身 + 右侧两道信号弧。
+  /// GPS 模块：带显示屏的定位接收器 + 顶部卫星信号弧。
+  /// 比旧版“竖长机身 + 两道弧”更像真实的卫星定位模块：
+  /// 圆角机身、左上小天线、中央显示区、底部两颗按键。
   void _paintGps(Canvas canvas, Paint paint) {
-    final body = RRect.fromLTRBR(0.18, 0.26, 0.52, 0.84, const Radius.circular(0.10));
+    // 机身
+    final body = RRect.fromLTRBR(
+      0.14,
+      0.30,
+      0.62,
+      0.84,
+      const Radius.circular(0.11),
+    );
     canvas.drawRRect(body, paint);
-    canvas.drawCircle(const Offset(0.35, 0.62), 0.06, paint);
-    // 信号弧（以机身右侧为圆心，向外扩散）
-    const center = Offset(0.54, 0.46);
-    final rect1 = Rect.fromCircle(center: center, radius: 0.16);
+    // 显示区（卫星定位读数）
+    final screen = RRect.fromLTRBR(
+      0.22,
+      0.40,
+      0.54,
+      0.62,
+      const Radius.circular(0.03),
+    );
+    canvas.drawRRect(screen, paint);
+    // 底部两颗按键
+    canvas.drawCircle(const Offset(0.29, 0.73), 0.025, paint);
+    canvas.drawCircle(const Offset(0.47, 0.73), 0.025, paint);
+    // 顶部天线针脚
+    canvas.drawLine(const Offset(0.38, 0.30), const Offset(0.38, 0.22), paint);
+    // 右上卫星信号弧：以天线顶端为圆心向外扩散
+    final center = Offset(0.38, 0.22);
+    final rect1 = Rect.fromCircle(center: center, radius: 0.17);
     final rect2 = Rect.fromCircle(center: center, radius: 0.30);
-    canvas.drawArc(rect1, -0.9, 1.8, false, paint);
-    canvas.drawArc(rect2, -0.9, 1.8, false, paint);
-    // 发射点
-    canvas.drawCircle(center, 0.04, paint..style = PaintingStyle.fill);
+    canvas.drawArc(rect1, -2.6, 1.1, false, paint);
+    canvas.drawArc(rect2, -2.6, 1.1, false, paint);
+    // 卫星点
+    canvas.drawCircle(center, 0.035, paint..style = PaintingStyle.fill);
     paint.style = PaintingStyle.stroke;
   }
 
@@ -109,8 +137,13 @@ class _DeviceGlyphPainter extends CustomPainter {
 
   /// 视频同步：圆角画框 + 播放三角 + 右侧胶片齿。
   void _paintVideo(Canvas canvas, Paint paint) {
-    final frame =
-        RRect.fromLTRBR(0.10, 0.26, 0.74, 0.78, const Radius.circular(0.10));
+    final frame = RRect.fromLTRBR(
+      0.10,
+      0.26,
+      0.74,
+      0.78,
+      const Radius.circular(0.10),
+    );
     canvas.drawRRect(frame, paint);
     final play = Path()
       ..moveTo(0.36, 0.40)

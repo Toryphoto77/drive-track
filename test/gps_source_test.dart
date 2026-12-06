@@ -26,7 +26,10 @@ void main() {
 
     test('外接 + 手机 → mixed', () {
       expect(classifyGpsSource(['gps', 'external']), GpsSource.mixed);
-      expect(classifyGpsSource(['external', 'fused', 'external']), GpsSource.mixed);
+      expect(
+        classifyGpsSource(['external', 'fused', 'external']),
+        GpsSource.mixed,
+      );
     });
 
     test('空列表 → unknown', () {
@@ -54,7 +57,7 @@ void main() {
 
   group('GpsSource 标签与配色', () {
     test('中文标签', () {
-      expect(GpsSource.external.label, '外接 GPS');
+      expect(GpsSource.external.label, 'GPS模块');
       expect(GpsSource.phone.label, '手机 GPS');
       expect(GpsSource.mixed.label, '混合');
       expect(GpsSource.unknown.label, '');
@@ -76,15 +79,15 @@ void main() {
 
   group('TripMeta gpsSource JSON', () {
     TripMeta meta({GpsSource gpsSource = GpsSource.unknown}) => TripMeta(
-          't1',
-          TripMode.car,
-          1000,
-          2000,
-          1500,
-          80,
-          false,
-          gpsSource: gpsSource,
-        );
+      't1',
+      TripMode.car,
+      1000,
+      2000,
+      1500,
+      80,
+      false,
+      gpsSource: gpsSource,
+    );
 
     test('toJson 写 gps 键，fromJson 往返一致', () {
       for (final s in GpsSource.values) {
@@ -115,14 +118,14 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(home: GpsSourceChip(source: GpsSource.unknown)),
       );
-      expect(find.text('外接 GPS'), findsNothing);
+      expect(find.text('GPS模块'), findsNothing);
       expect(find.text('手机 GPS'), findsNothing);
       expect(find.text('混合'), findsNothing);
     });
 
     testWidgets('三档各显示对应标签', (tester) async {
       for (final entry in {
-        GpsSource.external: '外接 GPS',
+        GpsSource.external: 'GPS模块',
         GpsSource.phone: '手机 GPS',
         GpsSource.mixed: '混合',
       }.entries) {

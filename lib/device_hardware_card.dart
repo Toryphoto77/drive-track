@@ -1,3 +1,4 @@
+import 'crash_log.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -7,31 +8,68 @@ import 'package:flutter/material.dart';
 import 'app_locale.dart';
 import 'app_bar_style.dart';
 import 'app_notice.dart';
+import 'backhaul_import.dart';
 import 'card_style.dart';
+import 'device_icons.dart';
 import 'dt_page_route.dart';
 import 'firmware_update_page.dart';
 import 'firmware_update_service.dart';
 import 'native.dart';
+import 'store.dart';
+
+/// 旧版本存过 '外接GPS' / '外接 GPS' / '外接GPS模块' 三种写法；界面
+/// 统一显示 “GPS模块”，读旧存档时也一并归一，避免同一页面出现两种叫法。
+String normalizeDeviceTypeLabel(String type) {
+  final t = type.trim();
+  if (t == '外接GPS' ||
+      t == '外接 GPS' ||
+      t == '外接GPS模块' ||
+      t == 'GPS模块' ||
+      t == 'GPS 模块') {
+    return 'GPS模块';
+  }
+  return type;
+}
+
+/// 设备电量读数：battMv <= 0 表示电压尚未就绪（固件用 -1 上报），
+/// 此时必须显示“—”而不是 0，也不能回退到 info 里的旧百分比。
+int? _resolveBatteryPercent(
+  DeviceRuntimeStatus? status,
+  FirmwareDeviceInfo? info,
+) {
+  if (status == null) return info?.batteryPercent;
+  final mv = status.batteryMv;
+  if (mv != null && mv <= 0) return null;
+  return status.batteryPercent ?? info?.batteryPercent;
+}
 
 /// 自研硬件（GPS 计时模块）的管理卡（v1.7.0）。
 ///
 /// 外接 GPS 卡片在连上自研硬件后切换为本卡：实时电量、固件信息、
 /// 实时状态（定位 / 圈速）、圈速导入、固件升级、App 内关机。
 ///
-/// 数据全部来自设备热点上的 HTTP 接口，字段缺失一律显示“—”，
+/// 数据全部来自设备 BLE 私有协议，字段缺失一律显示“—”，
 /// 能力未声明（旧固件）的按钮置灰，绝不假装可用；
-/// 设备不可达时明确提示先连接热点，不伪造读数。
+/// 蓝牙未连接时明确提示先连接设备，不伪造读数。
 class DeviceHardwareCard extends StatefulWidget {
   const DeviceHardwareCard({
     super.key,
     this.service,
     this.pollInterval = const Duration(seconds: 3),
+    this.address,
+    this.serviceUuid = '',
+    this.onConnect,
   });
 
-  /// 测试注入；默认按设备热点地址创建。
+  /// 测试注入；默认走当前已连接的设备蓝牙。
   final FirmwareUpdateService? service;
 
   final Duration pollInterval;
+
+  /// 自研硬件 BLE 地址：设备管理命令全部走这条链路。
+  final String? address;
+  final String serviceUuid;
+  final Future<void> Function()? onConnect;
 
   @override
   State<DeviceHardwareCard> createState() => _DeviceHardwareCardState();
@@ -39,9 +77,10 @@ class DeviceHardwareCard extends StatefulWidget {
 
 class _DeviceHardwareCardState extends State<DeviceHardwareCard> {
   late final FirmwareUpdateService _service =
-      widget.service ?? FirmwareUpdateService();
+      widget.service ?? FirmwareUpdateService(address: widget.address);
 
   Timer? _timer;
+  bool _refreshing = false;
   bool _probing = true;
   bool _reachable = false;
   bool _poweredOff = false;
@@ -50,6 +89,8 @@ class _DeviceHardwareCardState extends State<DeviceHardwareCard> {
 
   FirmwareDeviceInfo? _info;
   DeviceRuntimeStatus? _status;
+  int? _battery;
+  final _batterySmoother = BatteryPercentSmoother();
   List<HardwareLapSession> _sessions = const [];
 
   @override
@@ -74,29 +115,38 @@ class _DeviceHardwareCardState extends State<DeviceHardwareCard> {
   }
 
   Future<void> _refresh() async {
-    if (_busy || !mounted) return;
-    final info = await _service.probeDevice(
-      timeout: const Duration(seconds: 3),
-    );
-    if (!mounted) return;
-    if (info == null) {
+    if (_busy || _refreshing || !mounted) return;
+    _refreshing = true;
+    try {
+      final info = await _service.probeDevice(
+        timeout: const Duration(seconds: 3),
+      );
+      if (!mounted) return;
+      if (info == null) {
+        setState(() {
+          _probing = false;
+          _reachable = false;
+          _info = null;
+          _status = null;
+          _battery = _batterySmoother.update(null);
+        });
+        return;
+      }
+      final status = await _service.readStatus();
+      if (!mounted) return;
       setState(() {
         _probing = false;
-        _reachable = false;
-        _info = null;
-        _status = null;
+        _reachable = true;
+        _poweredOff = false;
+        _info = info;
+        _status = status;
+        _battery = _batterySmoother.update(
+          _resolveBatteryPercent(status, info),
+        );
       });
-      return;
+    } finally {
+      _refreshing = false;
     }
-    final status = await _service.readStatus();
-    if (!mounted) return;
-    setState(() {
-      _probing = false;
-      _reachable = true;
-      _poweredOff = false;
-      _info = info;
-      _status = status;
-    });
   }
 
   S get _s => S.of(context);
@@ -142,8 +192,8 @@ class _DeviceHardwareCardState extends State<DeviceHardwareCard> {
         title: Text(s.t('关闭硬件电源', 'Power off device')),
         content: Text(
           s.t(
-            '关机后设备会立即断开热点，只能通过机身按键重新开机。确认关机？',
-            'The device will drop its hotspot and can only be powered on again with the physical button. Continue?',
+            '关机后设备会立即断开蓝牙，只能通过机身按键重新开机。确认关机？',
+            'The device will drop the Bluetooth link and can only be powered on again with the physical button. Continue?',
           ),
           style: const TextStyle(
             color: Colors.white70,
@@ -245,7 +295,7 @@ class _DeviceHardwareCardState extends State<DeviceHardwareCard> {
     final accent = Theme.of(context).colorScheme.primary;
     final info = _info;
     final status = _status;
-    final battery = status?.batteryPercent ?? info?.batteryPercent;
+    final battery = _battery;
     final charging = status?.charging ?? info?.charging;
 
     return Container(
@@ -281,10 +331,10 @@ class _DeviceHardwareCardState extends State<DeviceHardwareCard> {
                       _poweredOff
                           ? s.t('已关机', 'Powered off')
                           : _reachable
-                          ? s.t('已连接设备热点', 'Device hotspot connected')
+                          ? s.t('设备蓝牙已连接', 'Device connected over BLE')
                           : _probing
                           ? s.t('正在检测…', 'Detecting…')
-                          : s.t('未连接设备热点', 'Device hotspot not connected'),
+                          : s.t('设备蓝牙未连接', 'Device BLE not connected'),
                       style: TextStyle(
                         color: _reachable
                             ? Colors.greenAccent
@@ -317,8 +367,8 @@ class _DeviceHardwareCardState extends State<DeviceHardwareCard> {
                       'Device is off. Use the physical button to power it on.',
                     )
                   : s.t(
-                      '在系统 WiFi 里连接设备热点（${FirmwareUpdateService.accessPointPrefix}-XXXX，密码 ${FirmwareUpdateService.accessPointPassword}），即可查看电量、固件并在此关机。',
-                      'Join the device hotspot (${FirmwareUpdateService.accessPointPrefix}-XXXX, password ${FirmwareUpdateService.accessPointPassword}) to read battery and firmware, or power it off.',
+                      '请先在设备中心连接自研硬件的蓝牙；连上后即可查看电量、传感器、固件并在此关机，手机网络保持 4G/5G 不受影响。',
+                      'Connect the DriveTrack hardware over Bluetooth in Device Center to read battery, sensors and firmware, or power it off. Your mobile network stays on 4G/5G.',
                     ),
               style: const TextStyle(
                 color: Colors.white54,
@@ -570,7 +620,7 @@ bool isDriveTrackHardwareName(String name) =>
 /// 已保存设备的完整管理页（v1.7.14）。
 ///
 /// 蓝牙连接与 RSSI 来自原生通道；自研硬件的电量、传感器、卫星、
-/// 固件与 microSD 来自设备热点接口。任何字段未上报都显示“—”，
+/// 固件与 microSD 来自 BLE 私有协议。任何字段未上报都显示“—”，
 /// 不用缓存值或默认值冒充实测状态。
 class DeviceManagementPage extends StatefulWidget {
   const DeviceManagementPage({
@@ -585,6 +635,8 @@ class DeviceManagementPage extends StatefulWidget {
     this.onDisconnect,
     this.service,
     this.pollInterval = const Duration(seconds: 3),
+    this.store,
+    this.onTripsImported,
   });
 
   final String deviceName;
@@ -598,13 +650,19 @@ class DeviceManagementPage extends StatefulWidget {
   final FirmwareUpdateService? service;
   final Duration pollInterval;
 
+  /// v1.8.5 test27：回传后的场次写进行程库。不传时本页自建一个。
+  final Store? store;
+
+  /// 有新场次导入行程库时通知调用方刷新行程列表。
+  final VoidCallback? onTripsImported;
+
   @override
   State<DeviceManagementPage> createState() => _DeviceManagementPageState();
 }
 
 class _DeviceManagementPageState extends State<DeviceManagementPage> {
   late final FirmwareUpdateService _service =
-      widget.service ?? FirmwareUpdateService();
+      widget.service ?? FirmwareUpdateService(address: widget.address);
   late bool _connected = widget.connected;
 
   Timer? _timer;
@@ -619,36 +677,24 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
   int? _rssi;
   FirmwareDeviceInfo? _info;
   DeviceRuntimeStatus? _status;
-  bool _hotspotJoining = false;
-  String? _hotspotNote;
-  bool _hotspotOk = false;
-  // 自动重试：设备刚开机时热点往往还没起来，只试一次必然失败。
-  // 失败后按 5s / 15s / 30s 退避重试，最多 4 次自动请求；
-  // 等待系统确认框超时不重复弹框，交给用户手动点。
-  int _hotspotAutoAttempts = 0;
-  Timer? _hotspotRetryTimer;
-  bool _hotspotSyncing = false;
-  // 成功序号：轮询查询与“刚连上”可能并发，序号变化说明查询结果已过期，
-  // 不能拿旧的“未连接”把刚成功的状态又改回去。
-  int _hotspotSuccessSeq = 0;
-  // 热点连上后只自动拉一次蓝牙，避免失败时反复重连。
-  bool _bleAutoConnectTried = false;
   bool _autoBackhaulTried = false;
   int? _settingGnssRateHz;
+  bool _mountCalBusy = false;
+  int? _battery;
 
-  static const int _hotspotMaxAutoAttempts = 4;
-  static const List<Duration> _hotspotRetryDelays = [
-    Duration(seconds: 5),
-    Duration(seconds: 15),
-    Duration(seconds: 30),
-  ];
+  /// UUID 默认以星号缩略成一行，点按后才展开完整服务 / 特征 UUID。
+  bool _showUuids = false;
+  final _batterySmoother = BatteryPercentSmoother();
 
   bool get _ownHardware => isDriveTrackHardwareName(widget.deviceName);
   S get _s => S.of(context);
 
-  /// 把设备 SD 上的整场记录逐个回传到 App 私有目录。
-  /// 已存在同名文件时覆盖；任一场失败即停止并显示原因，
+  /// 把设备 SD 上的整场记录逐个回传到 App 私有目录，并解析入库。
+  /// 已存在同名文件时覆盖；单场下载失败即停止并显示原因，
   /// 不把部分成功说成全部成功。
+  ///
+  /// v1.8.5 test27：下载完立即把 backhaul/*.ndjson 导入行程库，
+  /// 不再只落文件、App 里看不到记录。
   Future<void> _backhaulAll() async {
     if (_backhauling) return;
     final s = _s;
@@ -658,15 +704,7 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
     });
     try {
       final files = await _service.listRecordings();
-      if (files.isEmpty) {
-        if (mounted) {
-          setState(() => _backhaulText =
-              s.t('设备上没有可回传的记录。', 'No recordings on device.'));
-        }
-        return;
-      }
-      final directory =
-          Directory('${await Native.getFilesDir()}/backhaul');
+      final directory = Directory('${await Native.getFilesDir()}/backhaul');
       var done = 0;
       for (final file in files) {
         final target = File('${directory.path}/${file.name}');
@@ -676,24 +714,60 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
             done++;
             continue;
           }
-        } catch (_) {}
+        } catch (e, st) { CrashLog.ignore(e, st); }
         await _service.downloadRecording(file.name, directory: directory);
         done++;
         if (mounted) {
-          setState(() => _backhaulText = s.t(
+          setState(
+            () => _backhaulText = s.t(
               '已同步 $done / ${files.length}',
-              'Synced $done / ${files.length}'));
+              'Synced $done / ${files.length}',
+            ),
+          );
         }
       }
+
+      // 下载完/全部已存在时都扫一遍目录：旧版本只下载没入库的文件
+      // 也能在这里补进行程库。
+      final store = widget.store ?? Store();
+      if (widget.store == null) await store.init();
+      final summary = await importBackhaulSessions(store);
+      if (summary.imported > 0) widget.onTripsImported?.call();
+
       if (mounted) {
-        setState(() => _backhaulText = s.t(
-            '已同步 $done 个文件到 ${directory.path}',
-            'Synced $done file(s) to ${directory.path}'));
+        final parts = <String>[
+          s.t(
+            '已同步 $done / ${files.length} 个文件',
+            'Synced $done / ${files.length} file(s)',
+          ),
+        ];
+        if (summary.imported > 0) {
+          parts.add(
+            s.t(
+              '导入 ${summary.imported} 场记录',
+              'imported ${summary.imported} trip(s)',
+            ),
+          );
+        }
+        if (summary.failed > 0) {
+          parts.add(s.t('${summary.failed} 场解析失败', '${summary.failed} failed'));
+        }
+        if (summary.imported == 0 && summary.failed == 0 && files.isNotEmpty) {
+          parts.add(s.t('没有新的场次', 'no new sessions'));
+        }
+        if (summary.timeEstimated) {
+          parts.add(
+            s.t(
+              '旧固件无绝对时间，发车时刻按回传时刻倒推',
+              'old firmware has no UTC; start time estimated',
+            ),
+          );
+        }
+        setState(() => _backhaulText = parts.join(' · '));
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _backhaulText =
-            s.t('回传失败：$e', 'Backhaul failed: $e'));
+        setState(() => _backhaulText = s.t('回传失败：$e', 'Backhaul failed: $e'));
       }
     } finally {
       if (mounted) setState(() => _backhauling = false);
@@ -719,162 +793,20 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
     }, onError: (_) {});
     _refresh();
     _timer = Timer.periodic(widget.pollInterval, (_) => _refresh());
-    // 进入设备中心就尝试连设备热点，省去用户去系统 Wi-Fi 里翻找。
-    WidgetsBinding.instance.addPostFrameCallback((_) => _autoJoinHotspot());
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    _hotspotRetryTimer?.cancel();
     _dataSub?.cancel();
     if (widget.service == null) _service.close();
-    // 解除热点绑定，离开设备中心后恢复手机默认上网网络（更新检查等）。
-    unawaited(Native.disconnectDeviceHotspot());
     super.dispose();
-  }
-
-  /// 自动连接设备热点。manual=true 表示用户主动点“重新连接”，
-  /// 会清空重试计数并立即再请求一次。
-  Future<void> _autoJoinHotspot({bool manual = false}) async {
-    if (!_ownHardware || _hotspotJoining) return;
-    if (manual) {
-      _hotspotAutoAttempts = 0;
-      _hotspotRetryTimer?.cancel();
-      _hotspotRetryTimer = null;
-      if (mounted) setState(() => _hotspotNote = null);
-    } else if (_hotspotAutoAttempts >= _hotspotMaxAutoAttempts) {
-      if (mounted && _hotspotNote == null) {
-        setState(() => _hotspotNote = '自动连接未成功，可点下方按钮重试');
-      }
-      return;
-    }
-    // 用户可能已在系统 Wi-Fi 里手动连上设备热点，先按当前 SSID 直接判定。
-    try {
-      final ssid = await Native.getConnectedWifiSsid();
-      if (ssid != null &&
-          ssid.startsWith(FirmwareUpdateService.accessPointPrefix)) {
-        _markHotspotConnected();
-        return;
-      }
-    } catch (_) {}
-    if (!mounted || _hotspotJoining) return;
-    _hotspotAutoAttempts++;
-    setState(() => _hotspotJoining = true);
-    Map<String, dynamic> r;
-    try {
-      r = await Native.connectDeviceHotspot(
-        password: FirmwareUpdateService.accessPointPassword,
-      );
-    } catch (e) {
-      r = {'ok': false, 'reason': e.toString()};
-    }
-    if (!mounted) return;
-    final ok = r['ok'] == true;
-    final reason = (r['reason'] ?? '').toString();
-    if (ok) {
-      _markHotspotConnected();
-      return;
-    }
-    setState(() {
-      _hotspotJoining = false;
-      _hotspotOk = false;
-      _hotspotNote = switch (reason) {
-        'unsupported' => '系统版本较低，请在 Wi-Fi 设置里连接设备热点',
-        'wifi_off' => '手机 Wi-Fi 未开启，请先打开 Wi-Fi',
-        'unavailable' => '没搜到设备热点，确认设备已开机并在附近',
-        'timeout' => '等待系统确认超时，可重试',
-        _ => '热点未连接，可重试',
-      };
-    });
-    // 没搜到时自动退避重试；等待用户点系统确认框超时的场景不重复弹框，
-    // 原生请求仍然有效，稍后确认成功由轮询补判。
-    if (reason != 'timeout' &&
-        reason != 'unsupported' &&
-        _hotspotAutoAttempts < _hotspotMaxAutoAttempts) {
-      _scheduleHotspotRetry();
-    }
-  }
-
-  void _scheduleHotspotRetry() {
-    if (_hotspotRetryTimer != null || !mounted) return;
-    final index =
-        (_hotspotAutoAttempts - 1).clamp(0, _hotspotRetryDelays.length - 1);
-    _hotspotRetryTimer = Timer(_hotspotRetryDelays[index], () {
-      _hotspotRetryTimer = null;
-      if (mounted && !_hotspotOk) unawaited(_autoJoinHotspot());
-    });
-  }
-
-  /// 热点确认可用：更新状态、补一次设备探测，并自动拉起蓝牙。
-  void _markHotspotConnected() {
-    _hotspotRetryTimer?.cancel();
-    _hotspotRetryTimer = null;
-    _hotspotAutoAttempts = 0;
-    _hotspotSuccessSeq++;
-    if (mounted && (!_hotspotOk || _hotspotNote != null || _hotspotJoining)) {
-      setState(() {
-        _hotspotJoining = false;
-        _hotspotOk = true;
-        _hotspotNote = null;
-      });
-    }
-    unawaited(_refresh());
-    unawaited(_autoConnectBleAfterHotspot());
-  }
-
-  /// 热点连上后自动连接蓝牙：设备热点与 BLE 是两条链路，
-  /// 用户不该再回设备中心手动点一次“连接”。
-  Future<void> _autoConnectBleAfterHotspot() async {
-    if (_connected || _bleAutoConnectTried) return;
-    final connect = widget.onConnect;
-    if (connect == null) return;
-    _bleAutoConnectTried = true;
-    try {
-      await connect();
-    } catch (_) {
-      // 热点仍在时允许下一轮轮询再补一次，不做无限重连。
-      _bleAutoConnectTried = false;
-    }
-  }
-
-  /// 轮询原生热点状态：系统确认框晚点被点、或热点中途掉线，
-  /// 都在这里同步，避免界面一直停在“尚未连接”。
-  Future<void> _syncHotspotState() async {
-    if (!_ownHardware || _hotspotSyncing) return;
-    _hotspotSyncing = true;
-    try {
-      final seqAtStart = _hotspotSuccessSeq;
-      final available = await Native.isDeviceHotspotConnected();
-      if (!mounted) return;
-      if (available && !_hotspotOk) {
-        _markHotspotConnected();
-      } else if (!available &&
-          _hotspotOk &&
-          seqAtStart == _hotspotSuccessSeq) {
-        // 查询期间刚连上过（序号变了）就忽略这次过期结果。
-        setState(() {
-          _hotspotOk = false;
-          _hotspotNote = '设备热点已断开，正在重连…';
-        });
-        _bleAutoConnectTried = false;
-        if (!_hotspotJoining &&
-            _hotspotAutoAttempts < _hotspotMaxAutoAttempts) {
-          unawaited(_autoJoinHotspot());
-        }
-      }
-    } finally {
-      _hotspotSyncing = false;
-    }
   }
 
   Future<void> _refresh() async {
     if (_refreshing || !mounted) return;
     _refreshing = true;
     try {
-      // 先对齐热点真实状态：确认框晚点被点、热点掉线都靠这里补判。
-      // 不阻塞设备信息探测，两条链路互不等待。
-      if (_ownHardware) unawaited(_syncHotspotState());
       final rssi = _connected ? await Native.readBleRssi() : null;
       if (!_ownHardware) {
         if (mounted) setState(() => _rssi = rssi);
@@ -892,8 +824,11 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
         if (info != null) _poweredOff = false;
         _info = info;
         _status = status;
+        _battery = _batterySmoother.update(
+          _resolveBatteryPercent(status, info),
+        );
       });
-      // 回到 pits 连上热点后自动同步一次：SD 上有整场记录才触发，
+      // 回到 pits 连上设备后自动同步一次：SD 上有整场记录才触发，
       // 失败只显示原因，不阻塞设备信息轮询。
       if (info != null &&
           status != null &&
@@ -947,9 +882,18 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
   };
 
   /// 自动标定状态：true=已完成，false=进行中/未完成，null=旧固件不报。
+  /// v1.8.5 test22：固件 cal=false 是常态（多数固件要运动激励才标定），
+  /// 把"进行中/未完成"改成带自诊断提示，让用户看 roll/pitch 是否平稳。
   String _calText(bool? done) => switch (done) {
     true => _s.t('已完成（自动）', 'Done (auto)'),
-    false => _s.t('进行中 / 未完成', 'Pending'),
+    false => _s.t('未上报 · 看姿态是否平稳', 'Not reported · check roll/pitch'),
+    null => '—',
+  };
+
+  /// 气压计自动零点：false 表示开机的静置窗口还在采集，不是“未上报”。
+  String _baroCalText(bool? done) => switch (done) {
+    true => _s.t('已完成', 'Done'),
+    false => _s.t('标定中', 'Calibrating'),
     null => '—',
   };
 
@@ -995,6 +939,95 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
     }
   }
 
+  String _mountStateText(String? state) => switch (state) {
+    'full' => _s.t('已完成（整车坐标）', 'Done (vehicle frame)'),
+    'level' => _s.t('仅水平面校准', 'Level only'),
+    'none' => _s.t('未标定（按出厂朝向）', 'Not calibrated'),
+    _ => '—',
+  };
+
+  Color? _mountStateColor(String? state) => switch (state) {
+    'full' => Colors.greenAccent,
+    'level' => Colors.amberAccent,
+    'none' => Colors.white70,
+    _ => null,
+  };
+
+  String? _mountPhaseText(String? phase) => switch (phase) {
+    'level' => _s.t('保持静止，采集竖直轴…', 'Keep still, measuring vertical axis…'),
+    'dynamic' => _s.t('请沿直线加速约 2 秒…', 'Accelerate straight for about 2 s…'),
+    _ => null,
+  };
+
+  /// 气压高度基准来源：固件上报 calibrating / nvs / gps / none。
+  String _baroSourceText(String? src) => switch (src) {
+    'calibrating' => _s.t('自动零点标定中', 'Auto zero calibrating'),
+    'nvs' => _s.t('沿用上次偏移', 'Last saved offset'),
+    'gps' => _s.t('已按 GPS 重新对齐', 'Realigned by GPS'),
+    'none' => _s.t('等待定位 / 校准', 'Waiting for fix / calibration'),
+    _ => '—',
+  };
+
+  Color? _baroSourceColor(String? src) => switch (src) {
+    'gps' => Colors.greenAccent,
+    'nvs' => Colors.lightBlueAccent,
+    'calibrating' => Colors.amberAccent,
+    _ => null,
+  };
+
+  Future<void> _startMountCal() async {
+    if (_mountCalBusy || _status?.supportsMountCal != true) return;
+    setState(() => _mountCalBusy = true);
+    try {
+      await _service.startImuMountCalibration();
+      if (!mounted) return;
+      showAppNotice(
+        context,
+        _s.t(
+          '已开始安装标定：先保持静止约 2 秒',
+          'Calibration started: keep still for about 2 s',
+        ),
+        AppNoticeKind.success,
+      );
+      await _refresh();
+    } catch (error) {
+      if (mounted) {
+        showAppNotice(
+          context,
+          _s.t('安装标定启动失败：$error', 'Failed to start calibration: $error'),
+          AppNoticeKind.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _mountCalBusy = false);
+    }
+  }
+
+  Future<void> _resetMountCal() async {
+    if (_mountCalBusy || _status?.supportsMountCal != true) return;
+    setState(() => _mountCalBusy = true);
+    try {
+      await _service.resetImuMountCalibration();
+      if (!mounted) return;
+      showAppNotice(
+        context,
+        _s.t('安装标定已清除', 'Mount calibration cleared'),
+        AppNoticeKind.success,
+      );
+      await _refresh();
+    } catch (error) {
+      if (mounted) {
+        showAppNotice(
+          context,
+          _s.t('清除安装标定失败：$error', 'Failed to clear calibration: $error'),
+          AppNoticeKind.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _mountCalBusy = false);
+    }
+  }
+
   Future<void> _toggleConnection() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -1008,7 +1041,6 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
       if (mounted) setState(() => _busy = false);
     }
   }
-
   Future<void> _upgrade() async {
     await Navigator.of(
       context,
@@ -1025,8 +1057,8 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
         title: Text(s.t('关闭硬件电源', 'Power off device')),
         content: Text(
           s.t(
-            '关机后设备会断开蓝牙与热点，只能按机身按键重新开机。确认关机？',
-            'This disconnects Bluetooth and the hotspot. Use the physical button to power on again. Continue?',
+            '关机后设备会断开蓝牙，只能按机身按键重新开机。确认关机？',
+            'This disconnects Bluetooth. Use the physical button to power on again. Continue?',
           ),
         ),
         actions: [
@@ -1112,7 +1144,7 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
   Widget build(BuildContext context) {
     final s = _s;
     final accent = Theme.of(context).colorScheme.primary;
-    final battery = _status?.batteryPercent ?? _info?.batteryPercent;
+    final battery = _battery;
     final charging = _status?.charging ?? _info?.charging;
     return Scaffold(
       backgroundColor: const Color(0xFF121212),
@@ -1149,10 +1181,14 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                     SizedBox(
                       width: 52,
                       height: 52,
-                      child: Icon(
-                        _ownHardware ? Icons.memory : Icons.sensors,
-                        size: 34,
-                        color: accent,
+                      child: Center(
+                        // 设备管理页顶部图标与设备中心保持一致：GPS 模块统一
+                        // 用自绘的卫星定位接收器线性图标，不再画成通用芯片。
+                        child: DeviceGlyph(
+                          kind: DeviceGlyphKind.gpsModule,
+                          size: 38,
+                          color: accent,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -1185,6 +1221,32 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                         ],
                       ),
                     ),
+                    // 第 4 项：硬件电源开关做成图标，放在首张卡片右上角，
+                    // 不再单独占一段“电源管理”。禁用在未连 / 固件不支持时
+                    // 仍可见，点按有 tooltip 说明原因。
+                    if (_ownHardware)
+                      IconButton(
+                        tooltip: _poweredOff
+                            ? s.t(
+                                '设备已关机，按机身按键开机',
+                                'Device off; use the physical button',
+                              )
+                            : _status?.supportsShutdown == true
+                            ? s.t('关闭硬件电源', 'Power off device')
+                            : s.t(
+                                '关机需先连接设备并升级固件',
+                                'Power off needs a connected device with newer firmware',
+                              ),
+                        onPressed:
+                            (_busy ||
+                                _poweredOff ||
+                                _status?.supportsShutdown != true)
+                            ? null
+                            : _shutdown,
+                        icon: const Icon(Icons.power_settings_new),
+                        color: Colors.orangeAccent,
+                        disabledColor: Colors.white24,
+                      ),
                   ],
                 ),
                 if (_ownHardware) ...[
@@ -1252,14 +1314,76 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                 ),
                 _row(s.t('信号强度', 'Signal'), _signalText()),
                 _row(s.t('蓝牙地址', 'Address'), _v(widget.address)),
-                _row(s.t('设备类型', 'Type'), _v(widget.deviceType)),
-                if (widget.serviceUuid.isNotEmpty)
-                  _row(s.t('服务 UUID', 'Service UUID'), widget.serviceUuid),
-                if (widget.characteristicUuid.isNotEmpty)
-                  _row(
-                    s.t('特征 UUID', 'Characteristic UUID'),
-                    widget.characteristicUuid,
+                _row(
+                  s.t('设备类型', 'Type'),
+                  _v(normalizeDeviceTypeLabel(widget.deviceType)),
+                ),
+                // 第 3 项：UUID 收成一行星号，点按才展开完整值；
+                // 未连接时没有 UUID，不显示这行，避免空行。
+                if (widget.serviceUuid.isNotEmpty ||
+                    widget.characteristicUuid.isNotEmpty) ...[
+                  InkWell(
+                    onTap: () => setState(() => _showUuids = !_showUuids),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 112,
+                            child: Text(
+                              'UUID',
+                              style: const TextStyle(
+                                color: Colors.white38,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              _showUuids ? '已展开' : '•••• •••• ••••',
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            _showUuids ? Icons.expand_less : Icons.expand_more,
+                            size: 16,
+                            color: Colors.white38,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 160),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: !_showUuids
+                        ? const SizedBox(width: double.infinity)
+                        : Column(
+                            children: [
+                              if (widget.serviceUuid.isNotEmpty)
+                                _row(
+                                  s.t('服务 UUID', 'Service UUID'),
+                                  widget.serviceUuid,
+                                ),
+                              if (widget.characteristicUuid.isNotEmpty)
+                                _row(
+                                  s.t('特征 UUID', 'Characteristic UUID'),
+                                  widget.characteristicUuid,
+                                ),
+                            ],
+                          ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 SizedBox(
                   width: double.infinity,
@@ -1297,10 +1421,15 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                         )
                       : _probing
                       ? s.t('正在读取硬件状态…', 'Reading hardware status…')
-                      : s.t(
-                          '蓝牙可传输定位；电量、传感器、固件与存储详情需连接设备热点 ${FirmwareUpdateService.accessPointPrefix}-XXXX（密码 ${FirmwareUpdateService.accessPointPassword}）。',
-                          'Bluetooth carries GPS. Join ${FirmwareUpdateService.accessPointPrefix}-XXXX (password ${FirmwareUpdateService.accessPointPassword}) for battery, sensors, firmware and storage.',
-                        ),
+                      : (_service.lastBleError == null
+                            ? s.t(
+                                '电量、传感器、固件与存储详情同样走蓝牙私有协议；请先在设备中心连接自研硬件。',
+                                'Battery, sensors, firmware and storage all travel over the BLE private protocol. Connect the hardware in Device Center first.',
+                              )
+                            : s.t(
+                                '蓝牙读取失败（${_service.lastBleError}）。请断开后在设备中心重新连接硬件。',
+                                'BLE read failed (${_service.lastBleError}). Disconnect and reconnect the hardware in Device Center.',
+                              )),
                   style: const TextStyle(
                     color: Colors.white54,
                     fontSize: 11.5,
@@ -1321,6 +1450,64 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                     _calText(_status?.imuCalibrated),
                     valueColor: _calColor(_status?.imuCalibrated),
                   ),
+                  _row(
+                    s.t('安装标定', 'Mount calibration'),
+                    _mountStateText(_status?.mountState),
+                    valueColor: _mountStateColor(_status?.mountState),
+                  ),
+                  if (_status?.supportsMountCal == true) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2, bottom: 8),
+                      child: Text(
+                        _mountPhaseText(_status?.mountPhase) ??
+                            s.t(
+                              '外壳 TOP 面朝上、FRONT 端朝车头。开始后先平放静止约 2 秒，'
+                                  '再沿直线加速约 2 秒（需 GPS 已定位），纵向/横向 G 就会与车头方向对齐。',
+                              'Mount the box with the TOP face up and the FRONT end toward '
+                                  'the car nose. After starting, keep it still for about 2 s, '
+                                  'then accelerate straight for about 2 s (GPS fix required).',
+                            ),
+                        style: TextStyle(
+                          color:
+                              _status?.mountPhase == 'level' ||
+                                  _status?.mountPhase == 'dynamic'
+                              ? Colors.amberAccent
+                              : Colors.white54,
+                          fontSize: 11.5,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _mountCalBusy ? null : _startMountCal,
+                          icon: const Icon(Icons.explore_outlined, size: 18),
+                          label: Text(s.t('开始标定', 'Start calibration')),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _mountCalBusy ? null : _resetMountCal,
+                          icon: const Icon(Icons.restart_alt, size: 18),
+                          label: Text(s.t('清除标定', 'Clear calibration')),
+                        ),
+                      ],
+                    ),
+                  ] else
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, bottom: 4),
+                      child: Text(
+                        s.t(
+                          '当前固件不支持安装标定，请升级固件。',
+                          'Mount calibration needs a firmware update.',
+                        ),
+                        style: const TextStyle(
+                          color: Colors.white38,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ),
                   _row(
                     s.t('加速度 X/Y/Z', 'Acceleration X/Y/Z'),
                     _vectorText([
@@ -1350,8 +1537,13 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                   ),
                   _row(
                     s.t('自动零点标定', 'Auto zero calibration'),
-                    _calText(_status?.baroCalibrated),
+                    _baroCalText(_status?.baroCalibrated),
                     valueColor: _calColor(_status?.baroCalibrated),
+                  ),
+                  _row(
+                    s.t('高度基准来源', 'Altitude baseline'),
+                    _baroSourceText(_status?.baroAltSource),
+                    valueColor: _baroSourceColor(_status?.baroAltSource),
                   ),
                   _row(
                     s.t('气压计温度', 'Barometer temperature'),
@@ -1489,10 +1681,10 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                     Text(
                       s.t(
                         '设备在 SD 卡上逐场完整记录，手机没电或没连蓝牙时也不中断。'
-                        '连接设备热点后可把整场原始数据回传到手机。',
+                            '回到 pits 连上设备蓝牙后，可把整场原始数据回传到手机。',
                         'Every session is recorded in full on the device microSD, '
-                        'even without the phone. Join the hotspot to pull the '
-                        'raw recordings to the phone.',
+                            'even without the phone. Reconnect over Bluetooth in the '
+                            'pits to pull the raw recordings to the phone.',
                       ),
                       style: const TextStyle(
                         color: Colors.white54,
@@ -1547,43 +1739,6 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                   ],
                 ),
               ),
-            _hotspotSection(),
-            _section(
-              s.t('电源管理', 'Power'),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: (_busy || _status?.supportsShutdown != true)
-                          ? null
-                          : _shutdown,
-                      icon: const Icon(Icons.power_settings_new, size: 18),
-                      label: Text(
-                        _status?.supportsShutdown == true
-                            ? s.t('关闭硬件电源', 'Power off device')
-                            : s.t(
-                                '关机（连接热点并升级固件后可用）',
-                                'Power off (connect hotspot / upgrade firmware)',
-                              ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.orangeAccent,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    s.t(
-                      '硬件不支持远程开机；关机后需按机身按键开机。',
-                      'Remote power-on is unsupported. Use the physical button after power-off.',
-                    ),
-                    style: const TextStyle(color: Colors.white38, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
           ] else
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
@@ -1607,6 +1762,9 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
                     )
                   : s.t('由设备厂商固件管理', 'Managed by device firmware'),
               onTap: _showPairingPassword,
+              // 第 5 项：本页已有 16px 列表留白，入口卡不再自带外边距，
+              // 与上方各段卡片等宽，不再单独缩窄一圈。
+              margin: EdgeInsets.zero,
             ),
           ),
         ],
@@ -1626,8 +1784,8 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
       return Text(
         status == null
             ? s.t(
-                '连接设备热点后读取 microSD 状态、总容量与可用空间。',
-                'Connect to the device hotspot to read microSD status and capacity.',
+                '连接设备蓝牙后读取 microSD 状态、总容量与可用空间。',
+                'Connect over Bluetooth to read microSD status and capacity.',
               )
             : s.t(
                 '当前固件未上报存储信息，请升级固件。',
@@ -1679,58 +1837,6 @@ class _DeviceManagementPageState extends State<DeviceManagementPage> {
         ],
       ],
     );
-  }
-
-  Widget _hotspotSection() {
-    final s = _s;
-    return _section(
-      s.t('设备热点', 'Device hotspot'),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _row(
-            s.t('连接状态', 'Connection'),
-            _hotspotJoining
-                ? s.t('正在连接…', 'Connecting…')
-                : (_hotspotOk
-                      ? s.t('已连接（自动）', 'Connected (auto)')
-                      : (_hotspotNote ??
-                          s.t('尚未连接', 'Not connected'))),
-            valueColor: _hotspotOk
-                ? Colors.greenAccent
-                : (_hotspotNote == null ? null : Colors.amberAccent),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            s.t(
-              '进入本页会自动连接 ${FirmwareUpdateService.accessPointPrefix}-XXXX 热点；'
-              'Android 10 及以上首次会弹一次系统确认框，点“连接”即可。'
-              '没搜到会自动重试，热点连上后蓝牙也会自动重连。',
-              'The ${FirmwareUpdateService.accessPointPrefix}-XXXX hotspot is joined '
-              'automatically (Android 10+ shows a one-time confirmation). '
-              'It retries when not found, and Bluetooth reconnects once the '
-              'hotspot is up.',
-            ),
-            style: const TextStyle(color: Colors.white38, fontSize: 11),
-          ),
-          if (!_hotspotOk) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: _hotspotJoining ? null : _retryHotspot,
-                icon: const Icon(Icons.wifi, size: 18),
-                label: Text(s.t('重新连接设备热点', 'Reconnect hotspot')),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Future<void> _retryHotspot() async {
-    await _autoJoinHotspot(manual: true);
   }
 
   Widget _section(String title, Widget child) => Padding(
@@ -1828,19 +1934,38 @@ class _LapSheet extends StatelessWidget {
                 itemBuilder: (_, i) {
                   final lap = session.laps[i];
                   final isBest = lap.timeMs == best;
+                  final detail = [
+                    if (lap.utcMs != null) _utc(lap.utcMs!),
+                    if (lap.sectorMs.isNotEmpty)
+                      _sectors(lap.sectorMs),
+                  ].join(' · ');
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(
                       children: [
-                        Text(
-                          'L${lap.index}',
-                          style: const TextStyle(
-                            color: Colors.white54,
-                            fontSize: 12,
-                            fontFeatures: [FontFeature.tabularFigures()],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'L${lap.index}',
+                                style: const TextStyle(
+                                  color: Colors.white54,
+                                  fontSize: 12,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                              if (detail.isNotEmpty)
+                                Text(
+                                  detail,
+                                  style: const TextStyle(
+                                    color: Colors.white38,
+                                    fontSize: 10.5,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                        const Spacer(),
                         Text(
                           _fmt(lap.timeMs),
                           style: TextStyle(
@@ -1866,6 +1991,15 @@ class _LapSheet extends StatelessWidget {
                 child: Text(s.t('导入到本机', 'Import to this device')),
               ),
             ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _export(context),
+                icon: const Icon(Icons.ios_share, size: 18),
+                label: Text(s.t('导出 CSV', 'Export CSV')),
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
               s.t(
@@ -1879,6 +2013,55 @@ class _LapSheet extends StatelessWidget {
       ),
     );
   }
+
+  Future<void> _export(BuildContext context) async {
+    try {
+      final dir = await Native.getFilesDir();
+      final path = '$dir/hardware_laps_'
+          '${DateTime.now().millisecondsSinceEpoch}.csv';
+      final buffer = StringBuffer('lap,time_ms,time,utc_ms,utc_iso,s1_ms,s2_ms,s3_ms\n');
+      for (final lap in session.laps) {
+        final sec = List<int?>.generate(
+          3,
+          (i) => i < lap.sectorMs.length ? lap.sectorMs[i] : null,
+        );
+        buffer.writeln([
+          lap.index,
+          lap.timeMs,
+          _fmt(lap.timeMs),
+          lap.utcMs ?? '',
+          lap.utcMs == null
+              ? ''
+              : DateTime.fromMillisecondsSinceEpoch(
+                  lap.utcMs!,
+                  isUtc: true,
+                ).toIso8601String(),
+          sec[0] ?? '',
+          sec[1] ?? '',
+          sec[2] ?? '',
+        ].join(','));
+      }
+      await File(path).writeAsString(buffer.toString());
+      await Native.shareFiles([path], 'text/csv', '驰迹 设备圈速 CSV');
+    } catch (e) {
+      if (context.mounted) {
+        showAppNotice(
+          context,
+          '导出失败：$e',
+          AppNoticeKind.error,
+        );
+      }
+    }
+  }
+
+  static String _utc(int ms) {
+    final dt = DateTime.fromMillisecondsSinceEpoch(ms).toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(dt.hour)}:${two(dt.minute)}:${two(dt.second)}';
+  }
+
+  static String _sectors(List<int> sectors) =>
+      sectors.map((e) => '${(e / 1000).toStringAsFixed(2)}s').join(' / ');
 
   static String _fmt(int ms) {
     final total = ms;
@@ -1905,7 +2088,16 @@ class HardwareLapSession {
   Map<String, dynamic> toJson() => {
     'importedAt': importedAtMs,
     'model': model,
-    'laps': laps.map((l) => {'i': l.index, 'timeMs': l.timeMs}).toList(),
+    'laps': laps
+        .map(
+          (l) => {
+            'i': l.index,
+            'timeMs': l.timeMs,
+            if (l.utcMs != null) 'utc': l.utcMs,
+            if (l.sectorMs.isNotEmpty) 'sec': l.sectorMs,
+          },
+        )
+        .toList(),
   };
 
   static HardwareLapSession? fromJson(Object? value) {

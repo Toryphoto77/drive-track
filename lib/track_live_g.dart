@@ -126,9 +126,13 @@ class TrackLiveGRow extends StatelessWidget {
                   // 时数字等比缩小不断行、不溢出（与大计时同款处理）。
                   Row(
                     children: [
-                      Text(s.t('纵向', 'Long'),
-                          style: const TextStyle(
-                              color: Colors.white54, fontSize: 12)),
+                      Text(
+                        s.t('纵向', 'Long'),
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 12,
+                        ),
+                      ),
                       const SizedBox(width: 4),
                       Flexible(
                         child: FittedBox(
@@ -145,9 +149,13 @@ class TrackLiveGRow extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 14),
-                      Text(s.t('横向', 'Lat'),
-                          style: const TextStyle(
-                              color: Colors.white54, fontSize: 12)),
+                      Text(
+                        s.t('横向', 'Lat'),
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 12,
+                        ),
+                      ),
                       const SizedBox(width: 4),
                       Flexible(
                         child: FittedBox(
@@ -173,13 +181,17 @@ class TrackLiveGRow extends StatelessWidget {
                         'Peak long ${formatSignedG(peakLo)}g · lat ${formatSignedG(peakLa)}g',
                       ),
                       style: const TextStyle(
-                          color: Colors.white54, fontSize: 12),
+                        color: Colors.white54,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 4),
                   Text(
-                    s.t('纵向 +加速 -刹车 · 横向 +右 -左',
-                        'Long +accel -brake · Lat +right -left'),
+                    s.t(
+                      '纵向 +加速 -刹车 · 横向 +右 -左',
+                      'Long +accel -brake · Lat +right -left',
+                    ),
                     style: const TextStyle(color: Colors.white38, fontSize: 11),
                   ),
                 ],
@@ -252,8 +264,8 @@ class _GVectorCirclePainter extends CustomPainter {
     this.trail = const [],
   });
 
-  double _clampG(double v) => v.clamp(-TrackGVectorCircle.fullScaleG,
-      TrackGVectorCircle.fullScaleG);
+  double _clampG(double v) =>
+      v.clamp(-TrackGVectorCircle.fullScaleG, TrackGVectorCircle.fullScaleG);
 
   Offset _dot(double lat, double long, Offset c, double r, Size size) {
     final dx = _clampG(lat) / TrackGVectorCircle.fullScaleG * (r - 1);
@@ -315,7 +327,9 @@ class _GVectorCirclePainter extends CustomPainter {
           a,
           b,
           Paint()
-            ..color = Colors.white.withValues(alpha: 0.15 + 0.55 * i / trail.length)
+            ..color = Colors.white.withValues(
+              alpha: 0.15 + 0.55 * i / trail.length,
+            )
             ..strokeWidth = 1.5
             ..strokeCap = StrokeCap.round,
         );
@@ -324,11 +338,7 @@ class _GVectorCirclePainter extends CustomPainter {
     // 当前矢量圆点：横向 → x（右正），纵向 → y（上正，即加速向上），
     // 与街道页 GCirlce 的圆点方向约定一致。
     final dot = _dot(latG, longG, c, r, size);
-    canvas.drawCircle(
-      dot,
-      6,
-      Paint()..color = Colors.white,
-    );
+    canvas.drawCircle(dot, 6, Paint()..color = Colors.white);
     canvas.drawCircle(
       dot,
       6,
@@ -441,7 +451,8 @@ class _GCrossPainter extends CustomPainter {
       ..color = Colors.white.withValues(alpha: 0.7)
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
-    double clampG(double v) => v.clamp(-TrackGVectorCircle.fullScaleG, TrackGVectorCircle.fullScaleG);
+    double clampG(double v) =>
+        v.clamp(-TrackGVectorCircle.fullScaleG, TrackGVectorCircle.fullScaleG);
     if (peakLong != null) {
       final y = c.dy - clampG(peakLong!) / TrackGVectorCircle.fullScaleG * arm;
       canvas.drawLine(Offset(c.dx - 5, y), Offset(c.dx + 5, y), peak);
@@ -451,13 +462,22 @@ class _GCrossPainter extends CustomPainter {
       canvas.drawLine(Offset(x, c.dy - 5), Offset(x, c.dy + 5), peak);
     }
     final dot = Offset(
-      (c.dx + clampG(latG) / TrackGVectorCircle.fullScaleG * arm).clamp(2.0, size.width - 2),
-      (c.dy - clampG(longG) / TrackGVectorCircle.fullScaleG * arm).clamp(2.0, size.height - 2),
+      (c.dx + clampG(latG) / TrackGVectorCircle.fullScaleG * arm).clamp(
+        2.0,
+        size.width - 2,
+      ),
+      (c.dy - clampG(longG) / TrackGVectorCircle.fullScaleG * arm).clamp(
+        2.0,
+        size.height - 2,
+      ),
     );
     canvas.drawCircle(dot, 4.5, Paint()..color = const Color(0xFFE10600));
   }
 
   @override
   bool shouldRepaint(_GCrossPainter old) =>
-      old.longG != longG || old.latG != latG || old.peakLong != peakLong || old.peakLat != peakLat;
+      old.longG != longG ||
+      old.latG != latG ||
+      old.peakLong != peakLong ||
+      old.peakLat != peakLat;
 }

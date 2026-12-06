@@ -104,8 +104,7 @@ class _LiveLapTimeTextState extends State<LiveLapTimeText>
   /// 锚点处的 ticker 流逝：活跃时取最近一次回调值（与当前帧
   /// 最多差一帧，约 16ms 的恒定偏移，下次锚点更新即消除）；
   /// 停走时取 0（重启后流逝同样从 0 起算，正好对齐）。
-  int get _anchorBaseMs =>
-      _ticker.isActive ? _lastTickElapsedMs : 0;
+  int get _anchorBaseMs => _ticker.isActive ? _lastTickElapsedMs : 0;
 
   void _reanchor({bool force = false}) {
     final a = widget.anchorMs;
@@ -169,9 +168,6 @@ class _LiveLapTimeTextState extends State<LiveLapTimeText>
   @override
   Widget build(BuildContext context) {
     // 整串一个纯 Text：只换字符，不做任何竖直位移。
-    return Text(
-      LapTimer.formatLapTime(_displayMs),
-      style: widget.style,
-    );
+    return Text(LapTimer.formatLapTime(_displayMs), style: widget.style);
   }
 }

@@ -174,10 +174,10 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: VehicleMarkerPickerPage(onChanged: (s) => got = s)),
       );
-      await tester.tap(find.text('跑车'));
+      await tester.tap(find.text('488 Pista 风格'));
       await tester.pump();
       expect(got, isNotNull);
-      expect(got!.car, CarMarkerStyle.sport);
+      expect(got!.streetCar, CarMarkerStyle.ferrari488Pista);
     });
 
     testWidgets('settings section tap switches style and calls onChanged', (
@@ -196,10 +196,10 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('跑车'));
+      await tester.tap(find.text('488 Pista 风格'));
       await tester.pump();
       expect(got, isNotNull);
-      expect(got!.car, CarMarkerStyle.sport);
+      expect(got!.streetCar, CarMarkerStyle.ferrari488Pista);
     });
   });
 }

@@ -36,9 +36,7 @@ double densityAltitudeM({
   const r = 287.053;
   final densityExponent = g / (r * lapse) - 1;
   final ratio = density / standardAirDensityKgM3;
-  return temperature0K /
-      lapse *
-      (1 - math.pow(ratio, 1 / densityExponent));
+  return temperature0K / lapse * (1 - math.pow(ratio, 1 / densityExponent));
 }
 
 class ImuSample {
@@ -52,6 +50,7 @@ class ImuSample {
     this.gz,
     this.rollDeg,
     this.pitchDeg,
+    this.latG,
   });
 
   final int tsUs;
@@ -68,6 +67,9 @@ class ImuSample {
 
   final double? rollDeg;
   final double? pitchDeg;
+
+  /// 固件按「滤波车速 × 陀螺 z 轴」算出的横向 G（g）；旧固件无此字段。
+  final double? latG;
 
   double get accelMagnitudeG => math.sqrt(ax * ax + ay * ay + az * az);
 }
@@ -157,8 +159,7 @@ class VerticalEkf {
     if (dt <= 0 || dt > 0.5) return;
 
     // 投影到地理垂直方向：车体 Z 轴读数按姿态修正重力分量。
-    final vertical =
-        azMps2 * math.cos(rollRad) * math.cos(pitchRad) - 9.80665;
+    final vertical = azMps2 * math.cos(rollRad) * math.cos(pitchRad) - 9.80665;
     final acc = vertical - _b;
     if (_h != null) {
       _h = _h! + _v * dt + 0.5 * acc * dt * dt;
@@ -188,17 +189,30 @@ class VerticalEkf {
       _p[0][0] = baroNoise * baroNoise;
       return;
     }
-    _scalarUpdate(altitudeM - _h!, baroNoise * baroNoise, 0);
+    final innovation = altitudeM - _h!;
+    // 气压零点重标定会产生几十米阶跃。按小噪声做卡尔曼更新会把高度和
+    // 速度一起打飞：静止时直接重锚定，运动中丢弃这一帧阶跃。
+    if (innovation.abs() > 25.0) {
+      if (_v.abs() < 1.0) {
+        _h = altitudeM;
+        _v = 0;
+        _p[0][0] = baroNoise * baroNoise;
+      }
+      return;
+    }
+    _scalarUpdate(innovation, baroNoise * baroNoise, 0);
   }
 
   /// GPS 海拔观测（低频、垂直精度差，权重低）。
-  void updateGpsAltitude(double altitudeM) {
+  /// [variance] 由 vacc 换算的自适应观测噪声（m²），缺省用 [gpsNoise]²。
+  void updateGpsAltitude(double altitudeM, {double? variance}) {
+    final r = variance ?? gpsNoise * gpsNoise;
     if (_h == null) {
       _h = altitudeM;
-      _p[0][0] = gpsNoise * gpsNoise;
+      _p[0][0] = r;
       return;
     }
-    _scalarUpdate(altitudeM - _h!, gpsNoise * gpsNoise, 0);
+    _scalarUpdate(altitudeM - _h!, r, 0);
   }
 
   void _scalarUpdate(double innovation, double r, int row) {
@@ -219,19 +233,25 @@ class VerticalEkf {
   }
 
   void _pMultiply(List<List<double>> f) {
-    final out = List.generate(3, (_) => List<double>.filled(3, 0));
+    // P ← F·P·Fᵀ。之前只乘了 F·P，协方差不会随预测正确增长，增益会
+    // 越来越大，最后单次 GPS 观测就能把高度整体拽走。
+    final fp = List.generate(3, (_) => List<double>.filled(3, 0));
     for (var i = 0; i < 3; i++) {
       for (var j = 0; j < 3; j++) {
         var sum = 0.0;
         for (var k = 0; k < 3; k++) {
           sum += f[i][k] * _p[k][j];
         }
-        out[i][j] = sum;
+        fp[i][j] = sum;
       }
     }
     for (var i = 0; i < 3; i++) {
       for (var j = 0; j < 3; j++) {
-        _p[i][j] = out[i][j];
+        var sum = 0.0;
+        for (var k = 0; k < 3; k++) {
+          sum += fp[i][k] * f[j][k];
+        }
+        _p[i][j] = sum;
       }
     }
   }
@@ -298,8 +318,8 @@ class JumpDetector {
 /// 把 NDJSON 的 imu/baro/gps 帧喂给融合器，并把统一时基换算成秒。
 class SensorFusion {
   SensorFusion({VerticalEkf? ekf, JumpDetector? jumpDetector})
-      : ekf = ekf ?? VerticalEkf(),
-        jumpDetector = jumpDetector ?? JumpDetector();
+    : ekf = ekf ?? VerticalEkf(),
+      jumpDetector = jumpDetector ?? JumpDetector();
 
   final VerticalEkf ekf;
   final JumpDetector jumpDetector;
@@ -311,8 +331,14 @@ class SensorFusion {
   /// GPS 到达延时估计（微秒）：收到时刻 - 采样时刻，用于回推观测时间。
   int gpsLatencyUs = 0;
 
+  /// 尚未到预测时刻的 GPS 海拔观测，按采样时标升序排队。
+  final List<_PendingGpsAltitude> _pendingGpsAlt = [];
+
   void onImu(ImuSample imu) {
     latestImu = imu;
+    // 先补齐所有早于本帧的 GPS 观测，再推进预测，保证观测按时间顺序
+    // 进入滤波器，而不是“后到的旧观测”覆盖新状态。
+    _drainGpsAltitude(imu.tsUs);
     final pitch = (imu.pitchDeg ?? 0) * math.pi / 180;
     final roll = (imu.rollDeg ?? 0) * math.pi / 180;
     ekf.predict(
@@ -324,6 +350,13 @@ class SensorFusion {
     jumpDetector.update(imu: imu, verticalSpeedMps: ekf.verticalSpeedMps);
   }
 
+  void _drainGpsAltitude(int upToUs) {
+    while (_pendingGpsAlt.isNotEmpty && _pendingGpsAlt.first.tsUs <= upToUs) {
+      final obs = _pendingGpsAlt.removeAt(0);
+      ekf.updateGpsAltitude(obs.altitudeM, variance: obs.variance);
+    }
+  }
+
   void onBaro(BaroSample baro) {
     latestBaro = baro;
     ekf.updateBaro(baro.altitudeM);
@@ -333,12 +366,46 @@ class SensorFusion {
     );
   }
 
-  void onGpsAltitude({required int tsUs, required double altitudeM}) {
+  /// GPS 海拔观测。[vAccM] 为 GPS 垂直精度（米），按 3~30 m 限幅换算
+  /// 自适应观测噪声；无精度信息时退回 [VerticalEkf.gpsNoise]。
+  void onGpsAltitude({
+    required int tsUs,
+    required double altitudeM,
+    double? vAccM,
+  }) {
     // 采样时刻早于到达时刻，按延时回推后再作为观测；不回推就相当于
     // 用未来的 IMU 状态去对过去的 GPS，垂直方向会明显滞后。
     final sampleTs = tsUs - gpsLatencyUs;
     final now = latestImu?.tsUs;
-    if (now != null && (now - sampleTs).abs() > 2000000) return;
-    ekf.updateGpsAltitude(altitudeM);
+    final std = (vAccM ?? ekf.gpsNoise).clamp(3.0, 30.0).toDouble();
+    final variance = std * std;
+    final obs = _PendingGpsAltitude(sampleTs, altitudeM, variance);
+    if (now == null) {
+      _enqueueGpsAltitude(obs);
+      return;
+    }
+    if ((now - sampleTs).abs() > 2000000) return;
+    if (sampleTs >= now) {
+      _enqueueGpsAltitude(obs);
+      return;
+    }
+    ekf.updateGpsAltitude(altitudeM, variance: variance);
   }
+
+  void _enqueueGpsAltitude(_PendingGpsAltitude obs) {
+    final at = _pendingGpsAlt.indexWhere((o) => o.tsUs > obs.tsUs);
+    _pendingGpsAlt.insert(at < 0 ? _pendingGpsAlt.length : at, obs);
+    // IMU 断流时队列不能无限增长；只保留最近 1 秒内的观测。
+    while (_pendingGpsAlt.length > 64) {
+      _pendingGpsAlt.removeAt(0);
+    }
+  }
+}
+
+class _PendingGpsAltitude {
+  const _PendingGpsAltitude(this.tsUs, this.altitudeM, this.variance);
+
+  final int tsUs;
+  final double altitudeM;
+  final double variance;
 }

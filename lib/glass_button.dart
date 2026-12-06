@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 
 import 'app_haptics.dart';
 
-/// 毛玻璃圆形按钮（v0.1.4 外壳 UI 分工）。
+/// 毛玻璃圆形按钮（外壳 UI 分工）。
 ///
 /// 供顶部菜单钮、设置钮复用；各页返回钮走 [GlassButton.back]
-///（无圆底箭头，见下方 v1.4.2 注释），统一外观与手感：
+///（无圆底箭头，见下方注释），统一外观与手感：
 /// - 44×44 圆（[size] 可覆盖，但顶部栏/返回钮请保持默认 44）；
 /// - [BackdropFilter] 模糊 + 半透明黑底 + 白 12% 细边框；
 /// - [highlighted] 为真时底色改用主题色 22% 透明 + 主题色边框
@@ -15,16 +15,16 @@ import 'app_haptics.dart';
 /// - 统一水波纹：[Material] + [InkWell] + 圆形 [borderRadius]，
 ///   禁用时（[onPressed] 为 null）不响应、不出水波纹。
 ///
-/// 注意：模糊只对按钮背后的内容生效。v1.4.2 起 AppBar 已改深色
+/// 注意：模糊只对按钮背后的内容生效。AppBar 为深色
 /// 半透磨砂（65% 黑 + 模糊 28，见 app_bar_style.dart），圆底按钮
 /// 放在 AppBar 上也能透出模糊；放在地图 / 照片等有内容的上方时
 /// 模糊同样可见。本文件不引用 main.dart，不做任何存储。
 ///
-/// v1.4.2：[GlassButton.back] 不再画圆形磨砂框，只留一个平台默认
+/// [GlassButton.back] 不再画圆形磨砂框，只留一个平台默认
 /// 样式的返回箭头。当时根因：本 App 全部 AppBar 都是不透明底色，
 /// 模糊在上面不可见，44px 圆底只剩一圈白 12% 细边框；钻进三级
 /// 菜单时父页（设备中心 / 车辆档案）是普通箭头，子页突然多出
-/// 一个圆形外框，看起来像多余的装饰。v1.4.2 后 AppBar 已改半透
+/// 一个圆形外框，看起来像多余的装饰。AppBar 为半透
 /// 磨砂，但 back 仍保持普通箭头（与系统默认返回钮同一外观，
 /// 不改回圆形）。圆底只保留给真正浮在地图 / 照片上的按钮
 /// （主构造 [GlassButton] 默认仍画圆）。
@@ -74,8 +74,8 @@ class GlassButton extends StatelessWidget {
     this.accentColor,
     this.size = 44,
     this.tooltip = '返回',
-  })  : icon = Icons.arrow_back,
-        circular = false;
+  }) : icon = Icons.arrow_back,
+       circular = false;
 
   @override
   Widget build(BuildContext context) {

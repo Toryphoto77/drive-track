@@ -6,6 +6,7 @@
 import 'package:drive_track/track_library.dart';
 import 'package:drive_track/track_package_selector.dart';
 import 'package:drive_track/track_satellite_preview.dart';
+import 'package:drive_track/track_widgets.dart';
 import 'package:drive_track/track_analysis_geo.dart';
 import 'package:drive_track/track_timing.dart';
 import 'package:flutter/material.dart';
@@ -13,31 +14,30 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// 测试用小闭合回路（约 0.006° × 0.01°，约 660m × 950m）。
 List<GeoPoint> get _loop => const [
-      GeoPoint(31.3389, 121.2198),
-      GeoPoint(31.3389, 121.2298),
-      GeoPoint(31.3449, 121.2298),
-      GeoPoint(31.3449, 121.2198),
-      GeoPoint(31.3389, 121.2198),
-    ];
+  GeoPoint(31.3389, 121.2198),
+  GeoPoint(31.3389, 121.2298),
+  GeoPoint(31.3449, 121.2298),
+  GeoPoint(31.3449, 121.2198),
+  GeoPoint(31.3389, 121.2198),
+];
 
 TrackPackage _pkg({
   required String id,
   required List<GeoPoint> centerline,
   GeoPoint? start,
   GeoPoint? finish,
-}) =>
-    TrackPackage(
-      id: id,
-      nameCn: '测试赛道 $id',
-      nameEn: 'Test $id',
-      region: '中国',
-      version: 1,
-      source: TrackPackageSource.osm,
-      verification: TrackPackageVerification.pending,
-      centerline: centerline,
-      start: start,
-      finish: finish,
-    );
+}) => TrackPackage(
+  id: id,
+  nameCn: '测试赛道 $id',
+  nameEn: 'Test $id',
+  region: '中国',
+  version: 1,
+  source: TrackPackageSource.osm,
+  verification: TrackPackageVerification.pending,
+  centerline: centerline,
+  start: start,
+  finish: finish,
+);
 
 void main() {
   group('previewGeoBounds', () {
@@ -62,10 +62,7 @@ void main() {
 
     test('中心线不足 2 点返回 null（不画假线）', () {
       expect(previewGeoBounds(const []), isNull);
-      expect(
-        previewGeoBounds(const [GeoPoint(31.3389, 121.2198)]),
-        isNull,
-      );
+      expect(previewGeoBounds(const [GeoPoint(31.3389, 121.2198)]), isNull);
     });
 
     test('全部重合时扩一小框（±0.002°）', () {
@@ -86,11 +83,7 @@ void main() {
       final bounds = previewGeoBounds(_loop)!;
       final projector = AnalysisGeoProjector(
         bounds: bounds,
-        zoom: analysisGeoZoom(
-          bounds: bounds,
-          widthPx: 300,
-          heightPx: 220,
-        ),
+        zoom: analysisGeoZoom(bounds: bounds, widthPx: 300, heightPx: 220),
         size: const Size(300, 220),
       );
       final coincident = TrackSatellitePreviewPainter(
@@ -196,7 +189,7 @@ void main() {
   });
 
   group('TrackPackageSelector 接线', () {
-    testWidgets('有中心线的包用卫星预览、无中心线的包显示轮廓待补', (tester) async {
+    testWidgets('有中心线的包用真实轮廓示意、无中心线的包显示轮廓待补', (tester) async {
       final withLine = _pkg(
         id: 'with-line',
         centerline: _loop,
@@ -219,7 +212,9 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(TrackSatellitePreview), findsOneWidget);
+      // 第 8 项：选赛道列表不再加载卫星贴图，改用真实中心线轮廓。
+      expect(find.byType(TrackSatellitePreview), findsNothing);
+      expect(find.byType(TrackSchematicDiagram), findsOneWidget);
       expect(find.text('轮廓待补'), findsOneWidget);
     });
   });

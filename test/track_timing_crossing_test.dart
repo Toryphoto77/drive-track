@@ -29,18 +29,18 @@ TimedPoint _pt(int t, double eastM, [double northM = 0, double speed = 30]) =>
 
 /// 东向直道中心线：从 eastM = -200 到 +200（行车方向向东）。
 List<GeoPoint> _straightCenterline() => [
-      const GeoPoint(0, -200 / 111320),
-      const GeoPoint(0, -100 / 111320),
-      const GeoPoint(0, 0),
-      const GeoPoint(0, 100 / 111320),
-      const GeoPoint(0, 200 / 111320),
-    ];
+  const GeoPoint(0, -200 / 111320),
+  const GeoPoint(0, -100 / 111320),
+  const GeoPoint(0, 0),
+  const GeoPoint(0, 100 / 111320),
+  const GeoPoint(0, 200 / 111320),
+];
 
 LapTimer _lineTimer({List<GeoPoint> sectorPoints = const []}) => LapTimer(
-      startFinish: const GeoPoint(0, 0),
-      sectorPoints: sectorPoints,
-      centerline: _straightCenterline(),
-    );
+  startFinish: const GeoPoint(0, 0),
+  sectorPoints: sectorPoints,
+  centerline: _straightCenterline(),
+);
 
 void main() {
   group('切线方向纯函数', () {
@@ -88,27 +88,37 @@ void main() {
 
     test('退化输入返回 null，不抛错', () {
       expect(tangentAtPoint([], const GeoPoint(0, 0)), isNull);
-      expect(tangentAtPoint([const GeoPoint(0, 0)], const GeoPoint(0, 0)),
-          isNull);
+      expect(
+        tangentAtPoint([const GeoPoint(0, 0)], const GeoPoint(0, 0)),
+        isNull,
+      );
       // 全零长度线段：中心线“点”重合，无有效切线。
       expect(
-          tangentAtPoint([
-            const GeoPoint(0, 0),
-            const GeoPoint(0, 0),
-          ], const GeoPoint(0, 0)),
-          isNull);
+        tangentAtPoint([
+          const GeoPoint(0, 0),
+          const GeoPoint(0, 0),
+        ], const GeoPoint(0, 0)),
+        isNull,
+      );
     });
 
     test('centerlineFractionAt：四分之一处约 0.25，退化返回 null', () {
-      expect(centerlineFractionAt(_straightCenterline(), const GeoPoint(0, 0)),
-          closeTo(0.5, 1e-9));
       expect(
-          centerlineFractionAt(
-              _straightCenterline(), const GeoPoint(0, -100 / 111320)),
-          closeTo(0.25, 1e-9));
+        centerlineFractionAt(_straightCenterline(), const GeoPoint(0, 0)),
+        closeTo(0.5, 1e-9),
+      );
+      expect(
+        centerlineFractionAt(
+          _straightCenterline(),
+          const GeoPoint(0, -100 / 111320),
+        ),
+        closeTo(0.25, 1e-9),
+      );
       expect(centerlineFractionAt([], const GeoPoint(0, 0)), isNull);
-      expect(centerlineFractionAt([const GeoPoint(0, 0)], const GeoPoint(0, 0)),
-          isNull);
+      expect(
+        centerlineFractionAt([const GeoPoint(0, 0)], const GeoPoint(0, 0)),
+        isNull,
+      );
     });
   });
 
@@ -310,10 +320,12 @@ void main() {
 
   group('越线模式：分段点', () {
     test('S1/S2/S3 按插值过线时刻切分', () {
-      final timer = _lineTimer(sectorPoints: const [
-        GeoPoint(0, 95 / 111320),
-        GeoPoint(0, 190 / 111320),
-      ]);
+      final timer = _lineTimer(
+        sectorPoints: const [
+          GeoPoint(0, 95 / 111320),
+          GeoPoint(0, 190 / 111320),
+        ],
+      );
       timer.addPoint(_pt(0, -15));
       timer.addPoint(_pt(1000, 15)); // 起终点过线 t=500
       timer.addPoint(_pt(3000, 75));
@@ -329,11 +341,45 @@ void main() {
       expect(lap.sectorsMs, [3167, 3166, 54667]);
     });
 
+    test('S2 与起终点同批过线：旧圈仍有完整三段（第三段不丢）', () {
+      // 复现用户反馈：最后一段分段线 S2 紧贴起终点线，最后一批定位点
+      // 同时跨过两者。修复前起终点判定在前、关圈时 S2 未入账，旧圈
+      // 只剩两段；修复后分段判定先于起终点，S2 先入账，得到完整三段。
+      // 用显式切线避免方向纠正干扰（S2 与起终点同点）。
+      final east = TrackDirection(1, 0);
+      final timer = LapTimer(
+        startFinish: const GeoPoint(0, 0),
+        sectorPoints: const [
+          GeoPoint(0, 95 / 111320),
+          GeoPoint(0, -8 / 111320), // S2 在起终点西侧 8m，同批点先跨 S2 再跨起终点
+        ],
+        startFinishTangent: east,
+        sectorTangents: [east, east],
+      );
+      timer.addPoint(_pt(0, -15));
+      timer.addPoint(_pt(1000, 15)); // 起终点过线 t=500，开第 1 圈
+      timer.addPoint(_pt(20000, 75));
+      timer.addPoint(_pt(30000, 110)); // S1 过线
+      timer.addPoint(_pt(40000, 300)); // 远离起终点线，重置 _canCross
+      timer.addPoint(_pt(50000, 55)); // 回到起终点线西侧
+      // 同一批点先跨 S2(x=-8) 再跨起终点(x=0)。
+      timer.addPoint(_pt(60000, -15));
+      timer.addPoint(_pt(70000, 25));
+      expect(timer.laps.length, 1);
+      final lap = timer.laps.first;
+      // 三段：S1、S2-S1、圈末-S2；第三段必须存在且为正。
+      expect(lap.sectorsMs.length, 3);
+      expect(lap.sectorsMs[2], greaterThan(0));
+      expect(lap.sectorsMs.fold<int>(0, (a, b) => a + b), lap.durationMs);
+    });
+
     test('分段点反向经过不记段，正向经过才记', () {
-      final timer = _lineTimer(sectorPoints: const [
-        GeoPoint(0, 95 / 111320),
-        GeoPoint(0, 190 / 111320),
-      ]);
+      final timer = _lineTimer(
+        sectorPoints: const [
+          GeoPoint(0, 95 / 111320),
+          GeoPoint(0, 190 / 111320),
+        ],
+      );
       timer.addPoint(_pt(0, -15));
       timer.addPoint(_pt(1000, 15)); // 开圈 t=500
       timer.addPoint(_pt(2000, 45));
@@ -367,8 +413,10 @@ void main() {
       // 中心线按行车反方向排序（自东向西）。
       final reversed = _straightCenterline().reversed.toList();
       // 原始切线应为向西，证明数据确实是反的。
-      expect(tangentAtPoint(reversed, const GeoPoint(0, 0))!.east,
-          closeTo(-1, 1e-9));
+      expect(
+        tangentAtPoint(reversed, const GeoPoint(0, 0))!.east,
+        closeTo(-1, 1e-9),
+      );
       final timer = LapTimer(
         startFinish: const GeoPoint(0, 0),
         sectorPoints: const [

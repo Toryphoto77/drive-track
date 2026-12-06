@@ -37,7 +37,9 @@ class CloudLocalCompare {
   }
 
   static CloudLocalCompare fromIds(
-      Iterable<String> localIds, Iterable<String> cloudIds) {
+    Iterable<String> localIds,
+    Iterable<String> cloudIds,
+  ) {
     final local = localIds.toSet();
     final cloud = cloudIds.toSet();
     final both = local.intersection(cloud).toList()..sort();

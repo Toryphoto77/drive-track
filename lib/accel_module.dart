@@ -1,4 +1,4 @@
-/// 汽车 / 摩托加速度模块（v0.1.4 新文件，不改动已有文件）。
+/// 汽车 / 摩托加速度模块。
 ///
 /// 单位换算：TrackPoint.longG 单位为 g，m/s² = g × 9.81，界面同时显示
 /// 两个单位，不只给其一。
@@ -56,10 +56,8 @@ class AccelStats {
     required this.hasCalibratedPoint,
   });
 
-  double? get maxAccelMs2 =>
-      maxAccelG == null ? null : maxAccelG! * _kG;
-  double? get maxDecelMs2 =>
-      maxDecelG == null ? null : maxDecelG! * _kG;
+  double? get maxAccelMs2 => maxAccelG == null ? null : maxAccelG! * _kG;
+  double? get maxDecelMs2 => maxDecelG == null ? null : maxDecelG! * _kG;
 }
 
 /// 由轨迹点算加速度统计。起步判定与插值规则见文件头注释。
@@ -116,10 +114,8 @@ AccelStats computeAccelStats(List<TrackPoint> points) {
   final cur = points[reachIdx];
   final frac = (cur.speed - prev.speed).abs() < 1e-9
       ? 1.0
-      : ((_kHundredMs - prev.speed) / (cur.speed - prev.speed))
-          .clamp(0.0, 1.0);
-  final crossMs =
-      prev.timeMs + ((cur.timeMs - prev.timeMs) * frac).round();
+      : ((_kHundredMs - prev.speed) / (cur.speed - prev.speed)).clamp(0.0, 1.0);
+  final crossMs = prev.timeMs + ((cur.timeMs - prev.timeMs) * frac).round();
   return AccelStats(
     maxAccelG: maxAccel,
     maxDecelG: maxDecel,
@@ -156,9 +152,10 @@ class _AccelTimeChartState extends State<AccelTimeChart> {
   void _pick(Offset local, double width) {
     final n = widget.points.length;
     if (n < 2 || width <= 0) return;
-    final idx = ((local.dx / width).clamp(0.0, 1.0) * (n - 1))
-        .round()
-        .clamp(0, n - 1);
+    final idx = ((local.dx / width).clamp(0.0, 1.0) * (n - 1)).round().clamp(
+      0,
+      n - 1,
+    );
     setState(() => _sel = idx);
     widget.onPointSelected?.call(idx);
   }
@@ -167,35 +164,50 @@ class _AccelTimeChartState extends State<AccelTimeChart> {
   Widget build(BuildContext context) {
     final pts = widget.points;
     if (pts.length < 2) {
-      return const Text('暂无',
-          style: TextStyle(color: Colors.white54, fontSize: 13));
+      return Text('暂无',
+        style: TextStyle(color: Colors.white54, fontSize: 13),
+      );
     }
     final sel = _sel;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(
-        height: 240,
-        width: double.infinity,
-        child: LayoutBuilder(builder: (_, c) {
-          final size = Size(c.maxWidth, 240);
-          return GestureDetector(
-            onTapDown: (d) => _pick(d.localPosition, size.width),
-            onPanUpdate: (d) => _pick(d.localPosition, size.width),
-            child: CustomPaint(
-                size: size,
-                painter: _AccelTimePainter(points: pts, selected: sel)),
-          );
-        }),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        sel != null
-            ? '${_fmtClock(pts[sel].timeMs)} · 纵向 '
-                '${pts[sel].longG.toStringAsFixed(2)}g '
-                '（${(pts[sel].longG * _kG).toStringAsFixed(2)} m/s²）'
-            : '点击或拖动曲线查看该点加速度',
-        style: const TextStyle(color: Colors.white70, fontSize: 13),
-      ),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 240,
+          width: double.infinity,
+          child: LayoutBuilder(
+            builder: (_, c) {
+              final size = Size(c.maxWidth, 240);
+              return GestureDetector(
+                onTapDown: (d) => _pick(d.localPosition, size.width),
+                onPanUpdate: (d) => _pick(d.localPosition, size.width),
+                child: CustomPaint(
+                  size: size,
+                  painter: _AccelTimePainter(points: pts, selected: sel),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 6),
+        // TEST79：固定两行高度，避免逐点数值位数变化导致 1/2 行切换时
+        // 卡片高度跳动（街道/赛道分析页共用此组件）。
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: Text(
+              sel != null
+                  ? '${_fmtClock(pts[sel].timeMs)} · 纵向 '
+                        '${pts[sel].longG.toStringAsFixed(2)}g '
+                        '（${(pts[sel].longG * _kG).toStringAsFixed(2)} m/s²）'
+                  : '点击或拖动曲线查看该点加速度',
+              style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -228,30 +240,40 @@ class _AccelTimePainter extends CustomPainter {
       final yy = y(v);
       canvas.drawLine(Offset(padL, yy), Offset(padL + w, yy), grid);
       final tp = TextPainter(
-          text: TextSpan(text: '${v.toStringAsFixed(2)}g', style: textStyle),
-          textDirection: TextDirection.ltr)
-        ..layout();
+        text: TextSpan(text: '${v.toStringAsFixed(2)}g', style: textStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
       tp.paint(canvas, Offset(2, yy - 6));
     }
-    canvas.drawLine(Offset(padL, y(0)), Offset(padL + w, y(0)),
-        Paint()..color = Colors.white.withValues(alpha: 0.35));
+    canvas.drawLine(
+      Offset(padL, y(0)),
+      Offset(padL + w, y(0)),
+      Paint()..color = Colors.white.withValues(alpha: 0.35),
+    );
     final path = Path()..moveTo(x(0), y(points[0].longG));
     for (var i = 1; i < points.length; i++) {
       path.lineTo(x(i), y(points[i].longG));
     }
     canvas.drawPath(
-        path,
-        Paint()
-          ..color = _kRed
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..strokeJoin = StrokeJoin.round);
+      path,
+      Paint()
+        ..color = _kRed
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..strokeJoin = StrokeJoin.round,
+    );
     if (selected != null) {
       final sx = x(selected!);
-      canvas.drawLine(Offset(sx, padT), Offset(sx, padT + h),
-          Paint()..color = Colors.white.withValues(alpha: 0.35));
-      canvas.drawCircle(Offset(sx, y(points[selected!].longG)), 5,
-          Paint()..color = Colors.white);
+      canvas.drawLine(
+        Offset(sx, padT),
+        Offset(sx, padT + h),
+        Paint()..color = Colors.white.withValues(alpha: 0.35),
+      );
+      canvas.drawCircle(
+        Offset(sx, y(points[selected!].longG)),
+        5,
+        Paint()..color = Colors.white,
+      );
     }
   }
 
@@ -270,8 +292,9 @@ class AccelSpeedChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (points.length < 2) {
-      return const Text('暂无',
-          style: TextStyle(color: Colors.white54, fontSize: 13));
+      return Text('暂无',
+        style: TextStyle(color: Colors.white54, fontSize: 13),
+      );
     }
     return SizedBox(
       height: 240,
@@ -332,71 +355,103 @@ class AccelSection extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _kBorder),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('加速度',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('加速度',
             style: TextStyle(
-                color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 10),
-        if (points.isEmpty)
-          const Text('暂无',
-              style: TextStyle(color: Colors.white54, fontSize: 13))
-        else ...[
-          Wrap(spacing: 16, runSpacing: 8, children: [
-            _stat(
-                '最大加速',
-                stats.maxAccelG == null
-                    ? '暂无'
-                    : '${stats.maxAccelG!.toStringAsFixed(2)}g · '
-                        '${stats.maxAccelMs2!.toStringAsFixed(2)} m/s²'),
-            _stat(
-                '最大减速',
-                stats.maxDecelG == null
-                    ? '暂无'
-                    : '${stats.maxDecelG!.toStringAsFixed(2)}g · '
-                        '${stats.maxDecelMs2!.toStringAsFixed(2)} m/s²'),
-            if (stats.zeroToHundredEligible && stats.zeroToHundredMs != null)
-              _stat('0-100 km/h', _fmtSec(stats.zeroToHundredMs!)),
-          ]),
-          if (stats.zeroToHundredEligible)
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
-              child: Text('估算值，非专业计时',
-                  style: TextStyle(color: Colors.white54, fontSize: 12)),
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
             ),
-          if (!stats.hasCalibratedPoint)
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
-              child: Text('未标定：纵向加速度仅供参考',
-                  style: TextStyle(color: Colors.orange, fontSize: 12)),
+          ),
+          const SizedBox(height: 10),
+          if (points.isEmpty)
+            Text('暂无',
+              style: TextStyle(color: Colors.white54, fontSize: 13),
+            )
+          else ...[
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                _stat(
+                  '最大加速',
+                  stats.maxAccelG == null
+                      ? '暂无'
+                      : '${stats.maxAccelG!.toStringAsFixed(2)}g · '
+                            '${stats.maxAccelMs2!.toStringAsFixed(2)} m/s²',
+                ),
+                _stat(
+                  '最大减速',
+                  stats.maxDecelG == null
+                      ? '暂无'
+                      : '${stats.maxDecelG!.toStringAsFixed(2)}g · '
+                            '${stats.maxDecelMs2!.toStringAsFixed(2)} m/s²',
+                ),
+                if (stats.zeroToHundredEligible &&
+                    stats.zeroToHundredMs != null)
+                  _stat('0-100 km/h', _fmtSec(stats.zeroToHundredMs!)),
+              ],
             ),
-          const SizedBox(height: 12),
-          const Text('加速度 - 时间',
+            if (stats.zeroToHundredEligible)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text('估算值，非专业计时',
+                  style: TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+              ),
+            if (!stats.hasCalibratedPoint)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text('未标定：纵向加速度仅供参考',
+                  style: TextStyle(color: Colors.orange, fontSize: 12),
+                ),
+              ),
+            const SizedBox(height: 12),
+            Text('加速度 - 时间',
               style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          AccelTimeChart(points: points, onPointSelected: onPointSelected),
-          const SizedBox(height: 16),
-          const Text('加速度 - 速度',
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            AccelTimeChart(points: points, onPointSelected: onPointSelected),
+            const SizedBox(height: 16),
+            Text('加速度 - 速度',
               style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          AccelSpeedChart(points: points),
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            AccelSpeedChart(points: points),
+          ],
         ],
-      ]),
+      ),
     );
   }
 
   Widget _stat(String label, String value) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-      const SizedBox(height: 2),
-      Text(value,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white54, fontSize: 12),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
           style: const TextStyle(
-              color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
-    ]);
+            color: Colors.white,
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
   }
 }

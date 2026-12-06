@@ -13,12 +13,20 @@ class TrimRange {
 }
 
 /// 按累计里程截掉首尾各 [trimM] 米（纯函数）。
-TrimRange privacyTrimRange(List<TrackPoint> points, {double trimM = kPrivacyTrimM}) {
+TrimRange privacyTrimRange(
+  List<TrackPoint> points, {
+  double trimM = kPrivacyTrimM,
+}) {
   if (points.length < 10) return TrimRange(0, points.length - 1, false);
   var total = 0.0;
   final dists = <double>[0];
   for (var i = 1; i < points.length; i++) {
-    total += haversineM(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon);
+    total += haversineM(
+      points[i - 1].lat,
+      points[i - 1].lon,
+      points[i].lat,
+      points[i].lon,
+    );
     dists.add(total);
   }
   var s = 0, e = points.length - 1;
@@ -68,8 +76,10 @@ Trip publicTripCopy(Trip trip, {double trimM = kPrivacyTrimM}) {
   bool inWindow(int t) => t >= t0 && t <= t1;
   // 事件下标基于实测点列表（saveTrip 里 detectEvents(measured)）：
   // 按时间窗筛选，再减去被截掉的前段实测点数重新对齐。
-  final measuredBefore =
-      trip.points.sublist(0, r.start).where((p) => !p.estimated).length;
+  final measuredBefore = trip.points
+      .sublist(0, r.start)
+      .where((p) => !p.estimated)
+      .length;
   final measuredKept = kept.where((p) => !p.estimated).length;
   final events = <TripEvent>[];
   for (final e in trip.events) {

@@ -94,7 +94,7 @@ void main() {
     expect(find.text('Test GPS'), findsOneWidget);
 
     // “我的设备”不能只有名字：类型 / 连接状态 / 地址都要能看到。
-    expect(find.textContaining('外接GPS'), findsOneWidget);
+    expect(find.textContaining('GPS模块'), findsWidgets);
     expect(find.textContaining('已连接'), findsOneWidget);
     expect(find.textContaining('AA:BB:CC:DD:EE:01'), findsOneWidget);
   });

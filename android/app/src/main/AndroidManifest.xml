@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- v1.7.x 本 App 视频相册页读取手机视频：Android 13+ 用 READ_MEDIA_VIDEO，
          低版本用 READ_EXTERNAL_STORAGE；拒绝时退回系统选择器，不阻塞主流程。 -->
@@ -84,6 +85,7 @@
             android:icon="@mipmap/ic_launcher_steering"
             android:roundIcon="@mipmap/ic_launcher_steering"
             android:label="驰迹"
+            android:theme="@style/LaunchTheme"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -105,6 +107,7 @@
             android:icon="@mipmap/ic_launcher_steering"
             android:roundIcon="@mipmap/ic_launcher_steering"
             android:label="驰迹"
+            android:theme="@style/LaunchTheme"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -119,6 +122,7 @@
             android:icon="@mipmap/ic_launcher_rb17"
             android:roundIcon="@mipmap/ic_launcher_rb17"
             android:label="驰迹"
+            android:theme="@style/LaunchTheme"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -132,6 +136,7 @@
             android:icon="@mipmap/ic_launcher_valkyrie"
             android:roundIcon="@mipmap/ic_launcher_valkyrie"
             android:label="驰迹"
+            android:theme="@style/LaunchTheme"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -146,6 +151,7 @@
             android:icon="@mipmap/ic_launcher_steering"
             android:roundIcon="@mipmap/ic_launcher_steering"
             android:label="驰迹"
+            android:theme="@style/LaunchTheme"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -159,6 +165,7 @@
             android:icon="@mipmap/ic_launcher_checkered"
             android:roundIcon="@mipmap/ic_launcher_checkered"
             android:label="驰迹"
+            android:theme="@style/LaunchTheme"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -167,7 +174,7 @@
         </activity-alias>
         <service
             android:name=".TrackService"
-            android:foregroundServiceType="location"
+            android:foregroundServiceType="location|camera"
             android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"

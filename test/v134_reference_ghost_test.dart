@@ -108,6 +108,17 @@ Future<void> _pumpAnalysis(WidgetTester tester, List<Lap> laps) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _scrollAnalysisTo(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    450,
+    scrollable: find.byType(Scrollable).first,
+    maxScrolls: 100,
+  );
+  await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+  await tester.pumpAndSettle();
+}
+
 const _p1 = GeoPoint(31.3380, 121.2180);
 const _p2 = GeoPoint(31.3420, 121.2280);
 const _p3 = GeoPoint(31.3400, 121.2230);
@@ -206,6 +217,7 @@ void main() {
   group('分析页参考圈叠加门控', () {
     testWidgets('无计入圈：开关不出现、两处都不画第二条线', (tester) async {
       await _pumpAnalysis(tester, [_lap1(dwell: true), _lap2(dwell: true)]);
+      await _scrollAnalysisTo(tester, find.text('轨迹走线图'));
       expect(
         find.byKey(const ValueKey('reference-overlay-toggle')),
         findsNothing,
@@ -216,45 +228,55 @@ void main() {
 
     testWidgets('默认参照圈 = 分析圈：速度曲线只一条线，走线叠加仍显示', (tester) async {
       await _pumpAnalysis(tester, [_lap1(), _lap2()]);
+      await _scrollAnalysisTo(
+        tester,
+        find.byKey(const ValueKey('reference-overlay-toggle')),
+      );
       expect(
         find.byKey(const ValueKey('reference-overlay-toggle')),
         findsOneWidget,
       );
       // 走线图例：参照圈为默认最佳圈（第 1 圈）。
       expect(find.text('青色 = 参照圈（第 1 圈）'), findsOneWidget);
-      // 速度曲线：参照圈就是分析圈，只画一条红线，无双线图例。
+      // 速度曲线常驻（无折叠开关）；参照圈就是分析圈，只画一条红线，
+      // 无双线图例。
+      await _scrollAnalysisTo(tester, find.text('曲线（距离轴）'));
       expect(find.textContaining('红色 = 第'), findsNothing);
     });
 
     testWidgets('切换分析圈后速度曲线出现参照圈第二条线与图例', (tester) async {
       await _pumpAnalysis(tester, [_lap1(), _lap2()]);
-      // 顶栏半透后，滚到视口顶端的内容会滑到栏下、点按被顶栏拦截，
-      // 故先把目标滚到视口中部再点（模拟真实使用）。
-      await Scrollable.ensureVisible(
-        tester.element(find.text('第 2 圈').first),
-        alignment: 0.5,
-      );
+      // 新布局：圈速板每行可点，点击第 2 圈切换分析圈。
+      final row2 = find.byKey(const ValueKey('lap-row-2'));
+      await _scrollAnalysisTo(tester, row2);
+      await tester.tap(row2);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('第 2 圈').first);
-      await tester.pumpAndSettle();
+      // 切到不同圈后，圈速板下方出现弯道损失归因主卡与分段账本摘要。
+      expect(find.text('弯道损失归因'), findsOneWidget);
+      expect(find.text('分段账本'), findsOneWidget);
+      // 速度曲线常驻（无折叠开关），直接验证参照圈第二条线与图例。
+      await _scrollAnalysisTo(tester, find.text('曲线（距离轴）'));
       expect(find.text('红色 = 第 2 圈 · 青色 = 参照圈（第 1 圈）'), findsOneWidget);
     });
 
     testWidgets('关闭叠加开关后走线图例消失，开关本身仍在', (tester) async {
       await _pumpAnalysis(tester, [_lap1(), _lap2()]);
+      final toggle = find.byKey(const ValueKey('reference-overlay-toggle'));
+      await _scrollAnalysisTo(tester, toggle);
       expect(find.text('青色 = 参照圈（第 1 圈）'), findsOneWidget);
-      await Scrollable.ensureVisible(
-        tester.element(find.byKey(const ValueKey('reference-overlay-toggle'))),
-        alignment: 0.5,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('reference-overlay-toggle')));
+      await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(find.textContaining('青色 = 参照圈'), findsNothing);
-      expect(
-        find.byKey(const ValueKey('reference-overlay-toggle')),
-        findsOneWidget,
-      );
+      expect(toggle, findsOneWidget);
+    });
+  });
+
+  group('分析页滚动构建', () {
+    testWidgets('小视口整页构建不抛异常', (tester) async {
+      await _pumpAnalysis(tester, [_lap1(), _lap2()]);
+
+      // 单页 Column 始终构建全部常驻区块，不应抛异常。
+      expect(tester.takeException(), isNull);
     });
   });
 

@@ -1,4 +1,6 @@
+import 'crash_log.dart';
 import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import 'app_icon_choice.dart';
@@ -10,8 +12,7 @@ class Native {
   static const EventChannel _sen = EventChannel('drivetrack/sensors');
   static const EventChannel _bleDev = EventChannel('drivetrack/bleDevices');
   static const EventChannel _bleData = EventChannel('drivetrack/bleData');
-  static const EventChannel _btGpsDev =
-      EventChannel('drivetrack/btGpsDevices');
+  static const EventChannel _btGpsDev = EventChannel('drivetrack/btGpsDevices');
   static const EventChannel _gnss = EventChannel('drivetrack/gnss');
   static const EventChannel _tts = EventChannel('drivetrack/tts');
   static const EventChannel _obd = EventChannel('drivetrack/obd');
@@ -74,14 +75,32 @@ class Native {
       .map((e) => Map<String, dynamic>.from(e as Map));
   static Stream<Map<String, dynamic>> get obdStream => _obdStream;
 
+  /// v1.8.6 视频导入进度流：importVideoUri 拷贝大文件时，原生按
+  /// 已拷贝字节上报 {progress: 0..1}；取消时发 {progress: -1}，
+  /// 随后 importVideoUri 返回 null。大文件（运动相机 4K 素材）必须
+  /// 有进度，否则界面只有一个转圈，用户以为卡死。
+  static const EventChannel _videoImport = EventChannel(
+    'drivetrack/videoImportProgress',
+  );
+  static final Stream<double> _videoImportStream = _videoImport
+      .receiveBroadcastStream()
+      .map((e) => (e as num?)?.toDouble() ?? 0.0);
+  static Stream<double> get videoImportProgress => _videoImportStream;
+
+  /// 取消正在进行的视频导入（置原生取消标志，下一轮拷贝检查到即中断，
+  /// 删除半成品文件并让 importVideoUri 返回 null）。
+  static Future<void> cancelVideoImport() async {
+    try {
+      await _m.invokeMethod('cancelVideoImport');
+    } catch (e, st) { CrashLog.ignore(e, st); }
+  }
+
   /// OBD：已配对经典蓝牙设备（ELM327 须先在系统蓝牙里配对），
   /// 连接 / 断开 / 发命令。连接结果与响应行走 obdStream，
   /// 不阻塞 UI 线程；sendObdCommand 返回 false = 未连接。
   static Future<List<Map<String, dynamic>>> listBondedObdDevices() async {
     final r = await _m.invokeMethod('listBondedObdDevices');
-    return (r as List)
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
+    return (r as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
   static Future<void> connectObd(String address) =>
@@ -126,8 +145,23 @@ class Native {
 
   /// 打开本应用的系统设置页（ACTION_APPLICATION_DETAILS_SETTINGS）。
   /// 仅供 permission_gate.dart 在永久拒绝时作为次要入口调用。
-  static Future<void> openAppSettings() =>
-      _m.invokeMethod('openAppSettings');
+  static Future<void> openAppSettings() => _m.invokeMethod('openAppSettings');
+
+  /// v1.8.5 test24：附近赛道选中后调起系统地图导航（高德/百度/谷歌）。
+  /// 返回 true=成功调起地图 App，false=设备没装任何地图 App。
+  /// [lat]/[lon] 为 WGS-84；[name] 为可选地标名（显示在地图标记上）。
+  static Future<bool> startNavigation({
+    required double lat,
+    required double lon,
+    String name = '',
+  }) async {
+    final r = await _m.invokeMethod('startNavigation', {
+      'lat': lat,
+      'lon': lon,
+      'name': name,
+    });
+    return r == true;
+  }
 
   /// 残留调用兼容：旧名保留，但 v0.1.1 起只走 foreground 一步，不再打包
   /// 后台定位 / 通知 / 蓝牙。打包是 v0.1.0 的 bug 根因（Android 11+ 会静默
@@ -143,8 +177,63 @@ class Native {
       await _m.invokeMethod('getCacheDir') as String;
   static Future<void> startForeground() => _m.invokeMethod('startForeground');
   static Future<void> stopForeground() => _m.invokeMethod('stopForeground');
+
+  /// 持续行驶提示：通知栏一条“检测到持续行驶，点此开始记录”。
+  /// 只在设置开启且判定成立时调用；原生侧不可用时静默失败。
+  static Future<void> showStartSuggestion() =>
+      _m.invokeMethod('showStartSuggestion');
+  static Future<void> cancelStartSuggestion() =>
+      _m.invokeMethod('cancelStartSuggestion');
+
+  /// 当前电量百分比；原生不可用返回 null。
+  static Future<int?> getBatteryPercent() async {
+    try {
+      final v = await _m.invokeMethod('getBatteryPercent');
+      return (v as num?)?.toInt();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 内部存储剩余字节；原生不可用返回 null。
+  static Future<int?> getFreeStorageBytes() async {
+    try {
+      final v = await _m.invokeMethod('getFreeStorageBytes');
+      return (v as num?)?.toInt();
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<void> startLocation() => _m.invokeMethod('startLocation');
   static Future<void> stopLocation() => _m.invokeMethod('stopLocation');
+
+  /// 手机定位请求频率（Hz）。原生只把它作为 requestLocationUpdates 的
+  /// minTime，实际输出频率仍由手机 GNSS 硬件决定；界面必须显示实测值。
+  /// 返回原生实际采用的间隔（毫秒），失败时抛错由调用方回落。
+  static Future<Map<String, dynamic>> setLocationRateHz(int hz) async {
+    final r = await _m.invokeMethod('setLocationRateHz', {'hz': hz});
+    return Map<String, dynamic>.from(r as Map);
+  }
+
+  /// 安全存储（Android Keystore AES/GCM 加密后写入私有 SharedPreferences）。
+  /// 只用于会话 token 等敏感小数据；原生不可用时返回 false / null，
+  /// 调用方不得回落到明文落盘。
+  static Future<bool> secureWrite(String key, String value) async {
+    final r = await _m.invokeMethod('secureWrite', {
+      'key': key,
+      'value': value,
+    });
+    return r == true;
+  }
+
+  static Future<String?> secureRead(String key) async {
+    final r = await _m.invokeMethod('secureRead', {'key': key});
+    return r as String?;
+  }
+
+  static Future<void> secureDelete(String key) =>
+      _m.invokeMethod('secureDelete', {'key': key});
   static Future<void> startSensors() => _m.invokeMethod('startSensors');
   static Future<void> stopSensors() => _m.invokeMethod('stopSensors');
   static Future<void> startBleScan() => _m.invokeMethod('startBleScan');
@@ -176,21 +265,56 @@ class Native {
   /// v0.1.3 通用 BLE（外接设备中心 / GoPro / BleDIY UART 用）。
   /// 注意：原生侧仍为单 GATT，一次只能连一台设备，连新设备会断开旧的；
   /// 通知以 {type:'bleNotification', characteristicUuid, bytes} 发到 bleData 流。
-  static Future<Map<String, dynamic>> writeBleCharacteristic(String address, String serviceUuid, String characteristicUuid, List<int> bytes, {bool withResponse = true}) async {
-    final r = await _m.invokeMethod('writeBleCharacteristic', {'address': address, 'serviceUuid': serviceUuid, 'characteristicUuid': characteristicUuid, 'bytes': bytes, 'withResponse': withResponse});
+  static Future<Map<String, dynamic>> writeBleCharacteristic(
+    String address,
+    String serviceUuid,
+    String characteristicUuid,
+    List<int> bytes, {
+    bool withResponse = true,
+  }) async {
+    final r = await _m.invokeMethod('writeBleCharacteristic', {
+      'address': address,
+      'serviceUuid': serviceUuid,
+      'characteristicUuid': characteristicUuid,
+      'bytes': bytes,
+      'withResponse': withResponse,
+    });
     return Map<String, dynamic>.from(r as Map);
   }
 
-  static Future<Map<String, dynamic>> subscribeBleCharacteristic(String address, String serviceUuid, String characteristicUuid) async {
-    final r = await _m.invokeMethod('subscribeBleCharacteristic', {'address': address, 'serviceUuid': serviceUuid, 'characteristicUuid': characteristicUuid});
+  static Future<Map<String, dynamic>> subscribeBleCharacteristic(
+    String address,
+    String serviceUuid,
+    String characteristicUuid,
+  ) async {
+    final r = await _m.invokeMethod('subscribeBleCharacteristic', {
+      'address': address,
+      'serviceUuid': serviceUuid,
+      'characteristicUuid': characteristicUuid,
+    });
     return Map<String, dynamic>.from(r as Map);
   }
 
-  static Future<void> unsubscribeBleCharacteristic(String address, String serviceUuid, String characteristicUuid) =>
-      _m.invokeMethod('unsubscribeBleCharacteristic', {'address': address, 'serviceUuid': serviceUuid, 'characteristicUuid': characteristicUuid});
+  static Future<void> unsubscribeBleCharacteristic(
+    String address,
+    String serviceUuid,
+    String characteristicUuid,
+  ) => _m.invokeMethod('unsubscribeBleCharacteristic', {
+    'address': address,
+    'serviceUuid': serviceUuid,
+    'characteristicUuid': characteristicUuid,
+  });
 
-  static Future<List<int>> readBleCharacteristic(String address, String serviceUuid, String characteristicUuid) async {
-    final r = await _m.invokeMethod('readBleCharacteristic', {'address': address, 'serviceUuid': serviceUuid, 'characteristicUuid': characteristicUuid});
+  static Future<List<int>> readBleCharacteristic(
+    String address,
+    String serviceUuid,
+    String characteristicUuid,
+  ) async {
+    final r = await _m.invokeMethod('readBleCharacteristic', {
+      'address': address,
+      'serviceUuid': serviceUuid,
+      'characteristicUuid': characteristicUuid,
+    });
     return (r as List).map((e) => (e as num).toInt()).toList();
   }
 
@@ -202,9 +326,7 @@ class Native {
   /// 发现事件走 btGpsDeviceStream；返回值除已注明外均为 ok 布尔。
   static Future<List<Map<String, dynamic>>> listBondedSppDevices() async {
     final r = await _m.invokeMethod('listBondedSppDevices');
-    return (r as List)
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
+    return (r as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
   static Future<void> connectSpp(String address) =>
@@ -253,8 +375,33 @@ class Native {
     await _m.invokeMethod('disconnectDeviceHotspot');
   }
 
-  static Future<void> shareFiles(List<String> paths, String mime, String text) =>
-      _m.invokeMethod('shareFiles', {'paths': paths, 'mime': mime, 'text': text});
+  static Future<void> shareFiles(
+    List<String> paths,
+    String mime,
+    String text,
+  ) => _m.invokeMethod('shareFiles', {
+    'paths': paths,
+    'mime': mime,
+    'text': text,
+  });
+
+  /// 原生相机在后台断开或启动失败时主动回报，避免页面残留假 REC。
+  static final StreamController<bool> _videoRecordingStateController =
+      StreamController<bool>.broadcast();
+  static bool _videoStateHandlerReady = false;
+
+  static Stream<bool> get videoRecordingState {
+    if (!_videoStateHandlerReady) {
+      _videoStateHandlerReady = true;
+      _m.setMethodCallHandler((call) async {
+        if (call.method != 'videoRecordingState') return null;
+        final active = (call.arguments as Map?)?['active'];
+        if (active is bool) _videoRecordingStateController.add(active);
+        return null;
+      });
+    }
+    return _videoRecordingStateController.stream;
+  }
 
   /// 同步视频（v0.1.2）：后置摄像头无预览录制，1080p 优先、设备不支持则降档。
   /// start 返回 {ok, path?, error?}；stop 返回本趟全部视频分段路径。
@@ -313,8 +460,14 @@ class Native {
     return Map<String, dynamic>.from(r as Map);
   }
 
-  static Future<Map<String, dynamic>> ttsSpeak(String text, {String? utteranceId}) async {
-    final r = await _m.invokeMethod('ttsSpeak', {'text': text, if (utteranceId != null) 'utteranceId': utteranceId});
+  static Future<Map<String, dynamic>> ttsSpeak(
+    String text, {
+    String? utteranceId,
+  }) async {
+    final r = await _m.invokeMethod('ttsSpeak', {
+      'text': text,
+      if (utteranceId != null) 'utteranceId': utteranceId,
+    });
     return Map<String, dynamic>.from(r as Map);
   }
 
@@ -332,8 +485,9 @@ class Native {
   /// 原生永远收不到被删键；MainActivity 里的旧映射仅作兜底保留。
   static Future<bool> setAppIcon(String key) async {
     try {
-      final r = await _m.invokeMethod(
-          'setAppIcon', {'icon': AppIconChoice.normalize(key)});
+      final r = await _m.invokeMethod('setAppIcon', {
+        'icon': AppIconChoice.normalize(key),
+      });
       return r == true;
     } catch (_) {
       return false;
@@ -375,8 +529,9 @@ class Native {
   /// 建实例时用它；已创建时原生重建。空串 = 系统默认。
   static Future<bool> ttsApplyPreferredEngine(String packageName) async {
     try {
-      final r = await _m.invokeMethod(
-          'ttsApplyPreferredEngine', {'engine': packageName});
+      final r = await _m.invokeMethod('ttsApplyPreferredEngine', {
+        'engine': packageName,
+      });
       return (Map<String, dynamic>.from(r as Map))['ok'] == true;
     } catch (_) {
       return false;
@@ -421,8 +576,12 @@ class Native {
   /// v0.1.4 直连卫星模式：true=只用 GPS_PROVIDER 出位置（网络仅辅星历），
   /// false=恢复 GPS + NETWORK 融合定位。返回 {ok, directMode, error?}；
   /// 定位权限未授予时 ok=false，不假装已切换。卫星快照走 gnssStream。
-  static Future<Map<String, dynamic>> setDirectSatelliteMode(bool enabled) async {
-    final r = await _m.invokeMethod('setDirectSatelliteMode', {'enabled': enabled});
+  static Future<Map<String, dynamic>> setDirectSatelliteMode(
+    bool enabled,
+  ) async {
+    final r = await _m.invokeMethod('setDirectSatelliteMode', {
+      'enabled': enabled,
+    });
     return Map<String, dynamic>.from(r as Map);
   }
 
@@ -555,11 +714,9 @@ class Native {
     }
   }
 
-  /// v0.1.7 拍照打点（新增原生通道，原先没有静态照片通道，只有
-  /// Camera2 同步视频录制）：系统相机 ACTION_IMAGE_CAPTURE +
+  /// 拍照打点（原生通道）：系统相机 ACTION_IMAGE_CAPTURE +
   /// FileProvider 输出到 filesDir/photo_points/ 唯一文件，返回本机
   /// 路径；用户取消返回 null，相机不可用时抛错由调用方提示。
-  /// 相机权限由调用方先走 requestStep('camera') 申请，本方法不代申请。
   static Future<String?> takePhoto() async {
     final r = await _m.invokeMethod('takePhoto');
     return r as String?;

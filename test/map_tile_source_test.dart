@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drive_track/amap_service.dart';
 import 'package:drive_track/map_tile_source.dart';
+import 'package:drive_track/refined_map.dart';
 
 /// v1.8.3 地图源单测：
 /// - 高德 / 谷歌的路网与卫星瓦片 URL 必须落到不同域名与坐标系；
@@ -19,19 +21,18 @@ void main() {
     tmp = await Directory.systemTemp.createTemp('dt_map_src_');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('drivetrack/native'),
-      (call) async =>
-          call.method == 'getFilesDir' ? tmp.path : null,
-    );
+          const MethodChannel('drivetrack/native'),
+          (call) async => call.method == 'getFilesDir' ? tmp.path : null,
+        );
     mapTileSourceStore.resetForTest();
   });
 
   tearDown(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('drivetrack/native'),
-      null,
-    );
+          const MethodChannel('drivetrack/native'),
+          null,
+        );
     if (await tmp.exists()) await tmp.delete(recursive: true);
   });
 
@@ -76,6 +77,54 @@ void main() {
     mapTileSourceStore.resetForTest();
     await mapTileSourceStore.load();
     expect(mapTileSourceStore.source, MapTileSource.google);
+  });
+
+  testWidgets('地图脉冲动画不重复转换轨迹，点集变化才刷新', (tester) async {
+    const points = [
+      RefinedTrackPoint(lat: 31.34, lon: 121.22),
+      RefinedTrackPoint(lat: 31.341, lon: 121.221),
+    ];
+    Widget app(List<RefinedTrackPoint> value) => MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 360,
+          height: 240,
+          child: RefinedMap(
+            centerLat: 31.34,
+            centerLon: 121.22,
+            headingDeg: 0,
+            zoom: 16,
+            points: value,
+            source: RefinedTileSource.amap,
+            height: 240,
+            headingUp: false,
+            watchdogTimeout: Duration.zero,
+          ),
+        ),
+      ),
+    );
+
+    await tester.runAsync(() => mapTileSourceStore.load());
+    await tester.pumpWidget(app(points));
+    final sourceControl = tester.widget<GestureDetector>(
+      find.ancestor(
+        of: find.text('CARTO · 切换底图'),
+        matching: find.byType(GestureDetector),
+      ),
+    );
+    sourceControl.onTap!();
+    await tester.pump();
+    final dynamic state = tester.state(find.byType(RefinedMap));
+    expect(state.debugTrackConversionCount, 1);
+
+    await tester.pumpWidget(
+      app(const [...points, RefinedTrackPoint(lat: 31.342, lon: 121.222)]),
+    );
+    await tester.pump();
+    expect(state.debugTrackConversionCount, 2);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(state.debugTrackConversionCount, 2);
   });
 
   test('WGS-84 → GCJ-02：国内偏移明显，国外原样返回', () {

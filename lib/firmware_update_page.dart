@@ -10,14 +10,15 @@ import 'native.dart';
 
 /// 自研硬件固件在线升级页。
 ///
-/// 流程：手机连设备热点 → 读取设备当前固件 → 比对版本清单 →
-/// 下载并校验 → 通过 WiFi 直传设备 → 设备写入备用分区后重启。
+/// 流程：连接设备蓝牙 → 读取设备当前固件 → 比对版本清单 →
+/// 下载并校验 → 经 BLE 分块直传 → 设备写入备用分区后重启。
 ///
-/// 页面不伪造状态：没连上设备就明确提示先连热点，检测失败给出原因。
+/// 升级全程只走蓝牙，不启动任何 WiFi 热点，手机网络保持可用。
+/// 页面不伪造状态：没连上设备就明确提示先连蓝牙，检测失败给出原因。
 class FirmwareUpdatePage extends StatefulWidget {
   const FirmwareUpdatePage({super.key, this.service});
 
-  /// 便于测试注入；默认按设备热点地址创建。
+  /// 便于测试注入；默认走当前已连接的设备蓝牙。
   final FirmwareUpdateService? service;
 
   @override
@@ -68,8 +69,8 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
     String message = '';
     if (device == null) {
       message = _s.t(
-        '未发现设备。请先在系统 WiFi 设置里连接设备热点（名称以 DriveTrack 开头），再回来检测。',
-        'Device not found. Join the device hotspot (SSID starts with DriveTrack) first.',
+        '未发现设备。请先在设备中心连接自研硬件的蓝牙，再回来检测。',
+        'Device not found. Connect the hardware over Bluetooth in Device Center first.',
       );
     } else {
       try {
@@ -155,8 +156,8 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
           _busy = false;
           _stage = _Stage.error;
           _message = _s.t(
-            '设备未在预期时间内以新版本上线，请重新连接热点后检测。',
-            'Device did not come back with the new firmware.',
+            '设备未在预期时间内以新版本上线，请确认蓝牙已重连后重新检测。',
+            'Device did not come back with the new firmware. Reconnect Bluetooth and check again.',
           );
         });
         return;
@@ -169,8 +170,11 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
         _progress = null;
         _message = _s.t('升级完成', 'Update complete');
       });
-      showAppNotice(context, _s.t('固件已更新', 'Firmware updated'),
-          AppNoticeKind.success);
+      showAppNotice(
+        context,
+        _s.t('固件已更新', 'Firmware updated'),
+        AppNoticeKind.success,
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -179,8 +183,11 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
         _progress = null;
         _message = e.toString();
       });
-      showAppNotice(context, _s.t('升级失败', 'Update failed'),
-          AppNoticeKind.error);
+      showAppNotice(
+        context,
+        _s.t('升级失败', 'Update failed'),
+        AppNoticeKind.error,
+      );
     }
   }
 
@@ -207,7 +214,7 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
                     Icon(Icons.system_update_alt, color: accent, size: 20),
                     const SizedBox(width: 8),
                     Text(
-                      _s.t('无线升级（WiFi）', 'Wireless update (WiFi)'),
+                      _s.t('无线升级（蓝牙）', 'Wireless update (BLE)'),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 17,
@@ -219,14 +226,18 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
                 const SizedBox(height: 8),
                 Text(
                   _s.t(
-                    '1. 在系统 WiFi 设置里连接设备热点（${FirmwareUpdateService.accessPointPrefix}-XXXX，密码 ${FirmwareUpdateService.accessPointPassword}）\n'
+                    '1. 在设备中心连接自研硬件的蓝牙\n'
                         '2. 回到本页点“检测设备”\n'
                         '3. 有新版本时点“下载并升级”，过程中保持设备供电',
-                    '1. Join the device hotspot (${FirmwareUpdateService.accessPointPrefix}-XXXX, password ${FirmwareUpdateService.accessPointPassword})\n'
+                    '1. Connect the hardware over Bluetooth in Device Center\n'
                         '2. Tap Check device\n'
                         '3. Tap Download and update, keep the device powered',
                   ),
-                  style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.6),
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12,
+                    height: 1.6,
+                  ),
                 ),
               ],
             ),
@@ -306,9 +317,11 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
                 child: FilledButton.icon(
                   onPressed: _canUpgrade ? _upgrade : null,
                   icon: const Icon(Icons.download, size: 18),
-                  label: Text(_stage == _Stage.done
-                      ? _s.t('已是最新', 'Up to date')
-                      : _s.t('下载并升级', 'Download & update')),
+                  label: Text(
+                    _stage == _Stage.done
+                        ? _s.t('已是最新', 'Up to date')
+                        : _s.t('下载并升级', 'Download & update'),
+                  ),
                 ),
               ),
             ],
@@ -316,13 +329,17 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
           const SizedBox(height: 16),
           Text(
             _s.t(
-              '升级通过设备热点直传，固件写入备用分区并由设备自行校验；'
+              '升级通过蓝牙分块直传，固件写入备用分区并由设备自行校验；'
                   '写入期间断电可能导致设备停留在旧版本，重新上电后重试即可。',
-              'Firmware is transferred over the device hotspot and written to the standby '
+              'Firmware is streamed over Bluetooth and written to the standby '
                   'partition with on-device verification. Power loss during writing leaves the '
                   'old firmware intact; retry after restarting the device.',
             ),
-            style: const TextStyle(color: Colors.white38, fontSize: 11, height: 1.5),
+            style: const TextStyle(
+              color: Colors.white38,
+              fontSize: 11,
+              height: 1.5,
+            ),
           ),
         ],
       ),
@@ -330,32 +347,32 @@ class _FirmwareUpdatePageState extends State<FirmwareUpdatePage> {
   }
 
   Widget _card({required Widget child}) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0B0E13),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white12),
-        ),
-        child: child,
-      );
+    width: double.infinity,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: const Color(0xFF0B0E13),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: Colors.white12),
+    ),
+    child: child,
+  );
 
   Widget _infoRow(String label, String value) => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 84,
-            child: Text(
-              label,
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-            ),
-          ),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SizedBox(
+        width: 84,
+        child: Text(
+          label,
+          style: const TextStyle(color: Colors.white54, fontSize: 12),
+        ),
+      ),
+      Expanded(
+        child: Text(
+          value,
+          style: const TextStyle(color: Colors.white, fontSize: 13),
+        ),
+      ),
+    ],
+  );
 }

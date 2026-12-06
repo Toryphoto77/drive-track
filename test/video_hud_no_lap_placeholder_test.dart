@@ -162,4 +162,91 @@ void main() {
       await tester.pump();
     },
   );
+
+  testWidgets('有分圈：帧条标出最佳圈，一键出最佳圈按钮指向最快计入圈', (tester) async {
+    final trip = Trip(
+      id: 'trip-best-lap',
+      mode: TripMode.car,
+      startMs: 1000000,
+      endMs: 1019000,
+      points: _points(),
+      events: const [],
+      score: 90,
+      subScores: const {},
+      scoreReasons: const [],
+      videoPaths: const ['/data/does-not-exist/trip_1000000.mp4'],
+      lapsJson: [
+        {
+          'n': 1,
+          's': 1000000,
+          'e': 1008000,
+          'd': 8000,
+          'paused': 0,
+          'dwell': false,
+          'sec': <int>[],
+          'k': 'flying',
+        },
+        {
+          'n': 2,
+          's': 1008000,
+          'e': 1015000,
+          'd': 7000,
+          'paused': 0,
+          'dwell': false,
+          'sec': <int>[],
+          'k': 'flying',
+        },
+        // 停留不计圈的更快圈速不得被当成最佳圈。
+        {
+          'n': 3,
+          's': 1015000,
+          'e': 1019000,
+          'd': 4000,
+          'paused': 0,
+          'dwell': true,
+          'sec': <int>[],
+          'k': 'flying',
+        },
+      ],
+    );
+    await _pumpPage(tester, trip);
+
+    expect(find.text('时间轴 · 缩略帧'), findsOneWidget);
+    expect(find.textContaining('BEST · Lap2'), findsOneWidget);
+    expect(find.textContaining('一键出最佳圈 · Lap2'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('双轨编辑支持逐帧定位并设置入点和出点', (tester) async {
+    final trip = Trip(
+      id: 'trip-frame-editor',
+      mode: TripMode.car,
+      startMs: 1000000,
+      endMs: 1019000,
+      points: _points(),
+      events: const [],
+      score: 90,
+      subScores: const {},
+      scoreReasons: const [],
+      videoPaths: const ['/data/does-not-exist/trip_1000000.mp4'],
+    );
+    await _pumpPage(tester, trip);
+
+    await tester.tap(find.text('1帧').last);
+    await tester.pump();
+    await tester.tap(find.text('1帧').last);
+    await tester.pump();
+    expect(find.text('0:00.1/0:19.0'), findsOneWidget);
+
+    await tester.tap(find.text('入点'));
+    await tester.pump();
+    expect(find.textContaining('0:00.1 → 0:19.0'), findsOneWidget);
+
+    await tester.tap(find.text('出点'));
+    await tester.pump();
+    expect(find.textContaining('0:00.1 → 0:00.1'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
 }

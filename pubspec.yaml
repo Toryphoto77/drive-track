@@ -1,7 +1,7 @@
 name: drive_track
 description: "驰迹 DriveTrack：极简风轨迹记录 App（汽车 / 摩托 / 卡丁车）"
 publish_to: 'none'
-version: 1.8.4+5004
+version: 1.8.6+7087
 
 environment:
   sdk: ^3.13.7
@@ -15,6 +15,13 @@ dependencies:
   # MediaCodec（h264_mediacodec），不可用时回落 mpeg4。要求 Android API 24+。
   ffmpeg_kit_flutter_new_video: ^2.5.8
   webview_flutter: ^4.14.1
+  # v1.8.6：视频预览改用 ExoPlayer（Android 端 video_player 默认后端），
+  # 替换原生 VideoView——后者对部分运动相机编码/封装不支持时直接灰屏，
+  # 且逐帧 seek 能力弱。导出仍走 ffmpeg，与预览播放器解耦。
+  video_player: ^2.9.2
+  maplibre_gl: ^0.28.1
+  # 车库真实品牌车标：本地 SVG 资产渲染，不运行时请求网络图片。
+  flutter_svg: ^2.5.1
 
 dev_dependencies:
   flutter_test:
@@ -33,6 +40,10 @@ flutter:
     - data/packages/
     - assets/fonts/Orbitron-OFL.txt
     - assets/fonts/RacingSansOne-OFL.txt
+    # 工程师实时遥测台（赛道录制时由本机 HttpServer 提供给同网段电脑）。
+    - assets/engineer/
+    # 车辆资料库真实品牌车标（全部本地打包）。
+    - assets/vehicle_logos/
   # v1.7.6：移除底栏液态玻璃折射 shader（BackdropFilter 下几何对不上，
   # 会产生紫边色散与顶部暗角），底栏改为纯高斯模糊 + 低透明度染色。
   fonts:

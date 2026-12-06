@@ -16,29 +16,28 @@ TrackPoint pt({
   double latG = 0,
   double alt = 100,
   bool altValid = true,
-}) =>
-    TrackPoint(
-      timeMs: t,
-      lat: lat,
-      lon: lon,
-      alt: alt,
-      altValid: altValid,
-      speed: speed,
-      bearing: bearing,
-      hAcc: 5,
-      vAcc: 5,
-      speedAcc: 1,
-      provider: estimated ? 'estimated' : 'gps',
-      longG: longG,
-      latG: latG,
-      vertG: 0,
-      pitch: 0,
-      roll: roll,
-      heading: bearing,
-      pressureHpa: 1013,
-      calibrated: true,
-      estimated: estimated,
-    );
+}) => TrackPoint(
+  timeMs: t,
+  lat: lat,
+  lon: lon,
+  alt: alt,
+  altValid: altValid,
+  speed: speed,
+  bearing: bearing,
+  hAcc: 5,
+  vAcc: 5,
+  speedAcc: 1,
+  provider: estimated ? 'estimated' : 'gps',
+  longG: longG,
+  latG: latG,
+  vertG: 0,
+  pitch: 0,
+  roll: roll,
+  heading: bearing,
+  pressureHpa: 1013,
+  calibrated: true,
+  estimated: estimated,
+);
 
 void main() {
   group('TrackPoint estimated JSON', () {
@@ -57,22 +56,29 @@ void main() {
 
   group('Trip measured getters exclude estimates', () {
     Trip tripWithEstimates() => Trip(
-          id: 't1',
-          mode: TripMode.car,
-          startMs: 0,
-          endMs: 10000,
-          points: [
-            pt(t: 0, speed: 20, longG: 0.1, roll: 5, lon: 116.0),
-            pt(t: 1000, speed: 25, longG: 0.2, roll: 10, lon: 116.001),
-            // 推算点：速度/ G / 压弯角都更大，绝不能进统计。
-            pt(t: 2000, speed: 60, longG: 2.0, roll: 45, lon: 116.002, estimated: true),
-            pt(t: 3000, speed: 22, longG: 0.1, roll: 6, lon: 116.003),
-          ],
-          events: const [],
-          score: 90,
-          subScores: const {},
-          scoreReasons: const [],
-        );
+      id: 't1',
+      mode: TripMode.car,
+      startMs: 0,
+      endMs: 10000,
+      points: [
+        pt(t: 0, speed: 20, longG: 0.1, roll: 5, lon: 116.0),
+        pt(t: 1000, speed: 25, longG: 0.2, roll: 10, lon: 116.001),
+        // 推算点：速度/ G / 压弯角都更大，绝不能进统计。
+        pt(
+          t: 2000,
+          speed: 60,
+          longG: 2.0,
+          roll: 45,
+          lon: 116.002,
+          estimated: true,
+        ),
+        pt(t: 3000, speed: 22, longG: 0.1, roll: 6, lon: 116.003),
+      ],
+      events: const [],
+      score: 90,
+      subScores: const {},
+      scoreReasons: const [],
+    );
 
     test('maxSpeed / maxG / maxLean 只看实测', () {
       final trip = tripWithEstimates();
@@ -85,8 +91,10 @@ void main() {
       final trip = tripWithEstimates();
       expect(trip.estimatedDistanceM, greaterThan(0));
       expect(trip.measuredDistanceM, greaterThan(0));
-      expect(trip.distanceM,
-          closeTo(trip.measuredDistanceM + trip.estimatedDistanceM, 1e-6));
+      expect(
+        trip.distanceM,
+        closeTo(trip.measuredDistanceM + trip.estimatedDistanceM, 1e-6),
+      );
     });
 
     test('climbM 不计推算点', () {
@@ -134,8 +142,7 @@ void main() {
     });
 
     test('OBD 接入时用 OBD 速度，不衰减', () {
-      expect(
-          estimateSpeed(initialMs: 20, elapsedSec: 60, obdSpeedMs: 15), 15);
+      expect(estimateSpeed(initialMs: 20, elapsedSec: 60, obdSpeedMs: 15), 15);
       expect(estimateSpeed(initialMs: 20, elapsedSec: 60), closeTo(11.8, 0.2));
     });
   });
@@ -143,8 +150,7 @@ void main() {
   group('fillGap', () {
     test('1Hz 布点、速度线性过渡、标记位正确', () {
       final start = pt(t: 0, lat: 39.0, lon: 116.0, speed: 10, bearing: 90);
-      final end = pt(
-          t: 5000, lat: 39.0, lon: 116.004, speed: 20, bearing: 90);
+      final end = pt(t: 5000, lat: 39.0, lon: 116.004, speed: 20, bearing: 90);
       final fill = fillGap(start: start, end: end);
       expect(fill.length, 4);
       expect(fill.map((p) => p.timeMs), [1000, 2000, 3000, 4000]);
@@ -202,7 +208,11 @@ void main() {
       final end = pt(t: 3000, lon: 116.003, speed: 20);
       final fill = fillGap(start: start, end: end);
       final out = replaceLiveEstimates(
-          points: live, gapStartMs: 0, gapEndMs: 3000, fill: fill);
+        points: live,
+        gapStartMs: 0,
+        gapEndMs: 3000,
+        fill: fill,
+      );
       final times = out.map((p) => p.timeMs).toList();
       expect(times.toSet().length, times.length);
       expect(times, [0, 1000, 2000]);
@@ -212,14 +222,8 @@ void main() {
 
   group('chooseGapPolyline', () {
     test('tunnel=yes 的 way 优先', () {
-      final near = [
-        (39.0, 116.002),
-        (39.001, 116.002),
-      ];
-      final tunnel = [
-        (39.0005, 116.0005),
-        (39.0015, 116.0005),
-      ];
+      final near = [(39.0, 116.002), (39.001, 116.002)];
+      final tunnel = [(39.0005, 116.0005), (39.0015, 116.0005)];
       final picked = chooseGapPolyline(39.0, 116.0, [
         (points: near, tunnel: false),
         (points: tunnel, tunnel: true),
@@ -247,11 +251,13 @@ void main() {
         scoreReasons: const [],
       );
       final gpx = Store().toGpx(trip, trimmed: false);
-      expect(gpx.contains('<trkseg name="推算">'), isTrue);
+      // GPX 1.1 的 trkseg 不允许 name 属性；推算点改放独立 <trk>。
+      expect(gpx, isNot(contains('<trkseg name=')));
+      expect(gpx.contains('<name>推算</name>'), isTrue);
       // 实测段 2 段 + 推算段 1 段 = 3 个 trkseg。
       expect('<trkseg'.allMatches(gpx).length, 3);
-      // 推算段内的 trkpt 不应出现在实测段：推算段在两个实测段之间。
-      final estStart = gpx.indexOf('<trkseg name="推算">');
+      // 推算段内的 trkpt 不混进实测段。
+      final estStart = gpx.indexOf('<name>推算</name>');
       final estEnd = gpx.indexOf('</trkseg>', estStart);
       final estSeg = gpx.substring(estStart, estEnd);
       expect('<trkpt'.allMatches(estSeg).length, 2);

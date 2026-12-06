@@ -58,8 +58,7 @@ String formatCloudPhoneNumber(String dialCode, String rawLocal) {
   }
   var local = localRaw.replaceAll(RegExp(r'[\s\-().]'), '');
   final dialDigits = dial.substring(1);
-  if (local.startsWith(dialDigits) &&
-      local.length - dialDigits.length >= 6) {
+  if (local.startsWith(dialDigits) && local.length - dialDigits.length >= 6) {
     local = local.substring(dialDigits.length);
   }
   local = local.replaceAll(RegExp(r'\D'), '');

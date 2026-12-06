@@ -39,10 +39,7 @@ class EmptyHud extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             height: 40,
-            child: FilledButton(
-              onPressed: onAction,
-              child: Text(actionLabel),
-            ),
+            child: FilledButton(onPressed: onAction, child: Text(actionLabel)),
           ),
         ],
       ),

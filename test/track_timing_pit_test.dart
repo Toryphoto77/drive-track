@@ -44,20 +44,19 @@ TimedPoint _pt(int t, double east, double north, [double speed = 25]) =>
 
 /// 矩形环线中心线（闭合，首尾同点），按行车方向排序。
 List<GeoPoint> _loopCenterline() => [
-      _g(-400, -100),
-      _g(0, -100),
-      _g(400, -100),
-      _g(400, 0),
-      _g(400, 100),
-      _g(0, 100),
-      _g(-400, 100),
-      _g(-400, 0),
-      _g(-400, -100),
-    ];
+  _g(-400, -100),
+  _g(0, -100),
+  _g(400, -100),
+  _g(400, 0),
+  _g(400, 100),
+  _g(0, 100),
+  _g(-400, 100),
+  _g(-400, 0),
+  _g(-400, -100),
+];
 
 /// 反向排序的同一条环线中心线（供反向中心线纠正测试）。
-List<GeoPoint> _reversedLoopCenterline() =>
-    _loopCenterline().reversed.toList();
+List<GeoPoint> _reversedLoopCenterline() => _loopCenterline().reversed.toList();
 
 /// 分段点 S1 (400,0)、S2 (0,100)。
 List<GeoPoint> _sectors() => [_g(400, 0), _g(0, 100)];
@@ -67,14 +66,19 @@ LapTimer _pitTimer({
   GeoPoint? pitIn,
   GeoPoint? pitOut,
   List<GeoPoint>? centerline,
-}) =>
-    LapTimer(
-      startFinish: _g(0, -100),
-      sectorPoints: sectors,
-      centerline: centerline ?? _loopCenterline(),
-      pitIn: pitIn,
-      pitOut: pitOut,
-    );
+  bool countFirstLap = true,
+  bool countOutLaps = true,
+  bool countInLaps = true,
+}) => LapTimer(
+  startFinish: _g(0, -100),
+  sectorPoints: sectors,
+  centerline: centerline ?? _loopCenterline(),
+  pitIn: pitIn,
+  pitOut: pitOut,
+  countFirstLap: countFirstLap,
+  countOutLaps: countOutLaps,
+  countInLaps: countInLaps,
+);
 
 /// 沿折线 waypoints（米制东 / 北坐标对）按 speed m/s 喂点，
 /// 每步 speed 米、1 秒一个点（最后一段不足一步时按比例计时间）；
@@ -253,6 +257,59 @@ void main() {
       expect(timer.pitStopMs, 0);
     });
 
+    test('计时圈规则排除首圈 / 进站圈 / 出站圈但保留原始记录', () {
+      final firstExcluded = _pitTimer(countFirstLap: false);
+      _driveFirstLap(firstExcluded);
+      expect(firstExcluded.laps.single.ruleNotCounted, isTrue);
+      expect(firstExcluded.laps.single.counted, isFalse);
+      expect(firstExcluded.bestLap, isNull);
+      expect(
+        Lap.fromJson(firstExcluded.laps.single.toJson()).ruleNotCounted,
+        isTrue,
+      );
+
+      final timer = _pitTimer(
+        pitIn: _g(-100, -50),
+        pitOut: _g(100, -50),
+        countOutLaps: false,
+        countInLaps: false,
+      );
+      var t = _driveFirstLap(timer);
+      t = _feedPath(timer, t, [
+        (0, -100),
+        (400, -100),
+        (400, 100),
+        (-400, 100),
+        (-400, -100),
+        (-250, -100),
+        (-250, -50),
+        (-50, -50),
+        (-50, -100),
+        (0, -100),
+      ]);
+      t = _feedPath(timer, t, [
+        (0, -100),
+        (50, -100),
+        (50, -50),
+        (150, -50),
+        (150, -100),
+        (400, -100),
+        (400, 100),
+        (-400, 100),
+        (-400, -100),
+        (0, -100),
+      ]);
+      expect(timer.laps.map((l) => l.kind), [
+        LapKind.flying,
+        LapKind.inLap,
+        LapKind.outLap,
+      ]);
+      expect(timer.laps.map((l) => l.counted), [true, false, false]);
+      expect(timer.laps[1].ruleNotCounted, isTrue);
+      expect(timer.laps[2].ruleNotCounted, isTrue);
+      expect(timer.leaderboard.single.number, 1);
+    });
+
     test('同圈双穿取 outLap（出站圈优先）', () {
       // 本测试用另一组维修区点：入口在起终点后、出口在起终点前，
       // 使同一圈内可先后穿越入口线与出口线。
@@ -316,7 +373,12 @@ void main() {
       t += 35000;
       expect(timer.pitStopMs, 35000);
       expect(timer.isPaused, isTrue);
-      t = _feedPath(timer, t, [(-100, -50), (-50, -50), (-50, -100), (0, -100)]);
+      t = _feedPath(timer, t, [
+        (-100, -50),
+        (-50, -50),
+        (-50, -100),
+        (0, -100),
+      ]);
       expect(timer.laps.length, 2);
       expect(timer.laps[1].kind, LapKind.inLap);
       expect(timer.laps[1].dwellNotCounted, isTrue);
@@ -332,8 +394,7 @@ void main() {
       timer.addPoint(_pt(0, -100, -100, 20));
       // 段 0（SF→S1）：前 200 m 用 20 m/s，后 300 m 用 30 m/s。
       var t = _feedPath(timer, 0, [(-100, -100), (200, -100)], speed: 20);
-      t = _feedPath(timer, t, [(200, -100), (400, -100), (400, 0)],
-          speed: 30);
+      t = _feedPath(timer, t, [(200, -100), (400, -100), (400, 0)], speed: 30);
       // 已过 S1（t=25000），段 0 完成，段 1 刚开始（含 S1 点本身）。
       final s0 = timer.sectorSpeeds;
       expect(s0.length, 3);
@@ -350,8 +411,12 @@ void main() {
       expect(s1[2]!.minKmh, closeTo(90, 1e-6));
       expect(s1[2]!.maxKmh, closeTo(90, 1e-6));
       // 段 2（S2→SF）用 25 m/s，完圈：分段 [20000, 20000, 40000]。
-      t = _feedPath(timer, t, [(0, 100), (-400, 100), (-400, -100), (0, -100)],
-          speed: 25);
+      t = _feedPath(timer, t, [
+        (0, 100),
+        (-400, 100),
+        (-400, -100),
+        (0, -100),
+      ], speed: 25);
       expect(timer.laps.length, 1);
       expect(timer.laps.first.sectorsMs, [20000, 20000, 40000]);
       // 新圈段速清零：只有起终点穿越点本身（25 m/s）在段 0。
@@ -524,7 +589,12 @@ void main() {
       }
       t += 35000;
       expect(timer.isPaused, isTrue);
-      t = _feedPath(timer, t, [(400, 100), (-400, 100), (-400, -100), (0, -100)]);
+      t = _feedPath(timer, t, [
+        (400, 100),
+        (-400, 100),
+        (-400, -100),
+        (0, -100),
+      ]);
       expect(timer.laps.length, 1);
       expect(timer.laps.first.dwellNotCounted, isTrue);
       expect(timer.laps.first.kind, LapKind.flying);

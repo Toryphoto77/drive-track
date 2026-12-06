@@ -74,11 +74,11 @@ class MapLayers {
     this.peaks = const [],
   });
   const MapLayers.empty()
-      : waters = const [],
-        waterLines = const [],
-        greens = const [],
-        buildings = const [],
-        peaks = const [];
+    : waters = const [],
+      waterLines = const [],
+      greens = const [],
+      buildings = const [],
+      peaks = const [];
 
   bool get isEmpty =>
       waters.isEmpty &&
@@ -253,18 +253,29 @@ double _ringMinDistM(List<MapPoint> ring, double lat, double lon) {
 /// 建筑取舍（纯函数，可单测）：超限时按离中心最近优先保留；
 /// 未超限原样返回。无中心点时按回包顺序截断。
 List<MapPolygon> capBuildings(
-    List<MapPolygon> buildings, double? lat, double? lon,
-    [int limit = maxBuildings]) {
+  List<MapPolygon> buildings,
+  double? lat,
+  double? lon, [
+  int limit = maxBuildings,
+]) {
   if (buildings.length <= limit) return buildings;
   if (lat == null || lon == null) return buildings.sublist(0, limit);
   final sorted = [...buildings];
-  sorted.sort((a, b) => _ringMinDistM(a.points, lat, lon)
-      .compareTo(_ringMinDistM(b.points, lat, lon)));
+  sorted.sort(
+    (a, b) => _ringMinDistM(
+      a.points,
+      lat,
+      lon,
+    ).compareTo(_ringMinDistM(b.points, lat, lon)),
+  );
   return sorted.sublist(0, limit);
 }
 
-MapLayers parseOverpassLayers(Map<String, dynamic> data,
-    {double? centerLat, double? centerLon}) {
+MapLayers parseOverpassLayers(
+  Map<String, dynamic> data, {
+  double? centerLat,
+  double? centerLon,
+}) {
   final waters = <WaterArea>[];
   final waterLines = <WaterLine>[];
   final greens = <MapPolygon>[];
@@ -283,12 +294,16 @@ MapLayers parseOverpassLayers(Map<String, dynamic> data,
       final lon = e['lon'];
       if (lat is! num || lon is! num) continue;
       final name = tagMap['name'];
-      peaks.add(MapPeak(
-        lat: lat.toDouble(),
-        lon: lon.toDouble(),
-        name: name is String ? name : '',
-        eleM: parseEleTag(tagMap['ele'] is String ? tagMap['ele'] as String : null),
-      ));
+      peaks.add(
+        MapPeak(
+          lat: lat.toDouble(),
+          lon: lon.toDouble(),
+          name: name is String ? name : '',
+          eleM: parseEleTag(
+            tagMap['ele'] is String ? tagMap['ele'] as String : null,
+          ),
+        ),
+      );
       continue;
     }
     if (type == 'way') {
@@ -297,7 +312,9 @@ MapLayers parseOverpassLayers(Map<String, dynamic> data,
       final landuse = tagMap['landuse'];
       final waterway = tagMap['waterway'];
       final leisure = tagMap['leisure'];
-      if (natural == 'water' || landuse == 'reservoir' || waterway == 'riverbank') {
+      if (natural == 'water' ||
+          landuse == 'reservoir' ||
+          waterway == 'riverbank') {
         // 水体面。
         if (pts.length < 3) continue;
         final ring = simplifyRing(closeRing(pts), maxAreaRingPoints);
@@ -309,7 +326,9 @@ MapLayers parseOverpassLayers(Map<String, dynamic> data,
       } else if (tagMap.containsKey('building')) {
         // 建筑面（任意 building=* 值）。
         if (pts.length < 3) continue;
-        buildings.add(MapPolygon(simplifyRing(closeRing(pts), maxBuildingRingPoints)));
+        buildings.add(
+          MapPolygon(simplifyRing(closeRing(pts), maxBuildingRingPoints)),
+        );
       } else if (leisure == 'park' || _greenLanduses.contains(landuse)) {
         // 绿地面。
         if (pts.length < 3) continue;
@@ -338,7 +357,8 @@ MapLayers parseOverpassLayers(Map<String, dynamic> data,
           outers.add(ring);
         }
       }
-      if (outers.isNotEmpty) waters.add(WaterArea(outers: outers, inners: inners));
+      if (outers.isNotEmpty)
+        waters.add(WaterArea(outers: outers, inners: inners));
       continue;
     }
   }
@@ -419,26 +439,30 @@ List<List<MapPoint>> _ringsFromJson(dynamic raw) {
 }
 
 Map<String, Object> mapLayersToCacheJson(MapLayers layers, int savedAtMs) => {
-      'v': layerCacheVersion,
-      'savedAt': savedAtMs,
-      'waters': layers.waters
-          .map((w) => {
-                'o': w.outers.map(_pointsToJson).toList(),
-                'i': w.inners.map(_pointsToJson).toList(),
-              })
-          .toList(),
-      'waterLines': layers.waterLines.map((l) => _pointsToJson(l.points)).toList(),
-      'greens': layers.greens.map((g) => _pointsToJson(g.points)).toList(),
-      'buildings': layers.buildings.map((b) => _pointsToJson(b.points)).toList(),
-      'peaks': layers.peaks
-          .map((p) => {
-                'lat': p.lat,
-                'lon': p.lon,
-                'name': p.name,
-                if (p.eleM != null) 'ele': p.eleM,
-              })
-          .toList(),
-    };
+  'v': layerCacheVersion,
+  'savedAt': savedAtMs,
+  'waters': layers.waters
+      .map(
+        (w) => {
+          'o': w.outers.map(_pointsToJson).toList(),
+          'i': w.inners.map(_pointsToJson).toList(),
+        },
+      )
+      .toList(),
+  'waterLines': layers.waterLines.map((l) => _pointsToJson(l.points)).toList(),
+  'greens': layers.greens.map((g) => _pointsToJson(g.points)).toList(),
+  'buildings': layers.buildings.map((b) => _pointsToJson(b.points)).toList(),
+  'peaks': layers.peaks
+      .map(
+        (p) => {
+          'lat': p.lat,
+          'lon': p.lon,
+          'name': p.name,
+          if (p.eleM != null) 'ele': p.eleM,
+        },
+      )
+      .toList(),
+};
 
 MapLayers mapLayersFromCacheJson(dynamic decoded) {
   if (decoded is! Map || decoded['v'] != layerCacheVersion) {
@@ -483,12 +507,14 @@ MapLayers mapLayersFromCacheJson(dynamic decoded) {
       final lon = p['lon'];
       if (lat is! num || lon is! num) continue;
       final ele = p['ele'];
-      peaks.add(MapPeak(
-        lat: lat.toDouble(),
-        lon: lon.toDouble(),
-        name: p['name'] is String ? p['name'] as String : '',
-        eleM: ele is num ? ele.toDouble() : null,
-      ));
+      peaks.add(
+        MapPeak(
+          lat: lat.toDouble(),
+          lon: lon.toDouble(),
+          name: p['name'] is String ? p['name'] as String : '',
+          eleM: ele is num ? ele.toDouble() : null,
+        ),
+      );
     }
   }
   return MapLayers(

@@ -7,6 +7,9 @@ analyzer:
   exclude:
     - build/**
     - android/**
+    - ios/**
+    # 旧版本源码备份，不参与分析 / 打包；保留文件本身不删除。
+    - _backup_test58/**
 
 linter:
   rules:

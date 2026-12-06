@@ -1,3 +1,4 @@
+import 'app_locale.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -95,14 +96,14 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
   }
 
   TrackPoint _trackPoint(ExternalGpsFix fix) => TrackPoint(
-    timeMs: _lastFixAtMs,
+    timeMs: fix.sampleTimeMs ?? _lastFixAtMs,
     lat: fix.lat,
     lon: fix.lon,
     alt: fix.altitudeM ?? 0,
     speed: fix.speedMps ?? 0,
     bearing: fix.bearingDeg ?? 0,
-    hAcc: 999,
-    vAcc: 999,
+    hAcc: fix.hAcc ?? 999,
+    vAcc: fix.vAcc ?? 999,
     speedAcc: 999,
     provider: 'external',
     longG: 0,
@@ -161,12 +162,38 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
     return pts.sublist(lastCut);
   }
 
-  void _finishMeasured() {
+  Future<void> _finishMeasured() async {
     final points = _pointsForPackage();
     final problem = measuredTrackProblem(points);
+    var allowOpen = false;
     if (problem != null) {
-      setState(() => _error = problem);
-      return;
+      // 只差“没回到起点”时给出明确选择，避免用户以为按钮失效而结束不了。
+      final openable =
+          points.length >= 30 &&
+          measuredTrackProblem(points, requireClosed: false) == null;
+      if (!openable) {
+        setState(() => _error = problem);
+        return;
+      }
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(S.current.t('轨迹还没回到起点', 'Track not back to start')),
+          content: Text(S.current.t('$problem\n\n仍要现在结束吗？会按已采轨迹生成赛道，末尾自动连回起点。', '$problem\n\nFinish now? Track will be built from captured points with the loop auto-closed.')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(S.current.t('继续采集', 'Keep recording')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(S.current.t('仍然生成', 'Generate anyway')),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      allowOpen = true;
     }
     final id = 'user_${DateTime.now().millisecondsSinceEpoch}';
     Navigator.of(context).pop(
@@ -175,6 +202,7 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
           id: id,
           name: _nameCtrl.text,
           points: points,
+          allowOpen: allowOpen,
         ),
       ),
     );
@@ -211,7 +239,7 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
     final canStart = measured ? _ready3D : _drawingAnchor != null;
     return Scaffold(
       backgroundColor: const Color(0xFF0E0E0F),
-      appBar: DtAppBar(title: const Text('创建自定义赛道')),
+      appBar: DtAppBar(title: Text(S.current.t('创建自定义赛道', 'Create custom track'))),
       body: SafeArea(
         // 表单全部一次性构建（页面不长），避免长按/开始按钮落在
         // 屏幕外时被懒加载跳过——开车前需要随时能点到主按钮。
@@ -224,8 +252,7 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 第 1 步：选择方式（现场实测 / 卫星绘制）。
-              const Text(
-                '第 1 步 · 选择建赛方式',
+              Text('第 1 步 · 选择建赛方式',
                 style: TextStyle(
                   color: Colors.white54,
                   fontSize: 11,
@@ -276,12 +303,10 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   value: _multiLap,
-                  title: const Text(
-                    '跑几圈再生成（取最后一整圈）',
+                  title: Text('跑几圈再生成（取最后一整圈）',
                     style: TextStyle(fontSize: 13),
                   ),
-                  subtitle: const Text(
-                    '适合临时场地：先跑 2–3 圈，长按完成时自动裁掉出场圈与重复圈。',
+                  subtitle: Text('适合临时场地：先跑 2–3 圈，长按完成时自动裁掉出场圈与重复圈。',
                     style: TextStyle(color: Colors.white38, fontSize: 11),
                   ),
                   onChanged: (v) => setState(() => _multiLap = v),
@@ -325,8 +350,7 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
                 ),
               ],
               const SizedBox(height: 22),
-              Text(
-                '第 2 步 · ${measured ? '驾驶采集' : '卫星图绘制'}',
+              Text('第 2 步 · ${measured ? '驾驶采集' : '卫星图绘制'}',
                 style: const TextStyle(
                   color: Colors.white54,
                   fontSize: 11,
@@ -370,8 +394,7 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
               if (_points.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Center(
-                  child: Text(
-                    '上次采集 ${_points.length} 点 · ${lengthM.toStringAsFixed(0)} 米',
+                  child: Text('上次采集 ${_points.length} 点 · ${lengthM.toStringAsFixed(0)} 米',
                     style: const TextStyle(color: Colors.white54, fontSize: 12),
                   ),
                 ),
@@ -414,8 +437,7 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const Text(
-                    '赛道采集中',
+                  Text('赛道采集中',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -453,8 +475,7 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    Text(
-                      '已采集 ${lengthM.toStringAsFixed(0)} 米',
+                    Text('已采集 ${lengthM.toStringAsFixed(0)} 米',
                       style: TextStyle(
                         fontSize: 16,
                         color: accent,
@@ -463,8 +484,7 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
                     ),
                     if (!_ready3D) ...[
                       const SizedBox(height: 10),
-                      const Text(
-                        '等待 3D 定位，信号弱时轨迹会跳点',
+                      Text('等待 3D 定位，信号弱时轨迹会跳点',
                         style: TextStyle(
                           color: Color(0xFFF59E0B),
                           fontSize: 12,
@@ -499,6 +519,12 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
                     accent: accent,
                     onFinish: _finishMeasured,
                   ),
+                  TextButton(
+                    onPressed: _points.isEmpty ? null : _finishMeasured,
+                    child: Text('直接完成采集',
+                      style: TextStyle(color: Colors.white54, fontSize: 12),
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   TextButton(
                     onPressed: () => setState(() {
@@ -506,8 +532,7 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
                       _points.clear();
                       _error = null;
                     }),
-                    child: const Text(
-                      '取消本次采集',
+                    child: Text('取消本次采集',
                       style: TextStyle(color: Colors.white38),
                     ),
                   ),
@@ -769,8 +794,7 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
               ),
               const Spacer(),
               if (measuring)
-                Text(
-                  '至少 30 点 / 100 米',
+                Text('至少 30 点 / 100 米',
                   style: TextStyle(
                     color: const Color(0xFFE10600).withValues(alpha: 0.9),
                     fontSize: 11,
@@ -809,8 +833,7 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
             ),
           ),
           if (measured)
-            const Text(
-              '起终点需在 100 米内闭合；点数或距离不足时不会生成赛道。',
+            Text('起终点需在 100 米内闭合；点数或距离不足时不会生成赛道。',
               style: TextStyle(
                 color: Colors.white30,
                 fontSize: 11,

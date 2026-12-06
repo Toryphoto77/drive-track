@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'app_haptics.dart';
 
-/// v1.0.2 统一导入 UI（只管外观与文案排版，不管导入逻辑），
-/// v1.0.3 强调色改回主题色。
+/// 统一导入 UI（只管外观与文案排版，不管导入逻辑），
+/// 强调色用主题色。
 ///
 /// 画风约定：
 /// - 大卡 #1E1E1E、内卡 #2A2A2A、大圆角（卡 16、内卡 12、按钮 12）；
@@ -14,7 +14,7 @@ import 'app_haptics.dart';
 /// 主题色取 Theme.of(context).colorScheme.primary（默认法拉利红），
 /// 不再写死任何强调色值。
 ///
-/// 使用范围（本轮已接入，见各页文件头）：
+/// 使用范围（见各页文件头）：
 /// 字体导入（settings_page.dart）、地图资源导入（map_import_page.dart）、
 /// 设置备份恢复（data_export_page.dart）、自定义语音服务
 /// （voice_settings_page.dart）、照片导入相关入口（photo_points.dart）。
@@ -106,9 +106,9 @@ class ImportBorderedTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     OutlineInputBorder border(Color color) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: color),
-        );
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: color),
+    );
     return TextField(
       controller: controller,
       obscureText: obscureText,
@@ -151,9 +151,7 @@ class ImportPrimaryButton extends StatelessWidget {
         disabledBackgroundColor: accent.withValues(alpha: 0.4),
         disabledForegroundColor: Colors.white70,
         minimumSize: const Size(0, 48),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       onPressed: onPressed == null
           ? null
@@ -165,7 +163,11 @@ class ImportPrimaryButton extends StatelessWidget {
           ? Text(label)
           : Row(
               mainAxisSize: MainAxisSize.min,
-              children: [Icon(icon, size: 18), const SizedBox(width: 6), Text(label)],
+              children: [
+                Icon(icon, size: 18),
+                const SizedBox(width: 6),
+                Text(label),
+              ],
             ),
     );
     if (!expanded) return button;
@@ -193,9 +195,7 @@ class ImportSecondaryButton extends StatelessWidget {
         foregroundColor: Colors.white,
         minimumSize: const Size(0, 48),
         side: const BorderSide(color: Colors.white24),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       onPressed: onPressed == null
           ? null
@@ -231,30 +231,38 @@ class ImportFileRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ImportInnerCard(
-      child: Row(children: [
-        const Icon(Icons.insert_drive_file_outlined, color: Colors.white54),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            fileName == null || fileName!.isEmpty ? placeholder : fileName!,
-            style: TextStyle(
-              color: fileName == null || fileName!.isEmpty ? Colors.white54 : Colors.white,
-              fontSize: 13,
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        const SizedBox(width: 8),
-        if (onClear != null)
-          Semantics(
-            label: '清除',
-            child: IconButton(
-              icon: const Icon(Icons.clear, size: 20, color: Colors.white54),
-              onPressed: onClear,
+      child: Row(
+        children: [
+          const Icon(Icons.insert_drive_file_outlined, color: Colors.white54),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              fileName == null || fileName!.isEmpty ? placeholder : fileName!,
+              style: TextStyle(
+                color: fileName == null || fileName!.isEmpty
+                    ? Colors.white54
+                    : Colors.white,
+                fontSize: 13,
+              ),
+              overflow: TextOverflow.ellipsis,
             ),
           ),
-        ImportPrimaryButton(label: pickLabel, onPressed: onPick, expanded: false),
-      ]),
+          const SizedBox(width: 8),
+          if (onClear != null)
+            Semantics(
+              label: '清除',
+              child: IconButton(
+                icon: const Icon(Icons.clear, size: 20, color: Colors.white54),
+                onPressed: onClear,
+              ),
+            ),
+          ImportPrimaryButton(
+            label: pickLabel,
+            onPressed: onPick,
+            expanded: false,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -296,7 +304,10 @@ class ImportNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (Color color, IconData icon) = switch (kind) {
-      ImportNoticeKind.success => (Colors.greenAccent, Icons.check_circle_outline),
+      ImportNoticeKind.success => (
+        Colors.greenAccent,
+        Icons.check_circle_outline,
+      ),
       ImportNoticeKind.error => (Colors.redAccent, Icons.error_outline),
       ImportNoticeKind.info => (Colors.white70, Icons.info_outline),
     };
@@ -307,13 +318,16 @@ class ImportNotice extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color.withValues(alpha: 0.5)),
       ),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: 18, color: color),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(message, style: TextStyle(color: color, fontSize: 13)),
-        ),
-      ]),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(message, style: TextStyle(color: color, fontSize: 13)),
+          ),
+        ],
+      ),
     );
   }
 }

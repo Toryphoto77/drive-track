@@ -12,8 +12,7 @@ const String sppServiceUuid = '00001101-0000-1000-8000-00805F1A34B';
 /// 标准 NMEA UART 服务 / 特征（固件 3.3+ 才提供，见公开文档）。
 /// 注意：这是公开文档值，不是其它厂商的实测值；其它厂商
 /// 绝不能套用。主 UART（U-Blox UBX 二进制）是私有协议，不在此列。
-const String raceboxNmeaServiceUuid =
-    '00001101-0000-1000-8000-00805F9B34FB';
+const String raceboxNmeaServiceUuid = '00001101-0000-1000-8000-00805F9B34FB';
 const String raceboxNmeaTxUuid = '00001103-0000-1000-8000-00805F9B34FB';
 
 /// DEXIAN D1 的 BLE 服务 UUID：Dexian Timer 官方 App（1.3.2）拆包实锤——
@@ -92,13 +91,15 @@ const Map<String, BtGpsProtocolAdapter> btGpsAdapters = {
   'racebox_ubx': StubProtocolAdapter(
     id: 'racebox_ubx',
     label: 'UBX（二进制）',
-    note: 'U-Blox UBX 二进制私有协议暂不实现；请走公开 NMEA UART 服务（固件 3.3+），'
+    note:
+        'U-Blox UBX 二进制私有协议暂不实现；请走公开 NMEA UART 服务（固件 3.3+），'
         '且不要同时订阅两种协议（官方文档警告会高丢包）。',
   ),
   'dragy_proprietary': StubProtocolAdapter(
     id: 'dragy_proprietary',
     label: '厂商私有数据流',
-    note: '厂商私有数据流协议未公开，本 App 不解析；通用兜底为 SPP 连接尝试 + '
+    note:
+        '厂商私有数据流协议未公开，本 App 不解析；通用兜底为 SPP 连接尝试 + '
         'BLE NUS 订阅尝试，若设备输出标准 NMEA 即可工作。',
   ),
 };

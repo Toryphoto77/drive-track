@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'native.dart';
 
-/// 直连卫星定位服务（v0.1.4 新增文件）。
+/// 直连卫星定位服务。
 ///
 /// 术语（不要夸大）：
 /// - “直连卫星”只表示：位置来源只用 GPS Provider 的卫星定位，不再用
@@ -15,36 +15,33 @@ import 'native.dart';
 
 /// 直连模式开关说明文案：总协调原样展示给用户，UI 不得自己另编、
 /// 不得删掉限制句。包含任务要求的全部限制点。
-const String kDirectSatelliteLimitations = '直连卫星模式：开启后位置只用卫星定位，网络仅辅助星历。' '精度上限由手机硬件决定，不等于厘米级精度，不提供 RTK 差分校正。' '室内、隧道、高楼遮挡下首次定位可能比融合定位更慢。关闭后恢复融合定位。';
+const String kDirectSatelliteLimitations =
+    '直连卫星模式：开启后位置只用卫星定位，网络仅辅助星历。'
+    '精度上限由手机硬件决定，不等于厘米级精度，不提供 RTK 差分校正。'
+    '室内、隧道、高楼遮挡下首次定位可能比融合定位更慢。关闭后恢复融合定位。';
 
 /// 定位来源。行程点标注就用这组取值，不要另造字符串。
-enum LocSource {
-  gps,
-  network,
-  fused,
-  external,
-  unknown,
-}
+enum LocSource { gps, network, fused, external, unknown }
 
 extension LocSourceLabel on LocSource {
   String get key => name;
   String get label => switch (this) {
-        LocSource.gps => '卫星',
-        LocSource.network => '网络',
-        LocSource.fused => '融合',
-        LocSource.external => '外接',
-        LocSource.unknown => '未知',
-      };
+    LocSource.gps => '卫星',
+    LocSource.network => '网络',
+    LocSource.fused => '融合',
+    LocSource.external => '外接',
+    LocSource.unknown => '未知',
+  };
 
   /// Android Location.getProvider() 的原始值 -> 本枚举。
   /// 原生 location 事件的 provider 字段就是这个原始值。
   static LocSource fromProvider(String? provider) => switch (provider) {
-        'gps' => LocSource.gps,
-        'network' => LocSource.network,
-        'fused' => LocSource.fused,
-        'external' => LocSource.external,
-        _ => LocSource.unknown,
-      };
+    'gps' => LocSource.gps,
+    'network' => LocSource.network,
+    'fused' => LocSource.fused,
+    'external' => LocSource.external,
+    _ => LocSource.unknown,
+  };
 }
 
 /// 星座。QZSS / IRNSS / SBAS 统一归为 other，不单独宣称支持某星座。
@@ -53,15 +50,14 @@ enum GnssConstellation { gps, beidou, galileo, glonass, other }
 extension GnssConstellationLabel on GnssConstellation {
   String get key => name;
   String get label => switch (this) {
-        GnssConstellation.gps => 'GPS',
-        GnssConstellation.beidou => '北斗',
-        GnssConstellation.galileo => 'Galileo',
-        GnssConstellation.glonass => 'GLONASS',
-        GnssConstellation.other => '其他',
-      };
-  static GnssConstellation fromKey(String k) =>
-      GnssConstellation.values.firstWhere((e) => e.name == k,
-          orElse: () => GnssConstellation.other);
+    GnssConstellation.gps => 'GPS',
+    GnssConstellation.beidou => '北斗',
+    GnssConstellation.galileo => 'Galileo',
+    GnssConstellation.glonass => 'GLONASS',
+    GnssConstellation.other => '其他',
+  };
+  static GnssConstellation fromKey(String k) => GnssConstellation.values
+      .firstWhere((e) => e.name == k, orElse: () => GnssConstellation.other);
 }
 
 /// 一次 GNSS 历元快照（原生 GnssStatus.Callback 上报，原样转发，不加工）。
@@ -102,9 +98,12 @@ class GnssSnapshot {
     Map<GnssConstellation, int> parse(String key) {
       final raw = m[key];
       if (raw is! Map) return const {};
-      return raw.map((k, v) => MapEntry(
+      return raw.map(
+        (k, v) => MapEntry(
           GnssConstellationLabel.fromKey(k.toString()),
-          (v as num).toInt()));
+          (v as num).toInt(),
+        ),
+      );
     }
 
     final cn0 = (m['avgCn0'] as num?)?.toDouble();
@@ -115,7 +114,8 @@ class GnssSnapshot {
       usedByConstellation: parse('usedByConstellation'),
       avgCn0DbHz: (cn0 == null || cn0 < 0) ? null : cn0,
       l5Seen: (m['l5Seen'] as bool?) ?? false,
-      timeMs: (m['timeMs'] as num?)?.toInt() ??
+      timeMs:
+          (m['timeMs'] as num?)?.toInt() ??
           DateTime.now().millisecondsSinceEpoch,
     );
   }

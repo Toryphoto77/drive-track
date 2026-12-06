@@ -1,13 +1,14 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
 import 'app_bar_style.dart';
 import 'app_locale.dart';
 import 'app_notice.dart';
 
 import 'import_style.dart';
 
-/// 地图资源导入子页 UI（v0.1.4 外壳 UI 分工）。
+/// 地图资源导入子页 UI（外壳 UI 分工）。
 ///
 /// 支持的三种导入（只认这三种，其余一律明确报错、不谎称已导入）：
 /// 1. 离线瓦片包：zip 内按 z/x/y.png 结构放瓦片；
@@ -38,26 +39,32 @@ enum MapImportKind { tileZip, geojson, kml, styleJson }
 
 extension MapImportKindLabel on MapImportKind {
   String label(S s) => switch (this) {
-        MapImportKind.tileZip => s.t('离线瓦片包（zip）', 'Offline tile package (zip)'),
-        MapImportKind.geojson => s.t('GeoJSON 叠加层', 'GeoJSON overlay'),
-        MapImportKind.kml => s.t('KML 叠加层', 'KML overlay'),
-        MapImportKind.styleJson =>
-          s.t('自定义底图样式（JSON）', 'Custom basemap style (JSON)'),
-      };
+    MapImportKind.tileZip => s.t('离线瓦片包（zip）', 'Offline tile package (zip)'),
+    MapImportKind.geojson => s.t('GeoJSON 叠加层', 'GeoJSON overlay'),
+    MapImportKind.kml => s.t('KML 叠加层', 'KML overlay'),
+    MapImportKind.styleJson => s.t(
+      '自定义底图样式（JSON）',
+      'Custom basemap style (JSON)',
+    ),
+  };
   String hint(S s) => switch (this) {
-        MapImportKind.tileZip => s.t(
-            'zip 内须为 z/x/y.png 结构，如 16/35234/21567.png',
-            'The zip must use a z/x/y.png layout, e.g. 16/35234/21567.png'),
-        MapImportKind.geojson => s.t(
-            '须为 FeatureCollection 或 Feature 的 GeoJSON',
-            'Must be GeoJSON with type FeatureCollection or Feature'),
-        MapImportKind.kml => s.t(
-            '须为 <kml> 文档，含 Placemark 或 Document',
-            'Must be a <kml> document containing Placemark or Document'),
-        MapImportKind.styleJson => s.t(
-            '须为 JSON 对象，含 sources 或 layers 之一',
-            'Must be a JSON object containing sources or layers'),
-      };
+    MapImportKind.tileZip => s.t(
+      'zip 内须为 z/x/y.png 结构，如 16/35234/21567.png',
+      'The zip must use a z/x/y.png layout, e.g. 16/35234/21567.png',
+    ),
+    MapImportKind.geojson => s.t(
+      '须为 FeatureCollection 或 Feature 的 GeoJSON',
+      'Must be GeoJSON with type FeatureCollection or Feature',
+    ),
+    MapImportKind.kml => s.t(
+      '须为 <kml> 文档，含 Placemark 或 Document',
+      'Must be a <kml> document containing Placemark or Document',
+    ),
+    MapImportKind.styleJson => s.t(
+      '须为 JSON 对象，含 sources 或 layers 之一',
+      'Must be a JSON object containing sources or layers',
+    ),
+  };
 }
 
 /// 一条已导入资源（本页列表用；持久化格式由总协调定，见文末）。
@@ -77,12 +84,12 @@ class ImportedMapResource {
   });
 
   ImportedMapResource copyWith({bool? enabled}) => ImportedMapResource(
-        id: id,
-        name: name,
-        kind: kind,
-        enabled: enabled ?? this.enabled,
-        sizeBytes: sizeBytes,
-      );
+    id: id,
+    name: name,
+    kind: kind,
+    enabled: enabled ?? this.enabled,
+    sizeBytes: sizeBytes,
+  );
 }
 
 /// 导入请求结果（总协调回调返回用；ok=false 时必须给 reason）。
@@ -90,12 +97,8 @@ class MapImportResult {
   final bool ok;
   final ImportedMapResource? resource;
   final String? reason;
-  const MapImportResult.ok(this.resource)
-      : ok = true,
-        reason = null;
-  const MapImportResult.fail(this.reason)
-      : ok = false,
-        resource = null;
+  const MapImportResult.ok(this.resource) : ok = true, reason = null;
+  const MapImportResult.fail(this.reason) : ok = false, resource = null;
 }
 
 // ------------------------------------------------------------------
@@ -134,15 +137,18 @@ String? validateTileZipEntries(List<String> entries) {
     // 其他非图片文件（如 .json 说明）不计入瓦片，也不报错。
   }
   if (tiles == 0) {
-    return s.t('zip 内没有 z/x/y.png 结构的瓦片，如 16/35234/21567.png',
-        'The zip has no z/x/y.png tiles, e.g. 16/35234/21567.png');
+    return s.t(
+      'zip 内没有 z/x/y.png 结构的瓦片，如 16/35234/21567.png',
+      'The zip has no z/x/y.png tiles, e.g. 16/35234/21567.png',
+    );
   }
   if (badTile.isNotEmpty) {
     return s.t(
-        '有 ${badTile.length} 个瓦片路径不符合 z/x/y.png 或层级超过 22，'
-            '如 ${badTile.first}',
-        '${badTile.length} tile paths are not z/x/y.png or exceed zoom 22, '
-            'e.g. ${badTile.first}');
+      '有 ${badTile.length} 个瓦片路径不符合 z/x/y.png 或层级超过 22，'
+          '如 ${badTile.first}',
+      '${badTile.length} tile paths are not z/x/y.png or exceed zoom 22, '
+          'e.g. ${badTile.first}',
+    );
   }
   return null;
 }
@@ -154,13 +160,17 @@ String? validateGeoJsonText(String text) {
   try {
     final j = jsonDecode(text);
     if (j is! Map<String, dynamic>) {
-      return s.t('GeoJSON 顶层须为 JSON 对象', 'GeoJSON top level must be a JSON object');
+      return s.t(
+        'GeoJSON 顶层须为 JSON 对象',
+        'GeoJSON top level must be a JSON object',
+      );
     }
     final type = j['type'] as String?;
     if (type != 'FeatureCollection' && type != 'Feature') {
       return s.t(
-          'GeoJSON 的 type 须为 FeatureCollection 或 Feature，当前为 ${type ?? '缺失'}',
-          'GeoJSON type must be FeatureCollection or Feature, got ${type ?? 'none'}');
+        'GeoJSON 的 type 须为 FeatureCollection 或 Feature，当前为 ${type ?? '缺失'}',
+        'GeoJSON type must be FeatureCollection or Feature, got ${type ?? 'none'}',
+      );
     }
     return null;
   } catch (e) {
@@ -172,12 +182,16 @@ String? validateGeoJsonText(String text) {
 String? validateKmlText(String text) {
   final s = S.current;
   if (!text.contains('<kml')) {
-    return s.t('不是 KML 文件：缺少 <kml> 根元素',
-        'Not a KML file: missing the <kml> root element');
+    return s.t(
+      '不是 KML 文件：缺少 <kml> 根元素',
+      'Not a KML file: missing the <kml> root element',
+    );
   }
   if (!text.contains('<Placemark') && !text.contains('<Document')) {
-    return s.t('KML 内没有 Placemark 或 Document，没有可叠加的内容',
-        'KML has no Placemark or Document, so there is nothing to overlay');
+    return s.t(
+      'KML 内没有 Placemark 或 Document，没有可叠加的内容',
+      'KML has no Placemark or Document, so there is nothing to overlay',
+    );
   }
   return null;
 }
@@ -191,8 +205,10 @@ String? validateStyleJsonText(String text) {
       return s.t('底图样式须为 JSON 对象', 'The basemap style must be a JSON object');
     }
     if (!j.containsKey('sources') && !j.containsKey('layers')) {
-      return s.t('底图样式 JSON 须含 sources 或 layers 之一',
-          'The basemap style JSON must contain sources or layers');
+      return s.t(
+        '底图样式 JSON 须含 sources 或 layers 之一',
+        'The basemap style JSON must contain sources or layers',
+      );
     }
     return null;
   } catch (e) {
@@ -208,13 +224,18 @@ String? checkSupportedExtension(String fileName) {
   if (lower.endsWith('.zip')) return null;
   if (lower.endsWith('.geojson') || lower.endsWith('.json')) return null;
   if (lower.endsWith('.kml')) return null;
-  if (lower.endsWith('.mbtiles') || lower.endsWith('.shp') || lower.endsWith('.gdb')) {
-    return s.t('不支持 $fileName：专有地图格式（.mbtiles / .shp / .gdb）未导入',
-        'Unsupported $fileName: proprietary map formats (.mbtiles / .shp / .gdb) are not imported');
+  if (lower.endsWith('.mbtiles') ||
+      lower.endsWith('.shp') ||
+      lower.endsWith('.gdb')) {
+    return s.t(
+      '不支持 $fileName：专有地图格式（.mbtiles / .shp / .gdb）未导入',
+      'Unsupported $fileName: proprietary map formats (.mbtiles / .shp / .gdb) are not imported',
+    );
   }
   return s.t(
-      '不支持的文件类型：$fileName（仅支持 .zip 瓦片包、.geojson / .kml 叠加层、.json 底图样式）',
-      'Unsupported file type: $fileName (only .zip tile packages, .geojson / .kml overlays and .json basemap styles)');
+    '不支持的文件类型：$fileName（仅支持 .zip 瓦片包、.geojson / .kml 叠加层、.json 底图样式）',
+    'Unsupported file type: $fileName (only .zip tile packages, .geojson / .kml overlays and .json basemap styles)',
+  );
 }
 
 /// 地图资源导入子页。
@@ -256,8 +277,12 @@ class _MapImportPageState extends State<MapImportPage> {
     final s = S.of(context);
     if (widget.onRequestImport == null) {
       // 占位：没有总协调回调时绝不伪造成功。
-      setState(() => _errors[kind] = s.t('本页暂不导入任何文件。',
-          'This page does not import any files yet.'));
+      setState(
+        () => _errors[kind] = s.t(
+          '本页暂不导入任何文件。',
+          'This page does not import any files yet.',
+        ),
+      );
       return;
     }
     setState(() {
@@ -274,35 +299,49 @@ class _MapImportPageState extends State<MapImportPage> {
           _resources.add(result.resource!);
           _errors[kind] = null;
         });
-        _show(s.t('已导入 ${result.resource!.name}',
-            'Imported ${result.resource!.name}'));
+        _show(
+          s.t(
+            '已导入 ${result.resource!.name}',
+            'Imported ${result.resource!.name}',
+          ),
+        );
       } else {
-        setState(() => _errors[kind] = result.reason ??
-            s.t('导入失败（未说明原因）。', 'Import failed (no reason given).'));
+        setState(
+          () => _errors[kind] =
+              result.reason ??
+              s.t('导入失败（未说明原因）。', 'Import failed (no reason given).'),
+        );
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _errors[kind] = s.t(
+        setState(
+          () => _errors[kind] = s.t(
             '导入失败：$e（未导入任何文件）',
-            'Import failed: $e (no files were imported)'));
+            'Import failed: $e (no files were imported)',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busyKind = false);
     }
   }
 
-  // v1.0.2：只换 UI 为统一导入画风（ImportCard / 蓝色主按钮 /
+  // 只换 UI 为统一导入画风（ImportCard / 蓝色主按钮 /
   // ImportNotice）；导入回调、校验、白名单、存储逻辑一律未动。
   Widget _importCard(MapImportKind kind, S s) {
     return ImportCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(kind.label(s),
-              style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text(
+            kind.label(s),
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 4),
-          Text(kind.hint(s),
-              style: const TextStyle(color: Colors.white54, fontSize: 12)),
+          Text(
+            kind.hint(s),
+            style: const TextStyle(color: Colors.white54, fontSize: 12),
+          ),
           const SizedBox(height: 12),
           ImportFileRow(
             fileName: null,
@@ -335,7 +374,7 @@ class _MapImportPageState extends State<MapImportPage> {
             child: Text(
               s.t(
                 '导入离线瓦片包、轨迹叠加层与自定义底图样式。格式不对会报错且不导入；'
-                '导入的资源只存本机。',
+                    '导入的资源只存本机。',
                 'Import offline tile packages, track overlays and custom basemap styles. Invalid formats are rejected; imported resources stay on this device.',
               ),
               style: const TextStyle(color: Colors.white54, fontSize: 12),
@@ -347,17 +386,20 @@ class _MapImportPageState extends State<MapImportPage> {
           _importCard(MapImportKind.styleJson, s),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-            child: Text(s.t('已导入资源', 'Imported resources'),
-                style: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.bold)),
+            child: Text(
+              s.t('已导入资源', 'Imported resources'),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+            ),
           ),
           if (_resources.isEmpty)
             ImportCard(
               child: Text(
-                  s.t('暂无已导入资源\n用上方卡片导入',
-                      'No imported resources yet\nUse the cards above to import'),
-                  style:
-                      const TextStyle(color: Colors.white54, fontSize: 13)),
+                s.t(
+                  '暂无已导入资源\n用上方卡片导入',
+                  'No imported resources yet\nUse the cards above to import',
+                ),
+                style: const TextStyle(color: Colors.white54, fontSize: 13),
+              ),
             )
           else
             for (final r in _resources)
@@ -365,7 +407,9 @@ class _MapImportPageState extends State<MapImportPage> {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: ListTile(
                   title: Text(r.name),
-                  subtitle: Text('${r.kind.label(s)}${r.sizeBytes != null ? ' · ${(r.sizeBytes! / 1024).toStringAsFixed(0)} KB' : ''}'),
+                  subtitle: Text(
+                    '${r.kind.label(s)}${r.sizeBytes != null ? ' · ${(r.sizeBytes! / 1024).toStringAsFixed(0)} KB' : ''}',
+                  ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -374,7 +418,9 @@ class _MapImportPageState extends State<MapImportPage> {
                         onChanged: (v) {
                           final next = r.copyWith(enabled: v);
                           setState(() {
-                            final i = _resources.indexWhere((e) => e.id == r.id);
+                            final i = _resources.indexWhere(
+                              (e) => e.id == r.id,
+                            );
                             if (i >= 0) _resources[i] = next;
                           });
                           widget.onToggle?.call(next);
@@ -388,7 +434,9 @@ class _MapImportPageState extends State<MapImportPage> {
                         child: IconButton(
                           icon: const Icon(Icons.delete_outline),
                           onPressed: () {
-                            setState(() => _resources.removeWhere((e) => e.id == r.id));
+                            setState(
+                              () => _resources.removeWhere((e) => e.id == r.id),
+                            );
                             widget.onDelete?.call(r);
                             if (widget.onDelete == null) {
                               _show(s.t('已从列表删除。', 'Removed from the list.'));

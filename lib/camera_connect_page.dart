@@ -1,3 +1,4 @@
+import 'crash_log.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -59,42 +60,87 @@ void updateCameraLinkStatus(DeviceLinkStatus status) {
 }
 
 /// 品牌自动识别（纯函数）：广播事实优先，名称其次。
+/// v1.8.6：放宽名称匹配——在售机型广播名五花八门（如 "Insta360 X4"、
+/// "OSMO ACTION"、"ONE RS"），只 contains 品牌全称会漏掉大半。
 CameraBrand identifyCameraBrand(Map<String, dynamic> dev) {
   final uuids = ((dev['serviceUuids'] as List?) ?? [])
       .map((e) => e.toString())
       .toList();
   if (isGoProAdvertisement(uuids)) return CameraBrand.gopro;
   final name = (dev['name'] ?? '').toString().toLowerCase();
-  if (name.contains('gopro')) return CameraBrand.gopro;
-  if (name.contains('insta360')) return CameraBrand.insta360;
-  if (name.contains('dji')) return CameraBrand.dji;
+  if (name.contains('gopro') || name.contains('hero')) {
+    return CameraBrand.gopro;
+  }
+  const insta = [
+    'insta360',
+    'insta',
+    'one x',
+    'one r',
+    'one rs',
+    'one x2',
+    'one x3',
+    'one x4',
+    'ace pro',
+    'acepro',
+    'go 3',
+    'go3',
+    'flow',
+  ];
+  if (insta.any(name.contains)) return CameraBrand.insta360;
+  const dji = ['dji', 'osmo', 'action 4', 'action 5', 'action4', 'action5'];
+  if (dji.any(name.contains)) return CameraBrand.dji;
   return CameraBrand.unknown;
 }
 
+/// 名称看起来像运动相机（用于决定未识别品牌是否仍列入候选，避免列表
+/// 被耳机 / 手环等无关 BLE 设备淹没）。
+bool looksLikeActionCamera(String name) {
+  final n = name.toLowerCase();
+  const keys = [
+    'gopro',
+    'hero',
+    'insta',
+    'osmo',
+    'action',
+    'sjcam',
+    'akas',
+    ' yi ',
+    'eken',
+    'campark',
+    'sport',
+    'cam',
+    'camera',
+    'video',
+    'dv ',
+    'dash',
+  ];
+  return keys.any(n.contains);
+}
+
 String cameraBrandLabel(CameraBrand brand) => switch (brand) {
-      CameraBrand.gopro => 'GoPro',
-      CameraBrand.insta360 => 'Insta360',
-      CameraBrand.dji => 'DJI',
-      CameraBrand.unknown => '未知品牌',
-    };
+  CameraBrand.gopro => 'GoPro',
+  CameraBrand.insta360 => 'Insta360',
+  CameraBrand.dji => 'DJI',
+  CameraBrand.unknown => '未知品牌',
+};
 
 /// 连接方式徽标文案：GoPro 直连，其余向导，绝不混淆。
 String cameraConnectionLabel(CameraBrand brand) => switch (brand) {
-      CameraBrand.gopro => 'BLE 直连',
-      CameraBrand.insta360 => '向导连接',
-      CameraBrand.dji => '向导连接',
-      CameraBrand.unknown => '未知品牌',
-    };
+  CameraBrand.gopro => 'BLE 直连',
+  CameraBrand.insta360 => '向导连接',
+  CameraBrand.dji => '向导连接',
+  CameraBrand.unknown => '未知品牌',
+};
 
 /// 是否只能走向导（Insta360 / DJI）：本 App 不直连该品牌相机。
 bool cameraBrandIsGuideOnly(CameraBrand brand) =>
     brand == CameraBrand.insta360 || brand == CameraBrand.dji;
 
 CameraGuideBrand? cameraGuideBrandFor(CameraBrand brand) => switch (brand) {
-      CameraBrand.insta360 => CameraGuideBrand.insta360,
-      CameraBrand.dji => CameraGuideBrand.dji,
-      _ => null,
-    };
+  CameraBrand.insta360 => CameraGuideBrand.insta360,
+  CameraBrand.dji => CameraGuideBrand.dji,
+  _ => null,
+};
 
 /// 扫描到的相机行（纯数据，便于单测与去重逻辑复用）。
 class ScannedCamera {
@@ -193,8 +239,10 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
           _awaitingVersion = false;
         });
         showAppNotice(
-            context, S.of(context).t('GoPro 已断开。', 'GoPro disconnected.'),
-            AppNoticeKind.info);
+          context,
+          'GoPro 已断开。',
+          AppNoticeKind.info,
+        );
       } else if (type == 'bleNotification') {
         // GoPro 响应特征 GP-0073：收到响应并解析通过才算连上，
         // 之前只算“已下发查询”。
@@ -205,14 +253,10 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
                 _connectingAddress != _goproAddress)) {
           return;
         }
-        final bytes = (e['bytes'] as List?)
-                ?.map((v) => (v as num).toInt())
-                .toList() ??
+        final bytes =
+            (e['bytes'] as List?)?.map((v) => (v as num).toInt()).toList() ??
             <int>[];
-        final resp = parseGoProCommandResponse(
-          bytes,
-          expectedCommandId: 0x51,
-        );
+        final resp = parseGoProCommandResponse(bytes, expectedCommandId: 0x51);
         if (!mounted) return;
         setState(() {
           if (resp.ok) {
@@ -227,14 +271,16 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
         });
         showAppNotice(
           context,
-          S.of(context).t(
-            resp.ok
-                ? 'GoPro 已连接。'
-                : 'GoPro 响应解析失败：${resp.error ?? '未知原因'}。',
-            resp.ok
-                ? 'GoPro connected.'
-                : 'Failed to parse GoPro response: ${resp.error ?? 'unknown reason'}.',
-          ),
+          S
+              .of(context)
+              .t(
+                resp.ok
+                    ? 'GoPro 已连接。'
+                    : 'GoPro 响应解析失败：${resp.error ?? '未知原因'}。',
+                resp.ok
+                    ? 'GoPro connected.'
+                    : 'Failed to parse GoPro response: ${resp.error ?? 'unknown reason'}.',
+              ),
           resp.ok ? AppNoticeKind.success : AppNoticeKind.error,
         );
       } else if (type == 'battery' && addr.isNotEmpty) {
@@ -257,6 +303,7 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
 
   @override
   void dispose() {
+    if (_scanning) Native.stopBleScan().catchError((_) {});
     _devSub?.cancel();
     _dataSub?.cancel();
     super.dispose();
@@ -264,21 +311,38 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
 
   List<ScannedCamera> get _cameras => _scanned
       .map(ScannedCamera.fromScan)
-      .where((c) => c.address.isNotEmpty && c.brand != CameraBrand.unknown)
+      .where(
+        (c) =>
+            c.address.isNotEmpty &&
+            (c.brand != CameraBrand.unknown || looksLikeActionCamera(c.name)),
+      )
       .toList();
 
   String _scanSummary() {
     final s = S.of(context);
     final cams = _cameras.length;
+    final unknown = _cameras
+        .where((c) => c.brand == CameraBrand.unknown)
+        .length;
     if (_scanned.isEmpty) {
-      return s.t('尚未扫描，点「扫描相机」。', 'Not scanned. Tap Scan cameras.');
+      return s.t('打开相机后点扫描', 'Power on the camera, then scan');
     }
     if (cams == 0) {
-      return s.t('已扫描 ${_scanned.length} 台设备，未发现运动相机。',
-          'Scanned ${_scanned.length} devices; no action cameras found.');
+      return s.t(
+        '已扫描 ${_scanned.length} 台设备，未发现运动相机。',
+        'Scanned ${_scanned.length} devices; no action cameras found.',
+      );
     }
-    return s.t('已扫描 ${_scanned.length} 台设备，找到 $cams 台可识别的运动相机。',
-        'Scanned ${_scanned.length} devices; found $cams action cameras.');
+    if (unknown > 0) {
+      return s.t(
+        '已扫描 ${_scanned.length} 台设备，找到 $cams 台相机（含 $unknown 台未识别品牌，可尝试连接）。',
+        'Scanned ${_scanned.length} devices; found $cams cameras ($unknown unknown brand, try connecting).',
+      );
+    }
+    return s.t(
+      '已扫描 ${_scanned.length} 台设备，找到 $cams 台可识别的运动相机。',
+      'Scanned ${_scanned.length} devices; found $cams action cameras.',
+    );
   }
 
   /// 蓝牙 + 定位权限按系统流程申请（分步 requestStep），拒绝时
@@ -298,15 +362,23 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
         locOk = r2['location'] == true;
       }
       if (!mounted) return false;
-      setState(() => _permNotice = (btOk && locOk)
-          ? null
-          : s.t('需要蓝牙与定位权限：请在系统设置里为本 App 打开蓝牙与定位权限后重试。',
-              'Bluetooth and location permissions are required. Enable them for this app in system settings and retry.'));
+      setState(
+        () => _permNotice = (btOk && locOk)
+            ? null
+            : s.t(
+                '需要蓝牙与定位权限：请在系统设置里为本 App 打开蓝牙与定位权限后重试。',
+                'Bluetooth and location permissions are required. Enable them for this app in system settings and retry.',
+              ),
+      );
       return btOk && locOk;
     } catch (_) {
       if (mounted) {
-        setState(() => _permNotice = s.t('权限检查失败：请确认蓝牙已打开且权限已授予。',
-            'Permission check failed: make sure Bluetooth is on and permissions are granted.'));
+        setState(
+          () => _permNotice = s.t(
+            '权限检查失败：请确认蓝牙已打开且权限已授予。',
+            'Permission check failed: make sure Bluetooth is on and permissions are granted.',
+          ),
+        );
       }
       return false;
     }
@@ -320,11 +392,14 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
     if (_scanning) {
       try {
         await Native.stopBleScan();
-      } catch (_) {}
+      } catch (e, st) { CrashLog.ignore(e, st); }
       if (!mounted) return;
       setState(() => _scanning = false);
-      showAppNotice(context, s.t('已停止扫描。', 'Scan stopped.'),
-          AppNoticeKind.info);
+      showAppNotice(
+        context,
+        s.t('已停止扫描。', 'Scan stopped.'),
+        AppNoticeKind.info,
+      );
       return;
     }
     if (!await _ensureBtPermissions()) {
@@ -343,14 +418,33 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
       });
     } catch (e) {
       if (!mounted) return;
-      showAppNotice(context, s.t('扫描失败：$e', 'Scan failed: $e'),
-          AppNoticeKind.error);
+      showAppNotice(
+        context,
+        s.t('扫描失败：$e', 'Scan failed: $e'),
+        AppNoticeKind.error,
+      );
     }
   }
 
   /// 点行即连：GoPro 走 BLE 直连 + Get Version 查询；
-  /// Insta360 / DJI 打开对应连接向导（本 App 不直连）。
+  /// Insta360 / DJI 打开对应连接向导（本 App 不直连）；
+  /// 未识别品牌给降级提示（不静默失败）。
   Future<void> _connectCamera(ScannedCamera cam) async {
+    if (cam.brand == CameraBrand.unknown) {
+      final s = S.of(context);
+      showAppNotice(
+        context,
+        s.t(
+          '未识别的相机品牌：本 App 暂不支持 BLE 直连。可连接相机 Wi-Fi 热点，'
+              '或在品牌 App 内导出视频后回到本 App 导入。',
+          'Unknown camera brand: BLE direct control is not supported yet. '
+              'Connect to the camera Wi-Fi hotspot, or export the video in the '
+              'branded app and import it here.',
+        ),
+        AppNoticeKind.warning,
+      );
+      return;
+    }
     if (cameraBrandIsGuideOnly(cam.brand)) {
       final guideBrand = cameraGuideBrandFor(cam.brand);
       if (guideBrand == null) return;
@@ -391,7 +485,7 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
     if (_goproAddress != null && _goproAddress != address) {
       try {
         await Native.disconnectBle();
-      } catch (_) {}
+      } catch (e, st) { CrashLog.ignore(e, st); }
       if (!mounted) return;
       setState(() {
         _setGoproStatus(DeviceLinkStatus.disconnected);
@@ -447,21 +541,33 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
         setState(() => _awaitingVersion = true);
         showAppNotice(
           context,
-          s.t('正在等待 GoPro 响应，收到后才算连上。',
-              'Waiting for the GoPro response; it counts as connected only after that.'),
+          s.t(
+            '正在等待 GoPro 响应，收到后才算连上。',
+            'Waiting for the GoPro response; it counts as connected only after that.',
+          ),
           AppNoticeKind.info,
         );
         Future.delayed(const Duration(seconds: 15), () {
           if (!mounted) return;
           if (_awaitingVersion && _goproAddress == address) {
+            // 超时必须复位状态，否则 UI 永远停在“连接中”，用户无法重试。
+            setState(() {
+              _awaitingVersion = false;
+              _connectingAddress = null;
+              _setGoproStatus(DeviceLinkStatus.unavailable);
+            });
             showAppNotice(
               context,
-              S.of(context).t(
-                '仍未收到 GoPro 响应：请确认相机已开机、蓝牙已打开'
-                '且未被其它 App 占用；可点“断开”后重试。',
-                'Still no GoPro response: make sure the camera is on and Bluetooth is enabled, '
-                'and the camera is not in use by another app. Tap Disconnect and retry.',
-              ),
+              S
+                  .of(context)
+                  .t(
+                    'GoPro 未响应（可能固件版本差异或被其它 App 占用）：'
+                        '请确认相机已开机、蓝牙已打开，点“断开”后重试，'
+                        '或在相机端关闭再开启 Wi-Fi / 蓝牙。',
+                    'No GoPro response (possibly a firmware difference or in use by another app): '
+                        'make sure the camera is on and Bluetooth is enabled, tap Disconnect and retry, '
+                        'or toggle Wi-Fi / Bluetooth on the camera.',
+                  ),
               AppNoticeKind.warning,
             );
           }
@@ -474,8 +580,10 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
         });
         showAppNotice(
           context,
-          s.t('GoPro 查询下发失败：${r['error'] ?? 'unknown'}。',
-              'Failed to send GoPro query: ${r['error'] ?? 'unknown'}.'),
+          s.t(
+            'GoPro 查询下发失败：${r['error'] ?? 'unknown'}。',
+            'Failed to send GoPro query: ${r['error'] ?? 'unknown'}.',
+          ),
           AppNoticeKind.error,
         );
       }
@@ -486,15 +594,18 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
         _connectingAddress = null;
         _awaitingVersion = false;
       });
-      showAppNotice(context, s.t('GoPro 连接失败：$e', 'GoPro connection failed: $e'),
-          AppNoticeKind.error);
+      showAppNotice(
+        context,
+        s.t('GoPro 连接失败：$e', 'GoPro connection failed: $e'),
+        AppNoticeKind.error,
+      );
     }
   }
 
   Future<void> _disconnectGoPro() async {
     try {
       await Native.disconnectBle();
-    } catch (_) {}
+    } catch (e, st) { CrashLog.ignore(e, st); }
     if (!mounted) return;
     setState(() {
       _setGoproStatus(DeviceLinkStatus.disconnected);
@@ -503,8 +614,11 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
       _connectingAddress = null;
       _awaitingVersion = false;
     });
-    showAppNotice(context, S.of(context).t('已断开 GoPro。', 'GoPro disconnected.'),
-        AppNoticeKind.info);
+    showAppNotice(
+      context,
+      '已断开 GoPro。',
+      AppNoticeKind.info,
+    );
   }
 
   /// “开始同步录像”占位：目前没有可复用的外接相机同步录像入口。
@@ -513,12 +627,14 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
   void _syncRecordingPlaceholder() {
     showAppNotice(
       context,
-      S.of(context).t(
-        '同步录像尚未接入：同步视频目前只录手机后置摄像头。'
-        'Insta360 / DJI 请在品牌 App 内录像。',
-        'Synced recording is not available yet: synced video currently records only the phone\'s rear camera. '
-        'Use the branded app to record on Insta360 / DJI.',
-      ),
+      S
+          .of(context)
+          .t(
+            '同步录像尚未接入：同步视频目前只录手机后置摄像头。'
+                'Insta360 / DJI 请在品牌 App 内录像。',
+            'Synced recording is not available yet: synced video currently records only the phone\'s rear camera. '
+                'Use the branded app to record on Insta360 / DJI.',
+          ),
       AppNoticeKind.warning,
     );
   }
@@ -527,8 +643,9 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
   Widget build(BuildContext context) {
     final cameras = _cameras;
     final connected = _goproStatus == DeviceLinkStatus.connected
-        ? cameras.where((c) =>
-            c.brand == CameraBrand.gopro && c.address == _goproAddress)
+        ? cameras.where(
+            (c) => c.brand == CameraBrand.gopro && c.address == _goproAddress,
+          )
         : const Iterable<ScannedCamera>.empty();
     final connectedCam = connected.isEmpty ? null : connected.first;
     final s = S.of(context);
@@ -537,132 +654,109 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
           ? const EdgeInsets.fromLTRB(16, 0, 16, 24)
           : withAppBarTopInset(context, const EdgeInsets.all(16)),
       children: [
-          // 大卡片：扫描入口 + 扫描动画（转圈 + 波纹），共用组件，
-          // 与外接 GPS 页同一套样式。
-          DeviceScanCard(
-            title: s.t('连接运动相机', 'Connect camera'),
-            description: s.t(
-              'GoPro 走 BLE 直连，Insta360 / DJI 走向导。不用先选品牌，点行即连。',
-              'GoPro uses BLE. Insta360 / DJI use a guide. Tap a row.',
-            ),
-            icon: Icons.videocam,
-            scanning: _scanning,
-            scanLabel: s.t('扫描相机', 'Scan cameras'),
-            stopLabel: s.t('停止扫描', 'Stop'),
-            onScanToggle: _toggleScan,
-            statusLine: _scanning
-                ? s.t('正在扫描附近相机…', 'Scanning nearby cameras…') +
+        // 大卡片：扫描入口 + 扫描动画（转圈 + 波纹），共用组件，
+        // 与外接 GPS 页同一套样式。
+        DeviceScanCard(
+          // compact = 底部面板内嵌，去掉外层卡片框，避免卡片套卡片。
+          flat: widget.compact,
+          title: s.t('连接运动相机', 'Connect camera'),
+          description: s.t(
+            'GoPro 走 BLE 直连，Insta360 / DJI 走向导。不用先选品牌，点行即连。',
+            'GoPro uses BLE. Insta360 / DJI use a guide. Tap a row.',
+          ),
+          icon: Icons.videocam,
+          scanning: _scanning,
+          scanLabel: s.t('扫描相机', 'Scan cameras'),
+          stopLabel: s.t('停止扫描', 'Stop'),
+          onScanToggle: _toggleScan,
+          statusLine: _scanning
+              ? s.t('正在扫描附近相机…', 'Scanning nearby cameras…') +
                     (_unfilteredLimited
-                        ? s.t(' 部分相机可能看不到，请打开蓝牙权限。', ' Some cameras may be missing. Check Bluetooth permission.')
+                        ? s.t(
+                            ' 部分相机可能看不到，请打开蓝牙权限。',
+                            ' Some cameras may be missing. Check Bluetooth permission.',
+                          )
                         : '')
-                : _scanSummary(),
-            permNotice: _permNotice,
-            onOpenSettings: () => Native.openAppSettings(),
-          ),
+              : _scanSummary(),
+          permNotice: _permNotice,
+          onOpenSettings: () => Native.openAppSettings(),
+        ),
+        if (cameras.isNotEmpty) const SizedBox(height: 12),
+        for (final cam in cameras) _cameraRow(cam, connectedCam),
+        if (connectedCam != null) ...[
           const SizedBox(height: 16),
-          Text(
-            s.t('搜到的相机', 'Cameras'),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0B0E13),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white12),
             ),
-          ),
-          const SizedBox(height: 8),
-          if (cameras.isEmpty)
-            Text(
-              s.t('还没有相机。点「扫描相机」，并打开设备。', 'No cameras yet. Tap Scan cameras and power the device on.'),
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
-            ),
-          for (final cam in cameras)
-            _cameraRow(cam, connectedCam),
-          if (connectedCam != null) ...[
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0B0E13),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          s.t('已连接相机', 'Connected camera'),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.t('已连接相机', 'Connected camera'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                      TextButton(
-                        onPressed: _disconnectGoPro,
-                        child: Text(s.t('断开', 'Disconnect')),
+                    ),
+                    TextButton(
+                      onPressed: _disconnectGoPro,
+                      child: Text(s.t('断开', 'Disconnect')),
+                    ),
+                  ],
+                ),
+                Text(
+                  '${connectedCam.name} · ${connectedCam.address}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _goproBattery == null
+                      ? s.t('电量：—', 'Battery: —')
+                      : s.t('电量：$_goproBattery%', 'Battery: $_goproBattery%'),
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  s.t('连接状态：已连接。', 'Status: connected.'),
+                  style: const TextStyle(
+                    color: Colors.greenAccent,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _syncRecordingPlaceholder,
+                    icon: const Icon(Icons.fiber_manual_record, size: 18),
+                    label: Text(
+                      s.t(
+                        '开始同步录像（待接入）',
+                        'Start synced recording (coming soon)',
                       ),
-                    ],
-                  ),
-                  Text(
-                    '${connectedCam.name} · ${connectedCam.address}',
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _goproBattery == null
-                        ? s.t('电量：—', 'Battery: —')
-                        : s.t('电量：$_goproBattery%', 'Battery: $_goproBattery%'),
-                    style: const TextStyle(
-                      color: Colors.white54,
-                      fontSize: 12,
-                    ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  s.t(
+                    '同步录像尚未接入：同步视频目前只录手机后置摄像头。',
+                    'Synced recording is not available yet: synced video currently records only the phone\'s rear camera.',
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    s.t('连接状态：已连接。', 'Status: connected.'),
-                    style: const TextStyle(color: Colors.greenAccent, fontSize: 12),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _syncRecordingPlaceholder,
-                      icon: const Icon(Icons.fiber_manual_record, size: 18),
-                      label: Text(s.t('开始同步录像（待接入）', 'Start synced recording (coming soon)')),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    s.t('同步录像尚未接入：同步视频目前只录手机后置摄像头。',
-                        'Synced recording is not available yet: synced video currently records only the phone\'s rear camera.'),
-                    style: const TextStyle(color: Colors.white54, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          DeviceScanHint(
-            text: s.t(
-              '找不到？确认相机已开机并处于可发现状态。',
-              'Not found? Make sure the camera is on and discoverable.',
+                  style: const TextStyle(color: Colors.white54, fontSize: 11),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
-          Text(
-            s.t(
-              '一次只能连一台蓝牙设备，连新设备会断开旧的；'
-              'Insta360 / DJI 是否连上以系统 Wi-Fi 与品牌 App 显示为准。',
-              'Only one Bluetooth device can be connected at a time; connecting a new one disconnects the old. '
-              'For Insta360 / DJI, rely on the system Wi-Fi and the branded app.',
-            ),
-            style: const TextStyle(color: Colors.white54, fontSize: 11),
-          ),
+        ],
       ],
     );
     if (widget.compact) return body;
@@ -683,33 +777,48 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
     );
   }
 
-  Widget _cameraRow(
-    ScannedCamera cam,
-    ScannedCamera? connectedCam,
-  ) {
+  Widget _cameraRow(ScannedCamera cam, ScannedCamera? connectedCam) {
     final isGuide = cameraBrandIsGuideOnly(cam.brand);
+    final isUnknown = cam.brand == CameraBrand.unknown;
     final isConnecting =
         cam.brand == CameraBrand.gopro && _connectingAddress == cam.address;
-    final isConnected = connectedCam != null &&
-        connectedCam.address == cam.address;
+    final isConnected =
+        connectedCam != null && connectedCam.address == cam.address;
     final guide = isGuide
         ? cameraGuides[cameraGuideBrandFor(cam.brand)!]
         : null;
     // 行卡片走共用极简组件：名称 + 一行（品牌 / 信号 / 地址）+ 一个动作按钮。
     final s = S.of(context);
-    final brandLabel = cam.brand == CameraBrand.unknown
+    final brandLabel = isUnknown
         ? s.t('未知品牌', 'Unknown brand')
         : cameraBrandLabel(cam.brand);
+    final warning = isGuide || isUnknown;
     return DeviceScanRow(
       title: cam.name.isEmpty ? brandLabel : cam.name,
       badgeLabel: _connectionBadge(s, cam.brand),
-      badgeIsWarning: isGuide,
-      detail: isGuide ? (guide?.connectionSummary ?? '') : '',
-      meta: '$brandLabel'
+      badgeIsWarning: warning,
+      detail: isGuide
+          ? (guide?.connectionSummary ?? '')
+          : isUnknown
+          ? s.t(
+              '本 App 暂不支持 BLE 直连，点此查看导入方法。',
+              'BLE direct not supported yet; tap for import help.',
+            )
+          : '',
+      meta:
+          '$brandLabel'
           '${cam.rssi != null ? s.t(' · 信号 ${cam.rssi}', ' · signal ${cam.rssi}') : ''}'
-          '${isGuide ? s.t(' · 需向导', ' · guide') : s.t(' · 可直连', ' · direct')}',
-      actionLabel: isGuide ? s.t('配对', 'Pair') : s.t('连接', 'Connect'),
-      actionIsOutline: isGuide,
+          '${isGuide
+              ? s.t(' · 需向导', ' · guide')
+              : isUnknown
+              ? s.t(' · 未适配', ' · unsupported')
+              : s.t(' · 可直连', ' · direct')}',
+      actionLabel: isGuide
+          ? s.t('配对', 'Pair')
+          : isUnknown
+          ? s.t('查看方法', 'Help')
+          : s.t('连接', 'Connect'),
+      actionIsOutline: warning,
       isConnecting: isConnecting,
       isConnected: isConnected,
       onTap: () => _connectCamera(cam),
@@ -717,10 +826,8 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
   }
 
   String _connectionBadge(S s, CameraBrand brand) => switch (brand) {
-        CameraBrand.gopro => s.t('BLE 直连', 'BLE direct'),
-        CameraBrand.insta360 ||
-        CameraBrand.dji =>
-          s.t('向导连接', 'Guided'),
-        CameraBrand.unknown => s.t('未知品牌', 'Unknown brand'),
-      };
+    CameraBrand.gopro => s.t('BLE 直连', 'BLE direct'),
+    CameraBrand.insta360 || CameraBrand.dji => s.t('向导连接', 'Guided'),
+    CameraBrand.unknown => s.t('未知品牌', 'Unknown brand'),
+  };
 }

@@ -1,4 +1,4 @@
-/// DriveTrack v1.2.0 第 7 项：车辆档案模型（仅模型，不接线）。
+/// DriveTrack 第 7 项：车辆档案模型（仅模型，不接线）。
 ///
 /// 与现有全局油耗的关系（收口阶段才接线，本文件不改任何现有文件）：
 /// - 现状是 profile.json 里唯一一对全局值（AppPrefs 的
@@ -10,11 +10,11 @@
 ///   fuel_page 的估算 / 实测分支与按车汇总（见文件尾“收口接线清单”）。
 ///
 /// 红线（写死在这里，调用方不得绕过）：
-/// - 排量（displacementCc）与车重（weightKg）只作档案 / 分组维度，
-///   绝不能拿它们编一个油耗公式、绝不能算出假数字。本文件没有任何
-///   由排量 / 车重推导油耗的函数，调用方也不得另起一套。
-/// - 品牌 / 型号是用户自填文本，不是官方车型库；本文件不提供车型
-///   列表、不编价格、不编任何车型数据。
+/// - 排量（displacementCc）与车重（weightKg）只用于 [estimateConsumptionFromSpecs]
+///   的结构估算，结果必须标注“估算”，不得冒充实测或每车油耗；
+///   用户填了每车油耗或满油实测值时，一律以用户值/实测值为准。
+/// - 新增 / 编辑由 vehicle_catalog_page.dart 从本地资料库选择品牌、车系、
+///   年款与配置；旧版自定义文本原样兼容，不编价格或缺失参数。
 /// - 与 lib/vehicle_markers.dart 无关：那只是地图标记风格选择器，
 ///   其品牌风格明确写着“仅作风格区分，非官方授权模型”，绝不能当
 ///   车辆数据用；本文件的 brand 是用户自己填的档案文本，两者不互通。
@@ -26,16 +26,22 @@
 
 /// 车辆模式：只分汽车 / 摩托。骑行不耗油，不建车辆档案；
 /// 如需与 TripMode 对照：car -> TripMode.car，moto -> TripMode.moto。
+library;
+
+import 'dart:math' as math;
+
 enum VehicleMode { car, moto }
 
 extension VehicleModeLabel on VehicleMode {
   String get key => name;
   String get label => switch (this) {
-        VehicleMode.car => '汽车',
-        VehicleMode.moto => '摩托',
-      };
-  static VehicleMode fromKey(String? k) => VehicleMode.values
-      .firstWhere((e) => e.name == k, orElse: () => VehicleMode.car);
+    VehicleMode.car => '汽车',
+    VehicleMode.moto => '摩托',
+  };
+  static VehicleMode fromKey(String? k) => VehicleMode.values.firstWhere(
+    (e) => e.name == k,
+    orElse: () => VehicleMode.car,
+  );
 }
 
 /// 解析数值输入：空串 = 未填写（null）；非空必须是 > 0 的数字，
@@ -57,6 +63,23 @@ bool isVehicleNumberValid(String raw) {
   return v != null && v > 0;
 }
 
+/// 结构估算油耗（L/100km）：排量与车重都填了才算，缺一返回 null。
+///
+/// 口径：以 1.6L / 1300kg ≈ 8.0 L/100km 为基准，按排量与车重的
+/// 0.55 次幂缩放，结果夹在 3~30 之间。只用于档案页在没有每车油耗、
+/// 没有满油实测时给一个参考值，必须标注“估算”，不得冒充实测。
+double? estimateConsumptionFromSpecs({
+  double? displacementCc,
+  double? weightKg,
+}) {
+  final d = displacementCc;
+  final w = weightKg;
+  if (d == null || w == null || d <= 0 || w <= 0) return null;
+  final factor =
+      math.pow(d / 1600, 0.55).toDouble() * math.pow(w / 1300, 0.55).toDouble();
+  return (8.0 * factor).clamp(3.0, 30.0);
+}
+
 double? _positiveDouble(dynamic v) {
   final d = (v as num?)?.toDouble();
   return (d != null && d > 0) ? d : null;
@@ -72,7 +95,7 @@ class VehicleProfile {
   /// 档案 id（本机唯一，收口后 Store 持久化时沿用此 id，不改键名）。
   final String id;
 
-  /// 名称（必填，用户自定，如“家里的车”；不强制等于品牌 + 型号）。
+  /// 显示名称。资料库车辆自动生成为“品牌 + 车系”，旧档案保留原名称。
   final String name;
 
   /// 模式：汽车 / 摩托。
@@ -86,10 +109,10 @@ class VehicleProfile {
   /// 油箱容量（L）。仅作档案显示，不参与任何油耗计算。
   final double? tankCapacityL;
 
-  /// 品牌（用户自填文本，非官方授权模型、非车型库）。
+  /// 品牌与车系。新版由本地资料库写入，旧版自定义值继续兼容。
   final String? brand;
 
-  /// 型号（用户自填文本）。
+  /// 车系名称。
   final String? model;
 
   /// 排量（cc，如 1500 表示 1500cc）。仅作档案 / 分组维度，
@@ -100,14 +123,25 @@ class VehicleProfile {
   /// 与 models.dart 的 riderBikeKg（骑行功率估算）无关。
   final double? weightKg;
 
-  /// 变速箱（用户自填文本，如“自动”“手动”，不做枚举、不校验）。
+  /// 变速箱，如“8速双离合”；新版由资料库写入，旧档案原样保留。
   final String? gearbox;
 
-  /// 驱动形式（用户自填文本，如“前驱”“四驱”，不做枚举、不校验）。
+  /// 驱动形式，如“前驱”“四驱”；新版由资料库写入，旧档案原样保留。
   final String? drivetrain;
 
-  /// 燃油标号（用户自填文本，如“95”，不做枚举、不校验、不编价格）。
+  /// 燃油标号。资料库车型自动写入；旧版自定义档案仍按原值显示。
   final String? fuelGrade;
+
+  /// 资料库具体配置 ID 与配置名；为空表示旧版自定义档案。
+  final String? catalogTrimId;
+  final String? trimName;
+
+  /// 资料库年款或年款范围，如“2024”。
+  final String? modelYear;
+
+  /// 最大功率（kW）与最大扭矩（N·m），均来自资料库，缺数据保持 null。
+  final double? powerKw;
+  final double? torqueNm;
 
   const VehicleProfile({
     required this.id,
@@ -122,11 +156,24 @@ class VehicleProfile {
     this.gearbox,
     this.drivetrain,
     this.fuelGrade,
+    this.catalogTrimId,
+    this.trimName,
+    this.modelYear,
+    this.powerKw,
+    this.torqueNm,
   });
 
   /// 是否填了可用的每车油耗（> 0 才算填了）。
   bool get hasConsumption =>
       consumptionLPer100Km != null && consumptionLPer100Km! > 0;
+
+  /// 结构估算油耗：仅当没填每车油耗、但有排量与车重时有值。
+  double? get estimatedConsumption => hasConsumption
+      ? null
+      : estimateConsumptionFromSpecs(
+          displacementCc: displacementCc,
+          weightKg: weightKg,
+        );
 
   /// 仅返回已填字段的“标签 → 显示值”条目（页面直接按此渲染，
   /// 空字段自然不显示）。排量 / 车重只显示原值，不换算、不推导。
@@ -153,6 +200,18 @@ class VehicleProfile {
     if (dr != null) entries.add(MapEntry('驱动形式', dr));
     final fg = fuelGrade;
     if (fg != null) entries.add(MapEntry('燃油标号', fg));
+    final trim = trimName;
+    if (trim != null) entries.add(MapEntry('具体配置', trim));
+    final year = modelYear;
+    if (year != null) entries.add(MapEntry('年款', year));
+    final power = powerKw;
+    if (power != null && power > 0) {
+      entries.add(MapEntry('最大功率', '${_trimNum(power)} kW'));
+    }
+    final torque = torqueNm;
+    if (torque != null && torque > 0) {
+      entries.add(MapEntry('最大扭矩', '${_trimNum(torque)} N·m'));
+    }
     return entries;
   }
 
@@ -169,60 +228,80 @@ class VehicleProfile {
     Object? gearbox = _sentinel,
     Object? drivetrain = _sentinel,
     Object? fuelGrade = _sentinel,
-  }) =>
-      VehicleProfile(
-        id: id ?? this.id,
-        name: name ?? this.name,
-        mode: mode ?? this.mode,
-        consumptionLPer100Km: consumptionLPer100Km == _sentinel
-            ? this.consumptionLPer100Km
-            : consumptionLPer100Km as double?,
-        tankCapacityL: tankCapacityL == _sentinel
-            ? this.tankCapacityL
-            : tankCapacityL as double?,
-        brand: brand == _sentinel ? this.brand : brand as String?,
-        model: model == _sentinel ? this.model : model as String?,
-        displacementCc: displacementCc == _sentinel
-            ? this.displacementCc
-            : displacementCc as double?,
-        weightKg:
-            weightKg == _sentinel ? this.weightKg : weightKg as double?,
-        gearbox: gearbox == _sentinel ? this.gearbox : gearbox as String?,
-        drivetrain:
-            drivetrain == _sentinel ? this.drivetrain : drivetrain as String?,
-        fuelGrade:
-            fuelGrade == _sentinel ? this.fuelGrade : fuelGrade as String?,
-      );
+    Object? catalogTrimId = _sentinel,
+    Object? trimName = _sentinel,
+    Object? modelYear = _sentinel,
+    Object? powerKw = _sentinel,
+    Object? torqueNm = _sentinel,
+  }) => VehicleProfile(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    mode: mode ?? this.mode,
+    consumptionLPer100Km: consumptionLPer100Km == _sentinel
+        ? this.consumptionLPer100Km
+        : consumptionLPer100Km as double?,
+    tankCapacityL: tankCapacityL == _sentinel
+        ? this.tankCapacityL
+        : tankCapacityL as double?,
+    brand: brand == _sentinel ? this.brand : brand as String?,
+    model: model == _sentinel ? this.model : model as String?,
+    displacementCc: displacementCc == _sentinel
+        ? this.displacementCc
+        : displacementCc as double?,
+    weightKg: weightKg == _sentinel ? this.weightKg : weightKg as double?,
+    gearbox: gearbox == _sentinel ? this.gearbox : gearbox as String?,
+    drivetrain: drivetrain == _sentinel
+        ? this.drivetrain
+        : drivetrain as String?,
+    fuelGrade: fuelGrade == _sentinel ? this.fuelGrade : fuelGrade as String?,
+    catalogTrimId: catalogTrimId == _sentinel
+        ? this.catalogTrimId
+        : catalogTrimId as String?,
+    trimName: trimName == _sentinel ? this.trimName : trimName as String?,
+    modelYear: modelYear == _sentinel ? this.modelYear : modelYear as String?,
+    powerKw: powerKw == _sentinel ? this.powerKw : powerKw as double?,
+    torqueNm: torqueNm == _sentinel ? this.torqueNm : torqueNm as double?,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'mode': mode.key,
-        'consumptionLPer100Km': consumptionLPer100Km,
-        'tankCapacityL': tankCapacityL,
-        'brand': brand,
-        'model': model,
-        'displacementCc': displacementCc,
-        'weightKg': weightKg,
-        'gearbox': gearbox,
-        'drivetrain': drivetrain,
-        'fuelGrade': fuelGrade,
-      };
+    'id': id,
+    'name': name,
+    'mode': mode.key,
+    'consumptionLPer100Km': consumptionLPer100Km,
+    'tankCapacityL': tankCapacityL,
+    'brand': brand,
+    'model': model,
+    'displacementCc': displacementCc,
+    'weightKg': weightKg,
+    'gearbox': gearbox,
+    'drivetrain': drivetrain,
+    'fuelGrade': fuelGrade,
+    'catalogTrimId': catalogTrimId,
+    'trimName': trimName,
+    'modelYear': modelYear,
+    'powerKw': powerKw,
+    'torqueNm': torqueNm,
+  };
 
   static VehicleProfile fromJson(Map<String, dynamic> j) => VehicleProfile(
-        id: (j['id'] as String?) ?? '',
-        name: (j['name'] as String?) ?? '',
-        mode: VehicleModeLabel.fromKey(j['mode'] as String?),
-        consumptionLPer100Km: _positiveDouble(j['consumptionLPer100Km']),
-        tankCapacityL: _positiveDouble(j['tankCapacityL']),
-        brand: _nonEmptyString(j['brand']),
-        model: _nonEmptyString(j['model']),
-        displacementCc: _positiveDouble(j['displacementCc']),
-        weightKg: _positiveDouble(j['weightKg']),
-        gearbox: _nonEmptyString(j['gearbox']),
-        drivetrain: _nonEmptyString(j['drivetrain']),
-        fuelGrade: _nonEmptyString(j['fuelGrade']),
-      );
+    id: (j['id'] as String?) ?? '',
+    name: (j['name'] as String?) ?? '',
+    mode: VehicleModeLabel.fromKey(j['mode'] as String?),
+    consumptionLPer100Km: _positiveDouble(j['consumptionLPer100Km']),
+    tankCapacityL: _positiveDouble(j['tankCapacityL']),
+    brand: _nonEmptyString(j['brand']),
+    model: _nonEmptyString(j['model']),
+    displacementCc: _positiveDouble(j['displacementCc']),
+    weightKg: _positiveDouble(j['weightKg']),
+    gearbox: _nonEmptyString(j['gearbox']),
+    drivetrain: _nonEmptyString(j['drivetrain']),
+    fuelGrade: _nonEmptyString(j['fuelGrade']),
+    catalogTrimId: _nonEmptyString(j['catalogTrimId']),
+    trimName: _nonEmptyString(j['trimName']),
+    modelYear: _nonEmptyString(j['modelYear']),
+    powerKw: _positiveDouble(j['powerKw']),
+    torqueNm: _positiveDouble(j['torqueNm']),
+  );
 }
 
 const Object _sentinel = Object();
@@ -301,43 +380,42 @@ class FuelLog {
     Object? amount = _sentinel,
     Object? odometerKm = _sentinel,
     bool? isFullTank,
-  }) =>
-      FuelLog(
-        id: id ?? this.id,
-        vehicleId: vehicleId ?? this.vehicleId,
-        dateMs: dateMs ?? this.dateMs,
-        liters: liters ?? this.liters,
-        pricePerLiter: pricePerLiter == _sentinel
-            ? this.pricePerLiter
-            : pricePerLiter as double?,
-        amount: amount == _sentinel ? this.amount : amount as double?,
-        odometerKm: odometerKm == _sentinel
-            ? this.odometerKm
-            : odometerKm as double?,
-        isFullTank: isFullTank ?? this.isFullTank,
-      );
+  }) => FuelLog(
+    id: id ?? this.id,
+    vehicleId: vehicleId ?? this.vehicleId,
+    dateMs: dateMs ?? this.dateMs,
+    liters: liters ?? this.liters,
+    pricePerLiter: pricePerLiter == _sentinel
+        ? this.pricePerLiter
+        : pricePerLiter as double?,
+    amount: amount == _sentinel ? this.amount : amount as double?,
+    odometerKm: odometerKm == _sentinel
+        ? this.odometerKm
+        : odometerKm as double?,
+    isFullTank: isFullTank ?? this.isFullTank,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'vehicleId': vehicleId,
-        'dateMs': dateMs,
-        'liters': liters,
-        'pricePerLiter': pricePerLiter,
-        'amount': amount,
-        'odometerKm': odometerKm,
-        'isFullTank': isFullTank,
-      };
+    'id': id,
+    'vehicleId': vehicleId,
+    'dateMs': dateMs,
+    'liters': liters,
+    'pricePerLiter': pricePerLiter,
+    'amount': amount,
+    'odometerKm': odometerKm,
+    'isFullTank': isFullTank,
+  };
 
   static FuelLog fromJson(Map<String, dynamic> j) => FuelLog(
-        id: (j['id'] as String?) ?? '',
-        vehicleId: (j['vehicleId'] as String?) ?? '',
-        dateMs: (j['dateMs'] as num?)?.toInt() ?? 0,
-        liters: (j['liters'] as num?)?.toDouble() ?? 0,
-        pricePerLiter: _positiveDouble(j['pricePerLiter']),
-        amount: _positiveDouble(j['amount']),
-        odometerKm: _positiveDouble(j['odometerKm']),
-        isFullTank: (j['isFullTank'] as bool?) ?? false,
-      );
+    id: (j['id'] as String?) ?? '',
+    vehicleId: (j['vehicleId'] as String?) ?? '',
+    dateMs: (j['dateMs'] as num?)?.toInt() ?? 0,
+    liters: (j['liters'] as num?)?.toDouble() ?? 0,
+    pricePerLiter: _positiveDouble(j['pricePerLiter']),
+    amount: _positiveDouble(j['amount']),
+    odometerKm: _positiveDouble(j['odometerKm']),
+    isFullTank: (j['isFullTank'] as bool?) ?? false,
+  );
 }
 
 /// 一段满油到满油的实测区间。
@@ -409,13 +487,15 @@ List<MeasuredConsumptionInterval> measuredIntervals(List<FuelLog> logs) {
     }
     if (!valid || liters <= 0) continue;
     final dist = o1 - o0;
-    out.add(MeasuredConsumptionInterval(
-      startLogId: start.id,
-      endLogId: end.id,
-      distanceKm: dist,
-      liters: liters,
-      consumptionLPer100Km: liters / dist * 100,
-    ));
+    out.add(
+      MeasuredConsumptionInterval(
+        startLogId: start.id,
+        endLogId: end.id,
+        distanceKm: dist,
+        liters: liters,
+        consumptionLPer100Km: liters / dist * 100,
+      ),
+    );
   }
   return out;
 }
@@ -438,7 +518,8 @@ double? measuredConsumption(List<FuelLog> logs) {
 /// 按区间列表算加权实测（与 measuredConsumption 同口径，
 /// 供已算出区间的调用方复用，避免重算）。
 double? measuredConsumptionFromIntervals(
-    List<MeasuredConsumptionInterval> intervals) {
+  List<MeasuredConsumptionInterval> intervals,
+) {
   if (intervals.isEmpty) return null;
   var liters = 0.0, dist = 0.0;
   for (final i in intervals) {
@@ -455,8 +536,9 @@ double? measuredConsumptionForVehicle(List<FuelLog> logs, String vehicleId) =>
 
 /// 某车实测区间：先按 vehicleId 过滤再算。
 List<MeasuredConsumptionInterval> measuredIntervalsForVehicle(
-        List<FuelLog> logs, String vehicleId) =>
-    measuredIntervals(logs.where((l) => l.vehicleId == vehicleId).toList());
+  List<FuelLog> logs,
+  String vehicleId,
+) => measuredIntervals(logs.where((l) => l.vehicleId == vehicleId).toList());
 
 /// 车辆 + 加油记录 + 默认车辆的集合（页面与收口 Store 共用此形状）。
 ///
@@ -494,14 +576,13 @@ class VehicleLibrary {
     List<VehicleProfile>? vehicles,
     List<FuelLog>? fuelLogs,
     Object? defaultVehicleId = _sentinel,
-  }) =>
-      VehicleLibrary(
-        vehicles: vehicles ?? this.vehicles,
-        fuelLogs: fuelLogs ?? this.fuelLogs,
-        defaultVehicleId: defaultVehicleId == _sentinel
-            ? this.defaultVehicleId
-            : defaultVehicleId as String?,
-      );
+  }) => VehicleLibrary(
+    vehicles: vehicles ?? this.vehicles,
+    fuelLogs: fuelLogs ?? this.fuelLogs,
+    defaultVehicleId: defaultVehicleId == _sentinel
+        ? this.defaultVehicleId
+        : defaultVehicleId as String?,
+  );
 
   /// 删除车辆后的集合（页面删除确认文案与此行为一致）：
   /// - 该车档案删除；其全部加油记录一并删除（里程表 / 满油区间
@@ -510,17 +591,16 @@ class VehicleLibrary {
   /// - 行程本身不在本集合里，不删行程；行程绑定处理见
   ///   [tripVehicleIdAfterVehicleDeleted]（回退全局值）。
   VehicleLibrary deleteVehicle(String vehicleId) => VehicleLibrary(
-        vehicles: vehicles.where((v) => v.id != vehicleId).toList(),
-        fuelLogs: fuelLogs.where((l) => l.vehicleId != vehicleId).toList(),
-        defaultVehicleId:
-            defaultVehicleId == vehicleId ? null : defaultVehicleId,
-      );
+    vehicles: vehicles.where((v) => v.id != vehicleId).toList(),
+    fuelLogs: fuelLogs.where((l) => l.vehicleId != vehicleId).toList(),
+    defaultVehicleId: defaultVehicleId == vehicleId ? null : defaultVehicleId,
+  );
 
   Map<String, dynamic> toJson() => {
-        'vehicles': vehicles.map((v) => v.toJson()).toList(),
-        'fuelLogs': fuelLogs.map((l) => l.toJson()).toList(),
-        'defaultVehicleId': defaultVehicleId,
-      };
+    'vehicles': vehicles.map((v) => v.toJson()).toList(),
+    'fuelLogs': fuelLogs.map((l) => l.toJson()).toList(),
+    'defaultVehicleId': defaultVehicleId,
+  };
 
   static VehicleLibrary fromJson(Map<String, dynamic> j) {
     final vehicles = ((j['vehicles'] as List?) ?? [])
@@ -530,9 +610,8 @@ class VehicleLibrary {
         .map((e) => FuelLog.fromJson(e as Map<String, dynamic>))
         .toList();
     final def = (j['defaultVehicleId'] as String?)?.trim();
-    final defOk = (def != null &&
-            def.isNotEmpty &&
-            vehicles.any((v) => v.id == def))
+    final defOk =
+        (def != null && def.isNotEmpty && vehicles.any((v) => v.id == def))
         ? def
         : null;
     return VehicleLibrary(
@@ -549,8 +628,9 @@ class VehicleLibrary {
 /// -> 原值不变。本函数是纯函数，供收口阶段批量改写
 /// Trip / TripMeta 时调用。
 String? tripVehicleIdAfterVehicleDeleted(
-    String deletedVehicleId, String? tripVehicleId) =>
-    tripVehicleId == deletedVehicleId ? null : tripVehicleId;
+  String deletedVehicleId,
+  String? tripVehicleId,
+) => tripVehicleId == deletedVehicleId ? null : tripVehicleId;
 
 // ---------- 收口接线清单（本文件不执行，仅供协调员照单实施） ----------
 // 1) Store（lib/store.dart，收口阶段改）：新增建议方法名

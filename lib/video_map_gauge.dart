@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'models.dart';
 
-/// v1.3.6：视频回顾页地图仪表（诚实回放叠加）。
+/// 视频回顾页地图仪表（诚实回放叠加）。
 ///
 /// 只画本行程实测轨迹点（`Trip.points`），不画任何假线、不插值。
 /// - 轨迹点过少（<2 个或全部重合）时显示占位文案，不画假线；
@@ -128,17 +128,17 @@ enum VideoGaugePosition { topLeft, topRight, bottomRight }
 
 extension VideoGaugePositionLabel on VideoGaugePosition {
   String get label => switch (this) {
-        VideoGaugePosition.topLeft => '左上',
-        VideoGaugePosition.topRight => '右上',
-        VideoGaugePosition.bottomRight => '右下',
-      };
+    VideoGaugePosition.topLeft => '左上',
+    VideoGaugePosition.topRight => '右上',
+    VideoGaugePosition.bottomRight => '右下',
+  };
 
   /// 下一档（右上 → 右下 → 左上 → 右上）。
   VideoGaugePosition get next => switch (this) {
-        VideoGaugePosition.topRight => VideoGaugePosition.bottomRight,
-        VideoGaugePosition.bottomRight => VideoGaugePosition.topLeft,
-        VideoGaugePosition.topLeft => VideoGaugePosition.topRight,
-      };
+    VideoGaugePosition.topRight => VideoGaugePosition.bottomRight,
+    VideoGaugePosition.bottomRight => VideoGaugePosition.topLeft,
+    VideoGaugePosition.topLeft => VideoGaugePosition.topRight,
+  };
 }
 
 /// 视频回顾页地图仪表：实测轨迹轮廓 + 当前位置点 + 朝向箭头 +
@@ -178,8 +178,7 @@ class VideoMapGauge extends StatelessWidget {
             const SizedBox(
               height: 76,
               child: Center(
-                child: Text(
-                  '轨迹点不足，无法画地图',
+                child: Text('轨迹点不足，无法画地图',
                   style: TextStyle(color: Colors.white70, fontSize: 11),
                   textAlign: TextAlign.center,
                 ),
@@ -201,8 +200,7 @@ class VideoMapGauge extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                '轨迹地图',
+              Text('轨迹地图',
                 style: TextStyle(color: Colors.white70, fontSize: 11),
               ),
               // 无速度值时不显示速度，不编数。
@@ -282,18 +280,11 @@ class _VideoGaugePainter extends CustomPainter {
         ..lineTo(-3, 0)
         ..lineTo(-6, 5)
         ..close();
-      canvas.drawPath(
-        arrow,
-        Paint()..color = Colors.red,
-      );
+      canvas.drawPath(arrow, Paint()..color = Colors.red);
       canvas.restore();
     }
     // 当前位置点（有朝向时画在箭头尾部中央，无朝向时只画圆点）。
-    canvas.drawCircle(
-      pos,
-      4,
-      Paint()..color = Colors.white,
-    );
+    canvas.drawCircle(pos, 4, Paint()..color = Colors.white);
     canvas.drawCircle(
       pos,
       4,

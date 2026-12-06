@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 页面 URL 里带配对码，禁止通过 Referer 外泄给其他站点。 -->
+<meta name="referrer" content="no-referrer">
+<title>DriveTrack · Engineer Telemetry</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="authbar" id="authBar" hidden>
+  <b id="authTitle">配对码无效</b>
+  <span id="authMsg"></span>
+</div>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark"></span>
+    <div><b>DRIVETRACK</b><i>ENGINEER TELEMETRY</i></div>
+  </div>
+  <div class="track-wrap">
+    <span class="lbl">TRACK</span>
+    <b id="trackName">未命名赛道</b>
+  </div>
+  <div class="tools">
+    <div class="pill" title="WebSocket 连接状态">
+      <span class="dot" id="connDot"></span><span id="connTxt">连接中</span>
+    </div>
+    <div class="pill"><span class="lbl">GPS</span><b id="gpsHz">--</b><span class="u">Hz</span></div>
+    <div class="pill"><span class="lbl">SESSION</span><b id="sessionClock">00:00</b></div>
+    <label class="sel"><span>IMU</span>
+      <select id="imuRate">
+        <option value="50" selected>50</option>
+        <option value="100">100</option>
+        <option value="200">200</option>
+      </select><span class="u">Hz</span>
+    </label>
+    <button class="btn" id="btnPause" title="冻结画面，数据仍在后台记录">冻结视图</button>
+    <button class="btn" id="btnExport" title="导出已完成圈的逐点遥测">导出遥测 CSV</button>
+    <button class="btn" id="btnExportLaps" title="导出圈速与分段">导出圈速 CSV</button>
+  </div>
+</header>
+
+<main class="dash">
+  <!-- 左栏：计时 / 圈速榜 / 事件 -->
+  <section class="col">
+    <div class="panel">
+      <div class="p-head"><span class="tag">LIVE TIMING</span><span class="spacer"></span><span class="muted" id="recState">--</span></div>
+      <div class="lap-hero">
+        <div class="lap-no" id="lapNo">LAP --</div>
+        <div class="lap-time" id="lapTime">--:--.---</div>
+        <div class="delta big neutral" id="deltaMain">--</div>
+      </div>
+      <div class="timing-grid">
+        <div><span>上一圈</span><b id="lastLap">--</b></div>
+        <div><span>最快圈</span><b id="bestLap">--</b></div>
+        <div><span>预测圈</span><b id="predLap">--</b></div>
+        <div><span>下一计时线</span><b id="nextLine">--</b></div>
+      </div>
+      <div class="sectors" id="sectorStrip"></div>
+      <div class="timing-sub">
+        <span>距离 <b id="distLive">--</b> km</span>
+        <span>暂停 <b id="pausedMs">--</b></span>
+        <span>进站 <b id="pitMs">--</b></span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="p-head"><span class="tag">LAP BOARD</span><span class="spacer"></span><span class="muted">点行选 A/B · 点 › 展开</span></div>
+      <div class="lap-table" id="lapTable"><div class="empty">等待完成圈…</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="p-head"><span class="tag">RACE CONTROL</span><span class="spacer"></span><span class="muted" id="evtCount">0</span></div>
+      <ol class="events" id="events"><li class="empty">暂无事件</li></ol>
+    </div>
+  </section>
+
+  <!-- 中栏：实时磁贴 / 通道曲线 / 圈速对比 -->
+  <section class="col">
+    <div class="tiles">
+      <div class="tile speed-tile">
+        <span class="t-label">SPEED</span>
+        <div class="t-value"><b id="tSpeed">0</b><i>km/h</i></div>
+        <div class="t-sub"><span>MAX <b id="tSpeedMax">--</b></span><span>AVG <b id="tSpeedAvg">--</b></span></div>
+      </div>
+      <div class="tile">
+        <span class="t-label">RPM</span>
+        <div class="t-value small"><b id="tRpm">--</b></div>
+        <div class="bar"><i id="rpmBar"></i></div>
+        <div class="t-sub"><span>OBD <b id="tObdSpd">--</b></span></div>
+      </div>
+      <div class="tile">
+        <span class="t-label">THROTTLE</span>
+        <div class="t-value small"><b id="tThr">--</b><i>%</i></div>
+        <div class="bar"><i id="thrBar"></i></div>
+        <div class="t-sub"><span>COOLANT <b id="tCool">--</b></span></div>
+      </div>
+      <div class="tile">
+        <span class="t-label">G-FORCE</span>
+        <div class="t-value small"><b id="tG">--</b><i>g</i></div>
+        <div class="t-sub"><span>LONG <b id="tLg">--</b></span><span>LAT <b id="tTg">--</b></span></div>
+      </div>
+      <div class="tile">
+        <span class="t-label">LEAN</span>
+        <div class="t-value small"><b id="tLean">--</b><i>°</i></div>
+        <div class="bar center"><i id="leanBar"></i></div>
+        <div class="t-sub"><span>PITCH <b id="tPitch">--</b></span></div>
+      </div>
+      <div class="tile">
+        <span class="t-label">GNSS</span>
+        <div class="t-value small"><b id="tSats">--</b><i>sat</i></div>
+        <div class="t-sub"><span>H <b id="tHacc">--</b></span><span>V <b id="tVacc">--</b></span></div>
+      </div>
+    </div>
+
+    <div class="panel chart-panel">
+      <div class="p-head">
+        <span class="tag">CHANNEL TRACE</span>
+        <div class="ch-toggles" id="chToggles"></div>
+        <span class="spacer"></span>
+        <select id="xMode" class="mini"><option value="time">时间轴</option><option value="lap">本圈距离</option></select>
+        <select id="winSel" class="mini">
+          <option value="30000">30s</option>
+          <option value="60000" selected>60s</option>
+          <option value="120000">120s</option>
+        </select>
+      </div>
+      <canvas id="liveChart"></canvas>
+      <div class="hint" id="liveHint">勾选通道查看曲线，鼠标移到图上可读数值</div>
+    </div>
+
+    <div class="panel">
+      <div class="p-head">
+        <span class="tag">LAP COMPARE</span>
+        <select id="lapA" class="mini"></select>
+        <span class="vs">VS</span>
+        <select id="lapB" class="mini"></select>
+        <span class="spacer"></span>
+        <select id="cmpMode" class="mini">
+          <option value="spd">车速</option>
+          <option value="delta">Delta</option>
+          <option value="lg">纵向 G</option>
+          <option value="lean">倾角</option>
+        </select>
+      </div>
+      <canvas id="cmpChart"></canvas>
+      <div class="hint" id="cmpHint">A/B 两条轨迹按里程对齐；Delta = A − B（负值 A 更快）</div>
+    </div>
+  </section>
+
+  <!-- 右栏：赛道图 / 圈速趋势 / G-G -->
+  <section class="col">
+    <div class="panel">
+      <div class="p-head"><span class="tag">TRACK MAP</span><span class="spacer"></span><span class="muted" id="mapHint">等待定位…</span></div>
+      <canvas id="map"></canvas>
+    </div>
+    <div class="panel">
+      <div class="p-head"><span class="tag">LAP TREND</span><span class="spacer"></span><span class="muted" id="consistency">--</span></div>
+      <canvas id="trend"></canvas>
+    </div>
+    <div class="panel">
+      <div class="p-head"><span class="tag">G-G DIAGRAM</span><span class="spacer"></span><span class="muted" id="gPeak">--</span></div>
+      <canvas id="gg"></canvas>
+    </div>
+  </section>
+</main>
+
+<details class="all-data" id="allDataBox" open>
+  <summary><span class="tag">ALL CHANNELS</span><span class="muted">GPS / IMU / 动态 / 计时 / OBD 全量实时数值</span></summary>
+  <div class="kv-grid" id="allData"></div>
+</details>
+
+<footer class="foot">
+  <span>WS <code id="wsUrl">/ws</code></span>
+  <span>协议 v2 · JSON 行 · 帧：hello / gps / imu / lap / sector / state / session</span>
+  <span>配对码鉴权 · 每次录制轮换 · 勿把带 k 的链接发给他人</span>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

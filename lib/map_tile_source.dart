@@ -1,4 +1,4 @@
-/// 地图源共用模块（v1.8.3）：用户可选「高德（国内，默认，GCJ-02）/
+/// 地图源共用模块：用户可选「高德（国内，默认，GCJ-02）/
 /// 谷歌（WGS-84）」。
 ///
 /// 抽出枚举 + URL 构造 + 本机持久化，供 refined_map / recording_map_page
@@ -28,14 +28,14 @@ enum MapTileSource { amap, google }
 
 extension MapTileSourceLabel on MapTileSource {
   String get label => switch (this) {
-        MapTileSource.amap => '高德',
-        MapTileSource.google => '谷歌',
-      };
+    MapTileSource.amap => '高德',
+    MapTileSource.google => '谷歌',
+  };
 
   String get attribution => switch (this) {
-        MapTileSource.amap => '© 高德地图',
-        MapTileSource.google => '© Google',
-      };
+    MapTileSource.amap => '© 高德地图',
+    MapTileSource.google => '© Google',
+  };
 
   /// 该源瓦片所用坐标系：高德国内瓦片为 GCJ-02，谷歌为 WGS-84。
   bool get usesGcj => this == MapTileSource.amap;
@@ -110,8 +110,9 @@ class MapTileSourceStore extends ChangeNotifier {
       if (await f.exists()) {
         final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
         final v = j['source'] as String?;
-        _source =
-            v == MapTileSource.google.name ? MapTileSource.google : MapTileSource.amap;
+        _source = v == MapTileSource.google.name
+            ? MapTileSource.google
+            : MapTileSource.amap;
       }
     } catch (_) {
       _source = MapTileSource.amap;

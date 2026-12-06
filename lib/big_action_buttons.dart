@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'app_locale.dart';
 import 'checkered_flag.dart';
 
-/// 首页下方并排大方块按钮行（v0.1.3 新建文件，不改旧文件）。
+/// 首页下方并排大方块按钮行。
 ///
 /// 左侧“标定”大方块、右侧带秒表标志的“开始记录”大方块，各高
 /// [height]（默认 128，约定范围 120–140），圆角 20，左右 Expanded
@@ -60,7 +60,7 @@ class BigActionButtons extends StatefulWidget {
   /// 不传则不显示，不编造流程文案）。
   final String? startSubtitle;
 
-  /// 赛道模式下开始记录大方块右上角的方格旗角标（v0.1.5）。
+  /// 赛道模式下开始记录大方块右上角的方格旗角标。
   /// true 时显示、false 时淡出消失；角标在右上角，不遮秒表标志与文字。
   final bool showTrackBadge;
 
@@ -151,10 +151,19 @@ class _BigActionButtonsState extends State<BigActionButtons>
           children: [
             const Icon(Icons.my_location, size: 34, color: Colors.orange),
             const SizedBox(height: 8),
-            Text(s.t('标定', 'Calibrate'),
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white)),
+            Text(
+              s.t('标定', 'Calibrate'),
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
             const SizedBox(height: 4),
-            Text(s.t('未标定', 'Not set'), style: const TextStyle(color: Colors.white54, fontSize: 13)),
+            Text(
+              s.t('未标定', 'Not set'),
+              style: const TextStyle(color: Colors.white54, fontSize: 13),
+            ),
           ],
         );
       case CalibrationButtonState.calibrating:
@@ -164,12 +173,27 @@ class _BigActionButtonsState extends State<BigActionButtons>
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.radar, size: 34, color: Colors.amber.withValues(alpha: 0.6 + 0.4 * _pulse.value)),
+                Icon(
+                  Icons.radar,
+                  size: 34,
+                  color: Colors.amber.withValues(
+                    alpha: 0.6 + 0.4 * _pulse.value,
+                  ),
+                ),
                 const SizedBox(height: 8),
-                Text(s.t('标定中…', 'Calibrating…'),
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white)),
+                Text(
+                  s.t('标定中…', 'Calibrating…'),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text(s.t('正在锁定车头方向', 'Locking heading'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                Text(
+                  s.t('正在锁定车头方向', 'Locking heading'),
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                ),
               ],
             );
           },
@@ -181,8 +205,14 @@ class _BigActionButtonsState extends State<BigActionButtons>
           children: [
             const Icon(Icons.check_circle, size: 34, color: Colors.white),
             const SizedBox(height: 8),
-            Text(s.t('已标定 ✓', 'Calibrated ✓'),
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white)),
+            Text(
+              s.t('已标定 ✓', 'Calibrated ✓'),
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
             if (detail != null && detail.isNotEmpty) ...[
               const SizedBox(height: 4),
               Padding(
@@ -201,9 +231,10 @@ class _BigActionButtonsState extends State<BigActionButtons>
               Text(
                 s.t('安装未确认 · 姿态角可能偏移', 'Mount not confirmed'),
                 style: const TextStyle(
-                    color: Colors.orangeAccent,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600),
+                  color: Colors.orangeAccent,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -218,17 +249,23 @@ class _BigActionButtonsState extends State<BigActionButtons>
     final accent = Theme.of(context).colorScheme.primary;
     final (calBg, calBorder) = switch (widget.calibrationState) {
       // 未标定：深色默认态（不是主题色，避免与开始记录混淆）。
-      // v1.0.9 方案 A：底色与导航栏一致的 #2A2A2A、边框白 14%，
+      // 方案 A：底色与导航栏一致的 #2A2A2A、边框白 14%，
       // 与导航炭灰玻璃同风格；圆角/高度/禁用变暗逻辑不动。
-      CalibrationButtonState.uncalibrated =>
-        (const Color(0xFF2A2A2A), Colors.white.withValues(alpha: 0.14)),
+      CalibrationButtonState.uncalibrated => (
+        const Color(0xFF2A2A2A),
+        Colors.white.withValues(alpha: 0.14),
+      ),
       // 标定中：琥珀色底 + 脉动（脉动幅度由 _pulse 在内容层做，
       // 底色本身保持琥珀，避免整块闪烁刺眼）。
-      CalibrationButtonState.calibrating =>
-        (Colors.amber.withValues(alpha: 0.22), Colors.amber),
+      CalibrationButtonState.calibrating => (
+        Colors.amber.withValues(alpha: 0.22),
+        Colors.amber,
+      ),
       // 已标定：绿色实底，状态一眼可辨。
-      CalibrationButtonState.calibrated =>
-        (const Color(0xFF16A34A), const Color(0xFF16A34A)),
+      CalibrationButtonState.calibrated => (
+        const Color(0xFF16A34A),
+        const Color(0xFF16A34A),
+      ),
     };
     return Row(
       children: [
@@ -236,14 +273,20 @@ class _BigActionButtonsState extends State<BigActionButtons>
           child: AnimatedBuilder(
             animation: _pulse,
             builder: (_, child) {
-              final glow = widget.calibrationState == CalibrationButtonState.calibrating
+              final glow =
+                  widget.calibrationState == CalibrationButtonState.calibrating
                   ? 0.25 + 0.45 * _pulse.value
                   : 0.0;
               return Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: glow > 0
-                      ? [BoxShadow(color: Colors.amber.withValues(alpha: glow * 0.5), blurRadius: 18)]
+                      ? [
+                          BoxShadow(
+                            color: Colors.amber.withValues(alpha: glow * 0.5),
+                            blurRadius: 18,
+                          ),
+                        ]
                       : null,
                 ),
                 child: child,
@@ -270,34 +313,44 @@ class _BigActionButtonsState extends State<BigActionButtons>
                 SizedBox(
                   width: double.infinity,
                   child: _buildBlock(
-                  background: accent,
-                  border: accent,
-                  onTap: widget.onStartRecording,
-                  enabled: widget.startEnabled,
-                  child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 秒表标志：开始记录的视觉区分，不用纯文字按钮。
-                const Icon(Icons.timer, size: 34, color: Colors.white),
-                const SizedBox(height: 8),
-                Text(s.t('开始记录', 'Record'),
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white)),
-                if (widget.startSubtitle != null && widget.startSubtitle!.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      widget.startSubtitle!,
-                      style: const TextStyle(color: Colors.white70, fontSize: 13),
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    background: accent,
+                    border: accent,
+                    onTap: widget.onStartRecording,
+                    enabled: widget.startEnabled,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // 秒表标志：开始记录的视觉区分，不用纯文字按钮。
+                        const Icon(Icons.timer, size: 34, color: Colors.white),
+                        const SizedBox(height: 8),
+                        Text(
+                          s.t('开始记录', 'Record'),
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        if (widget.startSubtitle != null &&
+                            widget.startSubtitle!.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Text(
+                              widget.startSubtitle!,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 13,
+                              ),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                ],
-              ],
-            ),
-          ),
                 ),
                 // 赛道模式角标：右上角小方格旗，淡入淡出（200ms），
                 // 不遮中央的秒表标志与“开始记录”文字。

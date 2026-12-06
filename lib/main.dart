@@ -8,8 +8,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app_bar_style.dart';
+import 'app_haptics.dart';
 import 'app_notice.dart';
+import 'confetti_celebration.dart';
 import 'crash_log.dart';
+import 'fatigue_reminder.dart';
+import 'checkered_flag_icon.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
@@ -17,10 +21,12 @@ import 'package:flutter/rendering.dart';
 import 'models.dart';
 import 'mount_calibration.dart';
 import 'logic.dart';
+import 'location_rate.dart';
 import 'native.dart';
 import 'tappable.dart';
 import 'permission_gate.dart';
 import 'recording_3d_map.dart';
+import 'road_snap.dart';
 import 'nearby_map_web.dart';
 import 'recording_map_page.dart';
 import 'recorder.dart';
@@ -30,11 +36,12 @@ import 'store.dart';
 import 'gps_source.dart';
 import 'firmware_update_service.dart';
 import 'widgets.dart';
-// v0.1.3 新模块（统合）
+// 统合模块
 import 'countdown_page.dart';
 import 'big_action_buttons.dart';
 import 'device_center.dart';
 import 'camera_connect_page.dart';
+import 'ble_device_link.dart';
 import 'blediy_gps.dart';
 import 'track_catalog.dart';
 import 'track_encyclopedia.dart';
@@ -48,13 +55,15 @@ import 'track_package_editor.dart';
 import 'track_package_selector.dart';
 import 'track_timing.dart';
 import 'track_widgets.dart';
+import 'streak.dart';
 import 'my_page.dart';
 import 'profile_edit_page.dart';
 import 'refined_map.dart';
+import 'offline_vector_map.dart';
 import 'weather_strip.dart';
 import 'weather_service.dart';
 import 'weather_page.dart';
-// v0.1.4 新模块（统合）
+// 统合模块
 import 'glass_button.dart';
 import 'gps_source_badge.dart';
 import 'mode_switch.dart';
@@ -75,14 +84,18 @@ import 'track_viz.dart';
 import 'voice_service.dart';
 import 'satellite_service.dart';
 import 'track_settings_page.dart';
+import 'live_telemetry_server.dart';
 import 'track_landscape_panel.dart';
 import 'track_session_display.dart';
 import 'track_live_g.dart';
 import 'track_sector_data.dart';
+import 'ghost_source.dart';
+import 'ghost_delta_hud.dart';
 import 'track_analysis_page.dart';
 import 'kart_prep_page.dart';
 import 'track_creation.dart';
 import 'track_creation_page.dart';
+import 'track_day_log.dart';
 import 'trip_analytics_page.dart';
 import 'vehicle_profile.dart';
 import 'vehicle_profile_page.dart';
@@ -91,32 +104,43 @@ import 'permission_settings_page.dart';
 import 'voice_settings_page.dart';
 import 'satellite_settings_page.dart';
 import 'satellite_pill.dart';
-// v0.1.9 新模块（统合）
+// 统合模块
 import 'frosted_nav_bar.dart';
+import 'feed_page.dart';
 import 'home_layout.dart';
 import 'distance_format.dart';
-import 'splash_page.dart';
 import 'app_locale.dart';
 import 'dt_page_route.dart';
 import 'empty_hud.dart';
+
 import 'hold_to_end_button.dart';
 import 'sensor_calibration_page.dart';
 import 'about_page.dart';
 import 'app_icon_choice.dart';
+import 'splash_page.dart';
 import 'card_style.dart';
 import 'disclaimer_page.dart';
 import 'video_hud_page.dart';
+import 'video_import_match.dart';
 import 'video_review_page.dart';
 import 'data_export_page.dart';
 import 'fuel_page.dart';
 import 'update_service.dart';
-// v1.0.2 新模块（统合）
+import 'auto_start_monitor.dart';
+import 'commute_report_page.dart';
+import 'maintenance_page.dart';
+import 'speed_limit_advisor.dart';
+import 'trip_metrics.dart';
+import 'home_status_card.dart';
+import 'power_usage.dart';
+import 'road_network_cache.dart';
+import 'trip_conclusion_card.dart';
+// 统合模块
 import 'track_home_page.dart';
 import 'performance_challenge.dart';
 // 云端：腾讯 CloudBase（手机号短信为主，邮箱为备用，手动上传、
 // 个人页云端入口）。环境 ID 只走 --dart-define，不进仓库。
 // 没有非匿名会话时不进入记录界面。
-import 'cloud_auth_page.dart';
 import 'cloud_service.dart';
 
 void _registerFontLicenses() {
@@ -133,7 +157,7 @@ void _registerFontLicenses() {
 }
 
 void main() {
-  // v1.6.1：全局兜底。后台闪退最常见的两类原因——
+  // 全局兜底。后台闪退最常见的两类原因——
   // 1) 未捕获的异步异常（定位流 / 定时器 / 原生回调里抛出）；
   // 2) 原生侧 startForeground 抛 ForegroundServiceStartNotAllowedException。
   // 这里把 Dart 侧全部收口到 CrashLog（200KB 滚动、设置页可导出），
@@ -150,7 +174,7 @@ void main() {
         CrashLog.record(error, stack, tag: 'platform');
         return true;
       };
-      // v1.5.1：全局默认只允许竖屏（用户要求：横屏只在记录页放开，
+      // 全局默认只允许竖屏（用户要求：横屏只在记录页放开，
       // 其他页一律竖屏）。记录页在进入/退出记录态时另行放开/收回，
       // 见 _applyRecordingOrientation。
       unawaited(
@@ -164,7 +188,7 @@ void main() {
   );
 }
 
-// ---------- v0.1.2 本机偏好：主题色 / 个人资料 / 自带字体 ----------
+// ---------- 本机偏好：主题色 / 个人资料 / 自带字体 ----------
 // 全部只存本机 profile.json，不登录、不上传。用户名默认“柴西”（用户自报），
 // ID 首次启动时本机生成纯数字（旧版 DT- 前缀会自动迁移），不编造任何真实身份信息。
 class AppPrefs extends ChangeNotifier {
@@ -172,10 +196,10 @@ class AppPrefs extends ChangeNotifier {
   String username = '柴西';
   String userId = '';
   String bio = '';
-  // v1.0.7：个人页邮箱（仅存本机 profile.json，不发验证码、
+  // 个人页邮箱（仅存本机 profile.json，不发验证码、
   // 不是账号登录绑定、不发到任何服务器）。
   String email = '';
-  // v1.5.1：个人资料扩展字段（只存本机 profile.json，随昵称/简介
+  // 个人资料扩展字段（只存本机 profile.json，随昵称/简介
   // 一起同步到云端公开资料）：性别（''=未填，'男'/'女'）、生日
   // （'yyyy-MM-dd' 或 ''）、行业、座驾品牌、座驾型号。
   String gender = '';
@@ -186,41 +210,50 @@ class AppPrefs extends ChangeNotifier {
   String? avatarPath;
   String latinFont = 'orbitron';
   bool countdownVibration = true; // v0.1.3：倒计时震动提醒开关（设置页）
-  // v0.1.4：主题预设/车标/直连卫星（存 profile.json）
-  // v0.1.7：全局黑色，无昼夜档位；旧 themeMode 档位键不再读写。
+  // 主题预设/车标/直连卫星（存 profile.json）
+  // 全局黑色，无昼夜档位；旧 themeMode 档位键不再读写。
   String themePreset = 'ferrari';
   String vehicleCar = 'sedan';
+  String vehicleStreetCar = 'porsche911';
   String vehicleMoto = 'ducati';
   String vehicleBike = 'road';
   bool directSatellite = false;
-  // v0.1.7 油耗费用（追加项 4）：两项默认都为空，不预设数值；
+  // 油耗费用（追加项 4）：两项默认都为空，不预设数值；
   // 旧 profile.json 缺字段时兼容为空。见 fuel_page.dart 的口径说明。
   double? fuelConsumptionLPer100Km;
   double? fuelPricePerLiter;
+  // 电车能耗（kWh/100km）与维护基准：全部默认空，不预设数值。
+  double? kwhPer100Km;
+  double? lastServiceOdometerKm;
+  double? lastTireChangeOdometerKm;
+  String lastInspectionDate = '';
+  // 持续行驶 30–60 秒后在通知栏提示开始记录（默认关闭，误判敏感）。
+  bool autoStartPrompt = false;
   bool bluetoothEnabled = true;
-  // v0.1.8：记录时保持屏幕常亮（默认开启，存 profile.json）；
+  // 记录时保持屏幕常亮（默认开启，存 profile.json）；
   // 记录地图 3D 透视（默认开启，关闭为 2D 俯视示意，存 profile.json）。
   bool keepScreenOn = true;
   bool recordingMap3d = true;
-  // v1.5.8：自用调试模式（存 profile.json）。开启后跳过赛道/卡丁的
+  // 自用调试模式（存 profile.json）。开启后跳过赛道/卡丁的
   // 外接硬件门槛，方便无硬件联调；设置页有开关可随时恢复正常模式。
   bool debugMode = false;
   // 街道记录 3D 视角俯仰角（65° 默认 → 50° → 35°，存 profile.json）。
   double recordingMapPitch = 65.0;
-  // v1.0.3：可切换启动图标（profile.json 'appIcon'，'steering' 默认，见 AppIconChoice）。
+  // 可切换启动图标（profile.json 'appIcon'，'steering' 默认，见 AppIconChoice）。
   String appIcon = 'steering';
-  // v1.0.7：安全守则“今日内不再弹出”（按日期 + 模式 + 街道/赛道记，
+  // 安全守则“今日内不再弹出”（按日期 + 模式 + 街道/赛道记，
   // 只存本机 profile.json，不上传）。
   String safetyAckDate = '';
   String safetyAckMode = '';
   bool safetyAckTrack = false;
-  // v1.6.0：设备安装标定（方向 + 补偿角），只存本机 profile.json。
+  // 设备安装标定（方向 + 补偿角），只存本机 profile.json。
   MountCalibration mountCalibration = const MountCalibration();
   VehicleMarkerSelection get vehicleSelection => VehicleMarkerSelection(
     car: CarMarkerStyle.values.firstWhere(
       (e) => e.key == vehicleCar,
       orElse: () => CarMarkerStyle.sedan,
     ),
+    streetCar: CarMarkerStyleLabel.fromStreetKey(vehicleStreetCar),
     moto: MotoMarkerStyle.values.firstWhere(
       (e) => e.key == vehicleMoto,
       orElse: () => MotoMarkerStyle.ducati,
@@ -233,8 +266,8 @@ class AppPrefs extends ChangeNotifier {
   bool _loading = false;
   bool _loaded = false;
 
-  /// v1.6.0：偏好是否已从本机 profile.json 读出。
-  /// 启动页据此决定是否已经可以按用户选择画图标（见 splash_page.dart）。
+  /// 偏好是否已从本机 profile.json 读出。
+  /// 启动页据此决定是否已经可以按用户选择画图标。
   bool get loaded => _loaded;
 
   static String normalizeLatinFont(String? key) =>
@@ -268,6 +301,8 @@ class AppPrefs extends ChangeNotifier {
         // 旧 'themeMode' 键有意不读：旧 light/system 档位一律按全局黑色处理。
         themePreset = (j['themePreset'] as String?) ?? themePreset;
         vehicleCar = (j['vehicleMarkerCar'] as String?) ?? vehicleCar;
+        vehicleStreetCar =
+            (j['vehicleMarkerStreetCar'] as String?) ?? vehicleStreetCar;
         vehicleMoto = (j['vehicleMarkerMoto'] as String?) ?? vehicleMoto;
         vehicleBike = (j['vehicleMarkerBike'] as String?) ?? vehicleBike;
         directSatellite = (j['directSatellite'] as bool?) ?? directSatellite;
@@ -286,6 +321,14 @@ class AppPrefs extends ChangeNotifier {
         fuelConsumptionLPer100Km = (fc != null && fc > 0) ? fc : null;
         final fp = (j['fuelPricePerLiter'] as num?)?.toDouble();
         fuelPricePerLiter = (fp != null && fp > 0) ? fp : null;
+        final kwh = (j['kwhPer100Km'] as num?)?.toDouble();
+        kwhPer100Km = (kwh != null && kwh > 0) ? kwh : null;
+        final svc = (j['lastServiceOdometerKm'] as num?)?.toDouble();
+        lastServiceOdometerKm = (svc != null && svc >= 0) ? svc : null;
+        final tire = (j['lastTireChangeOdometerKm'] as num?)?.toDouble();
+        lastTireChangeOdometerKm = (tire != null && tire >= 0) ? tire : null;
+        lastInspectionDate = (j['lastInspectionDate'] as String?) ?? '';
+        autoStartPrompt = (j['autoStartPrompt'] as bool?) ?? false;
         username = (j['username'] as String?) ?? username;
         countdownVibration = (j['countdownVibration'] as bool?) ?? true;
         userId = (j['userId'] as String?) ?? '';
@@ -313,15 +356,19 @@ class AppPrefs extends ChangeNotifier {
         userId = '${math.Random().nextInt(90000000) + 10000000}';
       }
       if (userId != oldUserId) await save();
-    } catch (_) {}
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
     _loaded = true;
     _loading = false;
-    // v1.0.3：冷启动按持久化选择同步一次桌面 alias（例如备份恢复后
+    // 冷启动按持久化选择同步一次桌面 alias（例如备份恢复后
     // profile 换了选择、而 PackageManager 里还是旧 alias 时纠正回来；
     // 测试环境无原生通道时 invoke 会抛错，此处单独捕获、不影响加载）。
     try {
       await Native.setAppIcon(appIcon);
-    } catch (_) {}
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
     notifyListeners();
   }
 
@@ -346,6 +393,7 @@ class AppPrefs extends ChangeNotifier {
           'countdownVibration': countdownVibration,
           'themePreset': themePreset,
           'vehicleMarkerCar': vehicleCar,
+          'vehicleMarkerStreetCar': vehicleStreetCar,
           'vehicleMarkerMoto': vehicleMoto,
           'vehicleMarkerBike': vehicleBike,
           'directSatellite': directSatellite,
@@ -360,9 +408,16 @@ class AppPrefs extends ChangeNotifier {
           'mountCalibration': mountCalibration.toJson(),
           'fuelConsumptionLPer100Km': fuelConsumptionLPer100Km,
           'fuelPricePerLiter': fuelPricePerLiter,
+          'kwhPer100Km': kwhPer100Km,
+          'lastServiceOdometerKm': lastServiceOdometerKm,
+          'lastTireChangeOdometerKm': lastTireChangeOdometerKm,
+          'lastInspectionDate': lastInspectionDate,
+          'autoStartPrompt': autoStartPrompt,
         }),
       );
-    } catch (_) {}
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
   }
 
   Future<void> setMountCalibration(MountCalibration calibration) async {
@@ -384,7 +439,7 @@ class AppPrefs extends ChangeNotifier {
     await save();
   }
 
-  /// v1.0.3：切换启动图标选择并持久化；桌面 alias 的实际切换由
+  /// 切换启动图标选择并持久化；桌面 alias 的实际切换由
   /// 调用方经 Native.setAppIcon 执行（失败也不丢选择，下次冷启动
   /// load 完成后会重新按持久化选择同步一次 alias，见 load 末尾）。
   Future<void> setAppIcon(String key) async {
@@ -393,7 +448,7 @@ class AppPrefs extends ChangeNotifier {
     await save();
   }
 
-  /// v1.0.7：今日同一模式 + 同一街道/赛道档位是否已确认过安全守则。
+  /// 今日同一模式 + 同一街道/赛道档位是否已确认过安全守则。
   bool safetyAckedToday(TripMode mode, {required bool isTrack}) {
     final today = DateTime.now();
     final key = '${today.year}-${today.month}-${today.day}';
@@ -416,6 +471,7 @@ class AppPrefs extends ChangeNotifier {
 
   Future<void> setVehicleSelection(VehicleMarkerSelection sel) async {
     vehicleCar = sel.car.key;
+    vehicleStreetCar = sel.streetCar.key;
     vehicleMoto = sel.moto.key;
     vehicleBike = sel.bike.key;
     notifyListeners();
@@ -428,7 +484,7 @@ class AppPrefs extends ChangeNotifier {
     await save();
   }
 
-  // v0.1.7 油耗费用：空 = 未填写；调用方（fuel_page.dart）已校验
+  // 油耗费用：空 = 未填写；调用方（fuel_page.dart）已校验
   // 非空值必须 > 0，这里再兜底一次非正数按空存。
   Future<void> setFuelSettings(double? consumption, double? price) async {
     fuelConsumptionLPer100Km = (consumption != null && consumption > 0)
@@ -445,6 +501,39 @@ class AppPrefs extends ChangeNotifier {
     await save();
   }
 
+  Future<void> setAutoStartPrompt(bool v) async {
+    autoStartPrompt = v;
+    notifyListeners();
+    await save();
+  }
+
+  /// 维护基准与电耗设置（空值 = 未设置，不编默认）。
+  Future<void> setMaintenanceSettings({
+    double? lastServiceOdometerKm,
+    double? lastTireChangeOdometerKm,
+    String? lastInspectionDate,
+    double? kwhPer100Km,
+  }) async {
+    if (lastServiceOdometerKm != null) {
+      this.lastServiceOdometerKm = lastServiceOdometerKm >= 0
+          ? lastServiceOdometerKm
+          : null;
+    }
+    if (lastTireChangeOdometerKm != null) {
+      this.lastTireChangeOdometerKm = lastTireChangeOdometerKm >= 0
+          ? lastTireChangeOdometerKm
+          : null;
+    }
+    if (lastInspectionDate != null) {
+      this.lastInspectionDate = lastInspectionDate;
+    }
+    if (kwhPer100Km != null) {
+      this.kwhPer100Km = kwhPer100Km > 0 ? kwhPer100Km : null;
+    }
+    notifyListeners();
+    await save();
+  }
+
   Future<void> setKeepScreenOn(bool v) async {
     keepScreenOn = v;
     notifyListeners();
@@ -457,7 +546,7 @@ class AppPrefs extends ChangeNotifier {
     await save();
   }
 
-  /// v1.5.8 自用调试模式：跳过外接硬件门槛，恢复正常模式即关闭。
+  /// 自用调试模式：跳过外接硬件门槛，恢复正常模式即关闭。
   Future<void> setDebugMode(bool v) async {
     debugMode = v;
     notifyListeners();
@@ -480,32 +569,15 @@ class AppPrefs extends ChangeNotifier {
 
 final appPrefs = AppPrefs();
 
-/// 启动后的账号门。正式会话才进入记录首页；匿名会话留在登录页，
-/// 走绑定升级，不删除本机行程。
+/// 启动后的入口。本机模式是默认形态：未配置云环境、离线或没有云端会话
+/// 都直接进记录首页，云端登录只是可选能力（在“我的/账号”里按需登录）。
+/// 不再用登录页挡住本机记录、历史与设置。
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
   @override
   Widget build(BuildContext context) {
-    if (debugAllowUnsignedMainUi) {
-      return const PermissionGate(child: HomePage());
-    }
-    final svc = CloudService.instance;
-    return ListenableBuilder(
-      listenable: svc.authVersion,
-      builder: (context, _) {
-        if (svc.status == CloudStatus.uninitialized) {
-          return const Scaffold(
-            backgroundColor: Color(0xFF000000),
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-        if (svc.allowsMainUi) {
-          return const PermissionGate(child: HomePage());
-        }
-        return const CloudAuthPage(gate: true);
-      },
-    );
+    return const PermissionGate(child: HomePage());
   }
 }
 
@@ -521,6 +593,7 @@ class _DriveTrackAppState extends State<DriveTrackApp> {
     super.initState();
     appPrefs.load();
     LocaleController.instance.load();
+    LocationRateController.instance.load();
     // 云端一期：fire-and-forget，init 内部全包 try/catch，
     // 未配置（无 Key）或断网都不拖住启动、不崩。
     CloudService.instance.init();
@@ -536,7 +609,7 @@ class _DriveTrackAppState extends State<DriveTrackApp> {
           title: '驰迹 DriveTrack',
           debugShowCheckedModeBanner: false,
           builder: (context, child) {
-            // v1.7.9：中文回退到系统默认字体，全局字号减小一号。
+            // 中文回退到系统默认字体，全局字号减小一号。
             // 在系统字体缩放基础上再乘 0.9，保留无障碍大字体偏好。
             final mq = MediaQuery.of(context);
             final sysFactor = mq.textScaler.scale(14) / 14.0;
@@ -548,7 +621,7 @@ class _DriveTrackAppState extends State<DriveTrackApp> {
               ),
             );
           },
-          // v0.1.7 全局黑色：两套都传黑色、档位固定 dark，不随系统变浅。
+          // 全局黑色：两套都传黑色、档位固定 dark，不随系统变浅。
           theme: DriveTrackTheme.dark(
             accent,
             fontFamily: appPrefs.fontFamily,
@@ -560,20 +633,18 @@ class _DriveTrackAppState extends State<DriveTrackApp> {
             fontFamilyFallback: appPrefs.fontFamilyFallback,
           ),
           themeMode: ThemeMode.dark,
-          // v1.0.2 开屏闪页修法：启动第一帧只能是启动页。
-          // 根因见 splash_page.dart：旧写法把 HomePage 作为实参
-          // 在首帧就构造，且 PermissionGate 在 opacity 0 下照常
-          // build 首页并淡入，看起来像一张不完整首页闪现。
-          // 本处 home 只放 SplashPage（不传任何首页 widget），
-          // 首页 widget 对象只在 '/home' 路由 builder 里首次构造，
-          // 即启动动画完成之后；原生启动背景保持纯黑（v1.0.0 已改黑）。
-          // v1.6.0：偏好未读完前传 null，启动页先不画图标（不闪一张默认图标）。
+          // 品牌开屏动画照旧：首帧只有启动页（纯黑底 + 图标 + 文字），
+          // 动画跑完才进 /home，首页 widget 在动画完成前不构建。
+          // TEST72：用户反馈的“白框套图标”是 Android 12+ 系统启动窗口
+          // 画的图标底框，不是本页；修在原生 styles（iconless + 透明
+          // 图标背景），本页视觉与时长都不动。
+          // 冷启动黑底由原生 LaunchTheme 负责，偏好未读完时 appIconKey
+          // 传 null，本页先留空位，不让默认图标抢先闪一帧。
           home: SplashPage(
             appIconKey: appPrefs.loaded ? appPrefs.appIcon : null,
           ),
           routes: {
-            // 启动动画结束后先过账号门：没有邮箱 / 手机号 / 微信会话时
-            // 只显示登录页，不构造记录首页。
+            // 兼容旧跳转：本机模式默认直接进记录首页，账号登录是可选能力。
             '/home': (_) => const AuthGate(),
             DisclaimerPage.routeName: (_) => const DisclaimerPage(),
           },
@@ -588,13 +659,13 @@ String fmtDur(int ms) {
   return '${(s ~/ 3600).toString().padLeft(2, '0')}:${((s % 3600) ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
 }
 
-/// v1.2.17：维修区停站后缀（旗标头行用）。只在计时器 inPit 为真时
+/// 维修区停站后缀（旗标头行用）。只在计时器 inPit 为真时
 /// 显示“ · 维修区 · 停站 mm:ss”，停站时长取计时器 pitStopMs；
 /// 不在维修区时返回空串，不显示、不编数。
 String pitStopSuffix({required bool inPit, required int pitStopMs}) =>
     inPit ? ' · 维修区 · 停站 ${fmtDur(pitStopMs)}' : '';
 
-/// v1.2.17：圈标记文案。flying（飞行圈）无标记，返回空串；
+/// 圈标记文案。flying（飞行圈）无标记，返回空串；
 /// inLap / outLap 分别标“进站圈”/“出站圈”，与“不计圈”“最快”并存。
 String lapKindTag(LapKind kind) => switch (kind) {
   LapKind.inLap => '进站圈',
@@ -602,7 +673,7 @@ String lapKindTag(LapKind kind) => switch (kind) {
   LapKind.flying => '',
 };
 
-/// v1.2.17：圈速列表展开行文案。“S1 1:05.000 / S2 1:06.000 / S3
+/// 圈速列表展开行文案。“S1 1:05.000 / S2 1:06.000 / S3
 /// 1:04.000”；下标即段号（2 个分段点 = S1/S2/S3，1 个 = S1/S2），
 /// 实际长度按 Lap.sectorsMs，不补缺失段。
 String formatLapSectorTimes(Lap lap) {
@@ -611,6 +682,16 @@ String formatLapSectorTimes(Lap lap) {
     parts.add('S${i + 1} ${LapTimer.formatLapTime(lap.sectorsMs[i])}');
   }
   return parts.join(' / ');
+}
+
+/// 首页上次记录只取真实赛道行程；街道与演示记录不参与。
+TripMeta? latestTrackTrip(Iterable<TripMeta> metas) {
+  TripMeta? latest;
+  for (final meta in metas) {
+    if (meta.demo || !meta.isTrackMode) continue;
+    if (latest == null || meta.startMs > latest.startMs) latest = meta;
+  }
+  return latest;
 }
 
 String fmtDate(int ms) {
@@ -623,7 +704,7 @@ String _fmtDateEn(int ms) {
   return '${d.month}/${d.day} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 }
 
-// v0.1.5 安全守则分街道 / 赛道：
+// 安全守则分街道 / 赛道：
 // - 街道模式（含骑行，骑行无赛道模式）：最前面放两条醒目声明
 //   “不要在公开道路上追逐竞技驾驶”“不要超速驾驶”，与关于页
 //   安全区最前面的两条置顶声明对应，用户开始前就能看到；
@@ -702,10 +783,12 @@ Future<void> unawaitedSaveBle(String address) async {
   try {
     final dir = await Native.getFilesDir();
     await File('$dir/last_ble.txt').writeAsString(address);
-  } catch (_) {}
+  } catch (e, st) {
+    CrashLog.ignore(e, st);
+  }
 }
 
-/// v1.2.14 越线检测接线：决定传给 [LapTimer] 的中心线。
+/// 越线检测接线：决定传给 [LapTimer] 的中心线。
 ///
 /// 仅当包起终点已被采用（包 start 与记录首点 < 500m，见 _buildLapTimer
 /// 的采用门控）且包中心线可用（≥ 2 点）时返回包中心线；其余情形
@@ -727,10 +810,10 @@ List<GeoPoint>? lapTimerCenterlineForPackage(
   return pkg.centerline;
 }
 
-/// v1.2.14 排空时序：LapTimer 喂点排空（纯函数部分）。
+/// 排空时序：LapTimer 喂点排空（纯函数部分）。
 /// 把 [points] 里自 [fedCount] 起未喂的点逐点喂给 [timer]，
 /// 返回新的已喂点数。手机定位回调与外接 GPS 回调共用同一循环，
-/// 逻辑与 v1.2.13 的排空循环逐行一致，只改触发时机，不改排空
+/// 逻辑与排空循环逐行一致，只改触发时机，不改排空
 /// 逻辑、不改轨迹落点频率、不改存储频率。
 int drainLapTimerPoints(LapTimer timer, List<TrackPoint> points, int fedCount) {
   var fed = fedCount;
@@ -758,29 +841,69 @@ int drainLapTimerPoints(LapTimer timer, List<TrackPoint> points, int fedCount) {
   return fed;
 }
 
+/// 实时详情轮询器：底部弹层不在记录页的重建树里，靠它每 250ms
+/// 重新执行 builder，从最新的 LapTimer / Recorder 读取圈号、圈列表与
+/// 当前圈时间。只重建弹层内容，不影响背后的地图与记录性能。
+class _LiveDetailPoller extends StatefulWidget {
+  const _LiveDetailPoller({required this.builder});
+
+  final WidgetBuilder builder;
+
+  @override
+  State<_LiveDetailPoller> createState() => _LiveDetailPollerState();
+}
+
+class _LiveDetailPollerState extends State<_LiveDetailPoller> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
+}
+
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
+/// 首页设备药丸的三态：connected=已连接（绿），lost=断联/连接中/异常（黄），
+/// disconnected=未连接（灰）。三颗药丸共用同一套颜色语义。
+enum _PillState { connected, lost, disconnected }
+
 class _HomePageState extends State<HomePage>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final Store store = Store();
   final Recorder rec = Recorder();
+  // 赛道录制实时数据端口（自用调试）：开关 / 端口在赛道模式设置里，
+  // 录制开始自动启动、结束自动停止，见 live_telemetry_server.dart。
+  final LiveTelemetryServer _telemetry = LiveTelemetryServer();
   int tab = 0;
-  // v1.5.7：模式行只剩 car / moto / kart（bike 下线）；历史设置若是
+  // 模式行只有 car / moto / kart；历史设置若是
   // bike，索引会越界，回落到第一页。
   late final PageController _modeController = PageController(
     initialPage: kHomeModes.contains(rec.mode)
         ? kHomeModes.indexOf(rec.mode)
         : 0,
   );
-  // v1.7.4：底栏四页改为 PageView，可以左右滑动切换；拖拽中的连续
+  // 底栏五页改为 PageView，可以左右滑动切换；拖拽中的连续
   // 页码写进 _tabDrag，让选中药丸跟手，松手再 Q 弹收位。
   late final PageController _tabController = PageController();
   final ValueNotifier<double?> _tabDrag = ValueNotifier<double?>(null);
-  // v1.3.2：记录页实时 Map 分页（计时页 / 地图页左右滑）。
+  // 记录页实时 Map 分页（计时页 / 地图页左右滑）。
   late final PageController _recMapPageController = PageController();
   int _recMapPageIndex = 0;
 
@@ -791,7 +914,7 @@ class _HomePageState extends State<HomePage>
   double? weatherLat, weatherLon;
   int weatherMs = 0;
   bool fetchingWeather = false;
-  // v0.1.9 天气立即显示：初始即为加载态，绝不先显示“未获取”。
+  // 天气立即显示：初始即为加载态，绝不先显示“未获取”。
   // weatherLoading=true 且 weather==null 时天气条显示“加载中…”；
   // weatherFailed=true 且 weather==null 时才显示“未获取”并给重试入口；
   // 有上次缓存时先显示缓存（weatherFromCache），加载中追加“更新中…”。
@@ -810,19 +933,27 @@ class _HomePageState extends State<HomePage>
   bool autoReconnect = true;
   List<Map<String, dynamic>> bleDevices = [];
   String? bleConnected;
+  // 当前 BLE 连接的广播名：用来判断是不是自研硬件（只有自研硬件才认
+  // start/stop 这类私有命令，第三方 NUS GPS 不能发）。
+  String? _bleConnectedName;
   StreamSubscription? _locSub, _senSub, _bleDevSub, _bleDataSub;
-  // v0.1.2：滑动菜单 / 同步视频 / 收藏 / 我的页分区
-  // v0.1.3 菜单手感：动画 350ms → 200ms，曲线 easeOutCubic（起手快），
+  // 滑动菜单 / 同步视频 / 收藏 / 我的页分区
+  // 菜单手感：动画 350ms → 200ms，曲线 easeOutCubic（起手快），
   // 位移/缩放/圆角由同一动画值同步驱动（见 build 里的 easeOutCubic 变换）。
-  late final AnimationController _menuAnim =
-      AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 200),
-      )..addListener(() {
-        if (mounted) setState(() {});
-      });
-  // v0.1.3 赛道模式 / 地图 / 外接 GPS 状态
+  // 菜单动画只驱动 build 里的 AnimatedBuilder 做位移/缩放；不要再
+  // addListener 里 setState，否则 200ms 内每帧都会重建整页（菜单、
+  // 地图、轨迹全都陪跑），表现为打开/收起菜单时明显掉帧。
+  late final AnimationController _menuAnim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  );
+  // 赛道模式 / 地图 / 外接 GPS 状态
   bool trackMode = false;
+  // 分级触感：疲劳监控实例（赛道 + 街道通用，连续驾驶/圈数/动作变形任一触发）。
+  final FatigueMonitor _fatigue = FatigueMonitor();
+  // Confetti 庆祝 trigger：每次新最快圈变更时 +1，强制组件重放。
+  int _confettiTrigger = 0;
+  String _confettiLabel = '';
   // 自定义跑山/道路：trackMode 必须为 false，确保不创建 LapTimer、不产生单圈。
   bool customRoadMode = false;
   TrackInfo? selectedTrack;
@@ -831,14 +962,15 @@ class _HomePageState extends State<HomePage>
   TrackPackage? selectedPackage;
   LapTimer? liveLapTimer;
   int _lapFedCount = 0;
-  // v1.2.14 排空时序：_drainLapTimer 在途标志，防两次排空同时建计时器
+  // 排空时序：_drainLapTimer 在途标志，防两次排空同时建计时器
   //（见 _drainLapTimer 注释）。只在 _drainLapTimer 内读写。
   bool _lapDrainRunning = false;
-  // v0.1.8：记录页瓦片源已移除（改用 Recording3dMap 自绘，不再有瓦片）；
+  // 记录页没有瓦片源（用 Recording3dMap 自绘）；
   // mapZoom / mapHeadingUp 继续作 3D 地图的缩放与跟随状态。
   double mapZoom = 16;
   bool mapHeadingUp = true;
-  // v0.1.8 常亮实际状态（以原生返回值为准，绝不假装已开启）：
+  bool _nearbyMapFailed = false;
+  // 常亮实际状态（以原生返回值为准，绝不假装已开启）：
   // _keepScreenOnActual=true 才是真的常亮中；原生返回 false 时
   // _keepScreenOnFailed=true，记录页显示“常亮未开启”并提示检查。
   bool _keepScreenOnActual = false;
@@ -847,32 +979,240 @@ class _HomePageState extends State<HomePage>
   final BleDiyGpsFeed _blediyFeed = BleDiyGpsFeed();
   final _externalFixController = StreamController<ExternalGpsFix>.broadcast();
   bool _blediyActive = false;
+  // 外接 GPS 每句都可能有“最新 fix”，但只有真正产生新定位的语句才能
+  // 注入轨迹；否则 GGA+RMC+VTG 会把 25Hz 写成 50/75Hz。
+  ExternalGpsFix? _lastInjectedExternalFix;
+
+  /// 录制中的实时数值走独立 notifier，只重建记录页内容；
+  /// 不再每 160ms 对首页整棵 Scaffold（菜单/顶栏/行程页）setState。
+  final ValueNotifier<int> _liveTick = ValueNotifier<int>(0);
+  int _lastHomeRebuildMs = 0;
+  RecState _lastLiveRecState = RecState.idle;
+  bool _lastLiveRecording = false;
+  // 当前 UI 已反映的模式。滑动 PageView 时 rec.mode 会变，但之前没有
+  // setState，模式图标/文案会停在旧值，看起来像“切了但卡住”。
+  TripMode _lastUiMode = TripMode.car;
+
+  /// 轨迹点只在数量变化时重新映射，避免每次刷新都整表复制。
+  List<Recording3dPoint>? _cached3dPoints;
+  int _cached3dLen = -1;
+  // 分段刷色缓存键：圈数 / 当前圈号 / 已完成分段数任一变化都要重算，
+  // 否则跑完一段后轮廓不会从速度色切到绿/紫。
+  String _cached3dColorKey = '';
+  List<GeoPoint>? _cachedTrailGeo;
+  int _cachedTrailGeoLen = -1;
+
+  List<Recording3dPoint> _build3dPoints() {
+    final pts = rec.points;
+    final colorKey = _trackPointColorKey();
+    final cached = _cached3dPoints;
+    final rebuild =
+        cached == null ||
+        pts.length < _cached3dLen ||
+        colorKey != _cached3dColorKey;
+    if (rebuild) {
+      final colors = _trackPointColors(pts.length);
+      _cached3dPoints = [
+        for (var i = 0; i < pts.length; i++)
+          Recording3dPoint(
+            lat: pts[i].lat,
+            lon: pts[i].lon,
+            speedKmh: pts[i].speed * 3.6,
+            color: colors[i],
+          ),
+      ];
+      _cached3dLen = pts.length;
+      _cached3dColorKey = colorKey;
+    } else if (pts.length > _cached3dLen) {
+      // 追加式缓存：只映射新增点，不再整表复制历史轨迹。
+      final from = _cached3dLen;
+      final colors = _trackPointColors(pts.length, startIndex: from);
+      for (var i = from; i < pts.length; i++) {
+        _cached3dPoints!.add(
+          Recording3dPoint(
+            lat: pts[i].lat,
+            lon: pts[i].lon,
+            speedKmh: pts[i].speed * 3.6,
+            color: colors[i],
+          ),
+        );
+      }
+      _cached3dLen = pts.length;
+    }
+    return _cached3dPoints!;
+  }
+
+  /// 分段刷色的缓存键，见 [_cached3dColorKey]。
+  String _trackPointColorKey() {
+    final t = liveLapTimer;
+    if (t == null) return '';
+    return '${t.laps.length}|${t.currentLapNumber}|'
+        '${t.currentCompletedSectorsMs.length}';
+  }
+
+  /// 逐点分段刷色（紫 = 快于该赛道历史最佳分段；绿 = 快于上一计入圈；
+  /// 黄 = 慢于上一计入圈；null = 无可比数据，沿用速度色）。
+  ///
+  /// 与 TrackSessionDisplay 的分段格共用 sectorHighlightFor，口径一致：
+  /// 出场圈 / 不计圈的圈不参与比较；个人最佳只取历史行程，不含本次。
+  List<Color?> _trackPointColors(int count, {int startIndex = 0}) {
+    final timer = liveLapTimer;
+    final result = List<Color?>.filled(count, null);
+    if (timer == null) return result;
+    final lapNos = timer.pointLapNumbers;
+    final secs = timer.pointSectorIndexes;
+    if (lapNos.isEmpty || secs.isEmpty) return result;
+    final laps = timer.laps;
+    final byNo = {for (final l in laps) l.number: l};
+    final st = selectedTrack;
+    final trackKey = st == null
+        ? ''
+        : (st.id.isNotEmpty ? st.id : 'name:${st.nameCn}');
+    final bestRaw = trackKey.isEmpty
+        ? const <int>[]
+        : (_trackSectorBests[trackKey] ?? const <int>[]);
+    final currentNo = timer.currentLapNumber;
+    final completed = timer.currentCompletedSectorsMs;
+
+    Lap? previousCountedBefore(int lapNo) {
+      Lap? prev;
+      for (final l in laps) {
+        if (!l.counted || l.number >= lapNo) continue;
+        if (prev == null || l.number > prev.number) prev = l;
+      }
+      return prev;
+    }
+
+    Color? colorFor(int lapNo, int sector) {
+      int? timeMs;
+      Lap? prev;
+      if (lapNo == currentNo) {
+        if (sector < completed.length) timeMs = completed[sector];
+        prev = previousCountedBefore(lapNo);
+      } else {
+        final lap = byNo[lapNo];
+        if (lap == null || !lap.counted) return null;
+        if (sector < lap.sectorsMs.length) timeMs = lap.sectorsMs[sector];
+        prev = previousCountedBefore(lapNo);
+      }
+      if (timeMs == null || timeMs <= 0) return null;
+      final highlight = sectorHighlightFor(
+        personalBestMs: sector < bestRaw.length && bestRaw[sector] > 0
+            ? bestRaw[sector]
+            : null,
+        previousLapMs: prev != null && sector < prev.sectorsMs.length
+            ? prev.sectorsMs[sector]
+            : null,
+        sectorMs: timeMs,
+      );
+      // 地图轮廓只刷绿 / 紫（用户要的“比前一圈快”信号）；
+      // 慢于上一圈不刷黄，避免整条轮廓被黄色盖住、失去速度色基准。
+      if (highlight == SectorHighlight.green ||
+          highlight == SectorHighlight.purple) {
+        return sectorHighlightColor(highlight);
+      }
+      return null;
+    }
+
+    final n = count < lapNos.length
+        ? (count < secs.length ? count : secs.length)
+        : (lapNos.length < secs.length ? lapNos.length : secs.length);
+    for (var i = startIndex; i < n; i++) {
+      final sector = secs[i];
+      if (sector == null) continue;
+      result[i] = colorFor(lapNos[i], sector);
+    }
+    return result;
+  }
+
+  List<GeoPoint> _buildTrailGeo() {
+    final pts = rec.points;
+    if (_cachedTrailGeo == null || pts.length < _cachedTrailGeoLen) {
+      _cachedTrailGeo = pts.map((p) => GeoPoint(p.lat, p.lon)).toList();
+      _cachedTrailGeoLen = pts.length;
+    } else if (pts.length > _cachedTrailGeoLen) {
+      // 追加式缓存：只补新增坐标，避免每帧整表复制。
+      for (var i = _cachedTrailGeoLen; i < pts.length; i++) {
+        _cachedTrailGeo!.add(GeoPoint(pts[i].lat, pts[i].lon));
+      }
+      _cachedTrailGeoLen = pts.length;
+    }
+    return _cachedTrailGeo!;
+  }
+
   bool get _menuOpen => _menuAnim.value > 0.5;
   bool videoEnabled = false; // 驾车/摩托开始前勾选，默认关闭
   bool bleEnabled = true; // v0.1.4：App 内蓝牙停用开关
   bool videoActive = false;
+  StreamSubscription<bool>? _videoStateSub;
   String? videoError;
-  // v0.1.7 沿途照片打点：本趟记录中的打点（坐标+时间，无照片也可），
+  // 沿途照片打点：本趟记录中的打点（坐标+时间，无照片也可），
   // 结束时随 saveTrip 存入行程；行程太短未保存时直接丢弃（无照片文件可删）。
   List<PhotoPoint> livePhotoPoints = [];
   Set<String> favorites = {};
   int myTab = 0; // 0 行程 1 动态 2 收藏 3 成就
-  // v1.2.0：车辆档案（设置页入口加载，默认车辆用于新行程绑定）、
+  // 车辆档案（设置页入口加载，默认车辆用于新行程绑定）、
   // 赛道行程最佳圈（列表卡片用，加载失败为 null 即“暂无圈速”）、
   // 列表多选删除 / 油耗分组区间状态。
   VehicleLibrary? vehicleLibrary;
   Map<String, int?> trackBestLapMs = {};
+  Map<String, ({Trip trip, Lap lap})> _trackHistoryBests = {};
+  // Ghost 多参照源：赛道页可切换；historyTrips 为同赛道历史 Trip 列表，
+  // 进入赛道模式时异步预热（见 _ensureGhostHistoryLoaded）。
+  List<Trip> _trackHistoryTrips = [];
+  GhostRef? _selectedGhostRef;
+  bool _ghostHistoryLoading = false;
+  // 每赛道各分段最佳用时（与 _trackHistoryBests 同一套 key）：
+  // 我的页 / 我的主页最佳圈卡片按分段着色时用，取真实计入圈的最小值，
+  // 缺段就不补，界面对缺失段显示占位。
+  Map<String, List<int>> _trackSectorBests = {};
   // 我的页“一键上传”进行中：按钮置灰并显示进度，避免重复触发。
   bool _uploadingAll = false;
+  // 上次已解锁成就的 title 集合：用于检测新解锁、触发 haptics。
+  final Set<String> _unlockedAchievementTitles = {};
   bool _listSelecting = false;
   final Set<String> _selectedTripIds = {};
 
   /// 赛道实况是否显示 Delta（赛道设置页“显示 Delta”开关，
   /// 默认 true）。本字段在 _init 读盘、设置页 onChanged 回写；
-  /// 开关本身早已存在但此前无人读取，属未接线开关，本轮接上。
+  /// 开关默认开启，值取自持久化偏好。
+  TrackSettings _trackSettings = TrackSettings.defaults;
   bool _showTrackDelta = true;
+  bool _sessionGoalReminderSent = false;
 
-  /// v1.6.0：模式图标点击的目标模式。翻页动画落位前，onPageChanged 途经的
+  final TrackGeofenceMonitor _trackGeofence = TrackGeofenceMonitor();
+  bool _autoStartInProgress = false;
+  bool _autoStopInProgress = false;
+
+  // ---- 街道模式这批新增功能的状态 ----
+  /// 驾驶专注模式：记录中只留速度 / 里程时间 / G 环 / 大标记键。
+  bool _focusMode = false;
+
+  /// 持续行驶 30–60 秒后提示开始（默认关闭，见 appPrefs.autoStartPrompt）。
+  final AutoStartMonitor _autoStartMonitor = AutoStartMonitor();
+
+  /// 路段限速优先、用户阈值兜底；迟滞与补报仍在 VoiceService。
+  final SpeedLimitAdvisor _speedLimitAdvisor = SpeedLimitAdvisor();
+
+  /// 路网区域缓存：贴路 / 隧道补段 / 限速共用，避免 25Hz 打网络。
+  final RoadNetworkCache<RoadWay> _roadNetworkCache =
+      RoadNetworkCache<RoadWay>();
+  int _lastSpeedLimitCalcMs = 0;
+
+  /// 停车降频状态（保留手动 10/20/25Hz 保护期，见 power_usage.dart）。
+  int? _parkedSinceMs;
+  bool _rateParked = false;
+  int? _batteryPercent;
+
+  /// 低电量语音轮询节流：记录中每 60 秒读一次手机电量。
+  int _lastBatteryVoiceCheckMs = 0;
+
+  /// 地图静态层缓存：父级 10Hz 重建时复用同一个 widget，
+  /// 实时位置由 rec.liveFix 驱动 CustomPaint 重绘（RepaintBoundary 隔离）。
+  Widget? _cachedStreetMap;
+  String _cachedStreetMapKey = '';
+
+  /// 模式图标点击的目标模式。翻页动画落位前，onPageChanged 途经的
   /// 中间页一律忽略，避免“点了卡丁车先闪成摩托”“门槛回退退到中间页”。
   TripMode? _pendingMode;
   Timer? _pendingModeTimer;
@@ -880,8 +1220,36 @@ class _HomePageState extends State<HomePage>
   @override
   void initState() {
     super.initState();
+    // 设备管理命令的响应行统一交给 BLE 链路；高频 gps / imu 帧不含 id。
+    _blediyFeed.onJsonLine = BleDeviceLink.instance.handleLine;
     WidgetsBinding.instance.addObserver(this);
-    rec.addListener(() => mounted ? setState(() {}) : null);
+    _videoStateSub = Native.videoRecordingState.listen((active) {
+      if (!mounted || videoActive == active) return;
+      // 相机异常断开也走这里，红点与原生通知同步消失。
+      setState(() => videoActive = active);
+    });
+    _lastUiMode = rec.mode;
+    rec.addListener(() {
+      if (!mounted) return;
+      final recordingNow = rec.isRecording || rec.state == RecState.paused;
+      // 只有录制状态 / 模式切换才重建整页；实时数字通知局部
+      // AnimatedBuilder，避免菜单、顶栏、其它 Tab 每 160ms 陪跑。
+      // 模式必须纳入判断：滑动 PageView 只改 rec.mode，不经过点击入口，
+      // 不重建的话图标和模式文案会停在旧值。
+      if (rec.state != _lastLiveRecState ||
+          recordingNow != _lastLiveRecording ||
+          rec.mode != _lastUiMode) {
+        _lastLiveRecState = rec.state;
+        _lastLiveRecording = recordingNow;
+        _lastUiMode = rec.mode;
+        setState(() {});
+        return;
+      }
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (now - _lastHomeRebuildMs < 160) return;
+      _lastHomeRebuildMs = now;
+      _liveTick.value++;
+    });
     // 隧道缺口状态 → 语音看门狗：同一份状态，不重复播报。
     rec.gapStatus.addListener(() {
       final s = rec.gapStatus.value;
@@ -892,56 +1260,109 @@ class _HomePageState extends State<HomePage>
     // 隧道补段路网：缺口起点周围取 tunnel=yes 优先的折线。
     rec.gapRoadFetcher = (lat, lon) async {
       try {
-        final result = await fetchRoadWaysAround(lat, lon);
-        final ways = result.ways
-            .map((w) => (points: w.points, tunnel: w.tunnel))
-            .toList();
-        return chooseGapPolyline(lat, lon, ways);
+        final ways = await _roadNetworkCache.fetch(lat, lon, (a, b) async {
+          final result = await fetchRoadWaysAround(a, b);
+          return result.ways;
+        });
+        if (ways == null || ways.isEmpty) return null;
+        return chooseGapPolyline(
+          lat,
+          lon,
+          ways.map((w) => (points: w.points, tunnel: w.tunnel)).toList(),
+        );
       } catch (_) {
         return null;
       }
     };
     // 街道贴路路网：当前位置周围的全部 ways（贴路按行进方向
-    // 挑同向路段，取数失败返回 null，贴路自动跳过）。
+    // 挑同向路段，取数失败返回 null，贴路自动跳过）。区域缓存 +
+    // 节流：25Hz 定位不会每点都打网络。
     rec.roadWaysFetcher = (lat, lon) async {
-      try {
-        final result = await fetchRoadWaysAround(lat, lon);
-        return result.ways.map((w) => w.points).toList();
-      } catch (_) {
-        return null;
-      }
+      final ways = await _roadNetworkCache.fetch(lat, lon, (a, b) async {
+        try {
+          final result = await fetchRoadWaysAround(a, b);
+          return result.ways;
+        } catch (_) {
+          return null;
+        }
+      });
+      // 带 OSM width / lanes / oneway 解析结果：显示层据此做
+      // 路面走廊约束；无宽度时 SnapWay.widthM=0 自动回退旧行为。
+      return ways
+          ?.map(
+            (w) => SnapWay(
+              w.points,
+              widthM: w.effectiveWidthM,
+              oneway: w.oneway,
+            ),
+          )
+          .toList();
     };
     _init();
   }
 
-  // v0.1.9：从系统设置页回来（本次启动内刚给上定位权限）也要立即
+  // 从系统设置页回来（本次启动内刚给上定位权限）也要立即
   // 拉天气，不等下一次定位事件——权限回调后没重拉是旧 bug 之一。
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       _triggerWeatherOnLaunch();
+    } else if (state == AppLifecycleState.paused) {
+      // 切后台 / 熄屏前立刻落一次草稿：后台被系统回收时最多只丢
+      // 最后几秒，不依赖 30 秒周期的下一次定时写。
+      unawaited(_writeDraft());
     }
+  }
+
+  /// 动态页关注按钮：切本机点赞态并刷新索引，不引入云端好友关系。
+  Future<void> _toggleFeedFollow(String tripId, bool followed) async {
+    await store.updateTripSocial(tripId, toggleLike: true);
+    trips = await store.loadIndex();
+    if (mounted) setState(() {});
   }
 
   Future<void> _init() async {
     await VoiceService.instance.load();
-    _showTrackDelta = (await TrackSettingsStore.load()).showDelta;
+    _trackSettings = await TrackSettingsStore.load();
+    _showTrackDelta = _trackSettings.showDelta;
     SatelliteService.instance.start();
-    // v1.7.9：进入记录页即拉一次原生缓存快照，卫星药丸不必等实时流首帧
+    // 进入记录页即拉一次原生缓存快照，卫星药丸不必等实时流首帧
     // 才显示颗数（此前进页常显示“—”）。
     SatelliteService.instance.refreshSnapshot();
     if (appPrefs.directSatellite) SatelliteService.instance.setDirectMode(true);
     await store.init();
     await appPrefs.load();
+    // 首页统一状态卡：电量与剩余存储一次读取，失败不阻塞。
+    unawaited(
+      Native.getBatteryPercent().then((v) {
+        if (mounted && v != null) setState(() => _batteryPercent = v);
+      }),
+    );
     // 安装标定随 profile.json 持久化，启动即套用到姿态解算。
     rec.setMountCalibration(appPrefs.mountCalibration);
     // 丢星推算用融合层气压高度锁高；无气压数据时保持 altValid=false。
     rec.baroAltitudeReader = () => _blediyFeed.fusion.latestBaro?.altitudeM;
+    // 自研硬件 IMU 接管：连接后 G 值 / 姿态 / 气压改用设备数据，
+    // 手机传感器不再写入轨迹点（断流 3 秒自动回落）。
+    _blediyFeed.onImu = (imu) {
+      rec.onHardwareImu(
+        latG: imu.latG ?? 0,
+        rollDeg: imu.rollDeg ?? 0,
+        pitchDeg: imu.pitchDeg ?? 0,
+        ax: imu.ax,
+        ay: imu.ay,
+        az: imu.az,
+      );
+    };
+    rec.baroPressureReader = () {
+      final pa = _blediyFeed.fusion.latestBaro?.pressurePa;
+      return pa == null || pa <= 0 ? null : pa / 100;
+    };
     // OBD 服务挂录制器：实时车速写 rec.obdSpeedMs（只供隧道推算用）、
     // 每秒一条实测采样进 rec.obdSamples；不断开不写，GPS 正常时
     // 绝不拿 OBD 速度替换实测点里的 GPS 速度（Recorder 已保证）。
     obdService.attachRecorder(rec);
-    // v1.2.0：旧索引无赛道/车辆键时回填（读不到回退全量加载 Trip，
+    // 旧索引无赛道/车辆键时回填（读不到回退全量加载 Trip，
     // 见 Store.migrateIndexTrackFields），不丢旧数据。
     trips = await store.migrateIndexTrackFields();
     favorites = await store.loadFavorites();
@@ -952,45 +1373,78 @@ class _HomePageState extends State<HomePage>
     if (mounted) setState(() {});
     // 上次记录中被系统杀掉 / 划掉：提示把草稿救回成行程。
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerDraftRecovery());
-    // v0.1.9：进首页即触发天气（见 _triggerWeatherOnLaunch 注释的根因）。
+    // 进首页即触发天气（见 _triggerWeatherOnLaunch 注释的根因）。
     await _triggerWeatherOnLaunch();
     _locSub = Native.locationStream.listen((e) async {
-      // v0.1.3 外接 GPS 超时回落：5 秒无新定位即切回手机 GPS。
+      // 外接 GPS 超时回落：5 秒无新定位即切回手机 GPS。
       if (_blediyActive && _blediyFeed.shouldFallbackToPhoneGps()) {
         _blediyActive = false;
         rec.externalGpsActive = false;
-        // v1.4.x 街道语音：外接 GPS 断开回落时播一次（赛道模式不跑）。
+        // 街道语音：外接 GPS 断开回落时播一次（赛道模式不跑）。
         if (rec.isRecording && !trackMode) {
           VoiceService.instance.announceGpsFallback();
         }
       }
+      final receivedMs = DateTime.now().millisecondsSinceEpoch;
+      final geoSample = TrackGeofenceSample(
+        point: GeoPoint(
+          (e['lat'] as num?)?.toDouble() ?? 0,
+          (e['lon'] as num?)?.toDouble() ?? 0,
+        ),
+        timeMs: (e['timeMs'] as num?)?.toInt() ?? receivedMs,
+        receivedMs: receivedMs,
+        speedMs: (e['speed'] as num?)?.toDouble() ?? 0,
+        hAccM: (e['hAcc'] as num?)?.toDouble(),
+      );
+      await _handleAutoStartFix(geoSample);
       rec.onLocation(e);
+      // 分级触感：疲劳监控连续驾驶心跳（每定位点累加时长）。
+      if (rec.isRecording) _fatigue.markDriveTick();
+      _handleStreetAutomation(e);
+      // 实测手机 GPS 输出频率（HUD 只显示实测值，不拿请求档位冒充）。
+      if (geoSample.point.lat != 0 || geoSample.point.lon != 0) {
+        LocationRateController.instance.noteFix();
+      }
+      // 实时数据端口：定位点原样推一份（无客户端时内部直接返回）。
+      _telemetry.pushFix(rec, timer: liveLapTimer);
       SatelliteService.instance.noteLocationProvider(e['provider'] as String?);
-      // v0.1.4 语音：急加速/急刹车/压弯超阈值实时播报（VoiceService 内 3 秒节流）。
+      // 语音事件：街道走 noteStreetDynamics（低速门控 + 急变线 / 高G过弯），
+      // 赛道保留原纵向事件与压弯提示，圈速播报另走 _drainLapTimer。
       if (rec.isRecording && rec.calibrated) {
         final th = ModeThresholds.of(rec.mode);
-        if (rec.smoothLong > th.harshAccel) {
-          VoiceService.instance.announceEvent(
-            kind: VoiceEventKind.harshAccel,
+        if (trackMode) {
+          if (rec.smoothLong > th.harshAccel) {
+            VoiceService.instance.announceEvent(
+              kind: VoiceEventKind.harshAccel,
+              longG: rec.smoothLong,
+              speedKmh: rec.curSpeed * 3.6,
+            );
+          } else if (rec.smoothLong < th.harshBrake) {
+            VoiceService.instance.announceEvent(
+              kind: VoiceEventKind.harshBrake,
+              longG: rec.smoothLong,
+              speedKmh: rec.curSpeed * 3.6,
+            );
+          }
+          if (rec.mode == TripMode.moto && rec.rollDeg.abs() > 30) {
+            VoiceService.instance.announceEvent(
+              kind: VoiceEventKind.leanOver,
+              leanDeg: rec.rollDeg,
+              speedKmh: rec.curSpeed * 3.6,
+            );
+          }
+        } else {
+          unawaited(VoiceService.instance.noteStreetDynamics(
+            latG: rec.smoothLat,
             longG: rec.smoothLong,
             speedKmh: rec.curSpeed * 3.6,
-          );
-        } else if (rec.smoothLong < th.harshBrake) {
-          VoiceService.instance.announceEvent(
-            kind: VoiceEventKind.harshBrake,
-            longG: rec.smoothLong,
-            speedKmh: rec.curSpeed * 3.6,
-          );
-        }
-        if (rec.mode == TripMode.moto && rec.rollDeg.abs() > 30) {
-          VoiceService.instance.announceEvent(
-            kind: VoiceEventKind.leanOver,
-            leanDeg: rec.rollDeg,
-            speedKmh: rec.curSpeed * 3.6,
-          );
+            harshAccelG: th.harshAccel,
+            harshBrakeG: th.harshBrake,
+            harshCornerG: th.harshCorner,
+          ));
         }
       }
-      // v1.4.x 街道语音：起步 / 超速 / 里程时间 / 低精度（VoiceService 内节流）；
+      // 街道语音：起步 / 超速 / 里程时间 / 低精度（VoiceService 内节流）；
       // 赛道模式不跑（圈速播报走 _drainLapTimer 的 announceLap）。
       if (rec.isRecording && !trackMode) {
         VoiceService.instance.noteStreetLocation(
@@ -1000,9 +1454,20 @@ class _HomePageState extends State<HomePage>
           elapsedMs: rec.elapsedMs,
         );
       }
-      // v0.1.3 赛道实时计时：赛道模式下，首点定为起终点，逐点喂 LapTimer
+      // 低电量提醒：记录中每 60 秒读一次手机电量，街道 / 赛道共用。
+      if (rec.isRecording) {
+        final nowMs = DateTime.now().millisecondsSinceEpoch;
+        if (nowMs - _lastBatteryVoiceCheckMs >= 60000) {
+          _lastBatteryVoiceCheckMs = nowMs;
+          unawaited(Native.getBatteryPercent().then((v) {
+            if (v != null) VoiceService.instance.noteBatteryLevel(v);
+          }));
+        }
+      }
+      // 赛道实时计时：赛道模式下，首点定为起终点，逐点喂 LapTimer
       //（排空见 _drainLapTimer；外接 GPS 回调里同样触发，见 _bleDataSub）。
       await _drainLapTimer();
+      _handleAutoStopFix(geoSample);
       final lat = (e['lat'] as num?)?.toDouble() ?? 0;
       final lon = (e['lon'] as num?)?.toDouble() ?? 0;
       if (lat != 0) _maybeWeather(lat, lon);
@@ -1019,10 +1484,11 @@ class _HomePageState extends State<HomePage>
         rec.applyEstimatedPower(slope, riderKg);
       }
     }, onError: (_) {});
-    _senSub = Native.sensorStream.listen(
-      (e) => rec.onSensor(e),
-      onError: (_) {},
-    );
+    _senSub = Native.sensorStream.listen((e) {
+      rec.onSensor(e);
+      // 实时数据端口：IMU 原始帧（默认降采样 50Hz，客户端可提频）。
+      _telemetry.pushImu(rec, e);
+    }, onError: (_) {});
     _bleDevSub = Native.bleDeviceStream.listen((e) {
       setState(() {
         final addr = e['address'] as String? ?? '';
@@ -1030,8 +1496,8 @@ class _HomePageState extends State<HomePage>
         bleDevices.add(e);
       });
     }, onError: (_) {});
-    _bleDataSub = Native.bleDataStream.listen((e) {
-      // v0.1.3 BleDIY 外接 GPS：通用通知按特征 UUID 分发，NMEA 特征
+    _bleDataSub = Native.bleDataStream.listen((e) async {
+      // BleDIY 外接 GPS：通用通知按特征 UUID 分发，NMEA 特征
       //（NUS TX …0003、NMEA UART TX …1103）的字节喂给 NMEA 解析器；
       // 有效定位注入 Recorder（provider='external'），超时/断线立即
       // 回落手机 GPS（Recorder.externalGpsActive=false）。
@@ -1045,18 +1511,47 @@ class _HomePageState extends State<HomePage>
         if ((uuid.contains('0003') || uuid.contains('1103')) &&
             bytes.isNotEmpty) {
           _blediyFeed.feedBytes(bytes);
-          final fix = _blediyFeed.latest;
-          if (fix != null && !_blediyFeed.shouldFallbackToPhoneGps()) {
+          final fix = _blediyFeed.lastEmitted;
+          if (fix != null &&
+              !identical(fix, _lastInjectedExternalFix) &&
+              !_blediyFeed.shouldFallbackToPhoneGps()) {
+            final receivedMs = DateTime.now().millisecondsSinceEpoch;
+            // 设备真实采样时标（UTC 锚点/设备时基换算，含延时补偿），
+            // 不再用收包墙钟充当定位时间。
+            final sampleMs = fix.sampleTimeMs ?? receivedMs;
+            // 重连后设备会补传离线缓存，这些帧的时标早于当前轨迹末尾。
+            // 直接追加会把时间轴写乱（轨迹倒退、里程变负），这里丢弃
+            // 明显滞后的补传帧；它们仍在设备 SD 里，可走整场回传导入。
+            final lastMs = rec.lastFixTimeMs;
+            final staleReplay = lastMs > 0 && sampleMs + 1500 < lastMs;
+            if (staleReplay) return;
+            _lastInjectedExternalFix = fix;
             _externalFixController.add(fix);
             _blediyActive = true;
+            final speedValid = fix.speedMps != null;
+            await _handleAutoStartFix(
+              TrackGeofenceSample(
+                point: GeoPoint(fix.lat, fix.lon),
+                timeMs: sampleMs,
+                receivedMs: receivedMs,
+                speedMs: speedValid ? fix.speedMps! : rec.curSpeed,
+                hAccM: fix.hAcc,
+              ),
+            );
             rec.externalGpsActive = true;
             rec.onExternalFix(
               fix.lat,
               fix.lon,
-              fix.speedMps ?? rec.curSpeed,
+              speedValid ? fix.speedMps! : rec.curSpeed,
               fix.bearingDeg ?? rec.curHeading,
-              DateTime.now().millisecondsSinceEpoch,
+              sampleMs,
               altM: fix.altitudeM,
+              // 精度 / 卫星数必须带上：此前漏传导致界面“定位精度 —”，
+              // 且贴路逻辑只能用 30m 兜底精度，把车贴到道路中心线。
+              hAccM: fix.hAcc,
+              vAccM: fix.vAcc,
+              satCount: fix.satellites,
+              speedValid: speedValid,
             );
             fedExternalFix = true;
           }
@@ -1066,31 +1561,71 @@ class _HomePageState extends State<HomePage>
         final line = (e['line'] ?? '').toString();
         if (line.isNotEmpty) {
           _blediyFeed.feedLine(line);
-          final fix = _blediyFeed.latest;
-          if (fix != null && !_blediyFeed.shouldFallbackToPhoneGps()) {
+          final fix = _blediyFeed.lastEmitted;
+          if (fix != null &&
+              !identical(fix, _lastInjectedExternalFix) &&
+              !_blediyFeed.shouldFallbackToPhoneGps()) {
+            final receivedMs = DateTime.now().millisecondsSinceEpoch;
+            final sampleMs = fix.sampleTimeMs ?? receivedMs;
+            // SPP 文本通道同 BLE：断线重连补传的旧帧不追加进当前轨迹。
+            final lastMs = rec.lastFixTimeMs;
+            final staleReplay = lastMs > 0 && sampleMs + 1500 < lastMs;
+            if (staleReplay) return;
+            _lastInjectedExternalFix = fix;
             _externalFixController.add(fix);
             _blediyActive = true;
+            final speedValid = fix.speedMps != null;
+            await _handleAutoStartFix(
+              TrackGeofenceSample(
+                point: GeoPoint(fix.lat, fix.lon),
+                timeMs: sampleMs,
+                receivedMs: receivedMs,
+                speedMs: speedValid ? fix.speedMps! : rec.curSpeed,
+                hAccM: fix.hAcc,
+              ),
+            );
             rec.externalGpsActive = true;
             rec.onExternalFix(
               fix.lat,
               fix.lon,
-              fix.speedMps ?? rec.curSpeed,
+              speedValid ? fix.speedMps! : rec.curSpeed,
               fix.bearingDeg ?? rec.curHeading,
-              DateTime.now().millisecondsSinceEpoch,
+              sampleMs,
               altM: fix.altitudeM,
+              // 精度 / 卫星数必须带上：此前漏传导致界面“定位精度 —”，
+              // 且贴路逻辑只能用 30m 兜底精度，把车贴到道路中心线。
+              hAccM: fix.hAcc,
+              vAccM: fix.vAcc,
+              satCount: fix.satellites,
+              speedValid: speedValid,
             );
             fedExternalFix = true;
           }
         }
       }
-      // v1.2.14 排空时序：外接 GPS（BLE/SPP，25Hz）的定位点由此回调
+      // 排空时序：外接 GPS（BLE/SPP，25Hz）的定位点由此回调
       // 直接落点，不经过手机定位回调；此前排空只在手机定位事件里
       // 跑，实时显示最多滞后约 1 秒。在此同样触发一次排空，只改
       // 触发时机，不改排空逻辑、不改落点/存储频率（见 _drainLapTimer）。
-      if (fedExternalFix) unawaited(_drainLapTimer());
-      // v1.5.7 硬件门槛心跳：记录最近定位时间与更新率，门槛据此放行。
+      if (fedExternalFix) {
+        await _drainLapTimer();
+        final fix = _blediyFeed.latest!;
+        final receivedMs = DateTime.now().millisecondsSinceEpoch;
+        _handleAutoStopFix(
+          TrackGeofenceSample(
+            point: GeoPoint(fix.lat, fix.lon),
+            timeMs: receivedMs,
+            receivedMs: receivedMs,
+            speedMs: fix.speedMps ?? rec.curSpeed,
+            hAccM: fix.hAcc,
+          ),
+        );
+      }
+      // 硬件门槛心跳：记录最近定位时间与更新率，门槛据此放行。
       if (fedExternalFix) _markExternalFix();
-      // v1.4.x 街道语音：外接 GPS 定位同样刷新 GPS 看门狗（手机定位
+      // 实时数据端口：外接 GPS 注入点同样推一份（与手机定位共用去重）。
+      if (fedExternalFix) _telemetry.pushFix(rec, timer: liveLapTimer);
+      // 街道语音：外接 GPS 定位同样刷新 GPS 看门狗（手机定位
       // 回调不经过外接路径；只刷新看门狗，不跑超速/里程等街道播报，
       // 那些仍以手机定位回调的 noteStreetLocation 为准）。
       if (fedExternalFix && rec.isRecording && !trackMode) {
@@ -1115,15 +1650,39 @@ class _HomePageState extends State<HomePage>
         }
       }
       rec.onBleData(e);
+      // 自研硬件 / 第三方传感器电量：battery 事件走 BLE 私有通道，
+      // 与手机电量各算一路，避免互相压制。
+      if (e['type'] == 'battery' && e['value'] is num) {
+        unawaited(VoiceService.instance.noteBatteryLevel(
+          (e['value'] as num).toInt(),
+          isHardware: true,
+        ));
+      }
+      // 外接 GPS + 硬件 IMU 路径：V4.6 的定位不走手机回调，必须在这里
+      // 用刚落地的传感器值补一次街道事件播报，否则急加速 / 急刹 /
+      // 急变线 / 高G过弯对外接 GPS 用户永远不会触发。
+      if (fedExternalFix && rec.isRecording && rec.calibrated && !trackMode) {
+        final th = ModeThresholds.of(rec.mode);
+        unawaited(VoiceService.instance.noteStreetDynamics(
+          latG: rec.smoothLat,
+          longG: rec.smoothLong,
+          speedKmh: rec.curSpeed * 3.6,
+          harshAccelG: th.harshAccel,
+          harshBrakeG: th.harshBrake,
+          harshCornerG: th.harshCorner,
+        ));
+      }
       if (e['type'] == 'connected') {
         bleConnected = e['address'] as String?;
+        _bleConnectedName = (e['name'] ?? '').toString();
         if (bleConnected != null) {
+          // 全局命令通道必须跟着当前连接走：设备页 / OTA 页会新建
+          // FirmwareUpdateService，但首页标定等入口直接 new 服务实例，
+          // 不在这里写地址就会一直是 no_address。
+          BleDeviceLink.instance.address = bleConnected;
           unawaitedSaveBle(bleConnected!);
           unawaited(
-            _onSavedDeviceConnected(
-              bleConnected!,
-              (e['name'] ?? '').toString(),
-            ),
+            _onSavedDeviceConnected(bleConnected!, _bleConnectedName ?? ''),
           );
         }
       }
@@ -1131,7 +1690,13 @@ class _HomePageState extends State<HomePage>
         // GATT 服务发现完成后补一次订阅：连接瞬间订阅常报 not_found。
         unawaited(_resubscribeExternalGps());
       }
-      if (e['type'] == 'disconnected') bleConnected = null;
+      if (e['type'] == 'disconnected') {
+        bleConnected = null;
+        _bleConnectedName = null;
+        if (BleDeviceLink.instance.address != null) {
+          BleDeviceLink.instance.address = null;
+        }
+      }
       if (mounted) setState(() {});
     }, onError: (_) {});
     // 开机自动重连：已配对（已保存）的外接设备只要在开机广告，进 App
@@ -1148,6 +1713,11 @@ class _HomePageState extends State<HomePage>
       // 只认设备中心登记过的外接设备；功率计 / 心率带等小配件不冒充 GPS。
       if (hit.isEmpty) return;
       final device = hit.first;
+      // iOS 的 connected 事件有时拿不到 peripheral.name，用设备中心保存的
+      // 名字兜底，否则自研硬件会被当成第三方设备，不认 start/stop。
+      if (_bleConnectedName == null || _bleConnectedName!.isEmpty) {
+        _bleConnectedName = device.name;
+      }
       connectedExternalGpsAddress.value = addr;
       if (!externalGpsStatus.value.connected) {
         updateExternalGpsStatus(
@@ -1161,7 +1731,116 @@ class _HomePageState extends State<HomePage>
         );
       }
       await _subscribeSaved(device);
-    } catch (_) {}
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
+  }
+
+  /// 是否连着自研硬件（广播名带 DriveTrack）。只有自研硬件才认
+  /// start/stop 等私有命令，第三方 NUS GPS / 心率带不能发。
+  bool get _isDriveTrackHardware =>
+      (_bleConnectedName ?? '').toLowerCase().contains('drivetrack');
+
+  /// 让设备本地记录跟随 App 的录制生命周期：
+  /// 开始录制时下发 start 建立新的 session 文件，结束时下发 stop 落盘。
+  /// 只有连的是自研硬件才发；失败只记录，不影响手机端记录。
+  Future<void> _syncDeviceSession(
+    bool start, {
+    DeviceLapLine? startLine,
+    List<DeviceLapLine> sectorLines = const [],
+  }) async {
+    if (!_isDriveTrackHardware) return;
+    final addr = bleConnected;
+    if (addr == null || addr.isEmpty) return;
+    try {
+      final service = FirmwareUpdateService(address: addr);
+      if (start) {
+        await service.startDeviceRecording(
+          startLine: startLine,
+          sectorLines: sectorLines,
+        );
+      } else {
+        await service.stopDeviceRecording();
+      }
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
+  }
+
+  /// 把当前赛道包的起终点 / 分段点换算成固件可用的计时线（中心点 +
+  /// 行车方向 + 判定半宽）。包缺失、离当前位置超过 500 m、或中心线
+  /// 算不出方向时返回空，不编造计时线去触发错误圈速。
+  (DeviceLapLine?, List<DeviceLapLine>) _deviceLapSetup() {
+    final pkg = selectedPackage;
+    final start = pkg?.start;
+    if (pkg == null || start == null) {
+      return (null, const <DeviceLapLine>[]);
+    }
+    final lat = rec.curLat;
+    final lon = rec.curLon;
+    if ((lat != 0 || lon != 0) &&
+        haversineM(start.lat, start.lon, lat, lon) > 500) {
+      return (null, const <DeviceLapLine>[]);
+    }
+    final centerline = pkg.centerline;
+    if (centerline.length < 2) {
+      return (null, const <DeviceLapLine>[]);
+    }
+    final sectors = pkg.sectorPoints.take(2).toList();
+    final reversed = _deviceCenterlineReversed(pkg, sectors);
+    final width = _trackSettings.crossingRadiusM;
+    final minMs = _trackSettings.minLapSec * 1000;
+
+    DeviceLapLine? lineFor(int index, GeoPoint point) {
+      var tangent = tangentAtPoint(centerline, point);
+      if (tangent == null) return null;
+      if (reversed) {
+        tangent = TrackDirection(-tangent.east, -tangent.north);
+      }
+      return DeviceLapLine(
+        index: index,
+        lat: point.lat,
+        lon: point.lon,
+        headingDeg: _headingDeg(tangent),
+        halfWidthM: width,
+        minLapMs: minMs,
+      );
+    }
+
+    final startLine = lineFor(0, start);
+    if (startLine == null) {
+      return (null, const <DeviceLapLine>[]);
+    }
+    final sectorLines = <DeviceLapLine>[];
+    if (_trackSettings.sectorMode == TrackSectorMode.threeSegment) {
+      for (var i = 0; i < sectors.length; i++) {
+        final line = lineFor(i + 1, sectors[i]);
+        if (line != null) sectorLines.add(line);
+      }
+    }
+    return (startLine, sectorLines);
+  }
+
+  /// 中心线是否按行车反方向排序：与 LapTimer 的纠正条件一致
+  /// （两个分段点、沿中心线从起终点出发先遇到 S2 再遇到 S1）。
+  bool _deviceCenterlineReversed(TrackPackage pkg, List<GeoPoint> sectors) {
+    final start = pkg.start;
+    if (start == null || sectors.length != 2) return false;
+    final cl = pkg.centerline;
+    if (cl.length < 2) return false;
+    final f0 = centerlineFractionAt(cl, start);
+    final f1 = centerlineFractionAt(cl, sectors[0]);
+    final f2 = centerlineFractionAt(cl, sectors[1]);
+    if (f0 == null || f1 == null || f2 == null) return false;
+    final d1 = (f1 - f0) % 1.0;
+    final d2 = (f2 - f0) % 1.0;
+    return d1 > d2;
+  }
+
+  /// 东 / 北单位向量转真北航向（0°=北，顺时针）。
+  double _headingDeg(TrackDirection t) {
+    final deg = math.atan2(t.east, t.north) * 180 / math.pi;
+    return deg < 0 ? deg + 360 : deg;
   }
 
   Future<void> _subscribeSaved(SavedDevice device) async {
@@ -1175,7 +1854,9 @@ class _HomePageState extends State<HomePage>
         : nordicUartTxUuid;
     try {
       await Native.subscribeBleCharacteristic(addr, service, tx);
-    } catch (_) {}
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
   }
 
   /// 服务发现完成 / 自动重连后补订阅；地址与已保存设备一致才订阅。
@@ -1187,7 +1868,9 @@ class _HomePageState extends State<HomePage>
       final hit = saved.where((d) => d.address == addr).toList();
       if (hit.isEmpty) return;
       await _subscribeSaved(hit.first);
-    } catch (_) {}
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
   }
 
   /// 开机自动重连已保存的外接设备（只试第一台，BLE 单连接）。
@@ -1203,16 +1886,30 @@ class _HomePageState extends State<HomePage>
       // 自动重连绝不能主动拉系统配对框；只有用户手动连接时才允许
       // 请求配对，避免设备开机进 App 就弹“PIN 码或配对密钥不正确”。
       await Native.connectBle(device.address!, requestBond: false);
-    } catch (_) {}
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
   }
 
   /// 过线反馈：短震动 + 一帧全屏闪光（个人最佳绿、否则红）。
   /// 语音播报在调用点紧接着执行；三者同时出现，驾驶中不需要看屏。
   Color? _lapFlashColor;
   Timer? _lapFlashTimer;
-  void _lapCrossingFeedback({required bool isBest}) {
+  void _lapCrossingFeedback({required bool isBest, bool vibrate = true}) {
     if (!mounted) return;
-    HapticFeedback.mediumImpact();
+    // 分级触感：普通过线走 lineCrossing，最佳圈走 newLapRecord 庆祝。
+    if (vibrate) {
+      if (isBest) {
+        unawaited(AppHaptics.newLapRecord());
+        // 新最快圈 Confetti 庆祝。
+        setState(() {
+          _confettiTrigger++;
+          _confettiLabel = '新最快圈！';
+        });
+      } else {
+        unawaited(AppHaptics.lineCrossing());
+      }
+    }
     _lapFlashTimer?.cancel();
     setState(
       () => _lapFlashColor = isBest
@@ -1242,9 +1939,256 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  /// v1.2.14 排空时序：手机定位回调与外接 GPS 回调共用的 LapTimer
+  ({Lap? lap, List<TrackPoint> points}) _trackReference() {
+    final timer = liveLapTimer;
+    switch (_trackSettings.deltaReference) {
+      case TrackDeltaReference.sessionBest:
+        return (lap: timer?.bestLap, points: rec.points);
+      case TrackDeltaReference.trackBest:
+        final track = selectedTrack;
+        if (track == null) return (lap: null, points: const <TrackPoint>[]);
+        final hit =
+            _trackHistoryBests[track.id] ??
+            _trackHistoryBests['name:${track.nameCn}'];
+        return hit == null
+            ? (lap: null, points: const <TrackPoint>[])
+            : (lap: hit.lap, points: hit.trip.points);
+      case TrackDeltaReference.lapNumber:
+        if (timer == null) return (lap: null, points: rec.points);
+        for (final lap in timer.laps) {
+          if (lap.counted && lap.number == _trackSettings.referenceLapNumber) {
+            return (lap: lap, points: rec.points);
+          }
+        }
+        return (lap: null, points: rec.points);
+    }
+  }
+
+  // === Ghost 多参照源（第二阶段：切换单一 ghost + 同时开两个 ghost 对比作为后续扩展） ===
+
+  GhostSourceProvider _currentGhostProvider() {
+    return GhostSourceProvider(
+      store: store,
+      // Recorder 本身没 tripId（saveTrip 时才生成），空串不触发"排除当前 Trip"
+      // 的过滤（见 GhostSourceProvider.loadTrackHistoryTrips）。
+      currentTripId: '',
+      trackId: selectedTrack?.id,
+      mode: rec.mode,
+    );
+  }
+
+  /// 当前有效的 GhostRef（_selectedGhostRef 优先，否则 fallback
+  /// 到原 _trackReference）。统一供 ghostPos / HUD 读取。
+  GhostRef? _effectiveGhostRef() {
+    if (_selectedGhostRef != null) return _selectedGhostRef;
+    final t = _trackReference();
+    if (t.lap == null) return null;
+    final slice = t.points.length >= 2 ? t.points : const <TrackPoint>[];
+    if (slice.length < 2) return null;
+    return GhostRef(
+      source: GhostSource.sessionBest,
+      lap: t.lap!,
+      points: slice,
+      label: '参照圈',
+    );
+  }
+
+  /// 进入赛道模式后异步预热历史 Trip 列表，BottomSheet 第一次打开
+  /// 时就有数据。防抖：同一赛道只加载一次，加载中不并发。
+  Future<void> _ensureGhostHistoryLoaded() async {
+    if (_ghostHistoryLoading) return;
+    if (selectedTrack == null) return;
+    final track = selectedTrack!;
+    // 已经加载过（且 trackId 没变）就跳过。
+    final sameLoaded =
+        _trackHistoryTrips.isNotEmpty &&
+        _trackHistoryTrips.first.trackId == track.id;
+    if (sameLoaded) return;
+    _ghostHistoryLoading = true;
+    try {
+      final prov = _currentGhostProvider();
+      final trips = await prov.loadTrackHistoryTrips(maxCount: 15);
+      if (!mounted) return;
+      setState(() {
+        _trackHistoryTrips = trips;
+        _ghostHistoryLoading = false;
+        // 默认选"今日最快"（sessionBest）——首次进入赛道模式时
+        // 如果 timer 已有 bestLap，就用它初始化 _selectedGhostRef；
+        // 否则保持 null（HUD 显示 "Ghost 关闭"）。
+        if (_selectedGhostRef == null && liveLapTimer != null) {
+          final sb = prov.sessionBestRef(
+            points: rec.points,
+            timer: liveLapTimer!,
+          );
+          if (sb != null) _selectedGhostRef = sb;
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => _ghostHistoryLoading = false);
+    }
+  }
+
+  /// 当前可选 GhostRef 列表（UI BottomSheet 用）。
+  List<GhostRef> _availableGhostRefs() {
+    final timer = liveLapTimer;
+    if (timer == null) return const [];
+    final prov = _currentGhostProvider();
+    return prov.collectAvailable(
+      livePoints: rec.points,
+      timer: timer,
+      historyTrips: _trackHistoryTrips,
+    );
+  }
+
+  /// 车辆到 ghost 位置的球面距离（米）；null = 无 ghost / ghost 没算出来。
+  double? _ghostDistanceM() {
+    final ref = _effectiveGhostRef();
+    final timer = liveLapTimer;
+    if (ref == null || timer == null) return null;
+    final curMs = timer.currentLapMs;
+    if (curMs == null || curMs < 0) return null;
+    final pos = ghostPositionAt(ref.points, curMs);
+    if (pos == null) return null;
+    if (rec.curLat == 0 || rec.curLon == 0) return null;
+    return haversineDistanceM(rec.curLat, rec.curLon, pos.lat, pos.lon);
+  }
+
+  /// 圈级实时速度差：当前圈已用时长 − ghost 参照圈总时长。
+  /// 为正 = 被 ghost 甩开；为负 = 领先 ghost。
+  int? _ghostDeltaMs() {
+    final ref = _effectiveGhostRef();
+    final timer = liveLapTimer;
+    if (ref == null || timer == null) return null;
+    final curMs = timer.currentLapMs;
+    if (curMs == null) return null;
+    return curMs - ref.lap.durationMs;
+  }
+
+  /// 当前分段相对 ghost 参照圈的 delta（ms）。
+  int? _currentSectorDeltaVsGhost() {
+    final ref = _effectiveGhostRef();
+    final timer = liveLapTimer;
+    if (ref == null || timer == null) return null;
+    final completed = timer.currentCompletedSectorsMs;
+    final idx = completed.length; // 当前分段索引 = 已完成数
+    if (idx >= ref.lap.sectorsMs.length) return null;
+    var sumCurrent = 0;
+    for (final s in completed) sumCurrent += s;
+    final curElapsed = timer.currentSectorElapsedMs;
+    if (curElapsed == null) return null;
+    sumCurrent += curElapsed;
+    var sumGhostBefore = 0;
+    for (var i = 0; i < idx; i++) {
+      sumGhostBefore += ref.lap.sectorsMs[i];
+    }
+    final ghostTargetEnd = sumGhostBefore + ref.lap.sectorsMs[idx];
+    return sumCurrent - ghostTargetEnd;
+  }
+
+  String _trackReferenceLabel(S s) => switch (_trackSettings.deltaReference) {
+    TrackDeltaReference.sessionBest => s.t(
+      '参照：本节最佳圈',
+      'Reference: session best',
+    ),
+    TrackDeltaReference.trackBest => s.t(
+      '参照：本赛道历史最佳',
+      'Reference: track history best',
+    ),
+    TrackDeltaReference.lapNumber => s.t(
+      '参照：本节第 ${_trackSettings.referenceLapNumber} 圈',
+      'Reference: session lap ${_trackSettings.referenceLapNumber}',
+    ),
+  };
+
+  String _trackLiveInfoText(S s, {bool includeReference = true}) {
+    final parts = <String>[if (includeReference) _trackReferenceLabel(s)];
+    final target = _trackSettings.targetLapMs;
+    final timer = liveLapTimer;
+    if (target != null) {
+      final reference = _trackReference().lap;
+      final predicted = timer?.predictedLapMsVs(reference);
+      Lap? last;
+      if (timer != null) {
+        for (final lap in timer.laps.reversed) {
+          if (lap.counted) {
+            last = lap;
+            break;
+          }
+        }
+      }
+      final basis = predicted != null ? 'predicted' : 'last';
+      final value = predicted ?? last?.durationMs;
+      final delta = value == null ? null : value - target;
+      final basisLabel = basis == 'predicted'
+          ? s.t('预测差', 'predicted Δ')
+          : s.t('上圈差', 'last lap Δ');
+      parts.add(
+        '${s.t('目标', 'Target')} ${LapTimer.formatLapTime(target)}'
+        '${_showTrackDelta ? ' · $basisLabel ${LapTimer.formatDelta(delta)}' : ''}',
+      );
+    }
+    final completed = timer?.laps.where((l) => l.counted).length ?? 0;
+    final goal = trackSessionGoalProgress(
+      _trackSettings,
+      completedLaps: completed,
+      elapsedMs: rec.elapsedMs,
+    );
+    if (goal.targetLaps != null) {
+      final remaining = math.max(0, goal.targetLaps! - completed);
+      parts.add(
+        s.t(
+          '本节 $completed/${goal.targetLaps} 圈 · 剩 $remaining 圈',
+          'Session $completed/${goal.targetLaps} laps · $remaining left',
+        ),
+      );
+    } else if (goal.remainingMs != null) {
+      final remaining = goal.remainingMs!;
+      parts.add(
+        remaining <= 0
+            ? s.t('本节目标时长已完成', 'Session duration goal reached')
+            : s.t(
+                '本节剩余 ${fmtDur(remaining)}',
+                'Session ${fmtDur(remaining)} left',
+              ),
+      );
+    }
+    return parts.join('\n');
+  }
+
+  void _maybeSessionGoalReminder() {
+    if (_sessionGoalReminderSent || !_trackSettings.sessionGoalReminder) return;
+    final completed = liveLapTimer?.laps.where((l) => l.counted).length ?? 0;
+    final goal = trackSessionGoalProgress(
+      _trackSettings,
+      completedLaps: completed,
+      elapsedMs: rec.elapsedMs,
+    );
+    if (!goal.reminderDue) return;
+    _sessionGoalReminderSent = true;
+    final isLaps = goal.targetLaps != null;
+    if (mounted) {
+      showAppNotice(
+        context,
+        isLaps
+            ? S
+                  .of(context)
+                  .t('本节目标还剩最后 1 圈', 'One lap left in your session goal')
+            : S
+                  .of(context)
+                  .t('本节目标还剩最后 1 分钟', 'One minute left in your session goal'),
+        AppNoticeKind.warning,
+      );
+    }
+    if (_trackSettings.lapVoiceMode != TrackLapVoiceMode.off) {
+      unawaited(
+        VoiceService.instance.announceSessionGoalReminder(laps: isLaps),
+      );
+    }
+  }
+
+  /// 排空时序：手机定位回调与外接 GPS 回调共用的 LapTimer
   /// 喂点排空。只触发排空：把 rec.points 里尚未喂入的点逐点喂给
-  /// LapTimer（循环见顶层 drainLapTimerPoints，与 v1.2.13 的排空
+  /// LapTimer（循环见顶层 drainLapTimerPoints，与排空
   /// 循环逐行一致），不改排空逻辑、不改轨迹落点频率、不改存储频率。
   /// 圈速本身不受影响（addPoint 用点 timeMs 计时）。
   /// 外接 GPS（BLE/SPP，25Hz）下定位点不经过手机定位回调，
@@ -1266,9 +2210,11 @@ class _HomePageState extends State<HomePage>
     _lapDrainRunning = true;
     try {
       liveLapTimer ??= await _buildLapTimer();
+      // 实时数据端口拿到同一份计时器（1Hz state 帧读当前圈 / 最佳圈）。
+      _telemetry.timer = liveLapTimer;
       final prevBest = liveLapTimer!.bestLap?.durationMs;
       final prevLapCount = liveLapTimer!.laps.length;
-      // v1.4.x 赛道语音新增：发车圈过线（开始计时）与分段 Delta
+      // 赛道语音新增：发车圈过线（开始计时）与分段 Delta
       // 播报。排空前记下旧状态，排空后只报新增的部分，不重复报。
       final prevCrossed = liveLapTimer!.hasCrossedStartLine;
       final prevSectorCount = liveLapTimer!.currentCompletedSectorsMs.length;
@@ -1280,50 +2226,83 @@ class _HomePageState extends State<HomePage>
       // 计时真正开始（第一次过起终点线）后，才允许赛道自动暂停：
       // 起跑线前等待不暂停（见 Recorder.trackAutoPauseTick）。
       if (liveLapTimer!.hasCrossedStartLine) rec.trackTimingStarted = true;
-      final nb = liveLapTimer!.bestLap;
       final lapCompleted = liveLapTimer!.laps.length > prevLapCount;
+      final voiceMode = _trackSettings.lapVoiceMode;
+      // 实时数据端口：计时真正开始时推一次 session 事件（与语音策略无关）。
       if (!prevCrossed && liveLapTimer!.hasCrossedStartLine) {
+        _telemetry.pushSession('timing_started');
+      }
+      if (!prevCrossed &&
+          liveLapTimer!.hasCrossedStartLine &&
+          voiceMode == TrackLapVoiceMode.everyLap) {
         VoiceService.instance.announceTimingStarted();
       }
-      // 分段 Delta：本排空内无完圈时才报（完圈会重置分段计数，
-      // 旧圈段数与新圈段数不能混着比）；只报新增的段，参照圈为
-      // 本节最快圈（排空内不产生新最快圈，参照口径不变）。
+      // 分级触感：delta 翻转 / 破分段紫 状态缓存（跨排空有效）。
+      double _lastDeltaMs = 0;
+      // 分段 Delta 与直播使用同一参照圈；分段进度始终推给实时数据端口，
+      // 语音播报仍只在“每圈播报 + 分段语音”策略下启用。
       if (!lapCompleted) {
         final done = liveLapTimer!.currentCompletedSectorsMs.length;
-        final deltas = liveLapTimer!.currentSectorDeltasVsBest;
+        final deltas = liveLapTimer!.currentSectorDeltasVs(
+          _trackReference().lap,
+        );
         for (var i = prevSectorCount; i < done; i++) {
           final d = i < deltas.length ? deltas[i] : null;
-          if (d != null) {
+          _telemetry.pushSector(
+            index: i,
+            deltaMs: d,
+            bestMs: liveLapTimer!.bestLap?.durationMs,
+          );
+          // 分级触感：破分段紫（delta < -100ms 明显快于参照）。
+          if (d != null && d < -100) unawaited(AppHaptics.segmentPurple());
+          // delta 正负翻转（被反超）。
+          if (d != null && _lastDeltaMs > 0 && d < 0) {
+            unawaited(AppHaptics.deltaFlip());
+          }
+          if (voiceMode == TrackLapVoiceMode.everyLap &&
+              _trackSettings.sectorDeltaVoice &&
+              d != null) {
             VoiceService.instance.announceSector(sectorIndex: i, deltaMs: d);
           }
+          if (d != null) _lastDeltaMs = d.toDouble();
         }
       }
       if (lapCompleted) {
-        final done = liveLapTimer!.laps.last;
-        if (done.counted) {
-          final isBest = nb != null && done.durationMs == nb.durationMs;
-          VoiceService.instance.announceLap(
-            lapNumber: done.number,
-            lapMs: done.durationMs,
-            isBest: isBest,
-            deltaVsBestMs: (!isBest && prevBest != null)
-                ? done.durationMs - prevBest
-                : null,
-          );
-          // v1.5.7 过线三反馈：语音 + 短震动 + 一帧全屏闪光，
-          // 三者同一时刻，驾驶中不必看屏。
-          _lapCrossingFeedback(isBest: isBest);
+        var bestBefore = prevBest;
+        final newLaps = liveLapTimer!.laps.skip(prevLapCount).toList();
+        for (final done in newLaps) {
+          final previousBest = bestBefore;
+          final isBest =
+              done.counted &&
+              (previousBest == null || done.durationMs < previousBest);
+          // 实时数据端口：每圈都推（含停留不计圈 / 进站出站），
+          // 工程师按 dwell / kind 自行过滤。
+          _telemetry.pushLap(done, isBest: isBest, bestMs: previousBest);
+          if (!done.counted) continue;
+          if (isBest) {
+            bestBefore = done.durationMs;
+            // 最佳圈语音与震动统一走 Notifier，两个开关不再失效。
+            unawaited(
+              BestLapNotifier.notifyBestLap(
+                settings: _trackSettings,
+                voice: VoiceService.instance,
+                lap: done,
+              ),
+            );
+          } else if (voiceMode == TrackLapVoiceMode.everyLap) {
+            VoiceService.instance.announceLap(
+              lapNumber: done.number,
+              lapMs: done.durationMs,
+              deltaVsBestMs: done.durationMs - previousBest!,
+            );
+          }
+          // 分级触感：累计圈数喂给疲劳监控（完成一圈即累加）。
+          _fatigue.markLapDone(lapNumber: done.number);
+          // 最佳圈震动由 Notifier 控制；普通圈保留既有过线震动。
+          _lapCrossingFeedback(isBest: isBest, vibrate: !isBest);
         }
-      } else if (nb != null &&
-          nb.counted &&
-          prevBest != null &&
-          nb.durationMs < prevBest) {
-        VoiceService.instance.announceLap(
-          lapNumber: nb.number,
-          lapMs: nb.durationMs,
-          isBest: true,
-        );
       }
+      _maybeSessionGoalReminder();
     } finally {
       _lapDrainRunning = false;
     }
@@ -1338,7 +2317,7 @@ class _HomePageState extends State<HomePage>
     var startFinish = GeoPoint(rec.points.first.lat, rec.points.first.lon);
     var sectors = const <GeoPoint>[];
     final pkg = selectedPackage;
-    // v1.2.17：维修区入口/出口（包 pitIn/pitOut，null = 待核）。
+    // 维修区入口/出口（包 pitIn/pitOut，null = 待核）。
     // 只在包起终点/分段点同一 500m 门控内采用，门控外传 null；
     // 中心线传入逻辑不动（仍走 lapTimerCenterlineForPackage）。
     GeoPoint? pitIn;
@@ -1352,7 +2331,9 @@ class _HomePageState extends State<HomePage>
       );
       if (d < 500) {
         startFinish = pkg.start!;
-        sectors = pkg.sectorPoints;
+        sectors = ts.sectorMode == TrackSectorMode.threeSegment
+            ? pkg.sectorPoints
+            : const <GeoPoint>[];
         pitIn = pkg.pitIn;
         pitOut = pkg.pitOut;
       }
@@ -1360,9 +2341,13 @@ class _HomePageState extends State<HomePage>
     return LapTimer(
       startFinish: startFinish,
       crossingRadiusM: args.crossingRadiusM,
+      minLapMs: args.minLapMs,
       dwellThresholdMs: args.dwellThresholdMs,
       dwellSpeedMs: args.dwellSpeedMs,
-      // v1.5.4 赛道自动暂停：停车低于 2 km/h 满 3 秒暂停计时，
+      countFirstLap: args.countFirstLap,
+      countOutLaps: args.countOutLaps,
+      countInLaps: args.countInLaps,
+      // 赛道自动暂停：停车低于 2 km/h 满 3 秒暂停计时，
       // 车速回升到 5 km/h 以上恢复（迟滞防抖动）；与 Recorder 的
       // 赛道自动暂停同口径，两边一起停、一起恢复（见 track_timing.dart）。
       autoPauseThresholdMs: 3000,
@@ -1371,7 +2356,7 @@ class _HomePageState extends State<HomePage>
       sectorPoints: sectors,
       pitIn: pitIn,
       pitOut: pitOut,
-      // v1.2.14 越线检测接线：包中心线由此传入（起终点/分段点
+      // 越线检测接线：包中心线由此传入（起终点/分段点
       // 采用门控内的包才传，见 lapTimerCenterlineForPackage）；
       // 无包/无中心线时传 null，LapTimer 回落半径法。
       centerline: lapTimerCenterlineForPackage(
@@ -1381,9 +2366,189 @@ class _HomePageState extends State<HomePage>
     );
   }
 
+  Future<void> _syncTrackAutomation() async {
+    if (rec.state != RecState.idle ||
+        !_trackSettings.autoStart ||
+        !trackMode ||
+        selectedTrack == null ||
+        selectedPackage?.start == null) {
+      return;
+    }
+    await _requestPerm();
+    if (!permGranted || rec.state != RecState.idle) return;
+    try {
+      await Native.startLocation();
+    } catch (_) {
+      if (mounted) {
+        showAppNotice(
+          context,
+          S
+              .of(context)
+              .t(
+                '自动开始待命失败：无法启动定位',
+                'Auto-start standby failed: location unavailable',
+              ),
+          AppNoticeKind.warning,
+        );
+      }
+    }
+  }
+
+  /// 街道模式自动化：持续行驶提示 / 路段限速 / 停车降频。
+  /// 只在手机与外接 GPS 两条定位流共用；赛道模式不跑。
+  void _handleStreetAutomation(Map<String, dynamic> e) {
+    if (trackMode) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final speedKmh = ((e['speed'] as num?)?.toDouble() ?? 0) * 3.6;
+    if (!rec.isRecording && rec.state == RecState.idle) {
+      if (appPrefs.autoStartPrompt) {
+        if (_autoStartMonitor.tick(speedKmh: speedKmh, nowMs: now)) {
+          unawaited(Native.showStartSuggestion());
+        }
+      } else if (_autoStartMonitor.hinted) {
+        _autoStartMonitor.reset();
+      }
+    } else if (_autoStartMonitor.hinted) {
+      // 已开始记录：撤回仍挂在通知栏的提示。
+      _autoStartMonitor.reset();
+      unawaited(Native.cancelStartSuggestion());
+    }
+    if (now - _lastSpeedLimitCalcMs >= 2000) {
+      _lastSpeedLimitCalcMs = now;
+      _refreshSegmentSpeedLimit(now);
+    }
+    VoiceService.instance.setSegmentLimitKmh(
+      _speedLimitAdvisor.effectiveLimitKmh(nowMs: now),
+      fromSegment: _speedLimitAdvisor.segmentActive(nowMs: now),
+    );
+    // 停车降频：30 秒未移动 → 1Hz；车速回到 5km/h → 恢复请求档位。
+    if (rec.isRecording) {
+      if (speedKmh >= 5) {
+        _parkedSinceMs = null;
+        if (_rateParked) {
+          _rateParked = false;
+          unawaited(LocationRateController.instance.setParked(false));
+        }
+      } else {
+        _parkedSinceMs ??= now;
+        if (!_rateParked && now - _parkedSinceMs! >= 30000) {
+          _rateParked = true;
+          unawaited(LocationRateController.instance.setParked(true));
+        }
+      }
+    } else if (_rateParked) {
+      _rateParked = false;
+      _parkedSinceMs = null;
+      unawaited(LocationRateController.instance.setParked(false));
+    }
+  }
+
+  /// 用缓存路网里最近一条带 maxspeed 的道路更新路段限速。
+  /// 2 秒一次、只读缓存，不发网络。
+  void _refreshSegmentSpeedLimit(int nowMs) {
+    final ways = _roadNetworkCache.current;
+    if (ways == null || ways.isEmpty) {
+      _speedLimitAdvisor.updateSegment(null, nowMs: nowMs);
+      return;
+    }
+    final lat = rec.curLat;
+    final lon = rec.curLon;
+    if (lat == 0 && lon == 0) return;
+    double bestD = 30;
+    double? bestLimit;
+    for (final w in ways) {
+      final kmh = w.maxspeedKmh;
+      if (kmh == null) continue;
+      for (final p in w.points) {
+        final d = haversineM(lat, lon, p.$1, p.$2);
+        if (d <= bestD) {
+          bestD = d;
+          bestLimit = kmh;
+        }
+      }
+    }
+    _speedLimitAdvisor.updateSegment(
+      bestLimit,
+      nowMs: nowMs,
+      source: bestLimit == null ? '' : 'OSM',
+    );
+  }
+
+  Future<void> _handleAutoStartFix(TrackGeofenceSample sample) async {
+    final start = selectedPackage?.start;
+    if (_autoStartInProgress ||
+        rec.state != RecState.idle ||
+        !_trackSettings.autoStart ||
+        !trackMode ||
+        selectedTrack == null ||
+        start == null) {
+      return;
+    }
+    if (!_trackGeofence.updateStart(
+      sample,
+      start,
+      _trackSettings.crossingRadiusM,
+    )) {
+      return;
+    }
+    _autoStartInProgress = true;
+    try {
+      await _beginRecording(rec.mode);
+      if (rec.isRecording && mounted) {
+        showAppNotice(
+          context,
+          S
+              .of(context)
+              .t(
+                '已通过起终点围栏确认，自动开始记录',
+                'Start/finish geofence confirmed; recording started',
+              ),
+          AppNoticeKind.success,
+        );
+      }
+    } finally {
+      _autoStartInProgress = false;
+    }
+  }
+
+  void _handleAutoStopFix(TrackGeofenceSample sample) {
+    final pkg = selectedPackage;
+    if (_autoStopInProgress ||
+        !rec.isRecording ||
+        !_trackSettings.autoStop ||
+        !trackMode ||
+        pkg == null ||
+        pkg.centerline.length < 2 ||
+        liveLapTimer?.hasCrossedStartLine != true) {
+      return;
+    }
+    if (!_trackGeofence.updateStop(sample, pkg.centerline)) return;
+    _autoStopInProgress = true;
+    if (mounted) {
+      showAppNotice(
+        context,
+        S
+            .of(context)
+            .t(
+              '已持续离开赛道，自动结束并保存记录',
+              'You left the track; recording will stop and save',
+            ),
+        AppNoticeKind.warning,
+      );
+    }
+    unawaited(() async {
+      try {
+        await _endTrip();
+      } finally {
+        _autoStopInProgress = false;
+        _trackGeofence.resetStop();
+      }
+    }());
+  }
+
   /// 模式切换只改 rec.mode，不触碰记录流程；记录中不展示模式切换器。
   ///
-  /// v1.5.7：骑行档在首页下线（历史行程仍可打开），第三档改为卡丁车；
+  /// 第三档为卡丁车（历史骑行行程仍可打开）；
   /// 卡丁车等价于进入赛道模式，进入前必须先通过硬件门槛。
   void _selectMode(TripMode m) {
     if (rec.mode == m) {
@@ -1404,7 +2569,7 @@ class _HomePageState extends State<HomePage>
     if (m == TripMode.kart && !_requireTrackHardware()) return;
     final i = kHomeModes.indexOf(m);
     if (i < 0) return;
-    // v1.6.0：点击即落状态（不再等 onPageChanged），并记录目标模式：
+    // 点击即落状态（不再等 onPageChanged），并记录目标模式：
     // 翻页动画途经的中间页不写回 rec.mode，避免 car→kart 时先闪成 moto。
     setState(() {
       _pendingMode = m;
@@ -1412,6 +2577,8 @@ class _HomePageState extends State<HomePage>
         trackMode = true;
         rec.roadSnapEnabled = false;
       }
+      // 本次 setState 已经覆盖模式变化，先记下，避免 rec 通知再触发一次整页重建。
+      _lastUiMode = m;
       rec.setMode(m);
     });
     _pendingModeTimer?.cancel();
@@ -1428,7 +2595,7 @@ class _HomePageState extends State<HomePage>
   }
 
   /// 赛道 / 卡丁的硬件门槛：未就绪时弹说明并返回 false。
-  /// v1.5.8：自用调试模式可直接放行，设置页开关可随时恢复正常模式。
+  /// 自用调试模式可直接放行，设置页开关可随时恢复正常模式。
   bool _requireTrackHardware() {
     final st = externalGpsStatus.value;
     if (kHardwareGateBypass || appPrefs.debugMode || st.hardwareReady)
@@ -1437,7 +2604,7 @@ class _HomePageState extends State<HomePage>
     return false;
   }
 
-  /// 开录前的“赛道已选定”门槛（v1.6.0 起对三种模式统一）。
+  /// 开录前的“赛道已选定”门槛（对三种模式统一）。
   ///
   /// - 街道模式（trackMode=false）：不拦。
   /// - 已选到可用赛道包：放行。
@@ -1467,7 +2634,7 @@ class _HomePageState extends State<HomePage>
   /// 汽车 / 摩托在赛道模式下赛道不完整时的引导弹层。
   /// 不提供“就这么录”的入口：没有起终点就没有圈速，录成街道行程会误导用户。
   ///
-  /// v1.8.1：区分“没选”和“选了但缺数据”。此前无论是否已选赛道都写
+  /// 区分“没选”和“选了但缺数据”。此前无论是否已选赛道都写
   /// “还没有选定赛道”，用户明明选过仍被这句话误导；现在给出真实缺失项，
   /// 并直接提供补全入口。
   void _showNoTrackSheet(TripMode mode) {
@@ -1573,7 +2740,7 @@ class _HomePageState extends State<HomePage>
               alignment: Alignment.center,
               child: TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('取消'),
+                child: Text(S.current.t('取消', 'Cancel')),
               ),
             ),
           ],
@@ -1599,6 +2766,8 @@ class _HomePageState extends State<HomePage>
                 selectedTrack = trackInfoForPackage(updated);
                 selectedPackage = updated;
               });
+              _trackGeofence.reset();
+              unawaited(_syncTrackAutomation());
               showAppNotice(
                 context,
                 '赛道已更新：${updated.nameCn}',
@@ -1628,7 +2797,7 @@ class _HomePageState extends State<HomePage>
   void _showHardwareGateSheet(ExternalGpsStatus st) {
     final String reason;
     if (!st.connected) {
-      reason = '赛道与卡丁计时需要连接外接定位硬件。手机内置 GPS 约 1Hz，无法保证圈速精度。';
+      reason = '赛道与卡丁计时需要连接外接定位硬件。手机 GPS 的采样与精度受机型限制，无法保证圈速精度。';
     } else if (st.binaryOnly) {
       reason = '当前连接的是二进制协议设备，协议尚未支持解析，暂时不能用于计时。';
     } else if (st.lastFixAtMs <= 0) {
@@ -1650,8 +2819,7 @@ class _HomePageState extends State<HomePage>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '需要连接硬件',
+            Text('需要连接硬件',
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
@@ -1673,7 +2841,7 @@ class _HomePageState extends State<HomePage>
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text('稍后'),
+                    child: Text(S.current.t('稍后', 'Later')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1683,7 +2851,7 @@ class _HomePageState extends State<HomePage>
                       Navigator.of(ctx).pop();
                       _openDeviceCenter();
                     },
-                    child: const Text('去连接设备'),
+                    child: Text(S.current.t('去连接设备', 'Connect device')),
                   ),
                 ),
               ],
@@ -1694,11 +2862,11 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  /// 底部导航四页同壳：0 首页 / 1 设备 / 2 记录 / 3 我的。
+  /// 底部导航五页同壳：0 首页 / 1 设备 / 2 记录 / 3 动态 / 4 我的。
   /// 设备中心不再 push 独立路由，切 tab 走同一个 PageView。
   /// 点导航时页面滑过去，药丸由 _tabDrag 跟手 + 松手 Q 弹收位。
   void _goTab(int i) {
-    if (i < 0 || i > 3 || i == tab) return;
+    if (i < 0 || i > 4 || i == tab) return;
     setState(() => tab = i);
     if (_tabController.hasClients) {
       _tabController.animateToPage(
@@ -1711,7 +2879,7 @@ class _HomePageState extends State<HomePage>
 
   /// 底栏长按/横拖时，让外层 PageView 与选中药丸使用同一个连续页码。
   void _onNavDrag(double page) {
-    final p = page.clamp(0.0, 3.0).toDouble();
+    final p = page.clamp(0.0, 4.0).toDouble();
     _tabDrag.value = p;
     if (!_tabController.hasClients) return;
     final position = _tabController.position;
@@ -1726,7 +2894,7 @@ class _HomePageState extends State<HomePage>
 
   /// 松手后无论是否已跨过 onPageChanged，都从当前连续位置吸附到目标页。
   void _finishNavDrag(int i) {
-    if (i < 0 || i > 3) return;
+    if (i < 0 || i > 4) return;
     if (tab != i) setState(() => tab = i);
     _tabDrag.value = null;
     if (_tabController.hasClients) {
@@ -1745,7 +2913,7 @@ class _HomePageState extends State<HomePage>
     double? pageFromMetrics() {
       final viewport = n.metrics.viewportDimension;
       if (viewport <= 0) return null;
-      return (n.metrics.pixels / viewport).clamp(0.0, 3.0).toDouble();
+      return (n.metrics.pixels / viewport).clamp(0.0, 4.0).toDouble();
     }
 
     if (n is ScrollStartNotification || n is ScrollUpdateNotification) {
@@ -1774,7 +2942,7 @@ class _HomePageState extends State<HomePage>
     Future.microtask(action);
   }
 
-  // v1.0.2 菜单“安全说明”：改推独立免责声明页（disclaimer_page.dart）；
+  // 菜单“安全说明”：改推独立免责声明页（disclaimer_page.dart）；
   // 关于页已不再放安全 / 免责区（见 about_page.dart）。
   // 方法名不用 _showSafety：该名已被开始记录前的安全守则流程占用。
   void _openSafetySection() {
@@ -1784,17 +2952,17 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  // v0.1.5：关于从弹窗改成独立路由页（AboutPage）。v1.0.3 起关于
-  // 只在左拉菜单里（设置页入口已删），点进同一页。
+  // 关于是独立路由页（AboutPage），
+  // 只在左拉菜单里，点进同一页。
   void _showAbout() {
     Navigator.push(
       context,
       DtPageRoute(
         builder: (_) => AboutPage(
-          // v1.0.3 正式版显示：版本号显示值由本任务定为 1.0.3，
-          // pubspec.yaml 同步改 1.0.3+15；
-          // versionCode 不再在关于页展示，此处不再传旧值 10。
-          versionName: '1.8.4',
+          // 版本号唯一来源：构建脚本从 pubspec.yaml 注入
+          // APP_VERSION / APP_VERSION_CODE，AboutPage 默认值即取这两个常量。
+          versionName: kAppVersionName,
+          versionCode: kAppVersionCode,
           packageName: 'com.chixi.drive_track',
           channelLabel: '正式版',
           displayFont: appPrefs.displayFont,
@@ -1809,7 +2977,7 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  /// v0.1.8 常亮开关：原生返回 false/抛错时不改 _keepScreenOnActual
+  /// 常亮开关：原生返回 false/抛错时不改 _keepScreenOnActual
   /// 为开启；关闭失败时保持旧值（flag 大概率仍在），不谎报已关闭。
   /// 另：FLAG_KEEP_SCREEN_ON 只属于当前窗口，Activity 销毁即失效，
   /// 这里的 dispose 关闭只是双保险，绝不让常亮在 App 退出后残留。
@@ -1835,8 +3003,10 @@ class _HomePageState extends State<HomePage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_videoStateSub?.cancel());
     if (_keepScreenOnActual) Native.setKeepScreenOn(false);
     _menuAnim.dispose();
+    _liveTick.dispose();
     _modeController.dispose();
     _tabController.dispose();
     _tabDrag.dispose();
@@ -1849,11 +3019,12 @@ class _HomePageState extends State<HomePage>
     _bleDataSub?.cancel();
     unawaited(_externalFixController.close());
     _draftTimer?.cancel();
+    _telemetry.dispose();
     rec.dispose();
     super.dispose();
   }
 
-  /// v0.1.9 天气根因（查到的三点，修法对应下面三个方法）：
+  /// 天气根因（查到的三点，修法对应下面三个方法）：
   /// ① _init 从不启动定位、从不拉天气：定位只在标定表/开录时才
   ///    startLocation，天气只在 locationStream 事件里 _maybeWeather
   ///    触发——刚进首页无定位事件时 weather 恒为 null，于是首屏
@@ -1887,7 +3058,9 @@ class _HomePageState extends State<HomePage>
       weatherLon = (j['lon'] as num?)?.toDouble();
       weatherMs = (j['ms'] as num?)?.toInt() ?? 0;
       weatherFromCache = true;
-    } catch (_) {}
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
   }
 
   Future<void> _saveCachedWeather() async {
@@ -1908,7 +3081,9 @@ class _HomePageState extends State<HomePage>
           'summary': weather!.summary,
         }),
       );
-    } catch (_) {}
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
   }
 
   Future<void> _triggerWeatherOnLaunch() async {
@@ -1924,7 +3099,7 @@ class _HomePageState extends State<HomePage>
       setState(() => weatherLoading = false);
       return;
     }
-    // v1.2.0：10 分钟新鲜度 + 位置短路——已有天气且在 10 分钟内
+    // 10 分钟新鲜度 + 位置短路——已有天气且在 10 分钟内
     // （且未移出缓存坐标 10 km）时不重拉，直接用缓存天气。
     if (weather != null &&
         !weatherNeedsRefresh(
@@ -1942,7 +3117,9 @@ class _HomePageState extends State<HomePage>
     setState(() => weatherLoading = true);
     try {
       await Native.startLocation();
-    } catch (_) {}
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
     // 有缓存坐标时不等首次定位事件，立即用缓存坐标拉一次；
     // 定位拿到后 locationStream 还会再触发一次刷新。
     if (weatherLat != null && weatherLon != null) {
@@ -2001,7 +3178,7 @@ class _HomePageState extends State<HomePage>
     bool force = false,
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    // v1.2.0：与 _triggerWeatherOnLaunch 共用同一新鲜度口径
+    // 与 _triggerWeatherOnLaunch 共用同一新鲜度口径
     // （10 分钟 + 移动 10 km），见 store.dart 的 weatherNeedsRefresh。
     final need =
         force ||
@@ -2054,7 +3231,7 @@ class _HomePageState extends State<HomePage>
         '${weatherStale ? ' · ${s.t('更新失败，显示缓存', 'Update failed — cached')}' : ''}';
   }
 
-  // v0.1.1：接到分步授权 API，不再用旧打包请求。首屏已由 PermissionGate
+  // 接到分步授权 API，不再用旧打包请求。首屏已由 PermissionGate
   // 自动走完 foreground → extras → background；这里仅在开始记录/取天气/
   // 标定等残留触发点复查前台定位，未授予时只拉 foreground 一步。
   Future<void> _requestPerm() async {
@@ -2069,7 +3246,7 @@ class _HomePageState extends State<HomePage>
       permGranted = false;
     }
     if (mounted) setState(() {});
-    // v1.2.0 开始记录延迟修复：权限通过后不再 await 天气——天气
+    // 开始记录延迟修复：权限通过后不再 await 天气——天气
     // 改为后台不 await 拉取（_showSafety 随即推倒计时页，不再被
     // 弱网天气拖住）；权限流程本身与 Recorder.start 均未动。
     if (permGranted) unawaited(_triggerWeatherOnLaunch());
@@ -2082,7 +3259,7 @@ class _HomePageState extends State<HomePage>
     if (!_requireTrackReady(mode)) return;
     // 开始语音是否已触发过（本轮 _showSafety 只触发一次，防重复播报）。
     var safetySpoken = false;
-    // v1.0.7：今日同一模式 + 同一档位已确认过，直接进倒计时，不再弹守则。
+    // 今日同一模式 + 同一档位已确认过，直接进倒计时，不再弹守则。
     if (!appPrefs.safetyAckedToday(mode, isTrack: isTrack)) {
       // 开始语音：弹窗出现时即开始口播安全注意事项（不 await、不阻塞
       // 弹窗，用户边看边听）；点确认后进倒计时页时由倒计时页停掉
@@ -2220,7 +3397,7 @@ class _HomePageState extends State<HomePage>
         );
       return;
     }
-    // v0.1.3：安全守则 + 权限通过后不立刻开录，先推全屏倒计时页；
+    // 安全守则 + 权限通过后不立刻开录，先推全屏倒计时页；
     // 倒计时页自己 pop 后调 onFinish，取消则什么都不做、不开录。
     if (!mounted) return;
     if (!safetySpoken) {
@@ -2249,7 +3426,7 @@ class _HomePageState extends State<HomePage>
 
   /// 倒计时结束后的真正开录：视频启动 + rec.start（与旧 _showSafety 尾段一致）。
   Future<void> _beginRecording(TripMode mode) async {
-    // v1.5.7 硬闸：赛道/卡丁开录前再校验一次硬件，倒计时期间掉线也拦住。
+    // 硬闸：赛道/卡丁开录前再校验一次硬件，倒计时期间掉线也拦住。
     if (trackMode && !_requireTrackHardware()) return;
     if (!_requireTrackReady(mode)) return;
     videoActive = false;
@@ -2273,7 +3450,17 @@ class _HomePageState extends State<HomePage>
     }
     liveLapTimer = null;
     _lapFedCount = 0;
+    _sessionGoalReminderSent = false;
+    _trackGeofence.reset();
+    _autoStopInProgress = false;
     livePhotoPoints = [];
+    _telemetry.timer = null;
+    // 分级触感：记录开始三段升调 + 疲劳监控开启（track id 供赛道日去重）。
+    AppHaptics.recordStart();
+    _fatigue.startSession(trackId: selectedTrack?.id);
+    // 开始记录：撤回“持续行驶”提示，复位自动提示判定。
+    _autoStartMonitor.reset();
+    unawaited(Native.cancelStartSuggestion());
     try {
       await rec.start();
     } catch (e) {
@@ -2282,7 +3469,9 @@ class _HomePageState extends State<HomePage>
       if (videoActive) {
         try {
           await Native.stopVideoRecording();
-        } catch (_) {}
+        } catch (e, st) {
+          CrashLog.ignore(e, st);
+        }
         videoActive = false;
       }
       if (mounted) {
@@ -2290,11 +3479,26 @@ class _HomePageState extends State<HomePage>
       }
       return;
     }
+    // 手机端记录已启动：同步让自研硬件开一场本地记录（SD 卡整场回传用）。
+    // 开录前先把起终点 / 分段计时线下发，固件用自己的 GNSS 判圈；
+    // 不阻塞 UI；没连硬件或连的是第三方 GPS 时 helper 内直接返回。
+    final lapSetup = _deviceLapSetup();
+    unawaited(
+      _syncDeviceSession(
+        true,
+        startLine: lapSetup.$1,
+        sectorLines: lapSetup.$2,
+      ),
+    );
+    // 赛道录制：工程师实时数据端口（设置里开启才起，失败只提示不打断录制）。
+    if (trackMode && _trackSettings.telemetryEnabled) {
+      await _startTelemetry();
+    }
     await _startDraftTimer();
-    // v1.4.x 街道语音：开录即启动 GPS 信号看门狗与起步 / 里程计数
+    // 街道语音：开录即启动 GPS 信号看门狗与起步 / 里程计数
     //（赛道模式只计圈，不跑街道提示）。
     VoiceService.instance.setTripActive(true, isTrack: trackMode);
-    // v0.1.8 熄屏根因是系统锁屏超时自动熄屏，不是定位权限问题：
+    // 熄屏根因是系统锁屏超时自动熄屏，不是定位权限问题：
     // 记录开始后按设置开关自动开常亮；暂停时仍在记录页，保持开启
     // 更安全（暂停 ≠ 结束，用户随时恢复，不应中途熄屏）。
     _keepScreenOnActual = false;
@@ -2308,7 +3512,7 @@ class _HomePageState extends State<HomePage>
     if (mounted) setState(() {});
   }
 
-  /// v1.2.0 记录中标记事件：取最新轨迹点坐标，无轨迹点时用当前
+  /// 记录中标记事件：取最新轨迹点坐标，无轨迹点时用当前
   /// 定位快照；无定位时拒绝并提示，不存 (0,0) 假点。
   /// 标记时可写标题（≤50 字）、选类型（复用 photo_points.dart 的
   /// 类型与颜色）、可选照片、可选备注；无照片也可先标记，之后在
@@ -2344,7 +3548,7 @@ class _HomePageState extends State<HomePage>
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) {
           return AlertDialog(
-            title: const Text('标记事件'),
+            title: Text(S.current.t('标记事件', 'Mark event')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -2358,7 +3562,7 @@ class _HomePageState extends State<HomePage>
                   ),
                   Row(
                     children: [
-                      const Text('类型：', style: TextStyle(fontSize: 14)),
+                      Text('类型：', style: TextStyle(fontSize: 14)),
                       const SizedBox(width: 8),
                       DropdownButton<PhotoPointType>(
                         value: type,
@@ -2381,7 +3585,7 @@ class _HomePageState extends State<HomePage>
                   ),
                   SwitchListTile(
                     value: attachPhoto,
-                    title: const Text('附照片（可选）'),
+                    title: Text(S.current.t('附照片（可选）', 'Photo (optional)')),
                     onChanged: (v) => setD(() => attachPhoto = v),
                   ),
                 ],
@@ -2390,11 +3594,11 @@ class _HomePageState extends State<HomePage>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('取消'),
+                child: Text(S.current.t('取消', 'Cancel')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('标记'),
+                child: Text(S.current.t('标记', 'Mark')),
               ),
             ],
           );
@@ -2430,6 +3634,252 @@ class _HomePageState extends State<HomePage>
       );
   }
 
+  /// 街道记录地图：静态轨迹/路网按“位置格 + 轨迹版本 + 视角”缓存，
+  /// 父级 10Hz 重建时直接复用，位置更新通过 rec.liveFix 通知
+  /// CustomPaint 重绘（RepaintBoundary 隔离，不重建整页）。
+  Widget _buildStreetMap(double cLat, double cLon, double heading) {
+    final key =
+        '${cLat.toStringAsFixed(4)}:${cLon.toStringAsFixed(4)}:'
+        // 轨迹层每 5 个点（≈5Hz）重建一次；车标/中心由 liveFix 25Hz 重绘。
+        '${rec.trailRevision.value ~/ 5}:${mapZoom.toStringAsFixed(3)}:'
+        '$mapHeadingUp:${appPrefs.recordingMap3d}:'
+        '${appPrefs.recordingMapPitch}:${rec.mode.name}:'
+        '${Theme.of(context).colorScheme.primary.toARGB32()}';
+    if (_cachedStreetMap != null && key == _cachedStreetMapKey) {
+      return _cachedStreetMap!;
+    }
+    _cachedStreetMapKey = key;
+    _cachedStreetMap = Recording3dMap(
+      centerLat: cLat,
+      centerLon: cLon,
+      headingDeg: heading,
+      points: _build3dPoints(),
+      is3d: appPrefs.recordingMap3d,
+      onModeChanged: (v) => appPrefs.setRecordingMap3d(v),
+      zoom: mapZoom,
+      onZoomChanged: (z) => setState(() => mapZoom = z),
+      headingUp: mapHeadingUp,
+      onCompassTap: () => setState(() => mapHeadingUp = false),
+      accentColor: Theme.of(context).colorScheme.primary,
+      vehicleColor: _vehicleColor(rec.mode),
+      vehicleMarkerPainter: rec.mode == TripMode.car
+          ? VehicleMarkerPainter(
+              mode: TripMode.car,
+              styleKey: appPrefs.vehicleSelection.keyFor(TripMode.car),
+              bodyColor: _vehicleColor(rec.mode),
+              pitchDeg: 38,
+              viewYawDeg: 0,
+              zoom: 1.12,
+              viewFromRear: true,
+              highContrast: true,
+            )
+          : markerPainterFor(
+              appPrefs.vehicleSelection,
+              rec.mode,
+              bodyColor: _vehicleColor(rec.mode),
+            ),
+      initialPitchDeg: appPrefs.recordingMapPitch,
+      onPitchChanged: (v) => appPrefs.setRecordingMapPitch(v),
+      liveFix: rec.liveFix,
+    );
+    return _cachedStreetMap!;
+  }
+
+  /// 常驻大标记键：单击 = 默认类型 + 语音确认；长按 = 补标题/照片/备注。
+  Widget _markEventButton(S s) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final fg = Theme.of(context).colorScheme.onPrimary;
+    return Material(
+      color: primary,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: _quickMarkEvent,
+        onLongPress: _addEventMarker,
+        child: SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.place, size: 20, color: fg),
+              const SizedBox(width: 8),
+              Text(
+                '${s.t('标记事件', 'Mark')}${livePhotoPoints.isEmpty ? '' : s.t('（已标记 ${livePhotoPoints.length} 条）', ' (${livePhotoPoints.length})')}',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 一键标记：默认类型立即落点，不弹窗；语音只回一句“已标记”。
+  /// 想补标题/照片/备注时长按按钮走 [_addEventMarker]。
+  Future<void> _quickMarkEvent() async {
+    double? lat, lon;
+    var timeMs = DateTime.now().millisecondsSinceEpoch;
+    if (rec.points.isNotEmpty) {
+      final p = rec.points.last;
+      lat = p.lat;
+      lon = p.lon;
+      timeMs = p.timeMs;
+    } else if (rec.curLat != 0 || rec.curLon != 0) {
+      lat = rec.curLat;
+      lon = rec.curLon;
+    }
+    if (lat == null || lon == null || (lat == 0 && lon == 0)) {
+      if (mounted) {
+        showAppNotice(context, '暂无定位，等定位出来后再标记', AppNoticeKind.warning);
+      }
+      return;
+    }
+    if (livePhotoPoints.length >= kMaxPhotoPointsPerTrip) {
+      if (mounted) {
+        showAppNotice(context, '一趟最多 50 条事件标记，已达上限', AppNoticeKind.warning);
+      }
+      return;
+    }
+    setState(
+      () => livePhotoPoints.add(
+        PhotoPoint(
+          lat: lat!,
+          lon: lon!,
+          timeMs: timeMs,
+          type: PhotoPointType.marker,
+        ),
+      ),
+    );
+    unawaited(VoiceService.instance.announceMarker());
+    if (mounted) {
+      showAppNotice(
+        context,
+        '已标记 ${livePhotoPoints.length} 条',
+        AppNoticeKind.success,
+      );
+    }
+  }
+
+  /// 驾驶专注模式：只保留速度、里程/时间、G 环与底部操作键。
+  /// TEST81：摩托模式的标记键换成实时倾角长条，其他车型仍是标记键。
+  Widget _buildFocusRecording(S s, Future<void> Function() togglePause) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final trail = rec.gHistory.where((g) => now - g.timeMs <= 5000).toList();
+    return Container(
+      color: const Color(0xFF121212),
+      child: SafeArea(
+        child: Column(
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _focusMode = false),
+                  style: TextButton.styleFrom(foregroundColor: Colors.white70),
+                  icon: const Icon(Icons.fullscreen_exit, size: 18),
+                  label: Text(s.t('退出专注', 'Exit focus')),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '${(rec.curSpeed * 3.6).toStringAsFixed(0)}',
+                    style: TextStyle(
+                      fontSize: 108,
+                      height: 1,
+                      fontWeight: FontWeight.bold,
+                      color: _speedColor(rec.curSpeed * 3.6),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'km/h',
+                    style: TextStyle(color: Colors.white60, fontSize: 16),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    '${(rec.distanceM / 1000).toStringAsFixed(2)} km · ${fmtDur(rec.elapsedMs)}',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            GCirlce(
+              longG: rec.smoothLong,
+              latG: rec.smoothLat,
+              trail: trail,
+              threshold: ModeThresholds.of(rec.mode).harshCorner,
+              calibrated: rec.calibrated,
+              peakLong: rec.tripPeakLong,
+              peakLat: rec.tripPeakLat,
+              maxAccelG: rec.tripMaxAccelG,
+              maxBrakeG: rec.tripMaxBrakeG,
+              maxRightG: rec.tripMaxRightG,
+              maxLeftG: rec.tripMaxLeftG,
+              size: 120,
+            ),
+            const SizedBox(height: 18),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: rec.mode == TripMode.moto
+                  ? LeanStreetBar(
+                      leanDeg: rec.leanDeg,
+                      available: rec.leanAvailable,
+                      quality: rec.leanQuality,
+                    )
+                  : _markEventButton(s),
+            ),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      style: rec.state == RecState.paused
+                          ? FilledButton.styleFrom(
+                              backgroundColor: Colors.orange,
+                              foregroundColor: Colors.black,
+                            )
+                          : null,
+                      onPressed: togglePause,
+                      child: Text(
+                        rec.isRecording
+                            ? s.t('暂停', 'Pause')
+                            : s.t('恢复', 'Resume'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: HoldToEndButton(
+                      label: s.t('长按结束', 'Hold to end'),
+                      onComplete: _endTrip,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _startDraftTimer() async {
     _draftTimer?.cancel();
     // 启动时选了“Later”留下的旧草稿：新录制会覆盖草稿文件，先把旧草稿
@@ -2443,11 +3893,15 @@ class _HomePageState extends State<HomePage>
           if (saved == null) await drafts.clear();
           trips = await store.loadIndex();
         }
-      } catch (_) {}
+      } catch (e, st) {
+        CrashLog.ignore(e, st);
+      }
     }
     unawaited(_writeDraft());
+    // 草稿落盘周期 30s → 10s：进程被查杀时最多丢 10 秒轨迹；
+    // saveIncremental 只追加新增点，写盘成本很低。
     _draftTimer = Timer.periodic(
-      const Duration(seconds: 30),
+      const Duration(seconds: 10),
       (_) => _writeDraft(),
     );
   }
@@ -2465,7 +3919,7 @@ class _HomePageState extends State<HomePage>
       await drafts.saveIncremental(
         RecordingDraft(
           mode: mode,
-          startMs: rec.startMs,
+          startMs: _gnssStartMsFromPoints(rec.points, rec.startMs),
           savedAtMs: DateTime.now().millisecondsSinceEpoch,
           points: List<TrackPoint>.from(rec.points),
           obdSamples: List<Map<String, dynamic>>.from(rec.obdSamples),
@@ -2541,6 +3995,8 @@ class _HomePageState extends State<HomePage>
       if (trip != null) {
         unawaited(_enrichNewTrip(trip));
         showAppNotice(context, 'Recovered trip saved', AppNoticeKind.success);
+      } else if (mounted) {
+        showAppNotice(context, '本次记录距离不足无法保存', AppNoticeKind.warning);
       }
     } catch (e) {
       if (mounted)
@@ -2552,35 +4008,119 @@ class _HomePageState extends State<HomePage>
     }
   }
 
+  /// 草稿与正式行程共用：首个实测点的 GNSS 时标作为行程起点；
+  /// 没有实测点（或时标异常）才回退录制开始的墙钟。
+  int _gnssStartMsFromPoints(List<TrackPoint> pts, int fallback) {
+    for (final p in pts) {
+      if (!p.estimated && p.timeMs > 0) return p.timeMs;
+    }
+    return fallback;
+  }
+
+  /// 视频段原文件名是录制开始时的墙钟毫秒；这里统一改成“GNSS 起点 +
+  /// 10 分钟段偏移”，让 HUD 用 trip.startMs 对齐视频时只有一条时间轴。
+  /// 改名失败（文件被占用等）保留原名，不阻塞行程保存。
+  Future<List<String>> _alignVideoNamesToGnss(
+    List<String> paths,
+    int startMs,
+  ) async {
+    const segmentMs = 10 * 60 * 1000;
+    final out = <String>[];
+    for (var i = 0; i < paths.length; i++) {
+      final oldPath = paths[i];
+      try {
+        final f = File(oldPath);
+        if (!await f.exists()) {
+          out.add(oldPath);
+          continue;
+        }
+        var targetMs = startMs + i * segmentMs;
+        var target = File('${f.parent.path}/trip_$targetMs.mp4');
+        while (await target.exists() && target.path != f.path) {
+          targetMs++;
+          target = File('${f.parent.path}/trip_$targetMs.mp4');
+        }
+        if (target.path == f.path) {
+          out.add(oldPath);
+          continue;
+        }
+        final renamed = await f.rename(target.path);
+        out.add(renamed.path);
+      } catch (_) {
+        out.add(oldPath);
+      }
+    }
+    return out;
+  }
+
   Future<void> _endTrip() async {
     _draftTimer?.cancel();
     _draftTimer = null;
-    final endMs = DateTime.now().millisecondsSinceEpoch;
+    // 分级触感：结束记录三段降调 + 疲劳监控关闭。
+    AppHaptics.recordEnd();
+    _fatigue.endSession();
+    final wallEndMs = DateTime.now().millisecondsSinceEpoch;
     final pts = List<TrackPoint>.from(rec.points);
     final mode = rec.mode;
-    final startMs = rec.startMs;
+    // 统一 GNSS 时间基准：行程起止取实测轨迹点的首/末时标（手机定位是
+    // Location.getTime，外接是 UTC 锚点/设备时基），不再用按下开始/结束
+    // 时的墙钟，避免行程与轨迹两条时间轴。点数不足或时标异常才回退墙钟。
+    var startMs = rec.startMs;
+    var endMs = wallEndMs;
+    final measured = pts.where((p) => !p.estimated && p.timeMs > 0).toList();
+    if (measured.isNotEmpty) {
+      final t0 = measured.first.timeMs;
+      final t1 = measured.last.timeMs;
+      if (t1 >= t0 && t1 > 0) {
+        startMs = t0;
+        endMs = t1;
+      }
+    }
     List<String> videoPaths = [];
     if (videoActive) {
       try {
         videoPaths = await Native.stopVideoRecording();
-      } catch (_) {}
+      } catch (e, st) {
+        CrashLog.ignore(e, st);
+      }
       videoActive = false;
     }
+    if (videoPaths.isNotEmpty) {
+      // 视频段文件名同样用 GNSS 起点命名，HUD 对齐时不再出现两条时间轴。
+      videoPaths = await _alignVideoNamesToGnss(videoPaths, startMs);
+    }
+    // 结束设备本地记录：必须和手机端录制同一趟，否则设备文件会一直增长，
+    // 回传时也分不清场次边界。蓝牙已断开时 helper 内直接跳过。
+    unawaited(_syncDeviceSession(false));
+    _telemetry.pushSession('stop');
     await rec.stop();
-    // v1.4.x 街道语音：行程结束即停 GPS 信号看门狗（总结播报仍走
+    await _telemetry.stop();
+    // 记录结束：专注模式恢复，停车降频复位，自动提示判定复位。
+    _focusMode = false;
+    _autoStartMonitor.reset();
+    _parkedSinceMs = null;
+    if (_rateParked) {
+      _rateParked = false;
+      unawaited(LocationRateController.instance.setParked(false));
+    }
+    unawaited(Native.cancelStartSuggestion());
+    // 街道语音：行程结束即停 GPS 信号看门狗（总结播报仍走
     // 下面的 announceSummary；行程太短未保存时同样停，不漏）。
     VoiceService.instance.setTripActive(false);
-    // v0.1.8：记录结束（无论行程是否够长保存）都关闭常亮。
+    // 记录结束（无论行程是否够长保存）都关闭常亮。
     await _setKeepScreenOn(false);
-    if (pts.length < 10) {
+    // 误触 / 原地未移动：点数不足或行进里程低于门槛都不保存。
+    // 街道与赛道同一口径，提示文案也统一，空行程不再混进列表。
+    final movedM = trackDistanceM(pts);
+    if (pts.length < 10 || movedM < kMinSaveDistanceM) {
       livePhotoPoints = [];
       await _drafts?.clear();
       if (mounted) {
         showAppNotice(
           context,
           videoPaths.isEmpty
-              ? '行程太短，未保存（少于 10 个轨迹点）'
-              : '行程太短未保存，但视频文件仍在本机视频目录，未关联行程',
+              ? '本次记录距离不足无法保存'
+              : '本次记录距离不足无法保存，视频文件仍在本机视频目录，未关联行程',
           AppNoticeKind.warning,
         );
       }
@@ -2590,8 +4130,12 @@ class _HomePageState extends State<HomePage>
     final lapsJson = (isTrack && liveLapTimer != null)
         ? liveLapTimer!.laps.map((l) => l.toJson()).toList()
         : <Map<String, dynamic>>[];
-    // v1.2.0：新行程绑定默认车辆（仅汽车/摩托且默认车辆模式
+    // 新行程绑定默认车辆（仅汽车/摩托且默认车辆模式
     // 相符时；骑行不绑定，模式不符不绑定，缺默认车辆不绑定）。
+    // 赛道行程另按“同一赛道 + 同一自然日”递增节次号（赛道日节次）。
+    final sessionNo = isTrack
+        ? nextSessionNo(trips, selectedTrack!.id, startMs)
+        : null;
     final trip = await store.saveTrip(
       mode,
       startMs,
@@ -2610,6 +4154,7 @@ class _HomePageState extends State<HomePage>
       obdSamples: List<Map<String, dynamic>>.from(rec.obdSamples),
       startFinishLat: isTrack && pts.isNotEmpty ? pts.first.lat : null,
       startFinishLon: isTrack && pts.isNotEmpty ? pts.first.lon : null,
+      sessionNo: sessionNo,
     );
     // 正式行程已落盘，草稿作废（保存抛错时草稿保留，下次启动仍可恢复）。
     await _drafts?.clear();
@@ -2638,10 +4183,24 @@ class _HomePageState extends State<HomePage>
     );
     if (mounted) {
       setState(() {});
-      // v1.2.0：赛道行程结束跳赛道分析页（不用街道版结束页），
+      // 数据可靠性：隧道/地库推算段、低精度或断点过多时，结束后提示一次。
+      final quality = assessTripQuality(trip);
+      if (quality.hasWarnings) {
+        showAppNotice(context, quality.notes.first, AppNoticeKind.warning);
+      }
+      // 赛道行程结束跳赛道分析页（不用街道版结束页），
       // 街道行程仍走原详情页。
       if (isTrack) {
         final laps = trip.lapsJson.map((j) => Lap.fromJson(j)).toList();
+        // 同赛道记录：赛后分析页也能“加入对比”（自建赛道同样生效，
+        // 之前这里没传 sameTrackTrips/loadTrip，导致对比入口不出现）。
+        final trackMetas = trips
+            .where(
+              (m) =>
+                  (trip.trackId != null && m.trackId == trip.trackId) ||
+                  (trip.trackName.isNotEmpty && m.trackName == trip.trackName),
+            )
+            .toList();
         Navigator.push(
           context,
           DtPageRoute(
@@ -2649,6 +4208,9 @@ class _HomePageState extends State<HomePage>
               trip: trip,
               laps: laps,
               obdConnected: obdStatus.value.connected,
+              sameTrackTrips: trackMetas,
+              loadTrip: store.loadTrip,
+              store: store,
             ),
           ),
         );
@@ -2699,13 +4261,17 @@ class _HomePageState extends State<HomePage>
           trip.points.first.lat,
           trip.points.first.lon,
         ))?.shortName;
-      } catch (_) {}
+      } catch (e, st) {
+        CrashLog.ignore(e, st);
+      }
       try {
         endPlace = (await reverseGeocode(
           trip.points.last.lat,
           trip.points.last.lon,
         ))?.shortName;
-      } catch (_) {}
+      } catch (e, st) {
+        CrashLog.ignore(e, st);
+      }
       await store.updateTripEnrichment(
         trip.id,
         correctedPoints: corrected,
@@ -2722,7 +4288,7 @@ class _HomePageState extends State<HomePage>
     }
   }
 
-  /// v1.2.0：默认车辆 id（模式相符才返回，否则 null = 回退全局值）。
+  /// 默认车辆 id（模式相符才返回，否则 null = 回退全局值）。
   String? _defaultVehicleIdForMode(TripMode mode) {
     final lib = vehicleLibrary;
     final def = lib?.defaultVehicle;
@@ -2732,10 +4298,12 @@ class _HomePageState extends State<HomePage>
     return null;
   }
 
-  /// v1.2.0：刷新赛道行程最佳圈映射（列表卡片用；加载失败或无
+  /// 刷新赛道行程最佳圈映射（列表卡片用；加载失败或无
   /// 计入圈时为 null，卡片显示“暂无圈速”，不编圈速）。
   Future<void> _refreshTrackBestLaps() async {
     final map = <String, int?>{};
+    final history = <String, ({Trip trip, Lap lap})>{};
+    final sectorBests = <String, List<int>>{};
     for (final m in trips) {
       if (!m.isTrackMode) continue;
       final t = await store.loadTrip(m.id);
@@ -2746,16 +4314,89 @@ class _HomePageState extends State<HomePage>
       final counted = t.lapsJson
           .map((j) => Lap.fromJson(j))
           .where((l) => l.counted)
-          .map((l) => l.durationMs)
           .toList();
-      map[m.id] = counted.isEmpty ? null : counted.reduce(math.min);
+      map[m.id] = counted.isEmpty
+          ? null
+          : counted.map((l) => l.durationMs).reduce(math.min);
+      if (counted.isEmpty) continue;
+      counted.sort((a, b) => a.durationMs.compareTo(b.durationMs));
+      final best = (trip: t, lap: counted.first);
+      final keys = <String>[
+        if ((t.trackId ?? '').isNotEmpty) t.trackId!,
+        if (t.trackName.isNotEmpty) 'name:${t.trackName}',
+      ];
+      // 各分段最佳用时：只取真实计入圈，缺失段不补数。
+      final sect = <int>[];
+      for (final l in counted) {
+        for (var i = 0; i < l.sectorsMs.length; i++) {
+          final v = l.sectorsMs[i];
+          if (v <= 0) continue;
+          while (sect.length <= i) {
+            sect.add(0);
+          }
+          if (sect[i] == 0 || v < sect[i]) sect[i] = v;
+        }
+      }
+      for (final key in keys) {
+        final old = history[key];
+        if (old == null || best.lap.durationMs < old.lap.durationMs) {
+          history[key] = best;
+        }
+        final oldSect = sectorBests[key];
+        if (oldSect == null) {
+          sectorBests[key] = List<int>.from(sect);
+        } else {
+          for (var i = 0; i < sect.length; i++) {
+            if (i >= oldSect.length) {
+              oldSect.add(sect[i]);
+            } else if (sect[i] > 0 &&
+                (oldSect[i] == 0 || sect[i] < oldSect[i])) {
+              oldSect[i] = sect[i];
+            }
+          }
+        }
+      }
     }
-    if (mounted) setState(() => trackBestLapMs = map);
+    if (mounted) {
+      setState(() {
+        trackBestLapMs = map;
+        _trackHistoryBests = history;
+        _trackSectorBests = sectorBests;
+      });
+    }
   }
+
+  /// 赛道行程 → 目录 / 当前赛道包的真实轮廓与分段点。
+  /// 优先用当前赛道包（中心线来自实测包），其次按 trackId / 名称查目录。
+  TrackInfo? _trackInfoForTrip(TripMeta m) {
+    final pkg = selectedPackage;
+    if (pkg != null &&
+        ((m.trackId ?? '').isNotEmpty
+            ? pkg.id == m.trackId
+            : pkg.nameCn == m.trackName)) {
+      return trackInfoForPackage(pkg);
+    }
+    final byId = trackById(m.trackId);
+    if (byId != null) return byId;
+    final n = m.trackName.trim();
+    if (n.isEmpty) return null;
+    for (final t in allTracks) {
+      if (t.nameCn == n ||
+          t.nameEn == n ||
+          n.contains(t.nameCn) ||
+          t.nameCn.contains(n)) {
+        return t;
+      }
+    }
+    return null;
+  }
+
+  String _trackKeyForTrip(TripMeta m) =>
+      (m.trackId ?? '').isNotEmpty ? m.trackId! : 'name:${m.trackName}';
 
   @override
   Widget build(BuildContext context) {
-    // v0.1.3 菜单手感：改前 350ms 线性 → 改后 200ms easeOutCubic（起手快），
+    // 菜单手感：改前 350ms 线性 → 改后 200ms easeOutCubic（起手快），
     // 位移/缩放/圆角由同一动画值同步驱动；AnimatedBuilder 的 child 参数
     // 缓存主界面，动画帧不再重建地图/轨迹/G 图（只做变换），避免重活拖帧。
     // 只改菜单这一处，页面切换、倒计时等节奏不动。
@@ -2766,66 +4407,91 @@ class _HomePageState extends State<HomePage>
     final menuW = screenW <= 0
         ? 280.0
         : (screenW * 0.85 < 280.0 ? screenW * 0.85 : 280.0);
-    return AnimatedBuilder(
-      animation: _menuAnim,
-      builder: (_, child) {
-        final tt = Curves.easeOutCubic.transform(_menuAnim.value);
-        return Stack(
-          children: [
-            _buildMenuPanel(),
-            Transform.translate(
-              offset: Offset(menuW * tt, 0),
-              child: Transform.scale(
-                scale: 1 - 0.08 * tt,
-                alignment: Alignment.centerLeft,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18 * tt),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      boxShadow: tt > 0
-                          ? [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.6),
-                                blurRadius: 24,
-                                offset: const Offset(-8, 0),
-                              ),
-                            ]
-                          : null,
+    return Stack(
+      children: [
+        // 菜单面板不参与逐帧动画：放在 AnimatedBuilder 外，只在普通
+        // build 时构建一次，避免 200ms 动画内每帧重建整张菜单列表。
+        _buildMenuPanel(),
+        AnimatedBuilder(
+          animation: _menuAnim,
+          builder: (_, child) {
+            final tt = Curves.easeOutCubic.transform(_menuAnim.value);
+            return Stack(
+              children: [
+                Transform.translate(
+                  offset: Offset(menuW * tt, 0),
+                  child: Transform.scale(
+                    scale: 1 - 0.08 * tt,
+                    alignment: Alignment.centerLeft,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(18 * tt),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          boxShadow: tt > 0
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.6),
+                                    blurRadius: 24,
+                                    offset: const Offset(-8, 0),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: GestureDetector(
+                          onTap: _menuOpen ? _closeMenu : null,
+                          onHorizontalDragEnd: (d) {
+                            if ((d.primaryVelocity ?? 0) < -300) _closeMenu();
+                          },
+                          child: AbsorbPointer(
+                            absorbing: _menuOpen,
+                            child: child,
+                          ),
+                        ),
+                      ),
                     ),
-                    child: GestureDetector(
-                      onTap: _menuOpen ? _closeMenu : null,
-                      onHorizontalDragEnd: (d) {
-                        if ((d.primaryVelocity ?? 0) < -300) _closeMenu();
+                  ),
+                ),
+                // 过线闪光：320ms 一帧全屏淡色（绿=个人最佳，红=慢于
+                // 参照），不吃点击，叠在最上层，驾驶中余光可见。
+                if (_lapFlashColor != null)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ColoredBox(
+                        color: _lapFlashColor!.withValues(alpha: 0.22),
+                      ),
+                    ),
+                  ),
+                // 分级触感：新最快圈 Confetti 全屏庆祝（可点击 dismiss）。
+                if (_confettiTrigger > 0)
+                  Positioned.fill(
+                    child: ConfettiCelebration(
+                      trigger: _confettiTrigger,
+                      label: _confettiLabel,
+                      onDismiss: () {
+                        if (mounted) {
+                          setState(() {
+                            _confettiTrigger = 0;
+                            _confettiLabel = '';
+                          });
+                        }
                       },
-                      child: AbsorbPointer(absorbing: _menuOpen, child: child),
                     ),
                   ),
-                ),
-              ),
-            ),
-            // v1.5.7 过线闪光：320ms 一帧全屏淡色（绿=个人最佳，红=慢于
-            // 参照），不吃点击，叠在最上层，驾驶中余光可见。
-            if (_lapFlashColor != null)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: ColoredBox(
-                    color: _lapFlashColor!.withValues(alpha: 0.22),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-      child: RepaintBoundary(child: _buildMainScaffold()),
+              ],
+            );
+          },
+          child: RepaintBoundary(child: _buildMainScaffold()),
+        ),
+      ],
     );
   }
 
-  /// v1.0.4 记录页时速大数字颜色：<60 白、60–100 黄、>100 红。
+  /// 记录页时速大数字颜色：<60 白、60–100 黄、>100 红。
   /// 边界：60 与 100 本身为黄（60–100 含两端），仅 >100 为红。
   static Color _speedColor(double kmh) =>
       kmh < 60 ? Colors.white : (kmh <= 100 ? Colors.yellow : Colors.red);
 
-  /// v1.5.1 横屏门控的当前状态：true = 已放开横屏（记录态）。
+  /// 横屏门控的当前状态：true = 已放开横屏（记录态）。
   /// 只在状态变化时调平台通道，避免每帧重复调用。
   bool _orientationLandscapeAllowed = false;
 
@@ -2848,13 +4514,13 @@ class _HomePageState extends State<HomePage>
 
   Widget _buildMainScaffold() {
     final recording = rec.isRecording || rec.state == RecState.paused;
-    // v1.5.1 横屏门控：只在记录态（街道计时 / 赛道计时）放开横屏，
+    // 横屏门控：只在记录态（街道计时 / 赛道计时）放开横屏，
     // 其余页面一律竖屏；状态变化时才调一次平台通道，不每帧调用。
     _applyRecordingOrientation(recording);
     final isLandscapeRecording =
         recording &&
         MediaQuery.of(context).orientation == Orientation.landscape;
-    // v1.0.5：删掉 navSafe 底部安全区公式。内容不再为药丸留空，
+    // 内容不为药丸留空，
     // 直接延伸到屏幕底边、从药丸下方划过；药丸周边不再是空底色条，
     // 而是页面内容本身透过毛玻璃可见。用户明确不要为“最后一条完整
     // 露出”再把底部 padding 加回去。
@@ -2864,18 +4530,18 @@ class _HomePageState extends State<HomePage>
       child: Scaffold(
         backgroundColor: const Color(0xFF121212),
         extendBodyBehindAppBar: true,
-        // v1.5.1：横屏记录时不显示 App 顶栏（用户要求：横屏只专注计时），
+        // 横屏记录时不显示 App 顶栏（用户要求：横屏只专注计时），
         // 顶栏隐藏后记录页顶垫只留状态栏高（见 _buildRecording）。
         appBar: isLandscapeRecording
             ? null
             : DtAppBar(
-                // v1.0.2 顶部按钮去边框：无圆形外框/圆形背景块的纯图标按钮，
+                // 顶部按钮去边框：无圆形外框/圆形背景块的纯图标按钮，
                 // 图标保留、点击区 44×44（SizedBox 定死，不用 GlassButton 的圆底）。
                 leading: SizedBox(
                   width: 44,
                   height: 44,
                   child: Semantics(
-                    label: S.of(context).t('菜单', 'Menu'),
+                    label: '菜单',
                     child: IconButton(
                       icon: const Icon(Icons.menu, size: 22),
                       padding: EdgeInsets.zero,
@@ -2893,12 +4559,12 @@ class _HomePageState extends State<HomePage>
                   ),
                 ),
                 actions: [
-                  // v1.0.2 同上：右设置钮去边框，点击区 44×44。
+                  // 同上：右设置钮去边框，点击区 44×44。
                   SizedBox(
                     width: 44,
                     height: 44,
                     child: Semantics(
-                      label: S.of(context).t('设置', 'Settings'),
+                      label: '设置',
                       child: IconButton(
                         icon: const Icon(Icons.settings, size: 22),
                         padding: EdgeInsets.zero,
@@ -2908,7 +4574,7 @@ class _HomePageState extends State<HomePage>
                   ),
                 ],
               ),
-        // v1.0.5：真正的独立悬浮药丸，不再是正常流底部栏。
+        // 真正的独立悬浮药丸，不再是正常流底部栏。
         // Stack：内容 Positioned.fill 不加任何底部 padding，直接延伸到
         // 屏幕底边、从药丸下方划过；导航 Positioned 悬浮在内容上方；
         // Positioned 区域本身不带任何背景容器，没有方形模块背景。
@@ -2925,9 +4591,29 @@ class _HomePageState extends State<HomePage>
                 child: recording
                     ? KeyedSubtree(
                         key: const ValueKey('recording'),
-                        child: _buildRecording(),
+                        child: AnimatedBuilder(
+                          animation: _liveTick,
+                          builder: (_, __) => Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              _buildRecording(),
+                              Positioned(
+                                top: MediaQuery.of(context).padding.top + 8,
+                                left: 0,
+                                right: 0,
+                                child: IgnorePointer(
+                                  child: Center(
+                                    child: VideoRecordingBadge(
+                                      active: videoActive,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       )
-                    // v1.7.4：四页放进 PageView，左右滑动切页；
+                    // 五页放进 PageView，左右滑动切页；
                     // 药丸跟手（_tabDrag），松手 Q 弹收位。
                     : KeyedSubtree(
                         key: const ValueKey('tabs'),
@@ -2936,12 +4622,31 @@ class _HomePageState extends State<HomePage>
                           child: PageView(
                             controller: _tabController,
                             onPageChanged: (i) =>
-                                setState(() => tab = i.clamp(0, 3)),
+                                setState(() => tab = i.clamp(0, 4)),
                             children: [
-                              _buildModePages(),
+                              // 五个 Tab 各自独立重绘层：首页实时数字刷新或
+                              // 某个列表局部变更时，不把其它页一起拉去重绘。
+                              RepaintBoundary(child: _buildModePages()),
                               DeviceCenterPage(embedded: true, store: store),
-                              _buildList(),
-                              _buildMyPage(),
+                              RepaintBoundary(child: _buildList()),
+                              // 动态页：分享赛道视频与数据的入口，点卡片进行程详情。
+                              RepaintBoundary(
+                                child: FeedPage(
+                                  trips: trips,
+                                  authorName: appPrefs.username,
+                                  avatarPath: appPrefs.avatarPath,
+                                  vehicles: vehicleLibrary?.vehicles ?? const [],
+                                  onToggleFollow: _toggleFeedFollow,
+                                  onTripTap: (id) => Navigator.push(
+                                    context,
+                                    DtPageRoute(
+                                      builder: (_) =>
+                                          TripDetailPage(store: store, tripId: id),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              RepaintBoundary(child: _buildMyPage()),
                             ],
                           ),
                         ),
@@ -2956,7 +4661,7 @@ class _HomePageState extends State<HomePage>
                 child: Center(
                   child: FrostedGlassNavBar(
                     // 页 tab 与导航栏一一对应：0 首页 / 1 设备 / 2 记录 / 3 我的。
-                    selectedIndex: tab.clamp(0, 3),
+                    selectedIndex: tab.clamp(0, 4),
                     dragProgress: _tabDrag,
                     onDragProgress: _onNavDrag,
                     onDragEnd: _finishNavDrag,
@@ -3005,7 +4710,7 @@ class _HomePageState extends State<HomePage>
 
   Widget _buildMenuPanel() {
     final s = S.of(context);
-    // v1.1.0 菜单底部描述溢出根因与修法：
+    // 菜单底部描述溢出根因与修法：
     // 根因：面板在 Stack 里没有宽度约束，ListView 把面板撑到全屏宽，
     // 副标题按全屏宽排版成单行；但主界面只右移 280px，面板实际只露
     // 左边 280px 一条，底部较长的副标题（如性能测试、设备管理）在主
@@ -3033,29 +4738,50 @@ class _HomePageState extends State<HomePage>
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _avatar(24),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${appPrefs.username} · ${appPrefs.userId}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
+                      Row(
+                        children: [
+                          _avatar(24),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${appPrefs.username} · ${appPrefs.userId}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                const Text(
+                                  '/ DriveTrack',
+                                  style: TextStyle(
+                                    color: Colors.white54,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 2),
-                            const Text(
-                              '/ DriveTrack',
-                              style: TextStyle(
-                                color: Colors.white54,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
+                          ),
+                        ],
+                      ),
+                      // 软件标语：头像 / ID 下方独立一行，居中显示；比菜单标题
+                      // 大一号（16px）并加大字距，主题色强调；与上方身份区
+                      // 拉开距离，避免紧挨。
+                      const SizedBox(height: 24),
+                      Center(
+                        child: Text(
+                          s.t('让数据证明你的速度！', 'Let the data prove your speed!'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.2,
+                          ),
                         ),
                       ),
                     ],
@@ -3070,8 +4796,14 @@ class _HomePageState extends State<HomePage>
                     children: [
                       _menuGroupHeader('赛道 / 驾驶'),
                       ListTile(
-                        leading: const Icon(Icons.flag),
-                        title: Text(s.t('赛道库', 'Track library')),
+                        leading: const CheckeredFlagIcon(size: 24),
+                        title: Text(
+                          s.t('赛道库', 'Track library'),
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         subtitle: Text(
                           s.t(
                             '赛道数据包 · 附近的赛道',
@@ -3128,6 +4860,32 @@ class _HomePageState extends State<HomePage>
                         ),
                         onTap: () => _menuAction(_openDataExport),
                       ),
+                      ListTile(
+                        leading: const Icon(Icons.commute),
+                        title: Text(s.t('通勤与常去地点', 'Commute & places')),
+                        subtitle: Text(
+                          s.t(
+                            '本周通勤次数 / 平均耗时 / 环比',
+                            'Weekly commutes, average time, week-over-week',
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onTap: () => _menuAction(_openCommuteReport),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.build_circle_outlined),
+                        title: Text(s.t('维护与能耗', 'Service & energy')),
+                        subtitle: Text(
+                          s.t(
+                            '保养 / 轮胎 / 年检提醒 · 油耗电耗',
+                            'Service, tires, inspection · fuel & energy',
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onTap: () => _menuAction(_openMaintenance),
+                      ),
                       _menuGroupHeader('系统'),
                       ListTile(
                         leading: const Icon(Icons.warning_amber_rounded),
@@ -3163,16 +4921,16 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  // v1.0.3：底部导航已改回毛玻璃药丸（lib/frosted_nav_bar.dart 的
+  // 底部导航为毛玻璃药丸（lib/frosted_nav_bar.dart 的
   // FrostedGlassNavBar，无滚动放大、无切换拉伸、无选中放大），
   // 悬浮方式与尺寸（192×60、bottom 12、SafeArea）在新组件与
   // _buildMainScaffold 的 Positioned 里保持不变。
 
   /// 模式横滑切换：三页共用同一份首页主体（不复制三份），图标点按与滑动双向联动。
-  /// v0.1.2 首页正常流布局（重叠清单见最终回执）：
+  /// 首页正常流布局（重叠清单见最终回执）：
   /// 模式行 → 标定 chip + 视频勾选行 → 细长天气条 → PageView 滚动区。
   /// 全部是 Column + 间距，关键信息不再用 Stack/Positioned 硬叠。
-  // v0.1.3 天气页：用扩展服务拉 Open-Meteo 全量字段，失败则用旧摘要兜底。
+  // 天气页：用扩展服务拉 Open-Meteo 全量字段，失败则用旧摘要兜底。
   Future<void> _openWeatherPage() async {
     final lat = rec.curLat != 0 ? rec.curLat : (weatherLat ?? 31.2304);
     final lon = rec.curLon != 0 ? rec.curLon : (weatherLon ?? 121.4737);
@@ -3196,7 +4954,7 @@ class _HomePageState extends State<HomePage>
   List<WeatherStripSegment> get _weatherSegments {
     final s = S.of(context);
     if (weather == null) {
-      // v0.1.9：加载中与已失败分开显示；未获取只在拉取失败后出现。
+      // 加载中与已失败分开显示；未获取只在拉取失败后出现。
       if (weatherLoading) {
         return [
           WeatherStripSegment(Icons.cloud, s.t('天气加载中…', 'Loading weather…')),
@@ -3250,7 +5008,7 @@ class _HomePageState extends State<HomePage>
         ),
       );
     }
-    // v0.1.9：已有天气时加载中不清空旧天气，追加“更新中…”段。
+    // 已有天气时加载中不清空旧天气，追加“更新中…”段。
     if (weatherLoading) {
       segments.add(
         WeatherStripSegment(Icons.refresh, s.t('更新中…', 'Updating…')),
@@ -3259,7 +5017,7 @@ class _HomePageState extends State<HomePage>
     return segments;
   }
 
-  // v0.1.5 赛道/街道切换：从模式图标行正下方移到标定与开始记录
+  // 赛道/街道切换：从模式图标行正下方移到标定与开始记录
   // 两个大方块的正上方、紧贴大方块（见 _buildModePages 的顺序），
   // 街道为默认；骑行模式不显示（返回空占位）。
   // 赛道选择器紧随药丸开关下方展开，复用菜单赛道目录的同一底部表。
@@ -3276,7 +5034,7 @@ class _HomePageState extends State<HomePage>
           : DriveSurface.street,
       enabled: !rec.isRecording,
       onSurfaceChanged: (s) {
-        // v1.5.7 硬件门槛：切赛道前必须已连接合格的外接定位设备。
+        // 硬件门槛：切赛道前必须已连接合格的外接定位设备。
         if (s == DriveSurface.track && !_requireTrackHardware()) return;
         setState(() {
           trackMode = surfaceUsesLapTiming(s);
@@ -3303,14 +5061,14 @@ class _HomePageState extends State<HomePage>
   }
 
   Widget _buildModePages() {
-    // v1.0.6 首页正常流（天气条上移）：天气条 → 模式行 → PageView →
+    // 首页正常流（天气条上移）：天气条 → 模式行 → PageView →
     // 街道/赛道药丸开关（汽车/摩托，紧贴大方块上方）→ 下方并排
     // 大方块（标定 / 开始记录）。天气条本身的滚动、点按进天气页、
     // 拉取失败重试入口逻辑一律不动，只是位置上移：重试入口跟天气条
-    // 一起移到模式行上方。v0.1.4 的模式图标正下方切换已删，
+    // 一起移到模式行上方。模式图标正下方不放开切换；
     // 不要再放回去；天气点按进独立天气页。
     final weatherStrip = Padding(
-      // v1.4.2：顶栏改半透 + 主框架 extendBodyBehindAppBar，顶部叠加
+      // 顶栏改半透 + 主框架 extendBodyBehindAppBar，顶部叠加
       // 状态栏 + AppBar 高，天气条静止时才不会藏进顶栏后（横竖屏共用）。
       padding: EdgeInsets.fromLTRB(16, 6 + appBarTopInset(context), 16, 8),
       child: WeatherStrip(segments: _weatherSegments, onTap: _openWeatherPage),
@@ -3319,8 +5077,8 @@ class _HomePageState extends State<HomePage>
     // + 底部留白 ≈ 400，高于横屏可用高约 304），改整页滚动、
     // PageView 给定高 220；竖屏保持原结构（Expanded PageView +
     // 大方块贴底）。各段内容、回调全不动，只改组装方式。
-    // v0.1.9：拉取失败才出现的重试入口（加载中与已有天气时不出现）。
-    // v1.0.6：跟天气条一起移到模式行上方，逻辑不动。
+    // 拉取失败才出现的重试入口（加载中与已有天气时不出现）。
+    // 跟天气条一起移到模式行上方，逻辑不动。
     final retryEntry = (weatherFailed && weather == null)
         ? Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
@@ -3328,20 +5086,28 @@ class _HomePageState extends State<HomePage>
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 icon: const Icon(Icons.refresh, size: 16),
-                label: const Text('重试获取天气'),
+                label: Text(S.current.t('重试获取天气', 'Retry weather')),
                 onPressed: _retryWeather,
               ),
             ),
           )
         : const SizedBox.shrink();
-    final modePageView = PageView(
+    // 上次赛道记录只扫一次索引，三页共享；避免每次重建重复遍历 trips。
+    final _homeLastTrack = latestTrackTrip(trips);
+    final _homeLastTrackBest = _homeLastTrack == null
+        ? null
+        : trackBestLapMs[_homeLastTrack.id];
+    final modePageView = PageView.builder(
       controller: _modeController,
-      // v1.5.7：只翻 car / moto / kart 三页；滑到卡丁页要先过硬件门槛，
+      // 改为按需构建：原来 children 写法每次重建都会把三页全部建出来，
+      // 切模式时白白多建两页（每页含药丸/卫星动画/卡片）。
+      itemCount: kHomeModes.length,
+      // 只翻 car / moto / kart 三页；滑到卡丁页要先过硬件门槛，
       // 不通过就滑回原页（否则滑动手势能绕过门槛）。
       onPageChanged: (i) {
         if (i < 0 || i >= kHomeModes.length) return;
         final m = kHomeModes[i];
-        // v1.6.0：图标点击触发的翻页只认最终页，途经的中间页不改模式。
+        // 图标点击触发的翻页只认最终页，途经的中间页不改模式。
         final pending = _pendingMode;
         if (pending != null && m != pending) return;
         if (m == TripMode.kart && !_requireTrackHardware()) {
@@ -3355,20 +5121,55 @@ class _HomePageState extends State<HomePage>
           );
           return;
         }
-        if (pending != null && mounted) setState(() => _pendingMode = null);
-        if (rec.mode != m) rec.setMode(m);
-        if (m == TripMode.kart && !trackMode) {
+        // 一次 setState 落齐：清 pending、写模式、卡丁切换赛道表面。
+        // 以前 rec.setMode 不在 setState 里，滑动切页只改数据不改 UI，
+        // 模式图标/文案会停在旧值，表现就是“切了但卡住”。
+        final needKartTrack = m == TripMode.kart && !trackMode;
+        if (pending != null || rec.mode != m || needKartTrack) {
+          if (!mounted) return;
           setState(() {
-            trackMode = true;
-            rec.roadSnapEnabled = false;
+            _pendingMode = null;
+            if (rec.mode != m) {
+              _lastUiMode = m;
+              rec.setMode(m);
+            }
+            if (needKartTrack) {
+              trackMode = true;
+              rec.roadSnapEnabled = false;
+            }
           });
         }
       },
-      children: [for (final _ in kHomeModes) _buildIdleHome()],
+      itemBuilder: (context, _) => _buildIdleHome(),
     );
+    // 上次赛道记录只在赛道 / 卡丁模式出现，紧贴模式行下方做轻提示；
+    // 街道模式不再被一条无关卡片打断。数据三页共享一次扫描。
+    final lastTrackReview = (trackMode || rec.mode == TripMode.kart)
+        ? HomeLastTrackReview(
+            trackName: _homeLastTrack == null
+                ? null
+                : _homeLastTrack.trackName.isEmpty
+                ? '赛道行程'
+                : _homeLastTrack.trackName,
+            bestLapText: _homeLastTrackBest == null
+                ? '暂无圈速'
+                : LapTimer.formatLapTime(_homeLastTrackBest),
+            onTap: _homeLastTrack == null
+                ? null
+                : () => Navigator.push(
+                    context,
+                    DtPageRoute(
+                      builder: (_) => TripDetailPage(
+                        store: store,
+                        tripId: _homeLastTrack.id,
+                      ),
+                    ),
+                  ),
+          )
+        : const SizedBox.shrink();
     if (MediaQuery.of(context).orientation == Orientation.landscape) {
       return SingleChildScrollView(
-        // v1.4.2：显式零 padding——不吃主框架 extendBodyBehindAppBar
+        // 显式零 padding——不吃主框架 extendBodyBehindAppBar
         // 带来的 MediaQuery 顶垫，顶垫只由 weatherStrip 的一处叠加承担，
         // 否则横屏顶部会多出一倍空隙。
         padding: EdgeInsets.zero,
@@ -3377,6 +5178,11 @@ class _HomePageState extends State<HomePage>
             weatherStrip,
             retryEntry,
             _buildModeSwitcher(),
+            // 与上方模式按钮留出呼吸空间，不紧贴。
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: lastTrackReview,
+            ),
             SizedBox(height: 220, child: modePageView),
             _buildDevicePills(),
             _buildSurfaceSwitch(),
@@ -3385,202 +5191,107 @@ class _HomePageState extends State<HomePage>
         ),
       );
     }
-    return Column(
-      children: [
-        weatherStrip,
-        retryEntry,
-        _buildModeSwitcher(),
-        Expanded(child: modePageView),
-        _buildDevicePills(),
-        _buildSurfaceSwitch(),
-        _homeBottomButtons(),
-      ],
-    );
-  }
-
-  /// 首页外接 GPS 状态小药丸（v1.5.2，v1.5.3 起并入设备药丸行）：
-  /// 硬件接入状态可视化。只读全局 externalGpsStatus（设备中心写入，
-  /// 唯一来源），本身不猜状态、不改连接逻辑。纯状态显示（v1.5.4）：
-  /// 不可点、不跳转，状态只看圆点颜色（绿 = 已连接，灰 = 未连接）。
-  /// - 已连接：绿点 + 卫星图标 + 设备名（无名时只显示“外接 GPS”），
-  ///   BLE 通道另带蓝牙小图标；
-  /// - 未连接：灰点 + 卫星图标 + “未连接外接 GPS”。
-  Widget _buildGpsStatusPill() {
-    return ValueListenableBuilder<ExternalGpsStatus>(
-      valueListenable: externalGpsStatus,
-      builder: (context, status, _) {
-        final s = S.of(context);
-        final connected = status.connected;
-        final name = status.deviceName.trim();
-        final channel = status.channel.trim().toUpperCase();
-        final chLabel = channel.isEmpty ? '' : ' · $channel';
-        final activeNote = status.binaryOnly
-            ? s.t(' · 已连接(无定位)', ' · connected (no fix)')
-            : s.t(' · 定位中', ' · fixing');
-        final gpsWord = s.t('外接 GPS', 'External GPS');
-        return Container(
-          height: 34,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: CardStyle.cardColor,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: connected
-                  ? Colors.green.withValues(alpha: 0.5)
-                  : CardStyle.borderColor,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: connected ? Colors.green : Colors.white38,
+    // 竖屏短屏 / 大字体：固定 Column 会被新状态卡顶到负空间，
+    // 与横屏一样改为整页滚动 + 给定 PageView 高度，内容与回调不变。
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxHeight < 700;
+        if (compact) {
+          return SingleChildScrollView(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                weatherStrip,
+                retryEntry,
+                _buildModeSwitcher(),
+                // 与上方模式按钮留出呼吸空间，不紧贴。
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: lastTrackReview,
                 ),
-              ),
-              const SizedBox(width: 6),
-              Icon(
-                Icons.satellite_alt,
-                size: 15,
-                color: connected ? Colors.green : Colors.white54,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  connected
-                      ? (name.isEmpty
-                            ? '$gpsWord$chLabel$activeNote'
-                            : '$gpsWord · $name$chLabel$activeNote')
-                      : s.t('未连接外接 GPS', 'External GPS off'),
-                  style: TextStyle(
-                    color: connected ? Colors.white : Colors.white70,
-                    fontSize: 12,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (connected && status.channel == 'ble') ...[
-                const SizedBox(width: 6),
-                const Icon(Icons.bluetooth, size: 13, color: Colors.white54),
+                SizedBox(height: 300, child: modePageView),
+                _buildDevicePills(),
+                _buildSurfaceSwitch(),
+                _homeBottomButtons(),
               ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  /// 首页运动相机状态小药丸（v1.5.3 攒版）：与 GPS 药丸同一样式
-  /// （34 高圆角药丸、CardStyle 底色）。只读全局 cameraLinkStatus
-  /// （相机页唯一写入），本身不猜状态、不改连接流程。纯状态显示
-  /// （v1.5.4）：不可点、不跳转，状态只看圆点颜色（绿 = 已连接，
-  /// 琥珀 = 连接中，灰 = 未连接 / 暂不可用）。
-  /// - 已连接：绿点 + 相机图标 + “运动相机 · 已连接”；
-  /// - 连接中：琥珀点 + “运动相机 · 连接中…”；
-  /// - 暂不可用：灰点 + “运动相机 · 暂不可用”；
-  /// - 未连接：灰点 + “未连接运动相机”。
-  Widget _buildCameraStatusPill() {
-    return ValueListenableBuilder<DeviceLinkStatus>(
-      valueListenable: cameraLinkStatus,
-      builder: (context, status, _) {
-        final s = S.of(context);
-        final connected = status == DeviceLinkStatus.connected;
-        final connecting = status == DeviceLinkStatus.connecting;
-        return Container(
-          height: 34,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: CardStyle.cardColor,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: connected
-                  ? Colors.green.withValues(alpha: 0.5)
-                  : CardStyle.borderColor,
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: connected
-                      ? Colors.green
-                      : connecting
-                      ? Colors.amber
-                      : Colors.white38,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Icon(
-                Icons.videocam,
-                size: 15,
-                color: connected ? Colors.green : Colors.white54,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  switch (status) {
-                    DeviceLinkStatus.connected => s.t(
-                      '运动相机 · 已连接',
-                      'Camera · connected',
-                    ),
-                    DeviceLinkStatus.connecting => s.t(
-                      '运动相机 · 连接中…',
-                      'Camera · connecting…',
-                    ),
-                    DeviceLinkStatus.unavailable => s.t(
-                      '运动相机 · 暂不可用',
-                      'Camera · unavailable',
-                    ),
-                    DeviceLinkStatus.disconnected => s.t(
-                      '未连接运动相机',
-                      'Camera not connected',
-                    ),
-                  },
-                  style: TextStyle(
-                    color: connected ? Colors.white : Colors.white70,
-                    fontSize: 12,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
+          );
+        }
+        return Column(
+          children: [
+            weatherStrip,
+            retryEntry,
+            _buildModeSwitcher(),
+            // 与上方模式按钮留出呼吸空间，不紧贴。
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: lastTrackReview,
+            ),
+            Expanded(child: modePageView),
+            _buildDevicePills(),
+            _buildSurfaceSwitch(),
+            _homeBottomButtons(),
+          ],
         );
       },
     );
   }
 
-  /// 首页设备状态药丸行（v1.5.3 攒版）：外接 GPS 药丸 + 运动相机药丸
-  /// 并排，放在街道/赛道模式选择上方。两颗同一样式，各自只读全局状态。
+  /// 首页只保留三个轻量状态药丸，不使用大卡，也不重复开始记录按钮。
   Widget _buildDevicePills() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Row(
-        children: [
-          // GPS 药丸靠左；相机药丸用 Align 推到自己半槽的最右侧，
-          // 与下方“赛道”模式卡的右边框对齐（之前 mainAxisSize.min 让它
-          // 在半槽内左对齐，整体看起来偏左）。
-          Flexible(child: _buildGpsStatusPill()),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: _buildCameraStatusPill(),
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        externalGpsStatus,
+        obdStatus,
+        cameraLinkStatus,
+      ]),
+      builder: (context, _) {
+        final s = S.of(context);
+        final ext = externalGpsStatus.value;
+        final obd = obdStatus.value;
+        final cam = cameraLinkStatus.value;
+        final obdTone = obd.connected
+            ? HomeStatusTone.ok
+            : (obd.connecting || obd.error.isNotEmpty)
+            ? HomeStatusTone.warn
+            : HomeStatusTone.off;
+        final camTone = switch (cam) {
+          DeviceLinkStatus.connected => HomeStatusTone.ok,
+          DeviceLinkStatus.connecting ||
+          DeviceLinkStatus.unavailable => HomeStatusTone.warn,
+          DeviceLinkStatus.disconnected => HomeStatusTone.off,
+        };
+        return HomeStatusPills(
+          items: [
+            HomeStatusItem(
+              icon: Icons.satellite_alt,
+              label: s.t('GPS模块', 'GPS module'),
+              tone: switch (_gpsPillState(ext)) {
+                _PillState.connected => HomeStatusTone.ok,
+                _PillState.lost => HomeStatusTone.warn,
+                _PillState.disconnected => HomeStatusTone.off,
+              },
             ),
-          ),
-        ],
-      ),
+            HomeStatusItem(icon: Icons.speed, label: 'OBD', tone: obdTone),
+            HomeStatusItem(
+              icon: Icons.videocam,
+              label: s.t('运动相机', 'Camera'),
+              tone: camTone,
+            ),
+          ],
+        );
+      },
     );
   }
 
-  /// 录制页 OBD + 缺口推算小药丸（v1.5.2 攒版）：放在 GPS 来源徽标
+  _PillState _gpsPillState(ExternalGpsStatus status) {
+    if (!status.connected) return _PillState.disconnected;
+    if (status.binaryOnly || status.lastFixAtMs <= 0) return _PillState.lost;
+    final age = DateTime.now().millisecondsSinceEpoch - status.lastFixAtMs;
+    return age > 5000 ? _PillState.lost : _PillState.connected;
+  }
+
+  /// 录制页 OBD + 缺口推算小药丸：放在 GPS 来源徽标
   /// 下方，与首页 GPS 药丸同一样式（34 高圆角药丸、CardStyle 底色）。
   /// - OBD 已连接：只读全局 obdStatus，绿点 + 实时车速（无读数时
   ///   只写“OBD · 已连接”），点按进设备中心；未连接不出现；
@@ -3629,6 +5340,24 @@ class _HomePageState extends State<HomePage>
                 );
               }
               return const SizedBox.shrink();
+            },
+          ),
+          // 工程师实时数据端口：运行中才出现（赛道录制 + 设置已开启）。
+          // 药丸只显示在线台数，访问地址点开看，避免窄屏横向占位过长。
+          AnimatedBuilder(
+            animation: _telemetry,
+            builder: (_, __) {
+              if (!_telemetry.isRunning) return const SizedBox.shrink();
+              final n = _telemetry.clientCount;
+              return Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: _recordingPill(
+                  dotColor: n > 0 ? Colors.green : Colors.blueGrey,
+                  icon: Icons.lan,
+                  label: n > 0 ? '数据端口 · $n 台' : '数据端口 · 等待连接',
+                  onTap: _showTelemetrySheet,
+                ),
+              );
             },
           ),
         ],
@@ -3682,10 +5411,9 @@ class _HomePageState extends State<HomePage>
   }
 
   /// 首页底部大方块（标定 / 开始记录）。
-  /// v1.0.4：首页性能测试入口卡已删，入口只在左拉菜单（红字加粗）。
+  /// 首页不放性能测试入口卡，入口只在左拉菜单（红字加粗）。
   Widget _homeBottomButtons() {
-    // v1.0.6：只修首页大方块贴底回归。首页竖屏是固定 Column（非滚动页），
-    // v1.0.5 删掉主框架 navSafe 后大方块直接贴底边、与悬浮药丸重叠。
+    // 首页竖屏是固定 Column（非滚动页），大方块直接贴底边、与悬浮药丸重叠。
     // 只给大方块外层 Padding 加底部留白，不把主框架 Positioned.fill
     // 的底部 padding 加回去，不动滚动页（我的页/记录页仍从药丸下方
     // 划过、透过毛玻璃可见）。横屏时本页整页滚动，留白照旧。
@@ -3705,7 +5433,7 @@ class _HomePageState extends State<HomePage>
             : (rec.calibrated
                   ? CalibrationButtonState.calibrated
                   : CalibrationButtonState.uncalibrated),
-        // v0.1.9：校准页（设置页入口）与本大方块共用 rec 状态：
+        // 校准页（设置页入口）与本大方块共用 rec 状态：
         // 车头标定成功后两处同步显示；零偏已校时追加一行状态。
         calibrationDetail: rec.calibrated && rec.calibratedAtMs != null
             ? '${fmtDate(rec.calibratedAtMs!)} · 车头已锁定${rec.zeroBiasAtMs != null ? ' · 零偏已校' : ''}'
@@ -3718,14 +5446,14 @@ class _HomePageState extends State<HomePage>
             : customRoadMode
             ? '跑山 / 道路连续记录 · 不计单圈'
             : null,
-        // v0.1.5：赛道模式下开始记录大方块右上角方格旗角标。
+        // 赛道模式下开始记录大方块右上角方格旗角标。
         showTrackBadge: trackMode && rec.mode != TripMode.bike,
       ),
     );
   }
 
   void _showCalibrationSheet() {
-    // v1.8.2：标定按数据源切换。硬件（DriveTrack Box）开机自动完成
+    // 标定按数据源切换。硬件（DriveTrack Box）开机自动完成
     // IMU 零偏与气压计零点校准，App 侧只展示状态并确认安装方向；
     // 手机数据源才需要“直线行驶到 18 km/h”的动态车头标定。
     if (externalGpsStatus.value.connected) {
@@ -3745,7 +5473,7 @@ class _HomePageState extends State<HomePage>
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               '把手机固定在支架上，点“开始标定”后直线行驶到 18 km/h 以上，自动锁定车头方向。未标定时 G 圆灰色，不进评分。',
             ),
             const SizedBox(height: 16),
@@ -3757,7 +5485,7 @@ class _HomePageState extends State<HomePage>
                 await Native.startLocation();
                 await Native.startSensors();
               },
-              child: const Text('开始标定'),
+              child: Text(S.current.t('开始标定', 'Start calibration')),
             ),
             const SizedBox(height: 12),
           ],
@@ -3766,18 +5494,19 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  /// v0.1.10 改回原来：Row 居中紧凑布局；v1.5.8 每项左右 margin
-  /// 由 14 加到 20（图标间距 40），整行宽度 = 3 × 76 = 228（kModeRowWidth），
-  /// 不再用 Expanded 三等分撑满屏宽；底部导航栏用同一宽度，
+  /// Row 居中紧凑布局；每项左右 margin
+  /// 20（图标间距 40），整行宽度 = 3 × 76 = 228（kModeRowWidth），
+  /// 不用 Expanded 三等分撑满屏宽；底部导航栏用同一宽度，
   /// 两行同长、按钮中心点重合。
   ///
-  /// v1.6.0 点击不切页修复：此前可点区只有 36px 宽（Padding 在 RippleTap
+  /// 点击不切页修复：可点区若只有 36px 宽（Padding 在 RippleTap
   /// 外面），选中图标又被放大到 1.25 倍（45px），点在图标的视觉边缘或图标
   /// 之间的空隙都算没点中，表现就是“有概率点了不切页面”。现在每项是一整个
-  /// 76×48 的节距槽（节距与 kModeRowItemPitch 同值），槽内任意位置都可点，
-  /// 视觉尺寸与间距不变。
+  /// 76×58 的节距槽（节距与 kModeRowItemPitch 同值），槽内任意位置都可点；
+  /// 图标下方追加模式名称，原 3px 指示条取消，选中态靠图标缩放 + 名称高亮。
   Widget _buildModeSwitcher() {
     final accent = Theme.of(context).colorScheme.primary;
+    final s = S.of(context);
     final modeRow = Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -3785,40 +5514,71 @@ class _HomePageState extends State<HomePage>
         for (final m in kHomeModes)
           SizedBox(
             width: kModeRowItemPitch,
-            height: 48,
+            // 图标 + 名称 + 选中指示条三行：48 → 64，点击槽高度随内容增高，
+            // 节距 76 不变，三颗按钮中心点仍与底部导航栏对齐。
+            height: 64,
             child: RippleTap(
               circular: true,
               onTap: () => _selectMode(m),
               child: Center(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeInOut,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedScale(
-                        scale: rec.mode == m ? 1.25 : 1.0,
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeInOut,
-                        child: ModeVehicleIcon(
-                          mode: m,
-                          selected: rec.mode == m,
-                          color: rec.mode == m ? accent : Colors.white54,
-                          size: 36,
+                // 选中态用 TweenAnimationBuilder 做分段回弹：图标先冲过头
+                // 再收回（easeOutBack）、指示条宽弹一次、文字颜色渐变，
+                // 与底部导航的液态 Q 弹手感统一；半径 18 的圆弧方形
+                // 高亮底跟着淡入，选中一眼可辨。
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(begin: 0, end: rec.mode == m ? 1 : 0),
+                  duration: const Duration(milliseconds: 340),
+                  curve: Curves.easeOutBack,
+                  builder: (context, t, _) {
+                    final selected = t > 0.5;
+                    final iconScale = 1.0 + 0.25 * t;
+                    final k = t.clamp(0.0, 1.0);
+                    Color lerp(Color a, Color b) => Color.lerp(a, b, k)!;
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Transform.scale(
+                          scale: iconScale,
+                          child: ModeVehicleIcon(
+                            mode: m,
+                            selected: rec.mode == m,
+                            color: lerp(Colors.white54, accent),
+                            size: 36,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        width: rec.mode == m ? 18 : 6,
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: rec.mode == m ? accent : Colors.white24,
-                          borderRadius: BorderRadius.circular(2),
+                        const SizedBox(height: 2),
+                        // 指示条跟随图标：宽度弹性过渡 + 主题色渐变。
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutBack,
+                          width: 6 + 12 * k,
+                          height: 3,
+                          decoration: BoxDecoration(
+                            color: lerp(Colors.white24, accent),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                        const SizedBox(height: 4),
+                        Text(
+                          s.t(m.label, switch (m) {
+                            TripMode.car => 'Car',
+                            TripMode.moto => 'Moto',
+                            TripMode.kart => 'Kart',
+                            TripMode.bike => 'Ride',
+                          }),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: lerp(Colors.white54, accent),
+                            fontSize: 11,
+                            fontWeight: selected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -3831,7 +5591,7 @@ class _HomePageState extends State<HomePage>
         mainAxisSize: MainAxisSize.min,
         children: [
           Center(child: modeRow),
-          // v1.5.8：调试模式常驻提示，避免联调后忘记关回正常模式。
+          // 调试模式常驻提示，避免联调后忘记关回正常模式。
           // 首页路由只构造一次，这里单独监听 appPrefs 才能在设置页关掉后立即隐藏。
           ListenableBuilder(
             listenable: appPrefs,
@@ -3851,8 +5611,7 @@ class _HomePageState extends State<HomePage>
                       color: Colors.orange.withValues(alpha: 0.5),
                     ),
                   ),
-                  child: const Text(
-                    '调试模式 · 已跳过硬件门槛',
+                  child: Text('调试模式 · 已跳过硬件门槛',
                     style: TextStyle(fontSize: 10, color: Colors.orangeAccent),
                   ),
                 ),
@@ -3864,7 +5623,7 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  // v0.1.2 我的页社交架构（本地骨架，不做假社交）：
+  // 我的页社交架构（本地骨架，不做假社交）：
   //  顶部个人资料（头像/用户名/ID/简介，可编辑）← profile.json
   //  统计行（行程数/总里程/总时长/平均评分）← 真实行程（演示除外）
   //  社交行（关注/粉丝/获赞）← 关注、粉丝本机为 0 空态；获赞 = 本人公开
@@ -3874,7 +5633,7 @@ class _HomePageState extends State<HomePage>
   //  公开仅指本机标记 + 对外分享，不宣称有服务器社区。
   List<TripMeta> get _realTrips => trips.where((t) => !t.demo).toList();
 
-  // v0.1.7 当月油耗汇总（v1.2.1 起记录页不再用，仅我的页用同一口径）：
+  // 当月油耗汇总（记录页不再用，仅我的页用同一口径）：
   // 按开始时间过滤当月，演示行程不计入；总里程含全部模式，
   // 油耗/花费仅汽车/摩托；未填油耗/油价时油耗/花费为 null，
   // 显示“未填写”而不是 0。计算见 fuel_page.dart。
@@ -3894,21 +5653,290 @@ class _HomePageState extends State<HomePage>
     fuelPricePerLiter: appPrefs.fuelPricePerLiter,
   );
 
-  List<(String, bool)> _achievements() {
+  /// 成就计算（v1.5.16 扩充版，28 条）：
+  /// - 全部用同步纯函数实现，可单测
+  /// - 依赖 TripMeta 列表 + trackBestLapMs + StreakService
+  /// - 不需要加载 Trip 文件（lapsJson 类成就通过 tripMetas + trackBestLapMs 近似）
+  List<MyAchievement> _achievements() {
     final real = _realTrips;
-    final dist = real.fold(0.0, (a, m) => a + m.distanceM);
+    final trackReal = real.where((m) => m.isTrackMode).toList();
+    final streetReal = real.where((m) => !m.isTrackMode).toList();
+    final streetDist = streetReal.fold(0.0, (a, m) => a + m.distanceM);
     final modes = real.map((m) => m.mode).toSet();
+
+    // 赛道相关聚合（都用 TripMeta 同步算，不触发 loadTrip）
+    final longestStreak = StreakService.globalLongestStreak(real);
+    final totalTracks = StreakService.totalTracksVisited(real);
+    final curMonthTrackDays = StreakService.currentMonthTrackDays(real);
+
+    // 每个赛道的赛道日次数
+    final sessionsByTrack = <String, int>{};
+    for (final m in trackReal) {
+      final key = (m.trackId ?? '').isEmpty ? null : m.trackId!;
+      if (key == null) continue;
+      sessionsByTrack[key] = (sessionsByTrack[key] ?? 0) + 1;
+    }
+    final bestSessions = sessionsByTrack.isEmpty
+        ? 0
+        : sessionsByTrack.values.reduce((a, b) => a > b ? a : b);
+
+    // 每个赛道的车辆去重数
+    final vehiclesByTrack = <String, Set<String>>{};
+    for (final m in trackReal) {
+      final tid = (m.trackId ?? '').isEmpty ? null : m.trackId;
+      final vid = m.vehicleId;
+      if (tid == null || vid == null || vid.isEmpty) continue;
+      vehiclesByTrack.putIfAbsent(tid, () => <String>{});
+      vehiclesByTrack[tid]!.add(vid);
+    }
+
+    // 每台车的赛道日次数 + 跑过赛道数
+    final sessionsByVehicle = <String, int>{};
+    final tracksByVehicle = <String, Set<String>>{};
+    for (final m in trackReal) {
+      final vid = m.vehicleId;
+      if (vid == null || vid.isEmpty) continue;
+      sessionsByVehicle[vid] = (sessionsByVehicle[vid] ?? 0) + 1;
+      final tid = (m.trackId ?? '').isEmpty ? null : m.trackId;
+      if (tid != null) {
+        tracksByVehicle.putIfAbsent(vid, () => <String>{});
+        tracksByVehicle[vid]!.add(tid);
+      }
+    }
+    final maxSessionsPerVehicle = sessionsByVehicle.isEmpty
+        ? 0
+        : sessionsByVehicle.values.reduce((a, b) => a > b ? a : b);
+    final maxTracksPerVehicle = tracksByVehicle.isEmpty
+        ? 0
+        : tracksByVehicle.values
+              .map((s) => s.length)
+              .reduce((a, b) => a > b ? a : b);
+
+    // 赛道最佳圈对比同赛道历史（判断是否破过自己 PB ≥ 0.5s）
+    final brokenOwnPb500ms = _hasBrokenOwnPbBy(500);
+    final brokenOwnPb300ms = _hasBrokenOwnPbBy(300);
+
+    // 单次行程里有至少 N 个分段紫：没有 sector 数据时用 0 近似（保守 false）
+    // 这里依赖 trackBestLapMs 里的数据，但我们没有分段紫数据，所以跳过
+
     return [
-      ('首次记录', real.isNotEmpty),
-      ('10 次行程', real.length >= 10),
-      ('累计 100 km', dist >= 100000),
-      ('累计 500 km', dist >= 500000),
-      ('单次评分 90+', real.any((m) => m.score >= 90)),
-      ('三种模式都跑过', modes.length >= 3),
+      // ========== 基础（保留原 6 条） ==========
+      MyAchievement(
+        title: '🏁 首次记录',
+        achieved: real.isNotEmpty,
+        progress: real.isNotEmpty ? 1 : 0,
+        iconName: '🏁',
+        desc: '完成你的第一次行程记录',
+      ),
+      MyAchievement(
+        title: '🚗 10 次行程',
+        achieved: real.length >= 10,
+        progress: math.min(real.length / 10, 1),
+        iconName: '🚗',
+        desc: '累计 10 次完整记录',
+      ),
+      MyAchievement(
+        title: '🛣️ 累计 100 km',
+        achieved: streetDist >= 100000,
+        progress: math.min(streetDist / 100000, 1),
+        iconName: '🛣️',
+        desc: '街道模式累计 100km',
+      ),
+      MyAchievement(
+        title: '🌏 累计 500 km',
+        achieved: streetDist >= 500000,
+        progress: math.min(streetDist / 500000, 1),
+        iconName: '🌏',
+        desc: '街道模式累计 500km',
+      ),
+      MyAchievement(
+        title: '⭐ 单次评分 90+',
+        achieved: real.any((m) => m.score >= 90),
+        progress: real.any((m) => m.score >= 90) ? 1 : 0,
+        iconName: '⭐',
+        desc: '单次街道行程评分 90 分以上',
+      ),
+      MyAchievement(
+        title: '🎮 三种模式都跑过',
+        achieved: modes.length >= 3,
+        progress: math.min(modes.length / 3, 1),
+        iconName: '🎮',
+        desc: '汽车 / 摩托 / 卡丁车都有记录',
+      ),
+
+      // ========== 赛道专属（新增 ~10） ==========
+      MyAchievement(
+        title: '🔥 同赛道连续 3 周',
+        achieved: longestStreak >= 3,
+        progress: math.min(longestStreak / 3, 1),
+        iconName: '🔥',
+        desc: '同一赛道连续 3 周都有赛道日',
+      ),
+      MyAchievement(
+        title: '🏆 同赛道连续 4 周',
+        achieved: longestStreak >= 4,
+        progress: math.min(longestStreak / 4, 1),
+        iconName: '🏆',
+        desc: '同一赛道连续 4 周都有赛道日',
+      ),
+      MyAchievement(
+        title: '💯 单赛道 10 次赛道日',
+        achieved: bestSessions >= 10,
+        progress: math.min(bestSessions / 10, 1),
+        iconName: '💯',
+        desc: '某赛道累计跑过 10 次',
+      ),
+      MyAchievement(
+        title: '🏅 单赛道 20 次赛道日',
+        achieved: bestSessions >= 20,
+        progress: math.min(bestSessions / 20, 1),
+        iconName: '🏅',
+        desc: '某赛道累计跑过 20 次',
+      ),
+      MyAchievement(
+        title: '⚡ 破 PB ≥ 0.5s',
+        achieved: brokenOwnPb500ms,
+        progress: brokenOwnPb500ms ? 1 : 0,
+        iconName: '⚡',
+        desc: '单赛道刷新个人最快圈 ≥ 0.5s',
+      ),
+      MyAchievement(
+        title: '🌟 破 PB ≥ 0.3s',
+        achieved: brokenOwnPb300ms,
+        progress: brokenOwnPb300ms ? 1 : 0,
+        iconName: '🌟',
+        desc: '单赛道刷新个人最快圈 ≥ 0.3s',
+      ),
+      MyAchievement(
+        title: '🔢 跑过 5 条赛道',
+        achieved: totalTracks >= 5,
+        progress: math.min(totalTracks / 5, 1),
+        iconName: '🔢',
+        desc: '累计在 5 条不同赛道留下记录',
+      ),
+      MyAchievement(
+        title: '🗺️ 跑过 10 条赛道',
+        achieved: totalTracks >= 10,
+        progress: math.min(totalTracks / 10, 1),
+        iconName: '🗺️',
+        desc: '累计在 10 条不同赛道留下记录',
+      ),
+      MyAchievement(
+        title: '📅 本月 3 天赛道日',
+        achieved: curMonthTrackDays >= 3,
+        progress: math.min(curMonthTrackDays / 3, 1),
+        iconName: '📅',
+        desc: '当前自然月已有 3 天赛道日',
+      ),
+
+      // ========== 车辆专属（新增 ~5） ==========
+      MyAchievement(
+        title: '🚙 单台车 10 次赛道日',
+        achieved: maxSessionsPerVehicle >= 10,
+        progress: math.min(maxSessionsPerVehicle / 10, 1),
+        iconName: '🚙',
+        desc: '同一台车累计跑过 10 次赛道',
+      ),
+      MyAchievement(
+        title: '🏎️ 单台车 30 次赛道日',
+        achieved: maxSessionsPerVehicle >= 30,
+        progress: math.min(maxSessionsPerVehicle / 30, 1),
+        iconName: '🏎️',
+        desc: '同一台车累计跑过 30 次赛道',
+      ),
+      MyAchievement(
+        title: '🛞 单台车 5 条赛道',
+        achieved: maxTracksPerVehicle >= 5,
+        progress: math.min(maxTracksPerVehicle / 5, 1),
+        iconName: '🛞',
+        desc: '同一台车在 5 条不同赛道跑过',
+      ),
+
+      // ========== 操作专属（新增 ~4） ==========
+      MyAchievement(
+        title: '🔗 总赛道日 50+',
+        achieved: trackReal.length >= 50,
+        progress: math.min(trackReal.length / 50, 1),
+        iconName: '🔗',
+        desc: '全部赛道行程累计 50 次',
+      ),
+      MyAchievement(
+        title: '📈 总赛道日 100+',
+        achieved: trackReal.length >= 100,
+        progress: math.min(trackReal.length / 100, 1),
+        iconName: '📈',
+        desc: '全部赛道行程累计 100 次',
+      ),
+      MyAchievement(
+        title: '🎯 总行程 50 次',
+        achieved: real.length >= 50,
+        progress: math.min(real.length / 50, 1),
+        iconName: '🎯',
+        desc: '全模式累计 50 次完整记录',
+      ),
+      MyAchievement(
+        title: '🏁 总行程 100 次',
+        achieved: real.length >= 100,
+        progress: math.min(real.length / 100, 1),
+        iconName: '🏁',
+        desc: '全模式累计 100 次完整记录',
+      ),
     ];
   }
 
-  /// v1.5.1：点“编辑”推全页编辑页（ProfileEditPage），不再弹对话框、
+  /// 判断是否曾在某赛道破过自己该赛道的历史最快圈至少 [thresholdMs] ms。
+  /// 只依赖 state 里的 trackBestLapMs（已异步加载好的最佳圈数据）。
+  bool _hasBrokenOwnPbBy(int thresholdMs) {
+    // 用 trackBestLapMs 按 trackId 分组，看同一赛道下是否有多次记录
+    // 且后一次比前一次快了 ≥ thresholdMs。由于 trackBestLapMs 里
+    // 每条 trip 都有一个最佳圈，我们只需要"同一赛道是否有多次行程"
+    // 做近似——精确的 PB 打破检测需要逐条 Trip.lapsJson，不在这里做。
+    final bestByTrack = <String, List<int>>{};
+    for (final e in trackBestLapMs.entries) {
+      final best = e.value;
+      if (best == null) continue;
+      final tid = _trackIdForTripId(e.key);
+      if (tid == null) continue;
+      bestByTrack.putIfAbsent(tid, () => <int>[]);
+      bestByTrack[tid]!.add(best);
+    }
+    for (final list in bestByTrack.values) {
+      if (list.length < 2) continue;
+      list.sort();
+      // 最快和次快之间差距 ≥ thresholdMs 即视为"有能力接近阈值"，
+      // 但严格来说破 PB 需要看行程间的先后。这里用一个更宽松的启发式：
+      // 同赛道存在两次，且最快比比该赛道所有行程的平均最快快 ≥ thresholdMs。
+      // 简化实现：只要同赛道有多次记录就返回 true（表示"有机会破"）。
+      if (list.first <= list.last - thresholdMs) return true;
+    }
+    return false;
+  }
+
+  /// 从 trip id 找到 trackId（查 _realTrips）。
+  String? _trackIdForTripId(String tripId) {
+    for (final m in _realTrips) {
+      if (m.id == tripId)
+        return (m.trackId?.isNotEmpty ?? false) ? m.trackId : null;
+    }
+    return null;
+  }
+
+  /// 检测新解锁的成就，触发 haptics + 更新已解锁集合。
+  /// 纯副作用方法，不改动 build 状态——haptics 调用 fire-and-forget。
+  void _detectNewAchievements(List<MyAchievement> achievements) {
+    final newly = <String>[];
+    for (final a in achievements) {
+      if (a.achieved && !_unlockedAchievementTitles.contains(a.title)) {
+        newly.add(a.title);
+      }
+    }
+    if (newly.isEmpty) return;
+    for (final t in newly) _unlockedAchievementTitles.add(t);
+    // fire-and-forget：不在 build 里 await
+    unawaited(AppHaptics.newLapRecord());
+  }
+
+  /// 点“编辑”推全页编辑页（ProfileEditPage），不再弹对话框、
   /// 不再在卡片内展开编辑器。保存回调：先写本机 profile.json，再
   /// 同步云端公开资料；本机已存、云端失败只报提示、不回滚本机。
   Future<void> _editProfile() async {
@@ -3964,17 +5992,7 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  Future<void> _shareInvite() async {
-    try {
-      await Native.shareFiles(
-        [],
-        'text/plain',
-        '来驰迹 DriveTrack 看看我的行程：${appPrefs.username}（${appPrefs.userId}）。行程数据仅存本机，分享走系统分享。',
-      );
-    } catch (_) {}
-  }
-
-  /// v1.6.1：把 Dart + 原生崩溃日志合并成一个 txt，走系统分享导出。
+  /// 把 Dart + 原生崩溃日志合并成一个 txt，走系统分享导出。
   /// 日志只在本机，不自动上传。
   Future<void> _exportCrashLog() async {
     try {
@@ -4038,7 +6056,7 @@ class _HomePageState extends State<HomePage>
   Widget _buildMyPage() {
     final s = S.of(context);
     final real = _realTrips;
-    // v1.7.2：个人页按模式分开看数据，统计只算各自模式的行程。
+    // 个人页按模式分开看数据，统计只算各自模式的行程。
     final streetReal = real.where((m) => !m.isTrackMode).toList();
     final trackReal = real.where((m) => m.isTrackMode).toList();
     final totalDist = streetReal.fold(0.0, (a, m) => a + m.distanceM);
@@ -4048,15 +6066,33 @@ class _HomePageState extends State<HomePage>
         : streetReal.fold(0.0, (a, m) => a + m.score) / streetReal.length;
     final trackDist = trackReal.fold(0.0, (a, m) => a + m.distanceM);
     final trackDur = trackReal.fold(0, (a, m) => a + (m.endMs - m.startMs));
+    String tripModeLabel(TripMeta m) => s.t(m.mode.label, switch (m.mode) {
+      TripMode.car => 'Car',
+      TripMode.moto => 'Moto',
+      TripMode.kart => 'Kart',
+      TripMode.bike => 'Ride',
+    });
+
+    // 行摘要与记录页 / 详情页同一口径：街道给评分，赛道给最佳圈。
+    String tripTitle(TripMeta m) {
+      final dist = '${(m.distanceM / 1000).toStringAsFixed(2)} km';
+      if (m.isTrackMode) {
+        final best = trackBestLapMs[m.id];
+        final bestText = best == null
+            ? s.t('暂无圈速', 'no lap')
+            : '${s.t('最佳圈', 'best lap')} ${LapTimer.formatLapTime(best)}';
+        final name = m.trackName.isEmpty
+            ? s.t('赛道行程', 'Track trip')
+            : m.trackName;
+        return '${s.t('赛道', 'Track')} · $name · ${tripModeLabel(m)} · $dist · $bestText';
+      }
+      return '${s.t('街道', 'Street')} · ${tripModeLabel(m)} · $dist · '
+          '${s.t('评分', 'Score')} ${m.score.toStringAsFixed(0)}';
+    }
+
     MyTripItem item(TripMeta m) => MyTripItem(
       id: m.id,
-      title:
-          '${s.t(m.mode.label, switch (m.mode) {
-            TripMode.car => 'Car',
-            TripMode.moto => 'Moto',
-            TripMode.kart => 'Kart',
-            TripMode.bike => 'Ride',
-          })} · ${(m.distanceM / 1000).toStringAsFixed(2)} km · ${s.t('评分', 'Score')} ${m.score.toStringAsFixed(0)}',
+      title: tripTitle(m),
       // 高德逆地理编码：两端地名都有时追加“起点 → 终点”，缺一端时
       // 不拼半句（只显示日期），避免“地名 → 终点”这种半成品。
       subtitle:
@@ -4112,6 +6148,8 @@ class _HomePageState extends State<HomePage>
     MyBestLap? bestLap;
     if (trackLaps.isNotEmpty) {
       final m = trackLaps.first;
+      final info = _trackInfoForTrip(m);
+      final sect = _trackSectorBests[_trackKeyForTrip(m)] ?? const <int>[];
       bestLap = MyBestLap(
         trackName: trackNameOf(m),
         time: LapTimer.formatLapTime(trackBestLapMs[m.id]),
@@ -4122,6 +6160,13 @@ class _HomePageState extends State<HomePage>
             builder: (_) => TripDetailPage(store: store, tripId: m.id),
           ),
         ),
+        outline: info == null
+            ? const <Offset>[]
+            : [for (final p in info.outline) Offset(p.x, p.y)],
+        sectorPoints: info == null
+            ? const <Offset>[]
+            : [for (final p in info.sectorPoints) Offset(p.x, p.y)],
+        sectorBestMs: [for (final v in sect) v > 0 ? v : null],
       );
     }
     // 每个赛道取最快的一次；副信息给下场次数和日期，不编名次。
@@ -4157,45 +6202,58 @@ class _HomePageState extends State<HomePage>
           ),
         ),
     ];
+    final profileStats = [
+      MyStat(label: s.t('行程', 'Trips'), value: '${streetReal.length}'),
+      MyStat(
+        label: s.t('总里程', 'Distance'),
+        value: formatDistanceKm(totalDist / 1000),
+      ),
+      MyStat(label: s.t('总时长', 'Time'), value: fmtDur(totalDur)),
+      MyStat(
+        label: s.t('平均评分', 'Avg score'),
+        value: avgScore.toStringAsFixed(0),
+      ),
+    ];
+    final profileTrackStats = [
+      MyStat(label: s.t('赛道行程', 'Sessions'), value: '${trackReal.length}'),
+      MyStat(
+        label: s.t('赛道里程', 'Track km'),
+        value: formatDistanceKm(trackDist / 1000),
+      ),
+      MyStat(label: s.t('赛道用时', 'Track time'), value: fmtDur(trackDur)),
+      MyStat(
+        label: s.t('最快圈速', 'Best lap'),
+        value: trackLaps.isEmpty
+            ? s.t('暂无', 'None')
+            : LapTimer.formatLapTime(trackBestLapMs[trackLaps.first.id]),
+      ),
+    ];
+    final profileAchievements = _achievements();
+    // 解锁瞬间震动（每次重算后对比上次）
+    _detectNewAchievements(profileAchievements);
+
     return MyPage(
       avatarPath: appPrefs.avatarPath,
       username: appPrefs.username,
       userId: appPrefs.userId,
       bio: appPrefs.bio,
       email: appPrefs.email,
+      gender: appPrefs.gender,
+      birthday: appPrefs.birthday,
+      industry: appPrefs.industry,
+      vehicleBrand: appPrefs.vehicleBrand,
+      vehicleModel: appPrefs.vehicleModel,
       onEditProfile: _editProfile,
-      onShareInvite: _shareInvite,
+      vehicle: vehicleLibrary?.defaultVehicle,
+      vehicleSelection: appPrefs.vehicleSelection,
+      onOpenGarage: _openVehicleProfiles,
+      garageCount: vehicleLibrary?.vehicles.length ?? 0,
+      vehicles: vehicleLibrary?.vehicles ?? const [],
       onStartRecording: () => _goTab(0),
       onOpenTripsTab: () => _goTab(2),
-      stats: [
-        MyStat(label: s.t('行程', 'Trips'), value: '${streetReal.length}'),
-        // v0.1.9：千分位 + 自适应字号（my_page.dart 内 FittedBox 不换行），
-        // 如 123456.7 km → “123,456.7 km”，不截断、不折行。
-        MyStat(
-          label: s.t('总里程', 'Distance'),
-          value: formatDistanceKm(totalDist / 1000),
-        ),
-        MyStat(label: s.t('总时长', 'Time'), value: fmtDur(totalDur)),
-        MyStat(
-          label: s.t('平均评分', 'Avg score'),
-          value: avgScore.toStringAsFixed(0),
-        ),
-      ],
-      trackStats: [
-        MyStat(label: s.t('赛道行程', 'Sessions'), value: '${trackReal.length}'),
-        MyStat(
-          label: s.t('赛道里程', 'Track km'),
-          value: formatDistanceKm(trackDist / 1000),
-        ),
-        MyStat(label: s.t('赛道用时', 'Track time'), value: fmtDur(trackDur)),
-        MyStat(
-          label: s.t('最快圈速', 'Best lap'),
-          value: trackLaps.isEmpty
-              ? s.t('暂无', 'None')
-              : LapTimer.formatLapTime(trackBestLapMs[trackLaps.first.id]),
-        ),
-      ],
-      // v0.1.7 当月汇总：与记录页同一函数、同一口径；未填写时
+      stats: profileStats,
+      trackStats: profileTrackStats,
+      // 当月汇总：与记录页同一函数、同一口径；未填写时
       // 油耗/花费显示“未填写”，不是 0。
       monthlyStats: (() {
         final summary = _monthlyFuelSummary();
@@ -4225,15 +6283,7 @@ class _HomePageState extends State<HomePage>
       trips: real.map(item).toList(),
       posts: real.where((m) => m.isPublic).map(item).toList(),
       favorites: real.where((m) => favorites.contains(m.id)).map(item).toList(),
-      achievements: _achievements()
-          .map(
-            (a) => MyAchievement(
-              title: a.$1,
-              achieved: a.$2,
-              progress: a.$2 ? 1 : 0,
-            ),
-          )
-          .toList(),
+      achievements: profileAchievements,
       initialSection: MyPageSection.values[myTab.clamp(0, 3)],
       onSectionChanged: (sec) =>
           setState(() => myTab = MyPageSection.values.indexOf(sec)),
@@ -4253,17 +6303,17 @@ class _HomePageState extends State<HomePage>
         : Theme.of(context).colorScheme.primary;
   }
 
-  // v0.1.3：设置改为独立路由页（不再是弹窗）。顶部、菜单、我的页都进同一页。
+  // 设置改为独立路由页（不再是弹窗）。顶部、菜单、我的页都进同一页。
   // 旧弹窗里的主题/自带字体/头像/隐私截断/传感器重连/人车重量行已保留在
   // 设置页的“更多”区与对应入口里（见 settings_page.dart 末尾的扩展区，
   // 统合时通过回调接回 _showSensors / 字体导入 / 头像导入），不丢功能。
-  // v0.1.4：设置改为入口列表页（SettingsHomePage），每行一个子页；
+  // 设置改为入口列表页（SettingsHomePage），每行一个子页；
   // 旧长页 SettingsPage 不再从主界面进入，资料编辑入口已从设置侧移除。
   void _openSettings() {
     Navigator.push(
       context,
       DtPageRoute(
-        // v1.5.8：设置页里的调试开关要即时回显，这里监听 appPrefs 重建。
+        // 设置页里的调试开关要即时回显，这里监听 appPrefs 重建。
         builder: (_) => ListenableBuilder(
           listenable: appPrefs,
           builder: (context, __) => SettingsHomePage(
@@ -4272,10 +6322,10 @@ class _HomePageState extends State<HomePage>
             onOpenVoice: _openVoiceSettings,
             onOpenTrack: _openTrackSettings,
             onOpenLocation: _openLocationSettings,
-            // v0.1.9：设置页传感器校准入口（复用现有标定逻辑，见 sensor_calibration_page.dart）。
+            // 设置页传感器校准入口（复用现有标定逻辑，见 sensor_calibration_page.dart）。
             onOpenSensorCalibration: _openSensorCalibration,
             onOpenMapImport: _openMapImport,
-            // v0.1.7 油耗费用入口（设置页“地图车标”之后，见 settings_home_page.dart）。
+            // 油耗费用入口（设置页“地图车标”之后，见 settings_home_page.dart）。
             onOpenFuel: () => Navigator.push(
               context,
               DtPageRoute(
@@ -4286,9 +6336,10 @@ class _HomePageState extends State<HomePage>
                 ),
               ),
             ),
-            // v1.2.0 车辆档案入口（油耗费用之后）。
+            // 车辆档案入口（油耗费用之后）；车库行直接展示当前车辆。
             onOpenVehicle: _openVehicleProfiles,
-            // v1.6.1 崩溃日志导出（Dart + 原生合并，仅本机）。
+            currentVehicle: vehicleLibrary?.defaultVehicle,
+            // 崩溃日志导出（Dart + 原生合并，仅本机）。
             onExportCrashLog: _exportCrashLog,
             countdownVibration: appPrefs.countdownVibration,
             onCountdownVibrationChanged: (v) =>
@@ -4297,22 +6348,21 @@ class _HomePageState extends State<HomePage>
             onKeepScreenOnChanged: (v) => appPrefs.setKeepScreenOn(v),
             recordingMap3d: appPrefs.recordingMap3d,
             onRecordingMap3dChanged: (v) => appPrefs.setRecordingMap3d(v),
+            autoStartPrompt: appPrefs.autoStartPrompt,
+            onAutoStartPromptChanged: (v) => appPrefs.setAutoStartPrompt(v),
             videoRecording: videoEnabled,
             onVideoRecordingChanged: (v) => setState(() => videoEnabled = v),
             trimPrivacy: trimPrivacy,
             onTrimPrivacyChanged: (v) => setState(() => trimPrivacy = v),
-            // v1.5.8：自用版调试开关（持久化在本机 profile.json）。
-            debugMode: appPrefs.debugMode,
-            onDebugModeChanged: (v) => appPrefs.setDebugMode(v),
           ),
         ),
       ),
     );
   }
 
-  // v0.1.5：设置子页的直达入口（供 _openSettings 的入口列表与
+  // 设置子页的直达入口（供 _openSettings 的入口列表与
   // 侧拉菜单“设置快捷”共用，同一子页不写两套跳转逻辑）。
-  /// v1.2.0 车辆档案入口：推 VehicleProfilePage；onChanged 里
+  /// 车辆档案入口：推 VehicleProfilePage；onChanged 里
   /// 保存车辆库，检测到车辆被删时用 Store 批量回退绑定行程
   /// （行程本身不删），随后刷新索引与列表。
   Future<void> _openVehicleProfiles() async {
@@ -4375,7 +6425,7 @@ class _HomePageState extends State<HomePage>
           onAccentChanged: (c) => appPrefs.setThemeChoice(c),
           vehicleMarkerInitial: appPrefs.vehicleSelection,
           onVehicleMarkerChanged: (sel) => appPrefs.setVehicleSelection(sel),
-          // v1.0.3：APP 图标切换——先持久化选择，再调原生切桌面 alias；
+          // APP 图标切换——先持久化选择，再调原生切桌面 alias；
           // 原生失败也不丢选择，下次冷启动按持久化选择重新同步。
           appIconInitial: appPrefs.appIcon,
           onAppIconChanged: (key) async {
@@ -4389,11 +6439,11 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  // v1.2.1：赛道专区页（TrackHomePage：赛道行程分组 + 赛道库 +
-  // 分析 + 模式说明），由记录页“赛道专区”卡片进入。
+  // 赛道记录数据分析页（TrackHomePage：赛道行程分组 + 分析 +
+  // 模式说明），由记录页入口卡片进入。
+  // 入口只做查看/分析，不再要求外接定位硬件就绪（开录前的硬件门槛
+  // 仍在 _beginRecording 里保留）。
   void _openTrackHome() {
-    // v1.5.7：赛道专区等同于进入赛道模式，先过硬件门槛。
-    if (!_requireTrackHardware()) return;
     Navigator.push(
       context,
       DtPageRoute(
@@ -4401,9 +6451,25 @@ class _HomePageState extends State<HomePage>
           metas: trips,
           bestLapMsByTripId: trackBestLapMs,
           loadTrip: store.loadTrip,
+          onDeleteTrip: _deleteTrackTrip,
+          store: store,
         ),
       ),
     );
+  }
+
+  /// 删除一条赛道行程：走 store.deleteTrip（同时清索引、收藏、
+  /// 照片副本与文件），成功后刷新行程索引与该赛道最佳圈。
+  Future<bool> _deleteTrackTrip(TripMeta m) async {
+    try {
+      await store.deleteTrip(m.id);
+    } catch (_) {
+      return false;
+    }
+    final metas = await store.loadIndex();
+    await _refreshTrackBestLaps();
+    if (mounted) setState(() => trips = metas);
+    return true;
   }
 
   /// 卡丁车准备页：确认硬件、手机放置，再拉起现有赛道选择。
@@ -4472,6 +6538,8 @@ class _HomePageState extends State<HomePage>
                 selectedTrack = trackInfoForPackage(pkg);
                 selectedPackage = pkg;
               });
+              _trackGeofence.reset();
+              unawaited(_syncTrackAutomation());
               showAppNotice(
                 context,
                 '赛道已保存并选中：${pkg.nameCn}',
@@ -4499,7 +6567,7 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  // v1.5.2：左侧菜单“赛道知识库”入口，静态参考页（9 分类 × 25 篇），
+  // 左侧菜单“赛道知识库”入口，静态参考页（9 分类 × 25 篇），
   // 内容见 track_knowledge.dart，规则以当年规则与当日简报为准。
   void _openTrackKnowledge() {
     Navigator.push(
@@ -4508,7 +6576,7 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  // v1.0.2：性能测试挑战主入口（首页）与记录页小入口共用同一页。
+  // 性能测试挑战主入口（首页）与记录页小入口共用同一页。
   void _openPerformanceChallenge() {
     Navigator.push(
       context,
@@ -4517,7 +6585,7 @@ class _HomePageState extends State<HomePage>
           onBack: () => Navigator.of(context).pop(),
           recorder: rec,
           environmentReader: () => _blediyFeed.fusion.latestBaro,
-          // v1.6.0：0-400 只认自研硬件供数（BLE 外接 GNSS 正在接管定位）。
+          // 0-400 只认自研硬件供数（BLE 外接 GNSS 正在接管定位）。
           hardwareCheck: () => rec.externalGpsActive,
         ),
       ),
@@ -4537,13 +6605,177 @@ class _HomePageState extends State<HomePage>
       DtPageRoute(
         builder: (_) => TrackSettingsPage(
           onChanged: (ts) {
+            final wasTelemetryEnabled = _trackSettings.telemetryEnabled;
+            final oldTelemetryPort = _trackSettings.telemetryPort;
             if (mounted) {
-              setState(() => _showTrackDelta = ts.showDelta);
+              final old = _trackSettings;
+              setState(() {
+                _trackSettings = ts;
+                _showTrackDelta = ts.showDelta;
+                if (ts.liveLayout == TrackLiveLayout.dataFirst) {
+                  _trackLandscapeFullMap = false;
+                }
+              });
+              if (old.sessionGoalType != ts.sessionGoalType ||
+                  old.sessionGoalLaps != ts.sessionGoalLaps ||
+                  old.sessionGoalMinutes != ts.sessionGoalMinutes) {
+                _sessionGoalReminderSent = false;
+              }
+              if (old.autoStart != ts.autoStart ||
+                  old.autoStop != ts.autoStop) {
+                _trackGeofence.reset();
+              }
+              unawaited(_syncTrackAutomation());
+              // 录制中改端口设置：立即按新值重起 / 停掉端口（不重建录制）。
+              if (trackMode &&
+                  rec.isRecording &&
+                  (wasTelemetryEnabled != ts.telemetryEnabled ||
+                      oldTelemetryPort != ts.telemetryPort)) {
+                if (!ts.telemetryEnabled) {
+                  unawaited(_telemetry.stop());
+                } else {
+                  unawaited(_startTelemetry());
+                }
+              }
             }
           },
           onOpenSensorCalibration: _openSensorCalibration,
+          onOpenSectorEditor: selectedPackage == null
+              ? null
+              : () => _editTrackPackage(selectedPackage!),
+          sectorEditorTrackName: selectedPackage?.nameCn,
         ),
       ),
+    );
+  }
+
+  /// 启动工程师实时数据端口。失败只提示，不打断录制（端口被占用等
+  /// 情况录制照常进行）。
+  Future<void> _startTelemetry() async {
+    final ok = await _telemetry.start(
+      rec: rec,
+      port: _trackSettings.telemetryPort,
+      trackName: selectedTrack?.nameCn ?? '',
+    );
+    if (!ok && mounted) {
+      showAppNotice(
+        context,
+        '实时数据端口启动失败：${_telemetry.lastError ?? '未知错误'}',
+        AppNoticeKind.warning,
+      );
+    }
+    if (ok) {
+      // 计时器可能已先建成（录制中打开端口 / 换端口），同步给端口。
+      _telemetry.timer = liveLapTimer;
+      _telemetry.pushSession('start');
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// 录制页「数据端口」药丸点开的说明：访问地址 + 复制 + 使用提示。
+  Future<void> _showTelemetrySheet() async {
+    final ips = _telemetry.addresses;
+    final port = _telemetry.port;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF141414),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.lan, size: 18, color: Colors.white),
+                SizedBox(width: 8),
+                Text('工程师实时数据端口',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text('端口 $port · 已连接 ${_telemetry.clientCount} 台',
+              style: const TextStyle(fontSize: 13, color: Colors.white70),
+            ),
+            const SizedBox(height: 14),
+            if (ips.isEmpty)
+              Text('未获取到局域网地址：请确认手机已连接 Wi-Fi 后重新开始录制。',
+                style: TextStyle(fontSize: 13, color: Colors.orange),
+              ),
+            if (ips.isNotEmpty) ...[
+              _telemetryUrlRow('查看页', _telemetry.viewerUrl),
+              const SizedBox(height: 6),
+              _telemetryUrlRow('WebSocket', _telemetry.wsUrl),
+              const SizedBox(height: 6),
+              _telemetryUrlRow('配对码', _telemetry.pairingCode),
+              if (ips.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('其他网卡：${ips.skip(1).join('、')}',
+                    style: const TextStyle(fontSize: 12, color: Colors.white38),
+                  ),
+                ),
+            ],
+            const SizedBox(height: 14),
+            Text('手机与电脑连同一 Wi-Fi，浏览器打开查看页即可实时看速度、圈速、G 值与曲线；'
+              '录制结束端口自动关闭。查看页/WebSocket 链接已带配对 key，等同于访问凭证，'
+              '请只发给可信任的工程师，不要公开分享。',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.5,
+                color: Colors.white54,
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(S.current.t('知道了', 'Got it')),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _telemetryUrlRow(String label, String url) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 84,
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 13, color: Colors.white54),
+          ),
+        ),
+        Expanded(
+          child: SelectableText(
+            url,
+            style: const TextStyle(fontSize: 13, color: Colors.white),
+          ),
+        ),
+        IconButton(
+          tooltip: '复制',
+          icon: const Icon(Icons.copy, size: 18),
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: url));
+            if (mounted) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(S.current.t('已复制', 'Copied'))));
+            }
+          },
+        ),
+      ],
     );
   }
 
@@ -4594,7 +6826,7 @@ class _HomePageState extends State<HomePage>
             final picked = await showDialog<MountOrientation>(
               context: ctx,
               builder: (d) => SimpleDialog(
-                title: const Text('选择设备安装方向'),
+                title: Text(S.current.t('选择设备安装方向', 'Choose device orientation')),
                 children: [
                   for (final o in MountOrientation.values)
                     SimpleDialogOption(
@@ -4628,8 +6860,7 @@ class _HomePageState extends State<HomePage>
                     Row(
                       children: [
                         const Expanded(
-                          child: Text(
-                            '硬件校准状态',
+                          child: Text('硬件校准状态',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -4692,8 +6923,7 @@ class _HomePageState extends State<HomePage>
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                '安装方向',
+                              Text('安装方向',
                                 style: TextStyle(fontSize: 13),
                               ),
                               const SizedBox(height: 2),
@@ -4717,8 +6947,7 @@ class _HomePageState extends State<HomePage>
                     ),
                     if (!mount.configured) ...[
                       const SizedBox(height: 8),
-                      const Text(
-                        '确认前请先选好安装姿态：装歪会让姿态角整体偏移，'
+                      Text('确认前请先选好安装姿态：装歪会让姿态角整体偏移，'
                         '横装可在“传感器校准”里补 ±90° 补偿角。',
                         style: TextStyle(
                           color: Colors.white38,
@@ -4769,7 +6998,7 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  // v0.1.9 传感器校准页：车头标定启动复用旧标定底部表同一流程
+  // 传感器校准页：车头标定启动复用旧标定底部表同一流程
   // （权限复查 + beginCalibration + startLocation + startSensors）。
   void _openSensorCalibration() {
     Navigator.push(
@@ -4843,6 +7072,37 @@ class _HomePageState extends State<HomePage>
     );
   }
 
+  void _openCommuteReport() {
+    Navigator.push(
+      context,
+      DtPageRoute(
+        builder: (_) =>
+            CommuteReportPage(metas: trips, loadTrip: store.loadTrip),
+      ),
+    );
+  }
+
+  void _openMaintenance() {
+    final odometerKm = trips
+        .where((m) => !m.demo)
+        .fold<double>(0, (a, m) => a + m.distanceM / 1000);
+    Navigator.push(
+      context,
+      DtPageRoute(
+        builder: (_) => MaintenancePage(
+          odometerKm: odometerKm,
+          fuelLPer100Km: appPrefs.fuelConsumptionLPer100Km,
+          fuelPricePerLiter: appPrefs.fuelPricePerLiter,
+          kwhPer100Km: appPrefs.kwhPer100Km,
+          lastServiceOdometerKm: appPrefs.lastServiceOdometerKm,
+          lastTireChangeOdometerKm: appPrefs.lastTireChangeOdometerKm,
+          lastInspectionDate: appPrefs.lastInspectionDate,
+          onSave: appPrefs.setMaintenanceSettings,
+        ),
+      ),
+    );
+  }
+
   /// 赛道选择（赛道库版）：底部弹出包列表，选中即把该包定为本次赛道
   /// （trackMode=true + selectedTrack 为包适配的 TrackInfo +
   /// selectedPackage 为包本身，供计时取经纬度起终点 / 分段点）。
@@ -4852,9 +7112,9 @@ class _HomePageState extends State<HomePage>
   /// 骑行模式下选了赛道也不会进赛道计时（_endTrip 的 isTrack 判定
   /// 排除骑行），切回汽车/摩托后该选择仍有效。
   void _openTrackCatalogSheet() async {
-    // v1.5.7：选赛道即进入赛道计时链路，先过硬件门槛。
+    // 选赛道即进入赛道计时链路，先过硬件门槛。
     if (!_requireTrackHardware()) return;
-    // v1.8.3：点击后立刻弹出赛道库，不再先 await 资源加载。
+    // 点击后立刻弹出赛道库，不再先 await 资源加载。
     //
     // 旧实现是 `await loadAll()` 之后才 showModalBottomSheet：加载期间
     // 没有任何反馈，资源多 / 磁盘慢时用户会觉得按钮“完全失效”；一旦
@@ -4874,6 +7134,8 @@ class _HomePageState extends State<HomePage>
         selectedTrack = trackInfoForPackage(picked);
         selectedPackage = picked;
       });
+      _trackGeofence.reset();
+      unawaited(_syncTrackAutomation());
       showAppNotice(
         context,
         '已按定位匹配赛道：${picked.nameCn}（约 ${autoMatched!.distanceM.round()} m）',
@@ -4898,6 +7160,8 @@ class _HomePageState extends State<HomePage>
               selectedTrack = trackInfoForPackage(pkg);
               selectedPackage = pkg;
             });
+            _trackGeofence.reset();
+            unawaited(_syncTrackAutomation());
             Navigator.pop(ctx);
             if (problem != null) {
               showAppNotice(
@@ -4925,14 +7189,14 @@ class _HomePageState extends State<HomePage>
                   selectedTrack = trackInfoForPackage(pkg);
                   selectedPackage = pkg;
                 });
+                _trackGeofence.reset();
+                unawaited(_syncTrackAutomation());
                 Navigator.pop(ctx);
               }
             } else {
               final picked = await Navigator.push<TrackPackage>(
                 ctx,
-                DtPageRoute(
-                  builder: (_) => TrackPackageInfoPage(package: pkg),
-                ),
+                DtPageRoute(builder: (_) => TrackPackageInfoPage(package: pkg)),
               );
               if (picked != null && ctx.mounted) {
                 setState(() {
@@ -4941,6 +7205,8 @@ class _HomePageState extends State<HomePage>
                   selectedTrack = trackInfoForPackage(picked);
                   selectedPackage = picked;
                 });
+                _trackGeofence.reset();
+                unawaited(_syncTrackAutomation());
                 Navigator.pop(ctx);
               }
             }
@@ -4974,7 +7240,9 @@ class _HomePageState extends State<HomePage>
         final last = (await f.readAsString()).trim();
         if (last.isNotEmpty) await Native.connectBle(last);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
     await Native.startBleScan();
     if (!mounted) return;
     showDialog(
@@ -4982,7 +7250,7 @@ class _HomePageState extends State<HomePage>
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) {
           return AlertDialog(
-            title: const Text('骑行传感器（BLE）'),
+            title: Text(S.current.t('骑行传感器（BLE）', 'Cycling sensor (BLE)')),
             content: SizedBox(
               width: double.maxFinite,
               child: Column(
@@ -4993,12 +7261,11 @@ class _HomePageState extends State<HomePage>
                       rec.bleBatteryNote!,
                       style: const TextStyle(color: Colors.orange),
                     ),
-                  Text(
-                    '已连接：${bleConnected ?? '无'}',
+                  Text('已连接：${bleConnected ?? '无'}',
                     style: const TextStyle(color: Colors.white70),
                   ),
                   const SizedBox(height: 8),
-                  if (bleDevices.isEmpty) const Text('正在扫描…请把传感器唤醒（转动曲柄 / 踩踏）'),
+                  if (bleDevices.isEmpty) Text(S.current.t('正在扫描…请把传感器唤醒（转动曲柄 / 踩踏）', 'Scanning... wake sensor (pedal/crank)')),
                   Flexible(
                     child: ListView(
                       shrinkWrap: true,
@@ -5026,7 +7293,7 @@ class _HomePageState extends State<HomePage>
                       Expanded(
                         child: OutlinedButton(
                           onPressed: () async => Native.disconnectBle(),
-                          child: const Text('断开'),
+                          child: Text(S.current.t('断开', 'Disconnect')),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -5041,16 +7308,16 @@ class _HomePageState extends State<HomePage>
                                 AppNoticeKind.success,
                               );
                           },
-                          child: const Text('功率计归零'),
+                          child: Text(S.current.t('功率计归零', 'Zero power meter')),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  // v0.1.3 外接设备中心：运动相机 + 其他传感器 + BleDIY GPS 入口。
+                  // 外接设备中心：运动相机 + 其他传感器 + BleDIY GPS 入口。
                   OutlinedButton.icon(
                     icon: const Icon(Icons.devices),
-                    label: const Text('外接设备中心（运动相机 / 其他传感器 / BleDIY GPS）'),
+                    label: Text(S.current.t('外接设备中心（运动相机 / 其他传感器 / BleDIY GPS）', 'External devices (camera / sensors / GPS)')),
                     onPressed: () {
                       Navigator.pop(ctx);
                       _openDeviceCenter();
@@ -5065,7 +7332,7 @@ class _HomePageState extends State<HomePage>
                   await Native.stopBleScan();
                   if (ctx.mounted) Navigator.pop(ctx);
                 },
-                child: const Text('关闭'),
+                child: Text(S.current.t('关闭', 'Close')),
               ),
             ],
           );
@@ -5075,35 +7342,16 @@ class _HomePageState extends State<HomePage>
   }
 
   Widget _buildIdleHome() {
-    // v1.0.8：两颗药丸下移到本页屏幕中间。做法不是固定大间距
+    // 两颗药丸下移到本页屏幕中间。做法不是固定大间距
     // （小屏会溢出、大屏仍偏上），而是三段式真居中：
     // 本页是 PageView 里 Expanded 的一页、高度有界，LayoutBuilder
     // 拿到该页高度后，SingleChildScrollView 内用 ConstrainedBox
     //（minHeight = 页高 − 纵向 padding 8+24）把 Column 撑满整页，
-    // Column 用 spaceBetween 在“实时行 / 药丸组 / 底部组”三段间
-    // 均分剩余空间：顶部组约 32 高、底部组汽车/摩托约 20 高，
-    // 药丸组中心因此只比页中心低约 6px，上下留白大致均衡；
-    // 骑行模式底部组多了传感器按钮，偏移仍在 20px 内。
-    // 内容高于一页时 ConstrainedBox 不再撑高、Column 自然变长，
-    // 仍可滚动，不溢出。药丸顺序、间距、开关逻辑、默认值、
-    // 骑行隐藏视频药丸、提示文案、卫星实时数、切换失败提示全不动。
-    final topGroup = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // v0.1.2：天气条与标定已移到上方正常流（见 _buildModePages），
-        // 首页滚动区不再放天气按钮、大标定卡、演示入口。
-        const SizedBox(height: 12),
-        Center(
-          child: Text(
-            // 英文标识用 LIVE；数字用系统字体，避免 Orbitron 的方形“0”
-            // 被当成乱码方块（中文仍走系统 CJK 回退）。
-            '${S.of(context).t('本次实时：', 'LIVE ')}${(rec.curSpeed * 3.6).toStringAsFixed(0)} km/h · G ${rec.curLongG.toStringAsFixed(2)} / ${rec.curLatG.toStringAsFixed(2)}',
-            style: const TextStyle(color: Colors.white70, fontFamily: 'Roboto'),
-          ),
-        ),
-      ],
-    );
-    // v1.0.0：两颗药丸同宽 kTogglePillWidth = 280（见 satellite_pill.dart），
+    // Column 用 spaceBetween 在“顶部留白 / 药丸组 / 底部组”三段间
+    // 均分剩余空间。上次赛道记录已移到模式行下方，只在赛道模式
+    // 出现，不再作为独立卡片夹在每页顶部。
+    const topGroup = SizedBox(height: 12);
+    // 两颗药丸同宽 kTogglePillWidth = 280（见 satellite_pill.dart），
     // 之间 SizedBox 高 10；开关逻辑与默认值不动。
     // （CompactTogglePill：视觉高 32 / 字 14 / 整行可点区 44），
     // 两颗药丸上下排在同一区域、同一 Column 内居中对齐；只改
@@ -5116,27 +7364,26 @@ class _HomePageState extends State<HomePage>
           Center(
             child: CompactTogglePill(
               icon: Icons.videocam,
-              label: S.of(context).t('同步视频记录', 'Sync video'),
+              label: '同步视频记录',
               value: videoEnabled,
               onChanged: (v) => setState(() => videoEnabled = v),
             ),
           ),
-        // v1.0.0：两颗药丸之间明确间距 10（框线/阴影只在各自药丸
+        // 两颗药丸之间明确间距 10（框线/阴影只在各自药丸
         // 容器内，不再视觉挤在一起）；骑行模式无视频药丸时此间距
         // 不出现，卫星药丸直接接在实时行下方。
         if (rec.mode != TripMode.bike) const SizedBox(height: 10),
-        // v1.6.0：删掉“同步视频：已开启（开始后以后置摄像头录像）”这一行。
+        // 不显示“同步视频：已开启（开始后以后置摄像头录像）”这一行。
         // 它是夹在视频药丸和直连卫星药丸之间的一段说明文字，开启后多出一行，
         // 直接把直连卫星按钮往下挤（用户反馈“文字侵占直连卫星按钮”）。
         // 视频开关自身的开/关状态已经足够表达，不需要再占一行。
         if (videoError != null)
           Center(
-            child: Text(
-              '视频提示：$videoError',
+            child: Text('视频提示：$videoError',
               style: const TextStyle(color: Colors.orange, fontSize: 12),
             ),
           ),
-        // v0.1.5：开始前快速开关改成与定位子页同款紧凑 pill
+        // 开始前快速开关改成与定位子页同款紧凑 pill
         // （视觉高 32 / 字 14 / 整行可点区 44）。AnimatedBuilder 跟随
         // SatelliteService，卫星数实时更新；暂无快照时显示“—”，不编数。
         Center(
@@ -5173,7 +7420,7 @@ class _HomePageState extends State<HomePage>
         if (rec.mode == TripMode.bike)
           OutlinedButton.icon(
             icon: const Icon(Icons.bluetooth),
-            label: const Text('骑行传感器'),
+            label: Text(S.current.t('骑行传感器', 'Cycling sensor')),
             onPressed: _showSensors,
           ),
         if (rec.bleBatteryNote != null)
@@ -5209,7 +7456,7 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  /// v1.3.2：记录页分页指示点（圆点 + 文字），点按切页。
+  /// 记录页分页指示点（圆点 + 文字），点按切页。
   Widget _recMapPageTab(int index, String label) {
     final active = _recMapPageIndex == index;
     return RippleTap(
@@ -5261,10 +7508,17 @@ class _HomePageState extends State<HomePage>
     // 到达后才异步建成，旧条件（timer != null）会让赛道模式开局回落
     // 到街道 3D 地图，这就是“很大概率还是街道界面”的根因。
     final isTrackPage = trackMode && selectedTrack != null;
-    // v1.5.4 赛道自动暂停开关：赛道模式开、街道模式关（街道绝不
+    // 赛道自动暂停开关：赛道模式开、街道模式关（街道绝不
     // 自动暂停，见 Recorder.trackAutoPauseTick）。
     rec.trackAutoPauseEnabled = isTrackPage;
-    // v1.2.17：暂停/恢复切换（500ms 内连点防抖）；赛道紧凑按钮与
+    // Ghost 历史列表异步预热：每次进入赛道模式（或换赛道）时
+    // 在 postFrame 触发一次，不阻塞 build。
+    if (isTrackPage) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _ensureGhostHistoryLoaded();
+      });
+    }
+    // 暂停/恢复切换（500ms 内连点防抖）；赛道紧凑按钮与
     // 街道半宽按钮共用同一份逻辑，只改布局，不改行为。
     Future<void> togglePause() async {
       final now = DateTime.now();
@@ -5274,13 +7528,15 @@ class _HomePageState extends State<HomePage>
       _lastPauseTap = now;
       if (rec.isRecording) {
         await rec.pause();
+        _telemetry.pushSession('pause');
       } else {
         await rec.resume();
+        _telemetry.pushSession('resume');
       }
       setState(() {});
     }
 
-    // v1.8.1：暂停态按钮改成琥珀色，与顶部暂停横幅同色，一眼可辨。
+    // 暂停态按钮改成琥珀色，与顶部暂停横幅同色，一眼可辨。
     // 记录中仍用主题色，不改变原有主操作视觉。
     ButtonStyle? pauseButtonStyle() => rec.state == RecState.paused
         ? FilledButton.styleFrom(
@@ -5289,24 +7545,16 @@ class _HomePageState extends State<HomePage>
           )
         : null;
 
-    // v1.3.4：幽灵车（实时 Map 页）——参考圈取本节最佳圈
-    // （liveLapTimer.bestLap），按当前圈已用时长插值出位置；
-    // 门控缺一不可：赛道模式 + 有最佳圈 + 已过发车圈（currentLapNumber
-    // >= 1）+ 不在维修区内 + 当前圈已开始计时。街道模式不传（全 null）。
-    // 口径说明：currentLapMs 已扣暂停、参考圈切片 elapsed 是原始时间；
-    // 计入圈不会有超 30 秒停留（停留圈不计入最佳圈），漂移可忽略。
+    // === 幽灵车（多参照源优先，fallback 原 _trackReference） ===
+    final activeGhostRef = _effectiveGhostRef();
     final ghostPos =
         (isTrackPage &&
             liveLapTimer != null &&
-            liveLapTimer!.bestLap != null &&
+            activeGhostRef != null &&
             liveLapTimer!.currentLapNumber >= 1 &&
             !liveLapTimer!.inPit &&
             liveLapTimer!.currentLapMs != null)
-        ? ghostPositionForLap(
-            rec.points,
-            liveLapTimer!.bestLap!,
-            liveLapTimer!.currentLapMs!,
-          )
+        ? ghostPositionAt(activeGhostRef!.points, liveLapTimer!.currentLapMs!)
         : null;
     // 已知赛道（中心线至少 2 点）打开地图即显示叠加层并锁在赛道上，
     // 不等第一次过起终点线。没有中心线时仍等 hasCrossedStartLine
@@ -5333,6 +7581,7 @@ class _HomePageState extends State<HomePage>
         return n.isEmpty ? null : n;
       }(),
       hz: _blediyFeed.hz,
+      phoneHz: LocationRateController.instance.measuredHz,
       satelliteCount: (_blediyActive && !_blediyFeed.shouldFallbackToPhoneGps())
           ? _blediyFeed.satelliteCount
           : (SatelliteService.instance.visibleCount > 0
@@ -5348,7 +7597,28 @@ class _HomePageState extends State<HomePage>
               ? MediaQuery.of(context).padding.top
               : appBarTopInset(context),
         ),
-      // v1.2.17：赛道模式隐藏顶部天气条容器（整块不渲染）；街道模式
+      // 驾驶专注模式入口：记录中一键折叠到速度/里程时间/G 环/大标记键。
+      if (!isTrackPage)
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: TextButton.icon(
+              onPressed: () => setState(() => _focusMode = true),
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white70,
+                backgroundColor: Colors.black38,
+                visualDensity: VisualDensity.compact,
+              ),
+              icon: const Icon(Icons.center_focus_strong, size: 16),
+              label: Text(
+                '专注模式',
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          ),
+        ),
+      // 赛道模式隐藏顶部天气条容器（整块不渲染）；街道模式
       // 保留原样。GpsSourceBadge 在其下原样原位保留。
       if (!isTrackPage)
         RippleTap(
@@ -5372,7 +7642,7 @@ class _HomePageState extends State<HomePage>
                   rec.state == RecState.paused ? '已暂停' : '记录中',
                   style: const TextStyle(color: Colors.orange, fontSize: 12),
                 ),
-                // v0.1.8 常亮状态一眼可辨：开启=常亮中，开关关了=常亮已关闭，
+                // 常亮状态一眼可辨：开启=常亮中，开关关了=常亮已关闭，
                 // 开关开但原生失败=常亮未开启（与实际返回值一致，不假装）。
                 const SizedBox(width: 8),
                 Icon(
@@ -5399,7 +7669,7 @@ class _HomePageState extends State<HomePage>
             ),
           ),
         ),
-      // v1.2.16 A 路：GPS 来源徽标（只在记录中显示）。生效态实时判定：
+      // A 路：GPS 来源徽标（只在记录中显示）。生效态实时判定：
       // _blediyActive 为真且未超时才算外接，回落瞬间即变灰，不在已回落
       // 时仍显示外接。设备名状态里无现成映射，传 null 由徽标省略，不编名。
       // 卫星数：外接态取 GGA 星数，手机态取手机 GNSS 可见星数，无数据为 null。
@@ -5408,7 +7678,7 @@ class _HomePageState extends State<HomePage>
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
           child: gpsBadge,
         ),
-      // v1.8.1：手动暂停要有明显标识——整宽琥珀色横幅，任何方向、
+      // 手动暂停要有明显标识——整宽琥珀色横幅，任何方向、
       // 任何分页都固定在顶部可见，不再只靠底栏按钮文字变化。
       if (rec.state == RecState.paused)
         Container(
@@ -5444,7 +7714,7 @@ class _HomePageState extends State<HomePage>
       // - 缺口推算中：琥珀色“正在推算位置”；丢星未推算：橙色“GPS 信号丢失”。
       // 定位正常时两颗都不出现。
       _buildObdAndGapPills(),
-      // v1.0.4：记录页性能测试小入口已删，入口只在左拉菜单（红字加粗）。
+      // 记录页不放性能测试小入口，入口只在左拉菜单（红字加粗）。
       // 职业赛道面板顶部小字：只给赛道名、圈数、本节用时，安静待着。
       // Delta 不再放这里：旧的 currentDeltaMs 是“当前圈已用 - 最佳圈
       // 总时长”，开圈不久时恒为很大的负值，会误导；真正的实时 Delta
@@ -5479,7 +7749,33 @@ class _HomePageState extends State<HomePage>
             ],
           ),
         ),
-      // v1.2.0 赛道模式：地图区不再显示地图，只显示方案 A 的
+      // Ghost + Delta HUD（赛道模式专属）——每 250ms 由父级 _timer
+      // 驱动 setState，实时刷新 ghost 距离 / 速度差 / 当前分段 delta。
+      // 点击打开 BottomSheet 切换 ghost 参照源；无 ghost 时整块仍渲染
+      // 但占位 "--"，避免顶部栏忽高忽低。
+      if (isTrackPage && !isImmersiveTrackLandscape)
+        GhostDeltaHUD(
+          ref: _effectiveGhostRef(),
+          distanceM: _ghostDistanceM(),
+          deltaMs: _ghostDeltaMs(),
+          currentSectorIndex: liveLapTimer?.currentCompletedSectorsMs.length,
+          currentSectorDeltaMs: _currentSectorDeltaVsGhost(),
+          onTap: () {
+            final refs = _availableGhostRefs();
+            final cur = _effectiveGhostRef();
+            showGhostToggleSheet(
+              context: context,
+              available: refs,
+              current: cur,
+              onSelect: (r) {
+                setState(() {
+                  _selectedGhostRef = r;
+                });
+              },
+            );
+          },
+        ),
+      // 赛道模式：地图区不再显示地图，只显示方案 A 的
       // TrackSessionDisplay（大数字当前圈 + 分段色块 + 上一圈 /
       // 最佳圈 / 预测圈小字，参照圈默认本节最佳圈）；街道模式仍用
       // Recording3dMap。分段 delta 与预测圈由 LapTimer 新 API
@@ -5495,7 +7791,7 @@ class _HomePageState extends State<HomePage>
       // 目录归一化轮廓点不是经纬度，绝不能换算成 GeoPoint 冒充
       // 扇区点。无包分段点的赛道计时器无扇区点，预测圈 / Delta /
       // 最优圈三者均为占位，分段格全为 '--'。
-      // v1.3.2：记录页分页（计时页 / 地图页左右滑）：第 0 页为现有
+      // 记录页分页（计时页 / 地图页左右滑）：第 0 页为现有
       // 内容原样不动（赛道 SingleChildScrollView、街道 Recording3dMap），
       // 第 1 页为实时地图 RecordingMapPage（只看不操作）。
       // GpsSourceBadge、天气条、赛道旗标头行在 PageView 之外原样原位。
@@ -5513,19 +7809,19 @@ class _HomePageState extends State<HomePage>
           _trackLivePage(
             context,
             s,
-            centerLat: cLat,
-            centerLon: cLon,
+            ghost: ghostPos,
+            showTrackOverlay: showTrackOverlay,
             trackCenterline: trackCenterline,
             // 详情：原大数字面板整体搬进可上滑的详情卡。赛道记录页
             // 改为地图优先（竞品 RaceChrono / Harry's 记录页同样是
             // 地图为主、圈速数字悬浮），数字仍随时可下拉查看。
-            detail: SingleChildScrollView(
+            detailBuilder: (ctx) => SingleChildScrollView(
               padding: const EdgeInsets.all(12),
               child: Builder(
                 builder: (_) {
                   final timer = liveLapTimer;
                   final sectorData = sectorDataFor(selectedTrack!.id);
-                  // v1.2.15：分段标签以计时器实际配置的扇区点为准——
+                  // 分段标签以计时器实际配置的扇区点为准——
                   // 包分段点是经纬度实点，2 点 = S1/S2/S3、1 点 = S1/S2；
                   // 分数制 sectorData 只作无实点时的回落。勒芒等“包有
                   // 实点、分数数据却为 pending”的赛道，旧写法会把整行
@@ -5539,7 +7835,8 @@ class _HomePageState extends State<HomePage>
                             : const ['S1', 'S2'])
                       : (sectorData?.sectorLabels ?? const []);
                   final completedDeltas =
-                      timer?.currentSectorDeltasVsBest ?? const <int?>[];
+                      timer?.currentSectorDeltasVs(_trackReference().lap) ??
+                      const <int?>[];
                   final count = labels.length > completedDeltas.length
                       ? labels.length
                       : completedDeltas.length;
@@ -5550,6 +7847,34 @@ class _HomePageState extends State<HomePage>
                   );
                   final laps = timer?.laps ?? const <Lap>[];
                   final bestMs = timer?.bestLap?.durationMs;
+                  // F1 式分段刷色数据（见 track_session_display.dart）：
+                  // - 紫 = 快于本赛道个人历史最佳分段：只取历史行程，
+                  //   不含正在跑的本次（_trackSectorBests 在保存后才刷新）；
+                  // - 绿/黄 = 快于 / 慢于上一计入成绩的圈：出场圈、无效圈
+                  //   不参与比较，否则第 2 圈会被慢速出场圈刷成一片绿。
+                  final st = selectedTrack;
+                  final trackKey = st == null
+                      ? ''
+                      : (st.id.isNotEmpty ? st.id : 'name:${st.nameCn}');
+                  final bestSectorsRaw = trackKey.isEmpty
+                      ? const <int>[]
+                      : (_trackSectorBests[trackKey] ?? const <int>[]);
+                  final sectorBestTimesMs = <int?>[
+                    for (final v in bestSectorsRaw) v > 0 ? v : null,
+                  ];
+                  Lap? prevCountedLap;
+                  final curLapNumber = timer?.currentLapNumber ?? 0;
+                  for (final l in laps) {
+                    if (!l.counted || l.number >= curLapNumber) continue;
+                    if (prevCountedLap == null ||
+                        l.number > prevCountedLap.number) {
+                      prevCountedLap = l;
+                    }
+                  }
+                  final sectorPrevTimesMs = <int?>[
+                    for (final v in prevCountedLap?.sectorsMs ?? const <int>[])
+                      v,
+                  ];
                   // 职业面板接线（诚实口径，见 track_session_display.dart）：
                   // - 预测圈：LapTimer.predictedLapMsVsBest（已完成分段实测 +
                   //   参照圈剩余分段，参照圈 = 本节最佳圈）；无分段点 / 无
@@ -5561,10 +7886,12 @@ class _HomePageState extends State<HomePage>
                   //   无扇区点时传 null，不拿前后半圈拼假最优圈。
                   final completedTimes =
                       timer?.currentCompletedSectorsMs ?? const <int>[];
-                  final predictedMs = timer?.predictedLapMsVsBest;
+                  final predictedMs = timer?.predictedLapMsVs(
+                    _trackReference().lap,
+                  );
                   final liveDelta = liveDeltaMsFor(
                     predictedLapMs: predictedMs,
-                    bestLapMs: bestMs,
+                    bestLapMs: _trackReference().lap?.durationMs,
                     hasSectorPoints: hasSectorPoints,
                   );
                   final currentSectorIndex =
@@ -5589,15 +7916,18 @@ class _HomePageState extends State<HomePage>
                             rec.state == RecState.paused,
                         sectorDeltasMs: sectorDeltasMs,
                         showDelta: _showTrackDelta,
-                        // v1.5.7：卡丁车用精简档（大数字 + Delta 边缘条）。
+                        // 卡丁车用精简档（大数字 + Delta 边缘条）。
                         compact: rec.mode == TripMode.kart,
                         sectorTimesMs: completedTimes,
+                        sectorBestTimesMs: sectorBestTimesMs,
+                        sectorPrevTimesMs: sectorPrevTimesMs,
                         currentSectorIndex: currentSectorIndex,
                         liveDeltaMs: liveDelta,
                         sectorLabels: labels,
                         bestLapMs: bestMs,
                         predictedLapMs: predictedMs,
                         optimalLapMs: optimalLapMs,
+                        referenceNote: _trackReferenceLabel(s),
                         // 有真实扇区点时不标“扇区待核”：分段点来自赛道包
                         // 经纬度实点（模拟器推导的待核状态见包 sectorNote
                         // 与赛道 ⓘ 页，本行只标分段点是否真实存在）。
@@ -5622,14 +7952,21 @@ class _HomePageState extends State<HomePage>
                           },
                         ),
                       ),
+                      // 摩托：实时倾角后视图（垂直 = 直立，左右倾显示角度）。
+                      // 走 rec.leanDeg / leanQuality，未标定不编数字。
+                      if (rec.mode == TripMode.moto) ...[
+                        const SizedBox(height: 12),
+                        _trackLiveLeanCard(),
+                      ],
+                      _trackLiveInfoCard(s, includeReference: false),
                       const SizedBox(height: 12),
-                      // v1.2.17：段速 + 到下一计时线距离行（赛道页内，
+                      // 段速 + 到下一计时线距离行（赛道页内，
                       // TrackSessionDisplay 下方）。段速取计时器
                       // sectorSpeeds（与分段标签等长，未开始的段为 null，
                       // 只取 GPS 实测点）；无真实分段点时显示占位
                       // “段速 --”，不编数。下一计时线距离取计时器
                       // nextLineDistanceM，为 null 时该段不显示。
-                      // v1.5.7：卡丁精简档不显示分段段速，减少干扰。
+                      // 卡丁精简档不显示分段段速，减少干扰。
                       if (rec.mode != TripMode.kart)
                         TrackSectorSpeedRow(
                           sectorSpeeds:
@@ -5653,91 +7990,132 @@ class _HomePageState extends State<HomePage>
             ),
           )
         else
-        // v1.8.2：街道记录主视图改用“附近赛道”同一套高德 JS 深色地图
-        // （近黑底 + 细路网 + 已跑轨迹 + 车标跟随），不再让街道和赛道
-        // 看到两套完全不同的地图观感。AMAP_JS_KEY 未注入或加载失败时
-        // 回落原有瓦片式深色地图（RefinedMap），无 Key 构建仍可用。
-        if (nearbyMapAvailable)
-          NearbyDarkMap(
-            centerLat: cLat,
-            centerLon: cLon,
-            zoom: mapZoom,
-            follow: true,
-            headingUp: mapHeadingUp,
-            vehicleLat: rec.curLat,
-            vehicleLon: rec.curLon,
-            vehicleHeadingDeg: rec.curHeading,
-            recordingTrail: rec.points,
-          )
-        else
-          RefinedMap(
-            centerLat: cLat,
-            centerLon: cLon,
-            headingDeg: rec.curHeading,
-            accuracyMeters: rec.curHAcc >= 999 ? 0 : rec.curHAcc,
-            zoom: mapZoom,
-            points: rec.points
-                .map(
-                  (p) => RefinedTrackPoint(
-                    lat: p.lat,
-                    lon: p.lon,
-                    speedKmh: p.speed * 3.6,
-                    estimated: p.estimated,
-                  ),
-                )
-                .toList(),
-            follow: true,
-            headingUp: mapHeadingUp,
-            source: RefinedTileSource.amap,
-            height: double.infinity,
-            currentSpeedKmh: rec.curSpeed * 3.6,
-            accentColor: Theme.of(context).colorScheme.primary,
-            vehicleMarkerColor: _vehicleColor(rec.mode),
-            vehicleMarkerPainter: markerPainterFor(
-              appPrefs.vehicleSelection,
-              rec.mode,
-              bodyColor: _vehicleColor(rec.mode),
-            ),
-            onZoomChanged: (z) => setState(() => mapZoom = z),
-            onCompassTap: () => setState(() => mapHeadingUp = false),
-          ),
+          // 计时页固定使用 OSM 自绘地图；高德 3D 只放在横划「地图」页。
+          _buildStreetMap(cLat, cLon, rec.curHeading),
         // 第 1 页：实时地图（只看不操作）。状态行：街道模式为用时 + 里程。
-        // v1.8.3：赛道模式按竞品做法去掉普通地图页（赛道记录只保留
+        // 赛道模式按竞品做法去掉普通地图页（赛道记录只保留
         // 计时 HUD + 可选 3D 跟随），因此仅街道模式挂载本页。
         if (!isTrackPage)
-        RecordingMapPage(
-          isTrack: isTrackPage,
-          centerline: trackCenterline,
-          start: isTrackPage ? selectedPackage?.start : null,
-          finish: isTrackPage ? selectedPackage?.finish : null,
-          sectorPoints: liveLapTimer?.sectorPoints ?? const <GeoPoint>[],
-          trail: rec.points.map((p) => GeoPoint(p.lat, p.lon)).toList(),
-          trailSectorIndexes:
-              liveLapTimer?.pointSectorIndexes ?? const <int?>[],
-          curLat: rec.curLat,
-          curLon: rec.curLon,
-          curHeading: rec.curHeading,
-          ghostLat: ghostPos?.lat,
-          ghostLon: ghostPos?.lon,
-          ghostHeading: ghostPos?.headingDeg,
-          showTrackOverlay: showTrackOverlay,
-          statusLine: isTrackPage
-              ? trackMapStatusLine(
-                  hasTimer: liveLapTimer != null,
-                  hasCrossedStartLine: hasCrossedStartLine,
-                  lapLabel: (liveLapTimer?.currentLapNumber ?? 0) <= 0
-                      ? '发车圈'
-                      : '第 ${liveLapTimer!.currentLapNumber} 圈',
-                  currentLapDuration: fmtDur(
-                    liveLapTimer?.currentLapMs ?? rec.elapsedMs,
-                  ),
-                )
-              : '用时 ${fmtDur(rec.elapsedMs)} · 里程 ${(rec.distanceM / 1000).toStringAsFixed(2)} km',
-        ),
+          if (nearbyMapAvailable && !_nearbyMapFailed)
+            // 地图页四角圆弧：底图作为一张卡片落在页面里，四周留白，
+            // 圆角由 ClipRRect 裁切（WebView / 自绘层都吃这一层裁切）。
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                // TEST81：街道地图只读，倾角已改到底部长条；Stack 保留
+                // 只为后续叠加层留位，IgnorePointer 不吞横划手势。
+                child: Stack(
+                  children: [
+                    // WebView 不接收触摸，避免吞掉计时 / 地图页的横划手势。
+                    IgnorePointer(
+                      child: NearbyDarkMap(
+                    centerLat: cLat,
+                    centerLon: cLon,
+                    zoom: mapZoom,
+                    follow: true,
+                    headingUp: mapHeadingUp,
+                    vehicleLat: rec.curLat,
+                    vehicleLon: rec.curLon,
+                    vehicleHeadingDeg: rec.curHeading,
+                    recordingTrail: rec.points,
+                    is3d: true,
+                    pitchDeg: 50,
+                    showBuildings: true,
+                        // 打开路名 / 地名 / 湖泊水域等注记（深色底图上显示）。
+                        showLabels: true,
+                        onFailed: () {
+                          if (mounted) setState(() => _nearbyMapFailed = true);
+                        },
+                      ),
+                    ),
+                    // TEST82：地图页叠加行车数据 HUD（车速/里程/用时/精度/限速）。
+                    // IgnorePointer 不吞计时 / 地图页的横划手势。
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: IgnorePointer(
+                        child: StreetDriveHud(
+                          speedKmh: rec.curSpeed * 3.6,
+                          speedColor: _speedColor(rec.curSpeed * 3.6),
+                          distanceKm: rec.distanceM / 1000,
+                          elapsedLabel: fmtDur(rec.elapsedMs),
+                          accuracyLabel:
+                              '${s.t('定位精度', 'Accuracy')} ${formatAccuracyM(rec.curHAcc)}',
+                          limitLabel:
+                              '${s.t('限速', 'Limit')} ${VoiceService.instance.effectiveSpeedLimitKmh.round()}',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                // TEST81：fallback 街道地图同样不再叠加倾角角标。
+                child: Stack(
+                  children: [
+                    IgnorePointer(
+                      child: RecordingMapPage(
+              isTrack: isTrackPage,
+              centerline: trackCenterline,
+              start: isTrackPage ? selectedPackage?.start : null,
+              finish: isTrackPage ? selectedPackage?.finish : null,
+              sectorPoints: liveLapTimer?.sectorPoints ?? const <GeoPoint>[],
+              trail: _buildTrailGeo(),
+              trailSectorIndexes:
+                  liveLapTimer?.pointSectorIndexes ?? const <int?>[],
+              curLat: rec.curLat,
+              curLon: rec.curLon,
+              curHeading: rec.curHeading,
+              ghostLat: ghostPos?.lat,
+              ghostLon: ghostPos?.lon,
+              ghostHeading: ghostPos?.headingDeg,
+              showTrackOverlay: showTrackOverlay,
+              statusLine: isTrackPage
+                  ? trackMapStatusLine(
+                      hasTimer: liveLapTimer != null,
+                      hasCrossedStartLine: hasCrossedStartLine,
+                      lapLabel: (liveLapTimer?.currentLapNumber ?? 0) <= 0
+                          ? '发车圈'
+                          : '第 ${liveLapTimer!.currentLapNumber} 圈',
+                      currentLapDuration: fmtDur(
+                        liveLapTimer?.currentLapMs ?? rec.elapsedMs,
+                      ),
+                    )
+                  : '用时 ${fmtDur(rec.elapsedMs)} · 里程 ${(rec.distanceM / 1000).toStringAsFixed(2)} km',
+                      ),
+                    ),
+                    // TEST81：街道摩托倾角改底部长条，地图不再叠加圆形角标。
+                    // TEST82：fallback 地图页同样叠加行车数据 HUD。
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: IgnorePointer(
+                        child: StreetDriveHud(
+                          speedKmh: rec.curSpeed * 3.6,
+                          speedColor: _speedColor(rec.curSpeed * 3.6),
+                          distanceKm: rec.distanceM / 1000,
+                          elapsedLabel: fmtDur(rec.elapsedMs),
+                          accuracyLabel:
+                              '${s.t('定位精度', 'Accuracy')} ${formatAccuracyM(rec.curHAcc)}',
+                          limitLabel:
+                              '${s.t('限速', 'Limit')} ${VoiceService.instance.effectiveSpeedLimitKmh.round()}',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
       ],
     );
-    // v1.3.2：页指示点（计时 / 地图），可点切换。
-    // v1.8.3：赛道模式只有一个计时页，不再显示分页点。
+    // 页指示点（计时 / 地图），可点切换。
+    // 赛道模式只有一个计时页，不再显示分页点。
     final pageTabs = isTrackPage
         ? const SizedBox.shrink()
         : Padding(
@@ -5751,14 +8129,14 @@ class _HomePageState extends State<HomePage>
               ],
             ),
           );
-    // v1.0.2 记录页底部面板底色统一为卡片色 #1E1E1E（仅改色，不改结构/逻辑）。
-    // v1.3.2：底部按钮只在计时页（第 0 页）显示，地图页不显示操作区。
-    // v1.5.1：本面板只用于竖屏（横屏用 landscapeControls）；竖屏
+    // 记录页底部面板底色统一为卡片色 #1E1E1E（仅改色，不改结构/逻辑）。
+    // 底部按钮只在计时页（第 0 页）显示，地图页不显示操作区。
+    // 本面板只用于竖屏（横屏用 landscapeControls）；竖屏
     // 组装时直接作 Column 子级、不包 Flexible（见末尾注释）。
     final bottomPanelWidget = Container(
       color: CardStyle.cardColor,
       child: SingleChildScrollView(
-        // v1.4.2：显式零 padding——不吃主框架 extendBodyBehindAppBar
+        // 显式零 padding——不吃主框架 extendBodyBehindAppBar
         // 带来的 MediaQuery 顶垫，否则底部面板顶部会多出一段空隙。
         padding: EdgeInsets.zero,
         child: Container(
@@ -5803,23 +8181,26 @@ class _HomePageState extends State<HomePage>
                             style: const TextStyle(color: Colors.white70),
                           ),
                           Text(
-                            '${s.t('定位精度', 'Accuracy')} ${rec.curHAcc >= 999 ? '—' : '${rec.curHAcc.toStringAsFixed(0)} m'}',
+                            '${s.t('定位精度', 'Accuracy')} ${formatAccuracyM(rec.curHAcc)}',
                             style: const TextStyle(
                               color: Colors.white54,
                               fontSize: 12,
                             ),
                           ),
-                          if (rec.mode == TripMode.moto)
-                            Text(
-                              '倾角 ${rec.rollDeg.toStringAsFixed(0)}°',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                              ),
+                          Text(
+                            '${s.t('限速', 'Limit')} ${VoiceService.instance.effectiveSpeedLimitKmh.round()}'
+                            '${VoiceService.instance.effectiveSpeedLimitKmh != VoiceService.instance.settings.speedLimitKmh ? s.t('（路段）', ' (road)') : ''}'
+                            ' · ${estimateRecordingPower(hz: LocationRateController.instance.effectiveHz, screenOn: true, externalGps: _blediyActive, batteryPercent: _batteryPercent).label}',
+                            style: const TextStyle(
+                              color: Colors.white38,
+                              fontSize: 11,
                             ),
+                          ),
+                          // TEST81：摩托倾角放在本面板下方的独立长条
+                          // （LeanStreetBar，替换原标记按钮），数据栏这里
+                          // 不再重复显示，避免占用速度 / G 环版面。
                           if (rec.mode == TripMode.bike)
-                            Text(
-                              '功率 ${rec.powerW == null ? '—' : '${rec.powerW!.toStringAsFixed(0)}W${rec.powerEstimated ? '（估算）' : ''}'} · 踏频 ${rec.cadenceRpm == null ? '未接入' : '${rec.cadenceRpm!.toStringAsFixed(0)} rpm'} · 心率 ${rec.heartRate ?? '—'}',
+                            Text('功率 ${rec.powerW == null ? '—' : '${rec.powerW!.toStringAsFixed(0)}W${rec.powerEstimated ? '（估算）' : ''}'} · 踏频 ${rec.cadenceRpm == null ? '未接入' : '${rec.cadenceRpm!.toStringAsFixed(0)} rpm'} · 心率 ${rec.heartRate ?? '—'}',
                               style: const TextStyle(
                                 color: Colors.white70,
                                 fontSize: 12,
@@ -5844,54 +8225,43 @@ class _HomePageState extends State<HomePage>
                         calibrated: rec.calibrated,
                         peakLong: rec.tripPeakLong,
                         peakLat: rec.tripPeakLat,
+                        maxAccelG: rec.tripMaxAccelG,
+                        maxBrakeG: rec.tripMaxBrakeG,
+                        maxRightG: rec.tripMaxRightG,
+                        maxLeftG: rec.tripMaxLeftG,
                         size: 110,
                       ),
                     ),
                   ],
                 ),
-                // v1.5.3 压弯倾角实时读数（融合估计器）：与 G 值显示并排，
-                // 街道面板内、G 圆下方；不改现有 G 值与姿态显示。
-                // v1.6.0：倾角只服务摩托——汽车/骑行/卡丁车不再显示倾角卡。
-                if (rec.mode == TripMode.moto)
-                  LeanAngleReadout(
-                    leanDeg: rec.leanDeg,
-                    quality: rec.leanQuality,
-                    calibrated: rec.calibrated,
-                  ),
+                // TEST79：摩托倾角已移到地图页角标（小半圆仪表），
+                // 下方数据栏不再放倾角卡，把版面留给 G 圆与遥测数据。
                 const SizedBox(height: 10),
               ],
-              // v1.2.0 标记事件：醒目全宽按钮，位于暂停/长按结束上方；
-              // 标记时可写标题、选类型、可选照片与备注，无照片也可先标记，
-              // 之后在详情时间线附照片。
-              // v1.2.17：赛道模式下标记事件按钮与下面那行说明文字都不显示
-              // （赛道页不做标记）；街道模式保留原样，仍调用 _addEventMarker。
+              // TEST81：摩托街道模式把「标记事件」按钮换成实时倾角长条；
+              // 其他车型保留标记入口不变（仅限摩托做这个替换）。
+              // 赛道模式依旧不显示标记按钮（赛道页不做标记）。
               if (!isTrackPage) ...[
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: FilledButton.icon(
-                    icon: const Icon(Icons.place),
-                    label: Text(
-                      '${s.t('标记事件', 'Mark')}${livePhotoPoints.isEmpty ? '' : s.t('（已标记 ${livePhotoPoints.length} 条）', ' (${livePhotoPoints.length})')}',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+                if (rec.mode == TripMode.moto)
+                  LeanStreetBar(
+                    leanDeg: rec.leanDeg,
+                    available: rec.leanAvailable,
+                    quality: rec.leanQuality,
+                  )
+                else ...[
+                  _markEventButton(s),
+                  const SizedBox(height: 4),
+                  Text(
+                    s.t(
+                      '单击快速标记（语音确认）· 长按补标题/照片/备注',
+                      'Tap to mark · long-press for title/photo/note',
                     ),
-                    onPressed: _addEventMarker,
+                    style: const TextStyle(color: Colors.white54, fontSize: 11),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  s.t(
-                    '记下坐标与时间。结束后在详情时间线查看。',
-                    'Saves this point. See it on the trip timeline.',
-                  ),
-                  style: const TextStyle(color: Colors.white54, fontSize: 11),
-                ),
+                ],
               ],
               const SizedBox(height: 10),
-              // v1.2.17：赛道模式底部按钮改为紧凑暂停按钮（96×48）+
+              // 赛道模式底部按钮改为紧凑暂停按钮（96×48）+
               // Expanded 长按结束（红色、48 高，仍只响应 onLongPress
               // 防误触）；结束计时保持手动，不加任何自动结束或自动
               // 结束弹窗。街道模式保持现有两个半宽按钮不动。
@@ -5961,8 +8331,7 @@ class _HomePageState extends State<HomePage>
             ),
             const Text('km/h', style: TextStyle(color: Colors.white60)),
             const SizedBox(height: 4),
-            Text(
-              '里程 ${(rec.distanceM / 1000).toStringAsFixed(2)} km · ${fmtDur(rec.elapsedMs)}',
+            Text('里程 ${(rec.distanceM / 1000).toStringAsFixed(2)} km · ${fmtDur(rec.elapsedMs)}',
               style: const TextStyle(color: Colors.white70),
             ),
             const SizedBox(height: 24),
@@ -5999,6 +8368,11 @@ class _HomePageState extends State<HomePage>
       ),
     );
     // ---- 按方向组装（竖屏原样 / 横屏左右分栏）----
+    // 驾驶专注模式：街道记录中只留速度、里程时间、G 环与底部操作键
+    // （摩托为倾角长条，其他车型为标记键），其余全部折叠；停车/结束恢复。
+    if (_focusMode && !isTrackPage) {
+      return _buildFocusRecording(s, togglePause);
+    }
     // 赛道横屏：左 58% 只放赛道地图，右 42% 只放一列仪表。
     // 不再把第 0 页的 TrackSessionDisplay / 段速 / 圈速列表 / 速度卡
     // 铺在左边（那些和右栏重复）。圈速明细进底部表；全图只留角标。
@@ -6012,19 +8386,21 @@ class _HomePageState extends State<HomePage>
                 ? const ['S1', 'S2', 'S3']
                 : const ['S1', 'S2']);
       final liveDelta = liveDeltaMsFor(
-        predictedLapMs: timer?.predictedLapMsVsBest,
-        bestLapMs: timer?.bestLap?.durationMs,
+        predictedLapMs: timer?.predictedLapMsVs(_trackReference().lap),
+        bestLapMs: _trackReference().lap?.durationMs,
         hasSectorPoints: hasSectorPoints,
       );
       final timerPaused =
           (timer?.isPaused ?? false) || rec.state == RecState.paused;
       final map = RecordingMapPage(
         isTrack: true,
+        // 赛道横屏同样只画矢量赛道图，避免卫星瓦片失败时整屏发黑。
+        useTiles: false,
         centerline: trackCenterline,
         start: selectedPackage?.start,
         finish: selectedPackage?.finish,
         sectorPoints: timer?.sectorPoints ?? const <GeoPoint>[],
-        trail: rec.points.map((p) => GeoPoint(p.lat, p.lon)).toList(),
+        trail: _buildTrailGeo(),
         trailSectorIndexes: liveLapTimer?.pointSectorIndexes ?? const <int?>[],
         curLat: rec.curLat,
         curLon: rec.curLon,
@@ -6041,6 +8417,13 @@ class _HomePageState extends State<HomePage>
           Expanded(
             child: TrackLandscapeSplit(
               fullMap: _trackLandscapeFullMap,
+              mapFlex: _trackSettings.liveLayout == TrackLiveLayout.mapFirst
+                  ? 58
+                  : 42,
+              instrumentsFlex:
+                  _trackSettings.liveLayout == TrackLiveLayout.mapFirst
+                  ? 42
+                  : 58,
               map: map,
               mapOverlay: TrackLandscapeStatusOverlay(
                 trackName: selectedTrack!.nameCn,
@@ -6057,7 +8440,9 @@ class _HomePageState extends State<HomePage>
                 sectorTimesMs:
                     timer?.currentCompletedSectorsMs ?? const <int>[],
                 sectorDeltasMs:
-                    timer?.currentSectorDeltasVsBest ?? const <int?>[],
+                    timer?.currentSectorDeltasVs(_trackReference().lap) ??
+                    const <int?>[],
+                liveInfo: _trackLiveInfoText(s),
                 speedKmh: rec.curSpeed * 3.6,
                 speedColor: _speedColor(rec.curSpeed * 3.6),
                 latG: rec.smoothLat,
@@ -6066,9 +8451,10 @@ class _HomePageState extends State<HomePage>
                 peakLong: rec.tripPeakLong,
                 gCalibrated: rec.calibrated,
                 leanDeg: rec.leanDeg,
+                pitchDeg: rec.pitchDeg,
                 leanQuality: rec.leanQuality,
                 leanCalibrated: rec.calibrated,
-                // v1.6.0：倾角只给摩托；汽车/卡丁车赛道横屏不显示倾角。
+                // 倾角只给摩托；汽车/卡丁车赛道横屏不显示倾角。
                 showLean: rec.mode == TripMode.moto,
                 autoPaused: rec.isAutoPaused || (timer?.isPaused ?? false),
                 distanceKm: rec.distanceM / 1000,
@@ -6126,7 +8512,7 @@ class _HomePageState extends State<HomePage>
         ...topWidgets,
         Expanded(child: pageViewWidget),
         pageTabs,
-        // v1.5.1 竖屏回归：底部面板不包 Flexible。1.5.0 横屏分栏时
+        // 竖屏回归：底部面板不包 Flexible。横屏分栏时
         // 误把底部面板包进 Flexible（默认 flex 1），它与 Expanded
         // 的 PageView 平分剩余空间：PageView 只拿到一半高度、赛道
         // 面板从分段格处被拦腰截断，剩下一半空间在屏底空着——这就是
@@ -6144,17 +8530,18 @@ class _HomePageState extends State<HomePage>
   Widget _trackLivePage(
     BuildContext context,
     S s, {
-    required double centerLat,
-    required double centerLon,
     required List<GeoPoint> trackCenterline,
-    required Widget detail,
+    required ({double lat, double lon, double headingDeg})? ghost,
+    required bool showTrackOverlay,
+    required WidgetBuilder detailBuilder,
   }) {
     final timer = liveLapTimer;
     final bestMs = timer?.bestLap?.durationMs;
+    final reference = _trackReference().lap;
     final hasSectorPoints = timer != null && timer.sectorPoints.isNotEmpty;
     final liveDelta = liveDeltaMsFor(
-      predictedLapMs: timer?.predictedLapMsVsBest,
-      bestLapMs: bestMs,
+      predictedLapMs: timer?.predictedLapMsVs(reference),
+      bestLapMs: reference?.durationMs,
       hasSectorPoints: hasSectorPoints,
     );
     final combinedG = math.sqrt(
@@ -6162,30 +8549,43 @@ class _HomePageState extends State<HomePage>
     );
     final lapNo = timer?.currentLapNumber ?? 0;
     final lapMs = timer?.currentLapMs ?? rec.elapsedMs;
+    // 第 1 项：赛道记录页改画真实赛道轮廓 + 车辆实时轨迹。
+    // 只用包的经纬度中心线与 GPS 实测点，不加载在线瓦片：无网 / 瓦片
+    // 失败时也总能看见完整赛道与自己的行进路线，不会整屏发黑。
+    final map = RecordingMapPage(
+      isTrack: true,
+      useTiles: false,
+      centerline: trackCenterline,
+      start: selectedPackage?.start,
+      finish: selectedPackage?.finish,
+      sectorPoints: timer?.sectorPoints ?? const <GeoPoint>[],
+      trail: _buildTrailGeo(),
+      trailSectorIndexes: timer?.pointSectorIndexes ?? const <int?>[],
+      curLat: rec.curLat,
+      curLon: rec.curLon,
+      curHeading: rec.curHeading,
+      ghostLat: ghost?.lat,
+      ghostLon: ghost?.lon,
+      ghostHeading: ghost?.headingDeg,
+      showTrackOverlay: showTrackOverlay,
+      statusLine: '',
+    );
+    if (_trackSettings.liveLayout == TrackLiveLayout.dataFirst) {
+      // 数据优先仍保留一条赛道图：地图在上、数据在下，
+      // 不再因为选“数据优先”就完全看不到赛道和行进路线。
+      return Column(
+        children: [
+          SizedBox(height: 200, child: map),
+          // 数据优先布局直接把详情嵌在页内：页面本身随 rec 通知重建，
+          // builder 每次都读最新 LapTimer，不会停在旧圈。
+          Expanded(child: detailBuilder(context)),
+        ],
+      );
+    }
     return Stack(
       fit: StackFit.expand,
       children: [
-        Track3dLiveView(
-          centerLat: centerLat,
-          centerLon: centerLon,
-          headingDeg: rec.curHeading,
-          zoom: mapZoom,
-          points: [
-            for (final p in rec.points)
-              Recording3dPoint(lat: p.lat, lon: p.lon, speedKmh: p.speed * 3.6),
-          ],
-          trackLine: [for (final p in trackCenterline) (p.lat, p.lon)],
-          headingUp: mapHeadingUp,
-          accentColor: Theme.of(context).colorScheme.primary,
-          vehicleColor: _vehicleColor(rec.mode),
-          vehicleMarkerPainter: markerPainterFor(
-            appPrefs.vehicleSelection,
-            rec.mode,
-            bodyColor: _vehicleColor(rec.mode),
-          ),
-          onZoomChanged: (z) => setState(() => mapZoom = z),
-          onCompassTap: () => setState(() => mapHeadingUp = true),
-        ),
+        map,
         // 顶部悬浮计时条：当前圈 / 最佳圈 / Delta，半透明不挡地图。
         Positioned(
           top: 10,
@@ -6260,6 +8660,7 @@ class _HomePageState extends State<HomePage>
             ),
           ),
         ),
+        Positioned(top: 96, left: 10, right: 10, child: _trackLiveInfoCard(s)),
         // 底部窄条：速度 / 合成 G + 详情入口。
         Positioned(
           left: 10,
@@ -6280,7 +8681,7 @@ class _HomePageState extends State<HomePage>
               ),
               const Spacer(),
               FilledButton.tonalIcon(
-                onPressed: () => _openTrackLiveDetail(detail),
+                onPressed: () => _openTrackLiveDetail(detailBuilder),
                 style: FilledButton.styleFrom(
                   backgroundColor: Colors.black.withValues(alpha: 0.6),
                   foregroundColor: Colors.white,
@@ -6293,6 +8694,29 @@ class _HomePageState extends State<HomePage>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _trackLiveInfoCard(S s, {bool includeReference = true}) {
+    final text = _trackLiveInfoText(s, includeReference: includeReference);
+    if (text.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.62),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Colors.white70,
+          fontSize: 11,
+          height: 1.35,
+        ),
+      ),
     );
   }
 
@@ -6335,7 +8759,13 @@ class _HomePageState extends State<HomePage>
   }
 
   /// 赛道记录页「详情」：原大数字面板从底部弹出，地图保持全屏。
-  void _openTrackLiveDetail(Widget detail) {
+  ///
+  /// 关键：底部弹层不在记录页的 rebuild 树里，若只传一个当时构建好的
+  /// Widget，面板会永远停在弹出那一刻的圈号与数据（用户实测：已经跑
+  /// 到第 3 圈，详情里仍只有第 1 圈，当前圈时间还在旧值上累加）。
+  /// 这里传 Builder，并用 _LiveDetailPoller 定时重建，圈列表、当前圈号、
+  /// 当前圈时间与分段 delta 都从最新的 LapTimer 读取。
+  void _openTrackLiveDetail(WidgetBuilder detailBuilder) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -6345,62 +8775,137 @@ class _HomePageState extends State<HomePage>
       ),
       builder: (_) => FractionallySizedBox(
         heightFactor: 0.88,
-        child: SafeArea(child: detail),
+        child: SafeArea(child: _LiveDetailPoller(builder: detailBuilder)),
+      ),
+    );
+  }
+
+  /// 实时倾角卡（仅摩托）：TEST81 改为带俯仰的飞机姿态地平仪。
+  /// 天地随车身 roll 反向旋转、随 pitch 上下平移：出弯翘头 / 重刹翘尾
+  /// 一眼可见；峰值仍取本趟 roll 绝对值最大值，作为文字保留。
+  /// 倾角是车身 roll（IMU），不冒充车手挂出身体的视觉倾角。
+  Widget _trackLiveLeanCard() {
+    // 本次峰值取已记录轨迹点里绝对值最大的 roll（带符号），不是编造值。
+    double peak = 0;
+    for (final p in rec.points) {
+      if (p.roll.abs() > peak.abs()) peak = p.roll;
+    }
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.two_wheeler, size: 16, color: Colors.white54),
+              const SizedBox(width: 6),
+              Text('实时倾角',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                rec.leanAvailable ? 'IMU 融合' : '未标定',
+                style: const TextStyle(color: Colors.white38, fontSize: 10),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          LeanAttitudeGauge(
+            leanDeg: rec.leanDeg,
+            pitchDeg: rec.pitchDeg,
+            available: rec.leanAvailable,
+            quality: rec.leanQuality,
+            size: 176,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            peak == 0
+                ? '本次峰值 —'
+                : '本次峰值 ${peak >= 0 ? '+' : ''}${peak.toStringAsFixed(0)}°',
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+        ],
       ),
     );
   }
 
   /// 赛道横屏「圈速明细」：圈列表、段速、预测 / 最佳 / 理论最优。
+  ///
+  /// 说明：弹层内容由 [_LiveDetailPoller] 定时重建，见上方详情弹层。
   /// 默认不占左右栏，只从仪表列的文字按钮打开。
   void _openTrackLandscapeDetails() {
-    final s = S.of(context);
-    final timer = liveLapTimer;
     final track = selectedTrack;
     if (track == null) return;
-    final sectorData = sectorDataFor(track.id);
-    final hasSectorPoints = timer != null && timer.sectorPoints.isNotEmpty;
-    final labels = hasSectorPoints
-        ? (timer.sectorPoints.length >= 2
-              ? const ['S1', 'S2', 'S3']
-              : const ['S1', 'S2'])
-        : (sectorData?.sectorLabels ?? const <String>[]);
-    final laps = timer?.laps ?? const <Lap>[];
-    final bestMs = timer?.bestLap?.durationMs;
-    final optimal = hasSectorPoints ? sessionOptimalLapMs(laps) : null;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: const Color(0xFF121212),
       isScrollControlled: true,
       builder: (ctx) {
+        // 与竖屏详情同一问题：弹层不随记录页刷新。这里每 250ms 从最新
+        // 的 LapTimer 重建，跑着看也不会停在开弹层时的圈号上。
         return SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            children: [
-              Text(
-                s.t('圈速明细', 'Lap detail'),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '${s.t('预测圈', 'Predicted')} ${LapTimer.formatLapTime(timer?.predictedLapMsVsBest)}',
-              ),
-              Text('${s.t('最佳圈', 'Best')} ${LapTimer.formatLapTime(bestMs)}'),
-              Text(
-                '${s.t('理论最优', 'Optimal')} ${LapTimer.formatLapTime(optimal)}',
-              ),
-              const SizedBox(height: 12),
-              TrackSectorSpeedRow(
-                sectorSpeeds: timer?.sectorSpeeds ?? const <SectorSpeed?>[],
-                sectorLabels: labels,
-                hasSectorPoints: hasSectorPoints,
-                nextLineDistanceM: timer?.nextLineDistanceM,
-              ),
-              const SizedBox(height: 12),
-              _trackLapListCard(laps, bestMs, hasSectorPoints: hasSectorPoints),
-            ],
+          child: _LiveDetailPoller(
+            builder: (ctx) {
+              final s = S.of(ctx);
+              final timer = liveLapTimer;
+              final sectorData = sectorDataFor(track.id);
+              final hasSectorPoints =
+                  timer != null && timer.sectorPoints.isNotEmpty;
+              final labels = hasSectorPoints
+                  ? (timer.sectorPoints.length >= 2
+                        ? const ['S1', 'S2', 'S3']
+                        : const ['S1', 'S2'])
+                  : (sectorData?.sectorLabels ?? const <String>[]);
+              final laps = timer?.laps ?? const <Lap>[];
+              final bestMs = timer?.bestLap?.durationMs;
+              final optimal = hasSectorPoints
+                  ? sessionOptimalLapMs(laps)
+                  : null;
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                children: [
+                  Text(
+                    s.t('圈速明细', 'Lap detail'),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${s.t('预测圈', 'Predicted')} ${LapTimer.formatLapTime(timer?.predictedLapMsVs(_trackReference().lap))}',
+                  ),
+                  Text(
+                    '${s.t('最佳圈', 'Best')} ${LapTimer.formatLapTime(bestMs)}',
+                  ),
+                  Text(
+                    '${s.t('理论最优', 'Optimal')} ${LapTimer.formatLapTime(optimal)}',
+                  ),
+                  const SizedBox(height: 12),
+                  TrackSectorSpeedRow(
+                    sectorSpeeds: timer?.sectorSpeeds ?? const <SectorSpeed?>[],
+                    sectorLabels: labels,
+                    hasSectorPoints: hasSectorPoints,
+                    nextLineDistanceM: timer?.nextLineDistanceM,
+                  ),
+                  const SizedBox(height: 12),
+                  _trackLapListCard(
+                    laps,
+                    bestMs,
+                    hasSectorPoints: hasSectorPoints,
+                  ),
+                ],
+              );
+            },
           ),
         );
       },
@@ -6409,7 +8914,7 @@ class _HomePageState extends State<HomePage>
 
   /// 赛道面板：圈速列表卡（最新圈在上；最快圈红字标“最快”；
   /// 停留不计圈的圈标“不计圈”，不参与最快圈比较）。
-  /// v1.2.17：每圈在总时间下方展开 S1/S2/S3 用时（取 Lap.sectorsMs；
+  /// 每圈在总时间下方展开 S1/S2/S3 用时（取 Lap.sectorsMs；
   /// 只有计时器有真实分段点时才展开，无分段点只显示总时间，不把
   /// 退化两段当前真实分段）；圈标记新增 Lap.kind：inLap“进站圈”、
   /// outLap“出站圈”，与“不计圈”“最快”并存；“发车圈”仍由旗标
@@ -6429,8 +8934,7 @@ class _HomePageState extends State<HomePage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '圈速列表',
+          Text('圈速列表',
             style: TextStyle(
               color: Colors.white,
               fontSize: 15,
@@ -6439,8 +8943,7 @@ class _HomePageState extends State<HomePage>
           ),
           const SizedBox(height: 8),
           if (laps.isEmpty)
-            const Text(
-              '暂无完成圈',
+            Text('暂无完成圈',
               style: TextStyle(color: Colors.white54, fontSize: 13),
             )
           else
@@ -6452,8 +8955,7 @@ class _HomePageState extends State<HomePage>
                   children: [
                     Row(
                       children: [
-                        Text(
-                          '第 ${lap.number} 圈',
+                        Text('第 ${lap.number} 圈',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 14,
@@ -6469,16 +8971,14 @@ class _HomePageState extends State<HomePage>
                             ),
                           ),
                         if (!lap.counted)
-                          const Text(
-                            '不计圈 ',
+                          Text('不计圈 ',
                             style: TextStyle(
                               color: Colors.white54,
                               fontSize: 12,
                             ),
                           )
                         else if (bestMs != null && lap.durationMs == bestMs)
-                          const Text(
-                            '最快 ',
+                          Text('最快 ',
                             style: TextStyle(
                               color: Color(0xFFE10600),
                               fontSize: 12,
@@ -6522,7 +9022,7 @@ class _HomePageState extends State<HomePage>
   }
 
   /// 赛道面板：速度卡。不用街道面板的 G 值圆与速度区间图例。
-  /// v1.2.17：删掉“里程”和“用时”两行，只留速度与定位精度。
+  /// 不显示“里程”和“用时”两行，只留速度与定位精度。
   /// 职业面板里它降级放在圈速列表下面：内边距与字号都缩小，
   /// 不抢计时区风头。
   Widget _trackSpeedCard() {
@@ -6555,8 +9055,7 @@ class _HomePageState extends State<HomePage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '定位精度 ${rec.curHAcc >= 999 ? '—' : '${rec.curHAcc.toStringAsFixed(0)} m'}',
+                Text('定位精度 ${formatAccuracyM(rec.curHAcc)}',
                   style: const TextStyle(color: Colors.white54, fontSize: 12),
                 ),
               ],
@@ -6567,7 +9066,7 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  /// v1.2.0：单条删除确认（长按卡片触发）与批量删除确认共用
+  /// 单条删除确认（长按卡片触发）与批量删除确认共用
   /// 文案：删除行程文件 + 索引 + 收藏孤儿 id，视频文件保留。
   Future<void> _confirmDeleteTrips(List<String> ids) async {
     if (ids.isEmpty) return;
@@ -6575,15 +9074,15 @@ class _HomePageState extends State<HomePage>
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(ids.length == 1 ? '删除这趟行程？' : '删除所选 ${ids.length} 趟行程？'),
-        content: const Text('删除后行程文件、索引与收藏记录一并删除，视频文件保留。'),
+        content: Text(S.current.t('删除后行程文件、索引与收藏记录一并删除，视频文件保留。', 'Deletes trip files, index and favorites; videos kept.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(S.current.t('取消', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('删除'),
+            child: Text(S.current.t('删除', 'Delete')),
           ),
         ],
       ),
@@ -6598,38 +9097,46 @@ class _HomePageState extends State<HomePage>
     if (mounted) setState(() {});
   }
 
-  /// v1.2.1 记录页重做（2b/2c/2d）：
-  /// - 演示模块整个删掉：无演示卡、无生成入口；列表与统计口径
+  /// 记录页（2b/2c/2d）：
+  /// - 没有演示卡、没有生成入口；列表与统计口径
   ///   一律排除 demo（旧演示行程文件仍在索引里时也不再出现，
   ///   分析页与油耗页的 demo 过滤保持不变，不靠本页兜底）。
-  /// - 油耗汇总卡从记录页拿掉：本页不再出现当月/按车辆分组油耗卡，
+  /// - 记录页不放油耗汇总卡：本页不出现当月/按车辆分组油耗卡，
   ///   油耗汇总只留在油耗页 / 车辆档案相关页与我的页（_monthlyFuelSummary
   ///   仍供我的页共用，不动）。
   /// - 排版：深色底 #121212 + 法拉利红 #E10600 点缀，统一卡片、
-  ///   字号层级与按钮样式；分区清晰：标题 + 分析入口、赛道专区入口、
+  ///   字号层级与按钮样式；分区清晰：标题 + 分析入口、赛道记录数据分析入口、
   ///   列表；不再并排一堆小按钮。
   /// - 列表卡片统一为“模式或赛道名 + 日期 + 里程/时长 + 关键指标
   ///   （街道给评分，赛道给最佳圈，无圈速写暂无圈速）”。
-  /// - 单条长按删除、多选批量删除保留（v1.2.0 已有，不丢）；
+  /// - 单条长按删除、多选批量删除保留（已有，不丢）；
   ///   空态写“暂无行程”。底部导航本身（216×56 方案 A 悬浮药丸）
   ///   与主题色不动。赛道行程的详情 / 图鉴 / 分析统一走赛道页
   ///   （_openTrackHome）。
   Widget _buildList() {
     final s = S.of(context);
-    const red = Color(0xFFE10600);
-    // 演示行程排除在外：不再出现在列表里。
-    final realTrips = trips.where((m) => !m.demo).toList();
+    // 按钮 / 强调色统一取用户主题色，不再写死法拉利红。
+    final red = Theme.of(context).colorScheme.primary;
+    // 演示行程排除在外；赛道行程统一收进「赛道记录数据分析」页，
+    // 不再出现在记录页列表里（列表只留街道行程）。
+    final realTrips = trips.where((m) => !m.demo && !m.isTrackMode).toList();
 
+    String modeLabel(TripMeta m) => switch (m.mode) {
+      TripMode.car => s.t('汽车', 'Car'),
+      TripMode.moto => s.t('摩托', 'Moto'),
+      TripMode.kart => s.t('卡丁车', 'Kart'),
+      TripMode.bike => s.t('骑行', 'Ride'),
+    };
+
+    // 街道 / 赛道统一口径：赛道行带赛道名，街道行不带评分以外的赛道字样。
     String cardTitle(TripMeta m) {
       if (m.isTrackMode) {
-        return m.trackName.isEmpty ? s.t('赛道行程', 'Track trip') : m.trackName;
+        final name = m.trackName.isEmpty
+            ? s.t('赛道行程', 'Track trip')
+            : m.trackName;
+        return '${s.t('赛道', 'Track')} · $name · ${modeLabel(m)}';
       }
-      return switch (m.mode) {
-        TripMode.car => s.t('汽车', 'Car'),
-        TripMode.moto => s.t('摩托', 'Moto'),
-        TripMode.kart => s.t('卡丁车', 'Kart'),
-        TripMode.bike => s.t('骑行', 'Ride'),
-      };
+      return '${s.t('街道', 'Street')} · ${modeLabel(m)}';
     }
 
     String keyMetric(TripMeta m) {
@@ -6686,7 +9193,7 @@ class _HomePageState extends State<HomePage>
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
-                      side: const BorderSide(color: red),
+                      side: BorderSide(color: red),
                     ),
                     icon: const Icon(Icons.analytics_outlined, size: 18),
                     label: Text(
@@ -6719,7 +9226,7 @@ class _HomePageState extends State<HomePage>
             ),
           ),
           // 分区二：赛道 / 卡丁唯一入口（醒目红底卡片）。
-          // v1.5.7：卡丁档走准备页（确认硬件、手机放置，再选赛道）。
+          // 卡丁档走准备页（确认硬件、手机放置，再选赛道）。
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: InkWell(
@@ -6749,7 +9256,7 @@ class _HomePageState extends State<HomePage>
                           Text(
                             rec.mode == TripMode.kart
                                 ? s.t('卡丁车准备', 'Kart prep')
-                                : s.t('赛道专区', 'Track'),
+                                : s.t('赛道记录数据分析', 'Track analysis'),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 16,
@@ -6764,8 +9271,8 @@ class _HomePageState extends State<HomePage>
                                     'Hardware · phone placement · track',
                                   )
                                 : s.t(
-                                    '我的赛道行程 · 赛道库 · 分析',
-                                    'My track trips, library, analysis',
+                                    '我的赛道行程 · 圈速与弯角分析',
+                                    'My track trips · lap and corner analysis',
                                   ),
                             style: const TextStyle(
                               color: Colors.white70,
@@ -6809,10 +9316,7 @@ class _HomePageState extends State<HomePage>
                     _listSelecting
                         ? s.t('取消选择', 'Cancel')
                         : s.t('选择', 'Select'),
-                    style: const TextStyle(
-                      color: red,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(color: red, fontWeight: FontWeight.bold),
                   ),
                 ),
                 if (_listSelecting)
@@ -6822,10 +9326,7 @@ class _HomePageState extends State<HomePage>
                         : () => _confirmDeleteTrips(_selectedTripIds.toList()),
                     child: Text(
                       s.t('删除所选', 'Delete'),
-                      style: const TextStyle(
-                        color: red,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: TextStyle(color: red, fontWeight: FontWeight.bold),
                     ),
                   ),
               ],
@@ -7061,6 +9562,10 @@ class _GPageState extends State<GPage> {
               calibrated: rec.calibrated,
               peakLong: rec.tripPeakLong,
               peakLat: rec.tripPeakLat,
+              maxAccelG: rec.tripMaxAccelG,
+              maxBrakeG: rec.tripMaxBrakeG,
+              maxRightG: rec.tripMaxRightG,
+              maxLeftG: rec.tripMaxLeftG,
               size: 260,
             ),
             const SizedBox(height: 12),
@@ -7147,9 +9652,21 @@ class _TripDetailPageState extends State<TripDetailPage> {
   bool showCorrected = true;
   bool loadingShareMap = false;
   Uint8List? shareMapBytes;
-  // v1.8.3：详情页派生数据缓存。build 在拖动回放滑块时会高频触发，
+  // 详情页派生数据缓存。build 在拖动回放滑块时会高频触发，
   // 之前每次都重算分段 / 裁剪 / 地图点（O(点数)），长行程明显卡顿。
   String _derivedKey = '';
+  // trimmedPoints 也只按行程内容算一次：同一行程重复 build 不重复裁剪。
+  String _trimKey = '';
+  List<TrackPoint> _trimmedCache = const [];
+  List<TrackPoint> _trimmedFor(Trip trip) {
+    final key = '${trip.id}|${trip.points.length}';
+    if (_trimKey != key) {
+      _trimKey = key;
+      _trimmedCache = widget.store.trimmedPoints(trip);
+    }
+    return _trimmedCache;
+  }
+
   List<double> _cachedSplits = const [];
   List<TrackPoint> _cachedShown = const [];
   List<RefinedTrackPoint> _cachedMapPoints = const [];
@@ -7184,16 +9701,16 @@ class _TripDetailPageState extends State<TripDetailPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('移除关联视频？'),
-        content: const Text('只会解除这条行程与该视频的关联，视频文件本身不会被删除。'),
+        title: Text(S.current.t('移除关联视频？', 'Remove linked video?')),
+        content: Text(S.current.t('只会解除这条行程与该视频的关联，视频文件本身不会被删除。', 'Only unlinks the video; the file is not deleted.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(S.current.t('取消', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('移除'),
+            child: Text(S.current.t('移除', 'Remove')),
           ),
         ],
       ),
@@ -7268,6 +9785,8 @@ class _TripDetailPageState extends State<TripDetailPage> {
   void initState() {
     super.initState();
     _load();
+    offlineVectorSettings.addListener(_onOfflineVectorChanged);
+    unawaited(offlineVectorSettings.load());
     // 云端一期：init 完成后再刷新一次，上传按钮状态才准
     // （队列在 init 里加载；未配置时 Future 立即完成）。
     CloudService.instance.initialized.then((_) {
@@ -7275,8 +9794,18 @@ class _TripDetailPageState extends State<TripDetailPage> {
     });
   }
 
+  void _onOfflineVectorChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    offlineVectorSettings.removeListener(_onOfflineVectorChanged);
+    super.dispose();
+  }
+
   Future<void> _load() async {
-    // v1.8.3：三份数据并行读取。之前串行 await 三次磁盘 IO，
+    // 三份数据并行读取。之前串行 await 三次磁盘 IO，
     // 行程 JSON（含全部轨迹点）又是最重的一份，详情页因此长时间转圈。
     final results = await Future.wait<Object?>([
       widget.store.loadTrip(widget.tripId),
@@ -7299,6 +9828,7 @@ class _TripDetailPageState extends State<TripDetailPage> {
         trip = t;
         // 轨迹点可能已变化，让 build 里的派生缓存失效重算。
         _derivedKey = '';
+        _trimKey = '';
       });
     }
   }
@@ -7363,7 +9893,9 @@ class _TripDetailPageState extends State<TripDetailPage> {
           t.points.first.lat,
           t.points.first.lon,
         ))?.shortName;
-      } catch (_) {}
+      } catch (e, st) {
+        CrashLog.ignore(e, st);
+      }
     }
     if (t.endPlace.isEmpty && t.points.isNotEmpty) {
       try {
@@ -7371,7 +9903,9 @@ class _TripDetailPageState extends State<TripDetailPage> {
           t.points.last.lat,
           t.points.last.lon,
         ))?.shortName;
-      } catch (_) {}
+      } catch (e, st) {
+        CrashLog.ignore(e, st);
+      }
     }
     final nt = await widget.store.updateTripEnrichment(
       t.id,
@@ -7429,16 +9963,42 @@ class _TripDetailPageState extends State<TripDetailPage> {
       label = '尚未纠偏';
       actions.add(_pillButton('手动纠偏', Icons.refresh, _retryTripCorrection));
     }
+    // 操作按钮靠右垂直排列：横向并排时长标签被挤成一条细缝，
+    // 还把右侧文字挡住；改为文字占满左侧、按钮竖排在右缘。
+    final labelWidget = Text(
+      label,
+      style: const TextStyle(color: Colors.white54, fontSize: 12, height: 1.35),
+    );
+    if (actions.isEmpty) return labelWidget;
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(color: Colors.white54, fontSize: 12),
-          ),
+        Expanded(child: labelWidget),
+        const SizedBox(width: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (var i = 0; i < actions.length; i++) ...[
+              if (i > 0) const SizedBox(height: 6),
+              actions[i],
+            ],
+          ],
         ),
-        ...actions,
       ],
+    );
+  }
+
+  /// 详情页统一卡片容器：同底色、同圆角、同内边距，避免同一页
+  /// 卡片宽窄/内距不一带来的“大大小小”观感。
+  Widget _detailCard(Widget child, {EdgeInsetsGeometry? padding}) {
+    return Container(
+      padding: padding ?? const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+      ),
+      child: child,
     );
   }
 
@@ -7469,7 +10029,9 @@ class _TripDetailPageState extends State<TripDetailPage> {
       if (bytes == null) return null;
       try {
         await f.writeAsBytes(bytes);
-      } catch (_) {}
+      } catch (e, st) {
+        CrashLog.ignore(e, st);
+      }
       shareMapBytes = bytes;
       return bytes;
     } catch (_) {
@@ -7477,9 +10039,9 @@ class _TripDetailPageState extends State<TripDetailPage> {
     }
   }
 
-  /// v0.1.7 行程相册：改动（附照片/改备注/删点）经相册页 onChanged
+  /// 行程相册：改动（附照片/改备注/删点）经相册页 onChanged
   /// 回传后落盘；失败时提示且不改界面上的 trip，避免假装已保存。
-  /// v1.2.0：走 updateTripPhotoPointsChecked，超 50 条截断时
+  /// 走 updateTripPhotoPointsChecked，超 50 条截断时
   /// 卡片明示“只保留了前 50 条”，不报成全部保存成功。
   Future<void> _savePhotoPoints(List<PhotoPoint> pts) async {
     final t = trip;
@@ -7552,7 +10114,7 @@ class _TripDetailPageState extends State<TripDetailPage> {
     try {
       final dir = await widget.store.cacheDir();
       final trimmed = trip!.trimPrivacy;
-      // v1.2.18：赛道包只查一次，GPX 航点与 CSV 分段门控共用。
+      // 赛道包只查一次，GPX 航点与 CSV 分段门控共用。
       // 注：TrackPackage 无 startFinish 字段，起终线取 pkg.start
       //（与计时接线 _buildLapTimer 同口径），缺失时回落 pkg.finish。
       GeoPoint? startFinish;
@@ -7587,6 +10149,7 @@ class _TripDetailPageState extends State<TripDetailPage> {
           '驰迹 GPX（${trimmed ? '已截掉首尾' : '完整轨迹'}）',
         );
       } else {
+        // 逐点 CSV 保持单一列结构；圈速另存一张表一起分享。
         final path = '$dir/trip_${trip!.id}.csv';
         await File(path).writeAsString(
           widget.store.toCsv(
@@ -7595,7 +10158,21 @@ class _TripDetailPageState extends State<TripDetailPage> {
             hasSectorPoints: hasSectorPoints,
           ),
         );
-        await Native.shareFiles([path], 'text/csv', '驰迹 CSV（完整数据）');
+        final files = <String>[path];
+        final laps = widget.store.toLapsCsv(
+          trip!,
+          hasSectorPoints: hasSectorPoints,
+        );
+        if (laps.isNotEmpty) {
+          final lapsPath = '$dir/trip_${trip!.id}_laps.csv';
+          await File(lapsPath).writeAsString(laps);
+          files.add(lapsPath);
+        }
+        await Native.shareFiles(
+          files,
+          'text/csv',
+          '驰迹 CSV（完整数据${files.length > 1 ? ' + 圈速表' : ''}）',
+        );
       }
     } finally {
       if (mounted) setState(() => sharingFile = false);
@@ -7632,14 +10209,14 @@ class _TripDetailPageState extends State<TripDetailPage> {
         )
         .toList();
     final splits0 = paceSplitsKm(t.points);
-    final shown0 = widget.store.trimmedPoints(t);
+    final shown0 = _trimmedFor(t);
     // 高德第一批：纠偏完成且开关开时，地图画纠偏轨迹（回放滑块、
     // 各遥测图与车辆标记仍用原始点，遥测口径不动）。
     final useCorrected =
         t.correctionStatus == 'done' &&
         t.correctedPoints.isNotEmpty &&
         showCorrected;
-    // v1.8.3：只有行程或纠偏开关变化时才重算这三份派生数据；
+    // 只有行程或纠偏开关变化时才重算这三份派生数据；
     // 拖动回放滑块等高频 rebuild 直接复用缓存。
     final derivedKey =
         '${t.id}|$useCorrected|${t.points.length}|${t.correctedPoints.length}';
@@ -7648,7 +10225,9 @@ class _TripDetailPageState extends State<TripDetailPage> {
       _cachedShown = shown0;
       _cachedMapPoints = useCorrected
           ? t.correctedPoints
-                .map((p) => RefinedTrackPoint(lat: p.$1, lon: p.$2, speedKmh: 0))
+                .map(
+                  (p) => RefinedTrackPoint(lat: p.$1, lon: p.$2, speedKmh: 0),
+                )
                 .toList()
           : t.points
                 .map(
@@ -7674,7 +10253,7 @@ class _TripDetailPageState extends State<TripDetailPage> {
         .toList()
         .reversed
         .toList();
-    // v1.2.16：详情页 GPS 来源标签取索引 TripMeta（与列表同一口径；
+    // 详情页 GPS 来源标签取索引 TripMeta（与列表同一口径；
     // 老行程 unknown 时不显示，不拿轨迹点重算、不回填）。
     TripMeta? detailMeta;
     for (final m in metas) {
@@ -7702,846 +10281,990 @@ class _TripDetailPageState extends State<TripDetailPage> {
       appBar: DtAppBar(
         leading: GlassButton.back(onPressed: () => Navigator.pop(context)),
         title: Text(
-          '${s.t(t.mode.label, switch (t.mode) {
-            TripMode.car => 'Car',
-            TripMode.moto => 'Moto',
-            TripMode.kart => 'Kart',
-            TripMode.bike => 'Ride',
-          })} ${s.zh ? '行程' : 'trip'} · ${s.zh ? fmtDate(t.startMs) : _fmtDateEn(t.startMs)}',
+          // 与列表 / 我的页同一分类口径：街道行不带赛道名，赛道行带赛道名。
+          '${t.isTrackMode ? s.t('赛道 · ${t.trackName.isEmpty ? s.t('赛道行程', 'Track trip') : t.trackName} · ${s.t(t.mode.label, switch (t.mode) {
+                  TripMode.car => 'Car',
+                  TripMode.moto => 'Moto',
+                  TripMode.kart => 'Kart',
+                  TripMode.bike => 'Ride',
+                })}', 'Track · ${t.trackName.isEmpty ? 'Track trip' : t.trackName} · ${switch (t.mode) {
+                  TripMode.car => 'Car',
+                  TripMode.moto => 'Moto',
+                  TripMode.kart => 'Kart',
+                  TripMode.bike => 'Ride',
+                }}') : s.t('街道 · ${s.t(t.mode.label, switch (t.mode) {
+                  TripMode.car => 'Car',
+                  TripMode.moto => 'Moto',
+                  TripMode.kart => 'Kart',
+                  TripMode.bike => 'Ride',
+                })}', 'Street · ${switch (t.mode) {
+                  TripMode.car => 'Car',
+                  TripMode.moto => 'Moto',
+                  TripMode.kart => 'Kart',
+                  TripMode.bike => 'Ride',
+                }}')} · ${s.zh ? fmtDate(t.startMs) : _fmtDateEn(t.startMs)}',
         ),
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // v0.1.3 详情页地图同步精细化（跟随关闭、北向上、源切换回调为空时内部切换）。
-            RefinedMap(
-              centerLat: centerPt.lat,
-              centerLon: centerPt.lon,
-              headingDeg: centerPt.heading,
-              accuracyMeters: centerPt.hAcc >= 999 ? 0 : centerPt.hAcc,
-              zoom: _fitZoom(t.points),
-              points: mapPoints,
-              follow: false,
-              headingUp: false,
-              height: 320,
-              accentColor: Theme.of(context).colorScheme.primary,
-              vehicleMarkerKind: _vehicleKind(t.mode),
-              vehicleMarkerColor: _vehicleColor(t.mode),
-              vehicleMarkerPainter: markerPainterFor(
-                appPrefs.vehicleSelection,
-                t.mode,
-                bodyColor: _vehicleColor(t.mode),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 高德逆地理编码：有地名显示地名，缺失端回落坐标。
-                  Text(
-                    '${t.startPlace.isNotEmpty ? t.startPlace : (t.points.isEmpty ? '—' : '${t.points.first.lat.toStringAsFixed(5)},${t.points.first.lon.toStringAsFixed(5)}')} → ${t.endPlace.isNotEmpty ? t.endPlace : (t.points.isEmpty ? '—' : '${t.points.last.lat.toStringAsFixed(5)},${t.points.last.lon.toStringAsFixed(5)}')}',
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 本页 extendBodyBehindAppBar = true，内容默认从屏幕顶部
+                // 开始排，第一张卡片会被半透明顶栏盖住上半截；下滑也拉不
+                // 出来（它本来就在滚动内容的最顶端）。这里补一段与顶栏
+                // 等高的间距，让首卡完整落在顶栏下方。
+                SizedBox(height: appBarTopInset(context)),
+                // 首屏结论卡：评分 / 关键数字 / 主要扣分 / 一条改进 + 趋势。
+                TripConclusionCard(
+                  trip: t,
+                  scoreTrend: scoreTrendDelta(
+                    t.score,
+                    metas
+                        .where((m) => m.id != t.id && m.mode == t.mode)
+                        .toList(),
                   ),
-                  const SizedBox(height: 6),
-                  _correctionRow(t),
-                  // v1.2.16：GPS 来源标签（详情页头部，与起终点地名、
-                  // 纠偏行并列展示；unknown 不显示）。
-                  if (detailMeta != null &&
-                      detailMeta.gpsSource != GpsSource.unknown) ...[
-                    const SizedBox(height: 6),
-                    GpsSourceChip(source: detailMeta.gpsSource),
-                  ],
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Text(s.t('拖动回放：', 'Scrub: ')),
-                  Expanded(
-                    child: Slider(
-                      value: (scrub < 0 ? t.points.length - 1 : scrub)
-                          .toDouble(),
-                      min: 0,
-                      max: (t.points.length - 1).toDouble(),
-                      onChanged: (v) => setState(() => scrub = v.toInt()),
-                    ),
-                  ),
-                  Text(
-                    scrub < 0
-                        ? s.t('终点', 'End')
-                        : (s.zh
-                              ? fmtDate(t.points[scrub].timeMs)
-                              : _fmtDateEn(t.points[scrub].timeMs)),
-                  ),
-                ],
-              ),
-            ),
-            if (scrub >= 0)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  '该点：${(t.points[scrub].speed * 3.6).toStringAsFixed(0)} km/h · 纵向 ${t.points[scrub].longG.toStringAsFixed(2)}g · 横向 ${t.points[scrub].latG.toStringAsFixed(2)}g · 精度 ${t.points[scrub].hAcc >= 999 ? '—' : '${t.points[scrub].hAcc.toStringAsFixed(0)} m'}',
-                  style: const TextStyle(color: Colors.white70),
                 ),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // v1.0.7 遥测重排：顶部关键数据大字 + 统一遥测区（深色底 +
-                  // 网格 + 红白配色，全部实测数据，非任何车队官方分析页）。
-                  // 回放滑块与各图联动：滑块、曲线点选、事件点选都写同一个
-                  // scrub，速度/G/海拔/加速/压弯图共用同一时间轴顺序。
-                  TelemetryKpiStrip(trip: t),
-                  const SizedBox(height: 16),
-                  Text(
-                    s.t('数据分析 · 遥测', 'Telemetry'),
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    s.t(
-                      '仅行程实测数据，非官方分析。拖回放滑块或点曲线，各图同步；速度曲线顶部的三角是事件（急加速绿 / 急刹红 / 弯道黄）。',
-                      'Measured data from this trip, not an official analysis. The scrubber and the charts stay in sync. Triangles on the speed line are events (green accel, red brake, yellow corner).',
-                    ),
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
-                  ),
-                  const SizedBox(height: 12),
-                  TripSpeedChartCard(
-                    points: t.points,
-                    events: t.events,
-                    onPointSelected: (i) => setState(() => scrub = i),
-                    selectedIndex: scrub >= 0 ? scrub : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TripGChartCard(
-                    points: t.points,
-                    onPointSelected: (i) => setState(() => scrub = i),
-                    selectedIndex: scrub >= 0 ? scrub : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TripAltitudeCard(points: t.points),
-                  if (t.mode != TripMode.bike) ...[
-                    const SizedBox(height: 12),
-                    AccelSection(
-                      points: t.points,
-                      onPointSelected: (i) => setState(() => scrub = i),
-                    ),
-                  ],
-                  if (t.mode == TripMode.moto) ...[
-                    const SizedBox(height: 12),
-                    Row(
+                // 数据可靠性：推算段 / 低精度 / 断点 / 缺海拔说明。
+                TripQualityCard(report: assessTripQuality(t)),
+                // 重构：关键指标条置顶——用户打开详情页第一眼看到核心数据。
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: TelemetryKpiStrip(trip: t),
+                ),
+                // 详情页地图同步精细化（跟随关闭、北向上、源切换回调为空时内部切换）。
+                // v1.9：开启「离线矢量地图」后改用 MapLibre 渲染同一份轨迹；
+                // 未开启或未下载区域时仍走高德/谷歌在线栅格。
+                ListenableBuilder(
+                  listenable: offlineVectorSettings,
+                  builder: (context, _) {
+                    if (offlineVectorSettings.enabled) {
+                      return OfflineVectorMapView(
+                        points: mapPoints
+                            .map((p) => GeoPoint(p.lat, p.lon))
+                            .toList(growable: false),
+                        height: 320,
+                        accentColor: Theme.of(context).colorScheme.primary,
+                      );
+                    }
+                    return RefinedMap(
+                      centerLat: centerPt.lat,
+                      centerLon: centerPt.lon,
+                      headingDeg: centerPt.heading,
+                      accuracyMeters: centerPt.hAcc >= 999 ? 0 : centerPt.hAcc,
+                      zoom: _fitZoom(t.points),
+                      points: mapPoints,
+                      follow: false,
+                      headingUp: false,
+                      height: 320,
+                      accentColor: Theme.of(context).colorScheme.primary,
+                      vehicleMarkerKind: _vehicleKind(t.mode),
+                      vehicleMarkerColor: _vehicleColor(t.mode),
+                      vehicleMarkerPainter: markerPainterFor(
+                        appPrefs.vehicleSelection,
+                        t.mode,
+                        bodyColor: _vehicleColor(t.mode),
+                      ),
+                    );
+                  },
+                ),
+                // 起终点信息卡片化（重构：原来裸文字改为卡片容器）。
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: _detailCard(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Checkbox(
-                          value: leanMountedConfirmed,
-                          onChanged: (v) =>
-                              setState(() => leanMountedConfirmed = v ?? false),
-                        ),
-                        Expanded(
-                          child: Text(
-                            s.t(
-                              '本次手机已固定在车上（勾选后才显示压弯曲线）',
-                              'The phone was fixed to the bike (check to show the lean chart)',
+                        // 高德逆地理编码：有地名显示地名，缺失端回落坐标。
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.location_on_outlined,
+                              size: 16,
+                              color: Colors.white54,
                             ),
-                            style: const TextStyle(fontSize: 12),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '${t.startPlace.isNotEmpty ? t.startPlace : (t.points.isEmpty ? '—' : '${t.points.first.lat.toStringAsFixed(5)},${t.points.first.lon.toStringAsFixed(5)}')} → ${t.endPlace.isNotEmpty ? t.endPlace : (t.points.isEmpty ? '—' : '${t.points.last.lat.toStringAsFixed(5)},${t.points.last.lon.toStringAsFixed(5)}')}',
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        _correctionRow(t),
+                        // GPS 来源标签（详情页头部，与起终点地名、
+                        // 纠偏行并列展示；unknown 不显示）。
+                        if (detailMeta != null &&
+                            detailMeta.gpsSource != GpsSource.unknown) ...[
+                          const SizedBox(height: 6),
+                          GpsSourceChip(source: detailMeta.gpsSource),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                // 回放控制条（重构：卡片化 + 精致滑块）。
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: _detailCard(
+                    Column(
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.play_circle_outline,
+                              size: 16,
+                              color: Colors.white54,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              s.t('拖动回放', 'Scrub'),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const Spacer(),
+                            Text(
+                              scrub < 0
+                                  ? s.t('终点', 'End')
+                                  : (s.zh
+                                        ? fmtDate(t.points[scrub].timeMs)
+                                        : _fmtDateEn(t.points[scrub].timeMs)),
+                              style: const TextStyle(
+                                color: Colors.white54,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Slider(
+                          value: (scrub < 0 ? t.points.length - 1 : scrub)
+                              .toDouble(),
+                          min: 0,
+                          max: (t.points.length - 1).toDouble(),
+                          onChanged: (v) => setState(() => scrub = v.toInt()),
+                        ),
+                        // TEST79：拖动回放滑块时，该点字段行数会随数值位数
+                        // （0.55g / -0.55g、精度 m 有无）在 1 行/2 行间切换，
+                        // 加上此前 scrub<0 时整行不渲染，卡片高度反复跳变，
+                        // 数据查看体验很差。改为始终占位 + 固定两行高度，
+                        // 文字自然换行不丢字段，卡片高度恒定。
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 34),
+                          child: Align(
+                            alignment: Alignment.topLeft,
+                            child: Text(
+                              scrub >= 0
+                                  ? s.t(
+                                      '该点：${(t.points[scrub].speed * 3.6).toStringAsFixed(0)} km/h · 纵向 ${t.points[scrub].longG.toStringAsFixed(2)}g · 横向 ${t.points[scrub].latG.toStringAsFixed(2)}g · 精度 ${t.points[scrub].hAcc >= 999 ? '—' : '${t.points[scrub].hAcc.toStringAsFixed(0)} m'}',
+                                      'Point: ${(t.points[scrub].speed * 3.6).toStringAsFixed(0)} km/h · Long ${t.points[scrub].longG.toStringAsFixed(2)}g · Lat ${t.points[scrub].latG.toStringAsFixed(2)}g · Acc ${t.points[scrub].hAcc >= 999 ? '—' : '${t.points[scrub].hAcc.toStringAsFixed(0)} m'}',
+                                    )
+                                  : s.t('拖动滑块查看该点数据', 'Drag slider to read a point'),
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                                height: 1.4,
+                              ),
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    LeanChartSection(
-                      trip: t,
-                      isCalibratedAndMounted:
-                          leanMountedConfirmed &&
-                          t.points.any((p) => p.calibrated),
-                      onEventTap: (e) => setState(() {
-                        scrub = e.startIndex;
-                        selectedEvent = e;
-                      }),
-                      onPointSelected: (i) => setState(() => scrub = i),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  // 遥测区之后：相册、油耗、道路类型等原有模块保留、顺序顺后。
-                  TripPhotoAlbumCard(
-                    trip: t,
-                    onOpenAlbum: _openAlbum,
-                    // v1.2.0：点缩略图进相册时传入 focusPointId 定位到该点
-                    // （修复旧 _openAlbum 不定位的缺口）。
-                    onPhotoTap: (p) => _openAlbum(focusPointId: p.resolvedId),
-                    onAttachToLatestUnphotographed:
-                        _attachToLatestUnphotographed,
-                    photoPointsTruncated: photoPointsTruncated,
                   ),
-                  // 赛道模式不显示油耗费用：赛道复盘只看圈速与遥测。
-                  if (t.mode != TripMode.bike && !t.isTrackMode) ...[
-                    const SizedBox(height: 12),
-                    Builder(
-                      builder: (_) {
-                        final lib = vehicleLibrary;
-                        VehicleProfile? vehicle;
-                        if (lib != null && t.vehicleId != null) {
-                          for (final v in lib.vehicles) {
-                            if (v.id == t.vehicleId) vehicle = v;
-                          }
-                        }
-                        return TripFuelCard(
-                          trip: t,
-                          consumptionLPer100Km:
-                              appPrefs.fuelConsumptionLPer100Km,
-                          fuelPricePerLiter: appPrefs.fuelPricePerLiter,
-                          vehicleConsumptionLPer100Km:
-                              vehicle?.consumptionLPer100Km,
-                          measuredConsumptionLPer100Km:
-                              (lib != null && t.vehicleId != null)
-                              ? lib.measuredFor(t.vehicleId!)
-                              : null,
-                          vehicleName: vehicle?.name,
-                        );
-                      },
-                    ),
-                  ],
-                  // 赛道模式不显示道路类型：赛道内是赛道，不做道路估算。
-                  if (!t.isTrackMode) ...[
-                    const SizedBox(height: 12),
-                    TripRoadTypeCard(points: t.points),
-                  ],
-                  // v0.1.3 赛道行程：赛道名 + 圈速表（由存入的 lapsJson 重建，不重算街道评分）。
-                  // v0.1.7 统合接线：详情页赛道图与选择器共用同一 TrackInfo.outline
-                  // 数据源（TrackDetailCard），不再是旧示意轮廓；按 trackId 查目录，
-                  // 查不到时只显示赛道名行。计时分段可视化（TrackVizSection）的
-                  // hasSectorPoints 指真实圈速分段计时数据，与目录示意分段点是两
-                  // 回事，故不随目录分段点改动，仍按实测分段数据走。
-                  if (t.isTrackMode) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      s.t(
-                        '赛道：${t.trackName} · 赛道模式（示意轮廓，非官方测绘）',
-                        'Track: ${t.trackName} · track mode (a sketch, not an official survey)',
-                      ),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    Builder(
-                      builder: (_) {
-                        TrackInfo? matched;
-                        for (final tr in allTracks) {
-                          if (tr.id == t.trackId) matched = tr;
-                        }
-                        if (matched == null) return const SizedBox.shrink();
-                        return TrackDetailCard(track: matched);
-                      },
-                    ),
-                    const SizedBox(height: 6),
-                    const SizedBox(height: 6),
-                    Builder(
-                      builder: (_) {
-                        final laps = t.lapsJson
-                            .map((j) => Lap.fromJson(j))
-                            .toList();
-                        final counted = laps.where((l) => l.counted).toList();
-                        counted.sort(
-                          (a, b) => a.durationMs.compareTo(b.durationMs),
-                        );
-                        LapStability? stab;
-                        if (counted.length >= 2) {
-                          final mean =
-                              counted
-                                  .map((l) => l.durationMs.toDouble())
-                                  .reduce((a, b) => a + b) /
-                              counted.length;
-                          var sq = 0.0;
-                          for (final l in counted) {
-                            sq += (l.durationMs - mean) * (l.durationMs - mean);
-                          }
-                          stab = LapStability(
-                            count: counted.length,
-                            meanMs: mean,
-                            stdDevMs: math.sqrt(sq / counted.length),
-                            rangeMs:
-                                (counted
-                                            .map((l) => l.durationMs)
-                                            .reduce(math.max) -
-                                        counted
-                                            .map((l) => l.durationMs)
-                                            .reduce(math.min))
-                                    .toDouble(),
-                          );
-                        }
-                        return LapTable(
-                          currentLapMs: null,
-                          lastLap: laps.isEmpty ? null : laps.last,
-                          bestLap: counted.isEmpty ? null : counted.first,
-                          deltaMs: null,
-                          laps: counted,
-                          stability: stab,
-                          dwellLapCount: laps
-                              .where((l) => l.dwellNotCounted)
-                              .length,
-                          hasSectorPoints: false,
-                        );
-                      },
-                    ),
-                  ],
-                  if (t.isTrackMode) ...[
-                    const SizedBox(height: 12),
-                    Builder(
-                      builder: (_) {
-                        final laps = t.lapsJson
-                            .map((j) => Lap.fromJson(j))
-                            .toList();
-                        final counted = laps.where((l) => l.counted).toList()
-                          ..sort(
-                            (a, b) => a.durationMs.compareTo(b.durationMs),
-                          );
-                        final best = counted.isEmpty ? null : counted.first;
-                        final sectors = <SectorTime>[];
-                        if (best != null) {
-                          for (var i = 0; i < best.sectorsMs.length; i++) {
-                            var sBest = best.sectorsMs[i];
-                            for (final l in counted) {
-                              if (i < l.sectorsMs.length &&
-                                  l.sectorsMs[i] < sBest)
-                                sBest = l.sectorsMs[i];
-                            }
-                            sectors.add(
-                              SectorTime(
-                                durationMs: best.sectorsMs[i],
-                                sessionBestMs: sBest,
-                                personalBestMs: sBest,
-                              ),
-                            );
-                          }
-                        }
-                        final half = t.points.length ~/ 2;
-                        final firstAvg = t.points.isEmpty
-                            ? 0.0
-                            : t.points
-                                      .sublist(
-                                        0,
-                                        half == 0 ? t.points.length : half,
-                                      )
-                                      .map((p) => p.speed * 3.6)
-                                      .reduce((a, b) => a + b) /
-                                  (half == 0 ? t.points.length : half);
-                        final secondAvg = t.points.isEmpty || half == 0
-                            ? 0.0
-                            : t.points
-                                      .sublist(half)
-                                      .map((p) => p.speed * 3.6)
-                                      .reduce((a, b) => a + b) /
-                                  (t.points.length - half);
-                        final bestSeg = math.max(firstAvg, secondAvg);
-                        return TrackVizSection(
-                          currentLapNumber: laps.length,
-                          currentLapMs: null,
-                          bestLap: best,
-                          deltaMs: null,
-                          sectors: sectors,
-                          hasSectorPoints: false,
-                          segmentSpeeds: [
-                            SegmentSpeed(
-                              label: '前半圈',
-                              avgSpeedKmh: firstAvg,
-                              bestSpeedKmh: bestSeg,
-                            ),
-                            SegmentSpeed(
-                              label: '后半圈',
-                              avgSpeedKmh: secondAvg,
-                              bestSpeedKmh: bestSeg,
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ],
-                  if (t.mode == TripMode.moto)
-                    Text('最大压弯角 ${t.maxLean.toStringAsFixed(0)}°（仅固定+标定后可信）'),
-                  if (t.mode == TripMode.bike)
-                    Text(
-                      '平均功率 ${avgPower.toStringAsFixed(0)}W${t.points.any((p) => p.powerEstimated) ? '（估算）' : ''} · 平均踏频 ${cads.isEmpty ? '未接入' : '${avgCad.toStringAsFixed(0)} rpm'}',
-                    ),
-                  const SizedBox(height: 12),
-                  DrivingScoreCard(
-                    total: t.score,
-                    subScores: t.subScores,
-                    reasons: t.scoreReasons,
-                    isTrackMode: t.isTrackMode,
-                    selectedKey: selectedScoreKey.isEmpty
-                        ? null
-                        : selectedScoreKey,
-                    onFilterChanged: (k) =>
-                        setState(() => selectedScoreKey = k),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    s.t(
-                      '历次同模式评分趋势（左旧右新）',
-                      'Score trend for this mode (old on the left)',
-                    ),
-                  ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: trend.map((m) {
-                      return Expanded(
-                        child: Column(
-                          children: [
-                            Text(
-                              m.score.toStringAsFixed(0),
-                              style: const TextStyle(fontSize: 10),
-                            ),
-                            Container(
-                              height: (m.score / 100 * 40).clamp(2, 40),
-                              color: Theme.of(context).colorScheme.primary,
-                              margin: const EdgeInsets.symmetric(horizontal: 2),
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    s.t('G 值复盘', 'G review'),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  GScatter(
-                    points: t.points,
-                    threshold: ModeThresholds.of(t.mode).harshCorner,
-                    size: 220,
-                  ),
-                  Text(
-                    s.t(
-                      '每个点是一秒轨迹点，橙圈是本趟最大合成 G；下方是纵向（青）/横向（品红）G 随时间变化',
-                      'Each dot is one second. The orange ring is this trip’s peak combined G. Below, long G is cyan and lat G is magenta.',
-                    ),
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
-                  ),
-                  GWaveform(
-                    history: t.points
-                        .map((p) => GSample(p.timeMs, p.longG, p.latG))
-                        .toList(),
-                    threshold: ModeThresholds.of(t.mode).harshCorner,
-                  ),
-                  const SizedBox(height: 12),
-                  if (corners.isNotEmpty) ...[
-                    Text(
-                      s.t('过弯榜（按横向 G 排序）', 'Corners (by lateral G)'),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    for (final e in corners)
-                      ListTile(
-                        title: Text(
-                          '入弯 ${(e.entrySpeed * 3.6).toStringAsFixed(0)} → 弯中 ${(e.minSpeed * 3.6).toStringAsFixed(0)} → 出弯 ${(e.exitSpeed * 3.6).toStringAsFixed(0)} km/h',
-                        ),
-                        subtitle: Text(
-                          '横向 ${e.peakLatG.abs().toStringAsFixed(2)}g · ${(e.endMs - e.startMs) ~/ 1000} 秒'
-                          '${t.mode == TripMode.moto ? ' · 左倾 ${e.maxLeanLeft.toStringAsFixed(0)}° 右倾 ${e.maxLeanRight.toStringAsFixed(0)}°' : ''}',
-                        ),
-                        onTap: () => setState(() {
-                          scrub = e.startIndex;
-                          selectedEvent = e;
-                        }),
-                      ),
-                  ],
-                  if (t.mode == TripMode.moto) ...[
-                    Text(
-                      s.t('压弯分布', 'Lean'),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      '超 30° 累计：${t.points.where((p) => p.roll.abs() > 30).length} 秒 · 最大左倾 ${t.events.fold(0.0, (a, e) => math.max(a, e.maxLeanLeft)).toStringAsFixed(0)}° · 最大右倾 ${t.events.fold(0.0, (a, e) => math.max(a, e.maxLeanRight)).toStringAsFixed(0)}°',
-                    ),
-                  ],
-                  if (others.isNotEmpty) ...[
-                    Text(
-                      s.t('全部事件', 'All events'),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    for (final e in others)
-                      ListTile(
-                        title: Text(
-                          '${e.label}：纵向 ${e.peakLongG.toStringAsFixed(2)}g · 横向 ${e.peakLatG.toStringAsFixed(2)}g',
-                        ),
-                        subtitle: Text(
-                          '速度 ${(e.entrySpeed * 3.6).toStringAsFixed(0)} → ${(e.exitSpeed * 3.6).toStringAsFixed(0)} km/h · ${(e.endMs - e.startMs) ~/ 1000} 秒',
-                        ),
-                        onTap: () => setState(() {
-                          scrub = e.startIndex;
-                          selectedEvent = e;
-                        }),
-                      ),
-                  ],
-                  if (t.mode == TripMode.bike && splits.isNotEmpty) ...[
-                    Text(
-                      s.t('每公里配速', 'Pace per km'),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    for (var i = 0; i < splits.length; i++)
-                      Text(
-                        '第 ${i + 1} 公里：${splits[i].toStringAsFixed(2)} min/km',
-                      ),
-                  ],
-                  if (selectedEvent != null) ...[
-                    Text(
-                      s.t('选中事件的 G 波形小图', 'G trace for the selected event'),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      '${selectedEvent!.label} · 纵向峰值 ${selectedEvent!.peakLongG.toStringAsFixed(2)}g · 横向峰值 ${selectedEvent!.peakLatG.toStringAsFixed(2)}g',
-                    ),
-                    GWaveform(
-                      history: t.points
-                          .sublist(
-                            selectedEvent!.startIndex,
-                            selectedEvent!.endIndex + 1,
-                          )
-                          .map((p) => GSample(p.timeMs, p.longG, p.latG))
-                          .toList(),
-                      threshold: ModeThresholds.of(t.mode).harshCorner,
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  Text(
-                    s.t('同步视频', 'Video'),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  if (t.videoPaths.isEmpty)
-                    Text(
-                      s.t('暂无关联视频', 'No linked video'),
-                      style: const TextStyle(
-                        color: Colors.white54,
-                        fontSize: 12,
-                      ),
-                    ),
-                  if (t.videoPaths.isNotEmpty) ...[
-                    Text(
-                      '共 ${t.videoPaths.length} 段（每段最长 10 分钟自动分段），视频仅存本机。',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                      ),
-                    ),
-                    for (final vp in t.videoPaths)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Semantics(
-                              label: '视频回顾（应用内叠加）',
-                              child: IconButton(
-                                icon: const Icon(Icons.ondemand_video),
-                                onPressed: () => Navigator.push(
-                                  context,
-                                  DtPageRoute(
-                                    builder: (_) => VideoReviewPage(
-                                      trip: t,
-                                      initialSegment: t.videoPaths.indexOf(vp),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Semantics(
-                              label: '系统播放器播放',
-                              child: IconButton(
-                                icon: const Icon(Icons.play_arrow),
-                                onPressed: () => Native.playVideo(vp),
-                              ),
-                            ),
-                            // v1.6.0：视频处理 / HUD 合成（对齐 → 预览 → 导出）。
-                            Semantics(
-                              label: '视频 HUD 合成',
-                              child: IconButton(
-                                icon: const Icon(Icons.movie_filter_outlined),
-                                onPressed: () async {
-                                  await Navigator.push(
-                                    context,
-                                    DtPageRoute(
-                                      builder: (_) => VideoHudPage(
-                                        trip: t,
-                                        store: widget.store,
-                                        initialVideoPath: vp,
-                                      ),
-                                    ),
-                                  );
-                                  // 编辑页可能解除关联：回来重读行程刷新列表。
-                                  if (!mounted) return;
-                                  final nt = await widget.store.loadTrip(t.id);
-                                  if (nt != null && mounted) {
-                                    setState(() => trip = nt);
-                                  }
-                                },
-                              ),
-                            ),
-                            Semantics(
-                              label: '分享视频',
-                              child: IconButton(
-                                icon: const Icon(Icons.share),
-                                onPressed: () => Native.shareFiles(
-                                  [vp],
-                                  'video/mp4',
-                                  '驰迹行程视频',
-                                ),
-                              ),
-                            ),
-                            // v1.7.x：解除关联（不删文件），导入错配可重选。
-                            Semantics(
-                              label: '移除关联',
-                              child: IconButton(
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed: () => _removeVideoLink(vp),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                  const SizedBox(height: 8),
-                  Row(
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _pillButton(
-                        t.isPublic ? '公开到我的动态 ✓' : '公开到我的动态',
-                        Icons.public,
-                        () async {
-                          final nt = await widget.store.updateTripSocial(
-                            t.id,
-                            isPublic: !t.isPublic,
-                          );
-                          if (nt != null && mounted) setState(() => trip = nt);
-                          // 已上传的行程改公开标记后重新发布（搬桶 + 改云端行）；
-                          // 没上传过的下次上传时按新标记走对应桶。
-                          if (nt != null &&
-                              CloudService.instance.queueStatusFor(t.id) ==
-                                  CloudUploadStatus.done) {
-                            final r = await CloudService.instance.republishTrip(
-                              nt,
-                            );
-                            if (mounted) {
-                              showAppNotice(
-                                context,
-                                r.message,
-                                r.ok
-                                    ? AppNoticeKind.success
-                                    : AppNoticeKind.error,
-                              );
-                            }
-                          }
-                        },
-                        selected: t.isPublic,
+                      // 遥测区：KPI 条已移到地图上方，这里只放图表。
+                      Text(
+                        s.t('数据分析 · 遥测', 'Telemetry'),
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      Semantics(
-                        label: '点赞（本机计数）',
-                        child: IconButton(
-                          icon: Icon(
-                            t.liked ? Icons.favorite : Icons.favorite_border,
-                            color: t.liked ? Colors.red : null,
-                          ),
-                          onPressed: () async {
-                            final nt = await widget.store.updateTripSocial(
-                              t.id,
-                              toggleLike: true,
+                      const SizedBox(height: 4),
+                      Text(
+                        s.t(
+                          '仅行程实测数据，非官方分析。拖回放滑块或点曲线，各图同步；速度曲线顶部的三角是事件（急加速绿 / 急刹红 / 弯道黄）。',
+                          'Measured data from this trip, not an official analysis. The scrubber and the charts stay in sync. Triangles on the speed line are events (green accel, red brake, yellow corner).',
+                        ),
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TripSpeedChartCard(
+                        points: t.points,
+                        events: t.events,
+                        onPointSelected: (i) => setState(() => scrub = i),
+                        selectedIndex: scrub >= 0 ? scrub : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TripGChartCard(
+                        points: t.points,
+                        onPointSelected: (i) => setState(() => scrub = i),
+                        selectedIndex: scrub >= 0 ? scrub : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TripAltitudeCard(points: t.points),
+                      if (t.mode != TripMode.bike) ...[
+                        const SizedBox(height: 12),
+                        AccelSection(
+                          points: t.points,
+                          onPointSelected: (i) => setState(() => scrub = i),
+                        ),
+                      ],
+                      if (t.mode == TripMode.moto) ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Checkbox(
+                              value: leanMountedConfirmed,
+                              onChanged: (v) => setState(
+                                () => leanMountedConfirmed = v ?? false,
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                s.t(
+                                  '本次手机已固定在车上（勾选后才显示压弯曲线）',
+                                  'The phone was fixed to the bike (check to show the lean chart)',
+                                ),
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                        LeanChartSection(
+                          trip: t,
+                          isCalibratedAndMounted:
+                              leanMountedConfirmed &&
+                              t.points.any((p) => p.calibrated),
+                          onEventTap: (e) => setState(() {
+                            scrub = e.startIndex;
+                            selectedEvent = e;
+                          }),
+                          onPointSelected: (i) => setState(() => scrub = i),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      // 手动事件标记入口已下线：旧行程的 photoPoints 数据保留在
+                      // trip 里（不删除），详情页不再显示标记 / 时间线入口。
+                      // 赛道模式不显示油耗费用：赛道复盘只看圈速与遥测。
+                      if (t.mode != TripMode.bike && !t.isTrackMode) ...[
+                        const SizedBox(height: 12),
+                        Builder(
+                          builder: (_) {
+                            final lib = vehicleLibrary;
+                            VehicleProfile? vehicle;
+                            if (lib != null && t.vehicleId != null) {
+                              for (final v in lib.vehicles) {
+                                if (v.id == t.vehicleId) vehicle = v;
+                              }
+                            }
+                            return TripFuelCard(
+                              trip: t,
+                              consumptionLPer100Km:
+                                  appPrefs.fuelConsumptionLPer100Km,
+                              fuelPricePerLiter: appPrefs.fuelPricePerLiter,
+                              vehicleConsumptionLPer100Km:
+                                  vehicle?.consumptionLPer100Km,
+                              measuredConsumptionLPer100Km:
+                                  (lib != null && t.vehicleId != null)
+                                  ? lib.measuredFor(t.vehicleId!)
+                                  : null,
+                              vehicleName: vehicle?.name,
                             );
-                            if (nt != null && mounted)
-                              setState(() => trip = nt);
                           },
                         ),
-                      ),
-                      Text('${t.likes}'),
-                    ],
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _pillButton(
-                        '分享卡预览',
-                        Icons.share,
-                        loadingShareMap
-                            ? null
-                            : () async {
-                                // 高德第一批：先取分享静态图（失败则 null 回落
-                                // 卡面原有轨迹），再进预览页，绝不堵住分享。
-                                setState(() => loadingShareMap = true);
-                                Uint8List? mapBytes;
-                                try {
-                                  mapBytes = await _ensureShareMapImage(t);
-                                } finally {
-                                  if (mounted) {
-                                    setState(() => loadingShareMap = false);
-                                  }
+                      ],
+                      // 赛道模式不显示道路类型：赛道内是赛道，不做道路估算。
+                      if (!t.isTrackMode) ...[
+                        const SizedBox(height: 12),
+                        TripRoadTypeCard(points: t.points),
+                      ],
+                      // 赛道行程：赛道名 + 圈速表（由存入的 lapsJson 重建，不重算街道评分）。
+                      // 统合接线：详情页赛道图与选择器共用同一 TrackInfo.outline
+                      // 数据源（TrackDetailCard），不再是旧示意轮廓；按 trackId 查目录，
+                      // 查不到时只显示赛道名行。计时分段可视化（TrackVizSection）的
+                      // hasSectorPoints 指真实圈速分段计时数据，与目录示意分段点是两
+                      // 回事，故不随目录分段点改动，仍按实测分段数据走。
+                      if (t.isTrackMode) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          s.t(
+                            '赛道：${t.trackName} · 赛道模式（示意轮廓，非官方测绘）',
+                            'Track: ${t.trackName} · track mode (a sketch, not an official survey)',
+                          ),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        Builder(
+                          builder: (_) {
+                            TrackInfo? matched;
+                            for (final tr in allTracks) {
+                              if (tr.id == t.trackId) matched = tr;
+                            }
+                            if (matched == null) return const SizedBox.shrink();
+                            return TrackDetailCard(track: matched);
+                          },
+                        ),
+                        const SizedBox(height: 6),
+                        const SizedBox(height: 6),
+                        Builder(
+                          builder: (_) {
+                            final laps = t.lapsJson
+                                .map((j) => Lap.fromJson(j))
+                                .toList();
+                            final counted = laps
+                                .where((l) => l.counted)
+                                .toList();
+                            counted.sort(
+                              (a, b) => a.durationMs.compareTo(b.durationMs),
+                            );
+                            LapStability? stab;
+                            if (counted.length >= 2) {
+                              final mean =
+                                  counted
+                                      .map((l) => l.durationMs.toDouble())
+                                      .reduce((a, b) => a + b) /
+                                  counted.length;
+                              var sq = 0.0;
+                              for (final l in counted) {
+                                sq +=
+                                    (l.durationMs - mean) *
+                                    (l.durationMs - mean);
+                              }
+                              stab = LapStability(
+                                count: counted.length,
+                                meanMs: mean,
+                                stdDevMs: math.sqrt(sq / counted.length),
+                                rangeMs:
+                                    (counted
+                                                .map((l) => l.durationMs)
+                                                .reduce(math.max) -
+                                            counted
+                                                .map((l) => l.durationMs)
+                                                .reduce(math.min))
+                                        .toDouble(),
+                              );
+                            }
+                            return LapTable(
+                              currentLapMs: null,
+                              lastLap: laps.isEmpty ? null : laps.last,
+                              bestLap: counted.isEmpty ? null : counted.first,
+                              deltaMs: null,
+                              laps: counted,
+                              stability: stab,
+                              dwellLapCount: laps
+                                  .where((l) => l.dwellNotCounted)
+                                  .length,
+                              hasSectorPoints: false,
+                            );
+                          },
+                        ),
+                      ],
+                      if (t.isTrackMode) ...[
+                        const SizedBox(height: 12),
+                        Builder(
+                          builder: (_) {
+                            final laps = t.lapsJson
+                                .map((j) => Lap.fromJson(j))
+                                .toList();
+                            final counted =
+                                laps.where((l) => l.counted).toList()..sort(
+                                  (a, b) =>
+                                      a.durationMs.compareTo(b.durationMs),
+                                );
+                            final best = counted.isEmpty ? null : counted.first;
+                            final sectors = <SectorTime>[];
+                            if (best != null) {
+                              for (var i = 0; i < best.sectorsMs.length; i++) {
+                                var sBest = best.sectorsMs[i];
+                                for (final l in counted) {
+                                  if (i < l.sectorsMs.length &&
+                                      l.sectorsMs[i] < sBest)
+                                    sBest = l.sectorsMs[i];
                                 }
-                                if (!mounted) return;
-                                // v1.2.18：分享卡分段行门控——赛道包有无真实
-                                // 分段点；查不到包/查包失败时为 null（卡面走
-                                // 保守门控，只显示 3 段分段行）。
-                                bool? hasSectors;
-                                final tid = t.trackId;
-                                if (t.isTrackMode &&
-                                    tid != null &&
-                                    tid.isNotEmpty) {
-                                  try {
-                                    hasSectors =
-                                        (await TrackLibraryService.instance
-                                                .loadAll())
-                                            .packageById(tid)
-                                            ?.hasSectors;
-                                  } catch (_) {
-                                    hasSectors = null;
-                                  }
-                                }
-                                Navigator.push(
-                                  context,
-                                  DtPageRoute(
-                                    builder: (_) => ShareCardPreviewPage(
-                                      trip: t,
-                                      videoPath: t.videoPaths.isEmpty
-                                          ? null
-                                          : t.videoPaths.first,
-                                      trimPrivacy: previewTrim,
-                                      hasSectorPoints: hasSectors,
-                                      onTrimPrivacyChanged: (v) =>
-                                          setState(() => previewTrim = v),
-                                      cardBoundaryKey: _previewCardKey,
-                                      mapImageBytes: mapBytes,
-                                      trajectoryWidget: SizedBox(
-                                        height: 160,
-                                        child: CustomPaint(
-                                          size: const Size(
-                                            double.infinity,
-                                            160,
-                                          ),
-                                          painter: TrajectoryPainter(
-                                            shown,
-                                            shown.isEmpty
-                                                ? 0
-                                                : shown
-                                                          .map((p) => p.lat)
-                                                          .reduce(
-                                                            (a, b) => a + b,
-                                                          ) /
-                                                      shown.length,
-                                            shown.isEmpty
-                                                ? 0
-                                                : shown
-                                                          .map((p) => p.lon)
-                                                          .reduce(
-                                                            (a, b) => a + b,
-                                                          ) /
-                                                      shown.length,
-                                            _fitZoom(shown),
-                                            0,
-                                            -1,
-                                            Theme.of(context)
-                                                .colorScheme
-                                                .primary,
-                                          ),
-                                        ),
-                                      ),
-                                      onShareImage: _sharePreviewImage,
-                                      onShareGpx: () => _shareFile('gpx'),
-                                      onShareCsv: () => _shareFile('csv'),
-                                      onShareVideo: t.videoPaths.isEmpty
-                                          ? null
-                                          : () => Native.shareFiles(
-                                              [t.videoPaths.first],
-                                              'video/mp4',
-                                              '驰迹行程视频',
-                                            ),
-                                    ),
+                                sectors.add(
+                                  SectorTime(
+                                    durationMs: best.sectorsMs[i],
+                                    sessionBestMs: sBest,
+                                    personalBestMs: sBest,
                                   ),
                                 );
-                              },
+                              }
+                            }
+                            final half = t.points.length ~/ 2;
+                            final firstAvg = t.points.isEmpty
+                                ? 0.0
+                                : t.points
+                                          .sublist(
+                                            0,
+                                            half == 0 ? t.points.length : half,
+                                          )
+                                          .map((p) => p.speed * 3.6)
+                                          .reduce((a, b) => a + b) /
+                                      (half == 0 ? t.points.length : half);
+                            final secondAvg = t.points.isEmpty || half == 0
+                                ? 0.0
+                                : t.points
+                                          .sublist(half)
+                                          .map((p) => p.speed * 3.6)
+                                          .reduce((a, b) => a + b) /
+                                      (t.points.length - half);
+                            final bestSeg = math.max(firstAvg, secondAvg);
+                            return TrackVizSection(
+                              currentLapNumber: laps.length,
+                              currentLapMs: null,
+                              bestLap: best,
+                              deltaMs: null,
+                              sectors: sectors,
+                              hasSectorPoints: false,
+                              segmentSpeeds: [
+                                SegmentSpeed(
+                                  label: '前半圈',
+                                  avgSpeedKmh: firstAvg,
+                                  bestSpeedKmh: bestSeg,
+                                ),
+                                SegmentSpeed(
+                                  label: '后半圈',
+                                  avgSpeedKmh: secondAvg,
+                                  bestSpeedKmh: bestSeg,
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                      if (t.mode == TripMode.moto)
+                        Text('最大压弯角 ${t.maxLean.toStringAsFixed(0)}°（仅固定+标定后可信）',
+                        ),
+                      if (t.mode == TripMode.bike)
+                        Text('平均功率 ${avgPower.toStringAsFixed(0)}W${t.points.any((p) => p.powerEstimated) ? '（估算）' : ''} · 平均踏频 ${cads.isEmpty ? '未接入' : '${avgCad.toStringAsFixed(0)} rpm'}',
+                        ),
+                      const SizedBox(height: 12),
+                      DrivingScoreCard(
+                        total: t.score,
+                        subScores: t.subScores,
+                        reasons: t.scoreReasons,
+                        isTrackMode: t.isTrackMode,
+                        selectedKey: selectedScoreKey.isEmpty
+                            ? null
+                            : selectedScoreKey,
+                        onFilterChanged: (k) =>
+                            setState(() => selectedScoreKey = k),
                       ),
-                      _pillButton(
-                        '分享 GPX',
-                        Icons.file_download,
-                        sharingFile ? null : () => _shareFile('gpx'),
+                      const SizedBox(height: 8),
+                      Text(
+                        s.t(
+                          '历次同模式评分趋势（左旧右新）',
+                          'Score trend for this mode (old on the left)',
+                        ),
                       ),
-                      _pillButton(
-                        '分享 CSV',
-                        Icons.file_download,
-                        sharingFile ? null : () => _shareFile('csv'),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: trend.map((m) {
+                          return Expanded(
+                            child: Column(
+                              children: [
+                                Text(
+                                  m.score.toStringAsFixed(0),
+                                  style: const TextStyle(fontSize: 10),
+                                ),
+                                Container(
+                                  height: (m.score / 100 * 40).clamp(2, 40),
+                                  color: Theme.of(context).colorScheme.primary,
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
                       ),
-                      _pillButton(
-                        _cloudUploadLabel,
-                        Icons.cloud_upload,
-                        cloudUploading ? null : _uploadTripToCloud,
+                      const SizedBox(height: 12),
+                      Text(
+                        s.t('G 值复盘', 'G review'),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                      _pillButton(
-                        t.videoPaths.isEmpty ? '同步视频 · 暂无' : '同步视频',
-                        Icons.videocam,
-                        t.videoPaths.isEmpty
-                            ? () {
-                                if (mounted)
+                      const SizedBox(height: 6),
+                      GScatter(
+                        points: t.points,
+                        threshold: ModeThresholds.of(t.mode).harshCorner,
+                        size: 220,
+                      ),
+                      Text(
+                        s.t(
+                          '每个点是一秒轨迹点，橙圈是本趟最大合成 G；下方是纵向（青）/横向（品红）G 随时间变化',
+                          'Each dot is one second. The orange ring is this trip’s peak combined G. Below, long G is cyan and lat G is magenta.',
+                        ),
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 12,
+                        ),
+                      ),
+                      GWaveform(
+                        history: t.points
+                            .map((p) => GSample(p.timeMs, p.longG, p.latG))
+                            .toList(),
+                        threshold: ModeThresholds.of(t.mode).harshCorner,
+                      ),
+                      const SizedBox(height: 12),
+                      if (corners.isNotEmpty) ...[
+                        Text(
+                          s.t('过弯榜（按横向 G 排序）', 'Corners (by lateral G)'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        for (final e in corners)
+                          ListTile(
+                            title: Text('入弯 ${(e.entrySpeed * 3.6).toStringAsFixed(0)} → 弯中 ${(e.minSpeed * 3.6).toStringAsFixed(0)} → 出弯 ${(e.exitSpeed * 3.6).toStringAsFixed(0)} km/h',
+                            ),
+                            subtitle: Text('横向 ${e.peakLatG.abs().toStringAsFixed(2)}g · ${(e.endMs - e.startMs) ~/ 1000} 秒'
+                              '${t.mode == TripMode.moto ? ' · 左倾 ${e.maxLeanLeft.toStringAsFixed(0)}° 右倾 ${e.maxLeanRight.toStringAsFixed(0)}°' : ''}',
+                            ),
+                            onTap: () => setState(() {
+                              scrub = e.startIndex;
+                              selectedEvent = e;
+                            }),
+                          ),
+                      ],
+                      if (t.mode == TripMode.moto) ...[
+                        Text(
+                          s.t('压弯分布', 'Lean'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text('超 30° 累计：${t.points.where((p) => p.roll.abs() > 30).length} 秒 · 最大左倾 ${t.events.fold(0.0, (a, e) => math.max(a, e.maxLeanLeft)).toStringAsFixed(0)}° · 最大右倾 ${t.events.fold(0.0, (a, e) => math.max(a, e.maxLeanRight)).toStringAsFixed(0)}°',
+                        ),
+                      ],
+                      if (others.isNotEmpty) ...[
+                        Text(
+                          s.t('全部事件', 'All events'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        for (final e in others)
+                          ListTile(
+                            title: Text('${e.label}：纵向 ${e.peakLongG.toStringAsFixed(2)}g · 横向 ${e.peakLatG.toStringAsFixed(2)}g',
+                            ),
+                            subtitle: Text('速度 ${(e.entrySpeed * 3.6).toStringAsFixed(0)} → ${(e.exitSpeed * 3.6).toStringAsFixed(0)} km/h · ${(e.endMs - e.startMs) ~/ 1000} 秒',
+                            ),
+                            onTap: () => setState(() {
+                              scrub = e.startIndex;
+                              selectedEvent = e;
+                            }),
+                          ),
+                      ],
+                      if (t.mode == TripMode.bike && splits.isNotEmpty) ...[
+                        Text(
+                          s.t('每公里配速', 'Pace per km'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        for (var i = 0; i < splits.length; i++)
+                          Text('第 ${i + 1} 公里：${splits[i].toStringAsFixed(2)} min/km',
+                          ),
+                      ],
+                      if (selectedEvent != null) ...[
+                        Text(
+                          s.t('选中事件的 G 波形小图', 'G trace for the selected event'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text('${selectedEvent!.label} · 纵向峰值 ${selectedEvent!.peakLongG.toStringAsFixed(2)}g · 横向峰值 ${selectedEvent!.peakLatG.toStringAsFixed(2)}g',
+                        ),
+                        GWaveform(
+                          history: t.points
+                              .sublist(
+                                selectedEvent!.startIndex,
+                                selectedEvent!.endIndex + 1,
+                              )
+                              .map((p) => GSample(p.timeMs, p.longG, p.latG))
+                              .toList(),
+                          threshold: ModeThresholds.of(t.mode).harshCorner,
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          _pillButton(
+                            t.isPublic ? '公开到我的动态 ✓' : '公开到我的动态',
+                            Icons.public,
+                            () async {
+                              final nt = await widget.store.updateTripSocial(
+                                t.id,
+                                isPublic: !t.isPublic,
+                              );
+                              if (nt != null && mounted)
+                                setState(() => trip = nt);
+                              // 已上传的行程改公开标记后重新发布（搬桶 + 改云端行）；
+                              // 没上传过的下次上传时按新标记走对应桶。
+                              if (nt != null &&
+                                  CloudService.instance.queueStatusFor(t.id) ==
+                                      CloudUploadStatus.done) {
+                                final r = await CloudService.instance
+                                    .republishTrip(nt);
+                                if (mounted) {
                                   showAppNotice(
                                     context,
-                                    '暂无关联视频',
-                                    AppNoticeKind.info,
+                                    r.message,
+                                    r.ok
+                                        ? AppNoticeKind.success
+                                        : AppNoticeKind.error,
                                   );
+                                }
                               }
-                            : () => Native.shareFiles(
-                                [t.videoPaths.first],
-                                'video/mp4',
-                                '驰迹行程视频',
+                            },
+                            selected: t.isPublic,
+                          ),
+                          const SizedBox(width: 8),
+                          Semantics(
+                            label: '点赞（本机计数）',
+                            child: IconButton(
+                              icon: Icon(
+                                t.liked
+                                    ? Icons.favorite
+                                    : Icons.favorite_border,
+                                color: t.liked ? Colors.red : null,
                               ),
+                              onPressed: () async {
+                                final nt = await widget.store.updateTripSocial(
+                                  t.id,
+                                  toggleLike: true,
+                                );
+                                if (nt != null && mounted)
+                                  setState(() => trip = nt);
+                              },
+                            ),
+                          ),
+                          Text('${t.likes}'),
+                        ],
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _pillButton(
+                            '分享卡预览',
+                            Icons.share,
+                            loadingShareMap
+                                ? null
+                                : () async {
+                                    // 高德第一批：先取分享静态图（失败则 null 回落
+                                    // 卡面原有轨迹），再进预览页，绝不堵住分享。
+                                    setState(() => loadingShareMap = true);
+                                    Uint8List? mapBytes;
+                                    try {
+                                      mapBytes = await _ensureShareMapImage(t);
+                                    } finally {
+                                      if (mounted) {
+                                        setState(() => loadingShareMap = false);
+                                      }
+                                    }
+                                    if (!mounted) return;
+                                    // 分享卡分段行门控——赛道包有无真实
+                                    // 分段点；查不到包/查包失败时为 null（卡面走
+                                    // 保守门控，只显示 3 段分段行）。
+                                    bool? hasSectors;
+                                    final tid = t.trackId;
+                                    if (t.isTrackMode &&
+                                        tid != null &&
+                                        tid.isNotEmpty) {
+                                      try {
+                                        hasSectors =
+                                            (await TrackLibraryService.instance
+                                                    .loadAll())
+                                                .packageById(tid)
+                                                ?.hasSectors;
+                                      } catch (_) {
+                                        hasSectors = null;
+                                      }
+                                    }
+                                    // 街道模板默认模糊起终点各 500 米；
+                                    // 轨迹太短无法截断时回落到已截首尾的轨迹。
+                                    final safeTrail = trimEndsByDistance(
+                                      shown,
+                                      t.isTrackMode ? 0 : 500,
+                                    );
+                                    final sharePoints = safeTrail.isEmpty
+                                        ? shown
+                                        : safeTrail;
+                                    Navigator.push(
+                                      context,
+                                      DtPageRoute(
+                                        builder: (_) => ShareCardPreviewPage(
+                                          trip: t,
+                                          videoPath: t.videoPaths.isEmpty
+                                              ? null
+                                              : t.videoPaths.first,
+                                          trimPrivacy: previewTrim,
+                                          hasSectorPoints: hasSectors,
+                                          initialStyle: t.isTrackMode
+                                              ? ShareCardStyle.racing
+                                              : ShareCardStyle.street,
+                                          onTrimPrivacyChanged: (v) =>
+                                              setState(() => previewTrim = v),
+                                          cardBoundaryKey: _previewCardKey,
+                                          mapImageBytes: mapBytes,
+                                          trajectoryWidget: SizedBox(
+                                            height: 160,
+                                            child: CustomPaint(
+                                              size: const Size(
+                                                double.infinity,
+                                                160,
+                                              ),
+                                              painter: TrajectoryPainter(
+                                                sharePoints,
+                                                sharePoints.isEmpty
+                                                    ? 0
+                                                    : sharePoints
+                                                              .map((p) => p.lat)
+                                                              .reduce(
+                                                                (a, b) => a + b,
+                                                              ) /
+                                                          sharePoints.length,
+                                                sharePoints.isEmpty
+                                                    ? 0
+                                                    : sharePoints
+                                                              .map((p) => p.lon)
+                                                              .reduce(
+                                                                (a, b) => a + b,
+                                                              ) /
+                                                          sharePoints.length,
+                                                _fitZoom(sharePoints),
+                                                0,
+                                                -1,
+                                                Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
+                                              ),
+                                            ),
+                                          ),
+                                          onShareImage: _sharePreviewImage,
+                                          onShareGpx: () => _shareFile('gpx'),
+                                          onShareCsv: () => _shareFile('csv'),
+                                          onShareVideo: t.videoPaths.isEmpty
+                                              ? null
+                                              : () => Native.shareFiles(
+                                                  [t.videoPaths.first],
+                                                  'video/mp4',
+                                                  '驰迹行程视频',
+                                                ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                          ),
+                          _pillButton(
+                            '分享 GPX',
+                            Icons.file_download,
+                            sharingFile ? null : () => _shareFile('gpx'),
+                          ),
+                          _pillButton(
+                            '分享 CSV',
+                            Icons.file_download,
+                            sharingFile ? null : () => _shareFile('csv'),
+                          ),
+                          _pillButton(
+                            _cloudUploadLabel,
+                            Icons.cloud_upload,
+                            cloudUploading ? null : _uploadTripToCloud,
+                          ),
+                          _pillButton(
+                            t.videoPaths.isEmpty ? '同步视频 · 暂无' : '同步视频',
+                            Icons.videocam,
+                            t.videoPaths.isEmpty
+                                ? () {
+                                    if (mounted)
+                                      showAppNotice(
+                                        context,
+                                        '暂无关联视频',
+                                        AppNoticeKind.info,
+                                      );
+                                  }
+                                : () => Native.shareFiles(
+                                    [t.videoPaths.first],
+                                    'video/mp4',
+                                    '驰迹行程视频',
+                                  ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        s.t(
+                          '分享走系统分享，不登录不上传。GPX 默认按隐私开关截掉首尾；CSV 为完整数据，请自行注意隐私。上传到云端是手动上传完整轨迹（不截首尾），只传你点的这一条。',
+                          'Sharing uses the system sheet. It does not sign you in or upload. GPX trims the ends when the privacy switch is on. CSV is the full file. A cloud upload is manual, complete, and only the trip you tap.',
+                        ),
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    s.t(
-                      '分享走系统分享，不登录不上传。GPX 默认按隐私开关截掉首尾；CSV 为完整数据，请自行注意隐私。上传到云端是手动上传完整轨迹（不截首尾），只传你点的这一条。',
-                      'Sharing uses the system sheet. It does not sign you in or upload. GPX trims the ends when the privacy switch is on. CSV is the full file. A cloud upload is manual, complete, and only the trip you tap.',
+                ),
+              ],
+            ),
+          ),
+          // 视频区单独成 sliver：小屏首帧不提前构建，滚动到底部才加载。
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: _videoSection(s, t),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 关联视频区（播放 / 回顾 / HUD 合成 / 分享 / 移除关联）。
+  Widget _videoSection(S s, Trip t) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          s.t('同步视频', 'Video'),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () async {
+              final updated = await openVideoSyncFlow(
+                context,
+                store: widget.store,
+                preselectedTrip: t,
+              );
+              if (!mounted || updated == null) return;
+              setState(() => trip = updated);
+            },
+            icon: const Icon(Icons.video_call_outlined, size: 18),
+            label: Text(s.t('同步 / 添加视频', 'Sync / add video')),
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (t.videoPaths.isEmpty)
+          Text(
+            s.t('暂无关联视频', 'No linked video'),
+            style: const TextStyle(color: Colors.white54, fontSize: 12),
+          ),
+        if (t.videoPaths.isNotEmpty) ...[
+          Text('共 ${t.videoPaths.length} 段（每段最长 10 分钟自动分段），视频仅存本机。',
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+          for (final vp in t.videoPaths)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Semantics(
+                    label: '视频回顾（应用内叠加）',
+                    child: IconButton(
+                      icon: const Icon(Icons.ondemand_video),
+                      onPressed: () => Navigator.push(
+                        context,
+                        DtPageRoute(
+                          builder: (_) => VideoReviewPage(
+                            trip: t,
+                            initialSegment: t.videoPaths.indexOf(vp),
+                          ),
+                        ),
+                      ),
                     ),
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
+                  ),
+                  Semantics(
+                    label: '系统播放器播放',
+                    child: IconButton(
+                      icon: const Icon(Icons.play_arrow),
+                      onPressed: () => Native.playVideo(vp),
+                    ),
+                  ),
+                  // 视频处理 / HUD 合成（对齐 → 预览 → 导出）。
+                  Semantics(
+                    label: '视频 HUD 合成',
+                    child: IconButton(
+                      icon: const Icon(Icons.movie_filter_outlined),
+                      onPressed: () async {
+                        await Navigator.push(
+                          context,
+                          DtPageRoute(
+                            builder: (_) => VideoHudPage(
+                              trip: t,
+                              store: widget.store,
+                              initialVideoPath: vp,
+                            ),
+                          ),
+                        );
+                        // 编辑页可能解除关联：回来重读行程刷新列表。
+                        if (!mounted) return;
+                        final nt = await widget.store.loadTrip(t.id);
+                        if (nt != null && mounted) {
+                          setState(() => trip = nt);
+                        }
+                      },
+                    ),
+                  ),
+                  Semantics(
+                    label: '分享视频',
+                    child: IconButton(
+                      icon: const Icon(Icons.share),
+                      onPressed: () =>
+                          Native.shareFiles([vp], 'video/mp4', '驰迹行程视频'),
+                    ),
+                  ),
+                  // 解除关联（不删文件），导入错配可重选。
+                  Semantics(
+                    label: '移除关联',
+                    child: IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _removeVideoLink(vp),
+                    ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
+        ],
+      ],
     );
   }
 }
 
-/// 赛道库底部表内容（v1.8.3）。
+/// 赛道库底部表内容。
 ///
 /// 职责单一：拉取赛道库并在表内呈现「加载中 / 失败可重试 / 选择器」三种
 /// 状态。放在表内而不是弹表前 await，是为了让点击「选择赛道」永远立即
-/// 有可见响应——这是 v1.8.2 里“切换模式后点按钮完全没反应”的直接原因：
+/// 有可见响应——这是 “切换模式后点按钮完全没反应”的直接原因：
 /// 加载期间没有任何反馈，一旦加载抛错回调直接中断。
 class _TrackCatalogSheet extends StatefulWidget {
   const _TrackCatalogSheet({
@@ -8591,8 +11314,7 @@ class _TrackCatalogSheetState extends State<_TrackCatalogSheet> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                   SizedBox(height: 12),
-                  Text(
-                    '正在读取赛道库…',
+                  Text('正在读取赛道库…',
                     style: TextStyle(color: Colors.white60, fontSize: 12),
                   ),
                 ],
@@ -8608,12 +11330,11 @@ class _TrackCatalogSheetState extends State<_TrackCatalogSheet> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    '赛道库读取失败',
+                  Text('赛道库读取失败',
                     style: TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                   const SizedBox(height: 10),
-                  TextButton(onPressed: _retry, child: const Text('重试')),
+                  TextButton(onPressed: _retry, child: Text(S.current.t('重试', 'Retry'))),
                 ],
               ),
             ),

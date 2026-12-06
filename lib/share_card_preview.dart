@@ -1,4 +1,4 @@
-/// 分享卡预览页（v0.1.4 新文件，不改动已有文件）。
+/// 分享卡预览页。
 ///
 /// 这是预览页，不是系统分享 sheet：页面内先让用户看卡面、换风格、
 /// 切隐私开关，再点下方小按钮分享。
@@ -35,22 +35,26 @@ enum ShareCardStyle {
 
   /// 极简白底。
   minimal,
+
+  /// 街道模板：中性暗灰底 + 青绿点缀，适合日常通勤分享。
+  street,
 }
 
 extension ShareCardStyleLabel on ShareCardStyle {
   String label(S s) => switch (this) {
-        ShareCardStyle.racing => s.t('黑红赛车', 'Racing red'),
-        ShareCardStyle.sciFi => s.t('深色科幻', 'Sci-fi dark'),
-        ShareCardStyle.minimal => s.t('极简白底', 'Minimal white'),
-      };
+    ShareCardStyle.racing => s.t('黑红赛车', 'Racing red'),
+    ShareCardStyle.sciFi => s.t('深色科幻', 'Sci-fi dark'),
+    ShareCardStyle.minimal => s.t('极简白底', 'Minimal white'),
+    ShareCardStyle.street => s.t('街道', 'Street'),
+  };
 }
 
 String _modeLabel(S s, TripMode mode) => switch (mode) {
-      TripMode.car => s.t('汽车', 'Car'),
-      TripMode.moto => s.t('摩托', 'Motorcycle'),
-      TripMode.kart => s.t('卡丁车', 'Kart'),
-      TripMode.bike => s.t('骑行', 'Bike'),
-    };
+  TripMode.car => s.t('汽车', 'Car'),
+  TripMode.moto => s.t('摩托', 'Motorcycle'),
+  TripMode.kart => s.t('卡丁车', 'Kart'),
+  TripMode.bike => s.t('骑行', 'Bike'),
+};
 
 String _fmtDur(int ms) {
   final s = ms ~/ 1000;
@@ -78,31 +82,38 @@ String shareCardHighlight(Trip trip) {
       final corners = trip.events.where((e) => e.kind == 'corner').toList();
       if (corners.isEmpty) return s.t('无偏急过弯', 'No sharp corners');
       final c = corners.reduce(
-          (a, b) => a.peakLatG.abs() > b.peakLatG.abs() ? a : b);
+        (a, b) => a.peakLatG.abs() > b.peakLatG.abs() ? a : b,
+      );
       return s.t(
-          '最快过弯：入弯 ${(c.entrySpeed * 3.6).toStringAsFixed(0)} km/h · '
-              '横向 ${c.peakLatG.abs().toStringAsFixed(2)}g',
-          'Fastest corner: entry ${(c.entrySpeed * 3.6).toStringAsFixed(0)} km/h · '
-              'lateral ${c.peakLatG.abs().toStringAsFixed(2)}g');
+        '最快过弯：入弯 ${(c.entrySpeed * 3.6).toStringAsFixed(0)} km/h · '
+            '横向 ${c.peakLatG.abs().toStringAsFixed(2)}g',
+        'Fastest corner: entry ${(c.entrySpeed * 3.6).toStringAsFixed(0)} km/h · '
+            'lateral ${c.peakLatG.abs().toStringAsFixed(2)}g',
+      );
     case TripMode.moto:
       return trip.points.isEmpty
           ? s.t('暂无压弯数据', 'No lean data yet')
-          : s.t('最大压弯角：${trip.maxLean.toStringAsFixed(0)}°',
-              'Max lean angle: ${trip.maxLean.toStringAsFixed(0)}°');
+          : s.t(
+              '最大压弯角：${trip.maxLean.toStringAsFixed(0)}°',
+              'Max lean angle: ${trip.maxLean.toStringAsFixed(0)}°',
+            );
     case TripMode.bike:
-      final powers =
-          trip.points.where((p) => p.powerW != null).map((p) => p.powerW!).toList();
+      final powers = trip.points
+          .where((p) => p.powerW != null)
+          .map((p) => p.powerW!)
+          .toList();
       final avgPow = powers.isEmpty
           ? 0.0
           : powers.reduce((a, b) => a + b) / powers.length;
       final est = trip.points.any((p) => p.powerEstimated);
       return s.t(
-          '平均功率 ${avgPow.toStringAsFixed(0)}W${est ? '（估算）' : ''}',
-          'Average power ${avgPow.toStringAsFixed(0)}W${est ? ' (estimated)' : ''}');
+        '平均功率 ${avgPow.toStringAsFixed(0)}W${est ? '（估算）' : ''}',
+        'Average power ${avgPow.toStringAsFixed(0)}W${est ? ' (estimated)' : ''}',
+      );
   }
 }
 
-/// 最佳圈分段行文案（v1.2.18 B 路）：仅赛道行程且最佳圈有分段时
+/// 最佳圈分段行文案（B 路）：仅赛道行程且最佳圈有分段时
 /// 返回 `最佳圈分段 S1 … · S2 … · S3 …`，否则返回 null（调用方整行
 /// 不显示，不占位、不写“--”冒充）。
 /// - 最佳圈口径复用 [sessionBestLap]（分析页同款，只看计入圈里
@@ -134,8 +145,7 @@ String? shareCardBestLapSectors(Trip trip, {bool? hasSectorPoints}) {
   for (var i = 0; i < best.sectorsMs.length; i++) {
     parts.add('S${i + 1} ${LapTimer.formatLapTime(best.sectorsMs[i])}');
   }
-  return S.current.t('最佳圈分段 ${parts.join(' · ')}',
-      'Best lap sectors ${parts.join(' · ')}');
+  return '最佳圈分段 ${parts.join(' · ')}';
 }
 
 /// 纯卡面（不带 Scaffold / 按钮组）：详情页如需把卡面嵌进已有页面
@@ -150,7 +160,7 @@ class ShareCardView extends StatelessWidget {
   final ShareCardStyle style;
   final GlobalKey? cardBoundaryKey;
 
-  /// v1.2.18：该行程赛道包有无真实分段点（调用方告知）；null = 未
+  /// 该行程赛道包有无真实分段点（调用方告知）；null = 未
   /// 告知，见 [shareCardBestLapSectors] 的保守门控。
   final bool? hasSectorPoints;
 
@@ -175,14 +185,18 @@ class ShareCardView extends StatelessWidget {
       ShareCardStyle.racing => const Color(0xFF0B1226),
       ShareCardStyle.sciFi => const Color(0xFF0A1A1A),
       ShareCardStyle.minimal => Colors.white,
+      ShareCardStyle.street => const Color(0xFF14181C),
     };
-    final accent = style == ShareCardStyle.sciFi
-        ? const Color(0xFF22D3EE)
-        : const Color(0xFFE10600);
+    final accent = switch (style) {
+      ShareCardStyle.sciFi => const Color(0xFF22D3EE),
+      ShareCardStyle.street => const Color(0xFF34D399),
+      _ => const Color(0xFFE10600),
+    };
     final titleColor = dark ? Colors.white : Colors.black87;
     final subColor = dark ? Colors.white70 : Colors.black54;
-    final highlightColor =
-        style == ShareCardStyle.minimal ? const Color(0xFFE10600) : const Color(0xFF7DD3FC);
+    final highlightColor = style == ShareCardStyle.minimal
+        ? const Color(0xFFE10600)
+        : const Color(0xFF7DD3FC);
     final dateWeather = trip.weatherSummary.isEmpty
         ? _fmtDate(trip.startMs, context)
         : '${_fmtDate(trip.startMs, context)} · ${trip.weatherSummary}';
@@ -192,99 +206,151 @@ class ShareCardView extends StatelessWidget {
         color: bg,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-            color: style == ShareCardStyle.sciFi
-                ? accent.withValues(alpha: 0.5)
-                : Colors.white.withValues(alpha: 0.12)),
+          color: style == ShareCardStyle.sciFi ||
+                  style == ShareCardStyle.street
+              ? accent.withValues(alpha: 0.5)
+              : Colors.white.withValues(alpha: 0.12),
+        ),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Text(
-                '${s.t('驰迹 DriveTrack', 'DriveTrack')} · ${_modeLabel(s, trip.mode)}',
-                style: TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.bold, color: accent)),
-          ),
-          if (trip.score > 0 && !trip.isTrackMode)
-            Text(s.t('${trip.score.toStringAsFixed(0)} 分',
-                '${trip.score.toStringAsFixed(0)} pts'),
-                style: TextStyle(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${s.t('驰迹 DriveTrack', 'DriveTrack')} · ${_modeLabel(s, trip.mode)}',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: accent,
+                  ),
+                ),
+              ),
+              if (trip.score > 0 && !trip.isTrackMode)
+                Text(
+                  s.t(
+                    '${trip.score.toStringAsFixed(0)} 分',
+                    '${trip.score.toStringAsFixed(0)} pts',
+                  ),
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: titleColor)),
-        ]),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 160,
-          child: mapImageBytes != null
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.memory(mapImageBytes!,
+                    color: titleColor,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 160,
+            child: mapImageBytes != null
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.memory(
+                      mapImageBytes!,
                       width: double.infinity,
                       height: 160,
-                      fit: BoxFit.cover),
-                )
-              : trajectoryWidget ??
-                  Container(
-                    decoration: BoxDecoration(
-                      color: dark
-                          ? Colors.white.withValues(alpha: 0.06)
-                          : Colors.black.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(10),
+                      fit: BoxFit.cover,
                     ),
-                    child: Center(
-                      child: Text(s.t('轨迹缩略图占位', 'Track thumbnail placeholder'),
-                          style:
-                              TextStyle(color: subColor, fontSize: 13)),
-                    ),
-                  ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(spacing: 14, runSpacing: 4, children: [
-          _kv(s.t('里程', 'Distance'),
-              '${(trip.distanceM / 1000).toStringAsFixed(2)} km',
-              titleColor, subColor),
-          _kv(s.t('时长', 'Duration'), _fmtDur(trip.endMs - trip.startMs),
-              titleColor, subColor),
-          _kv(s.t('最高', 'Top'),
-              '${(trip.maxSpeed * 3.6).toStringAsFixed(0)} km/h',
-              titleColor, subColor),
-          _kv(s.t('最大 G', 'Max G'),
-              trip.points.isEmpty ? s.t('暂无', 'N/A') : trip.maxG.toStringAsFixed(2),
-              titleColor, subColor),
-          if (!trip.isTrackMode)
-            _kv(s.t('评分', 'Score'), trip.score.toStringAsFixed(0), titleColor,
-                subColor),
-        ]),
-        const SizedBox(height: 8),
-        // v1.2.18 B 路：最佳圈分段行。只在赛道行程且最佳圈有分段
-        // 时出现（见 shareCardBestLapSectors），放在统计行与模式
-        // 亮点行之间；无分段时整行不出现，不占位。
-        if (shareCardBestLapSectors(trip, hasSectorPoints: hasSectorPoints)
-            case final sectorsText?) ...[
-          Text(sectorsText,
-              style:
-                  TextStyle(color: titleColor, fontSize: 13)),
-          const SizedBox(height: 4),
-        ],
-        Text(shareCardHighlight(trip),
-            style: TextStyle(color: highlightColor, fontSize: 13)),
-        const SizedBox(height: 4),
-        Text(dateWeather, style: TextStyle(color: subColor, fontSize: 12)),
-        if (videoPath != null) ...[
-          const SizedBox(height: 4),
-          Text(s.t('含同步视频：${videoPath!.split('/').last}',
-              'Includes synced video: ${videoPath!.split('/').last}'),
-              style: TextStyle(color: subColor, fontSize: 12)),
-        ],
-        if (trimPrivacy)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-                s.t('隐私：分享轨迹已截掉首尾',
-                    'Privacy: shared track has its ends trimmed'),
-                style: TextStyle(color: subColor, fontSize: 12)),
+                  )
+                : trajectoryWidget ??
+                      Container(
+                        decoration: BoxDecoration(
+                          color: dark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : Colors.black.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Center(
+                          child: Text(
+                            s.t('轨迹缩略图占位', 'Track thumbnail placeholder'),
+                            style: TextStyle(color: subColor, fontSize: 13),
+                          ),
+                        ),
+                      ),
           ),
-      ]),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 14,
+            runSpacing: 4,
+            children: [
+              _kv(
+                s.t('里程', 'Distance'),
+                '${(trip.distanceM / 1000).toStringAsFixed(2)} km',
+                titleColor,
+                subColor,
+              ),
+              _kv(
+                s.t('时长', 'Duration'),
+                _fmtDur(trip.endMs - trip.startMs),
+                titleColor,
+                subColor,
+              ),
+              _kv(
+                s.t('最高', 'Top'),
+                '${(trip.maxSpeed * 3.6).toStringAsFixed(0)} km/h',
+                titleColor,
+                subColor,
+              ),
+              _kv(
+                s.t('最大 G', 'Max G'),
+                trip.points.isEmpty
+                    ? s.t('暂无', 'N/A')
+                    : trip.maxG.toStringAsFixed(2),
+                titleColor,
+                subColor,
+              ),
+              if (!trip.isTrackMode)
+                _kv(
+                  s.t('评分', 'Score'),
+                  trip.score.toStringAsFixed(0),
+                  titleColor,
+                  subColor,
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // B 路：最佳圈分段行。只在赛道行程且最佳圈有分段
+          // 时出现（见 shareCardBestLapSectors），放在统计行与模式
+          // 亮点行之间；无分段时整行不出现，不占位。
+          if (shareCardBestLapSectors(trip, hasSectorPoints: hasSectorPoints)
+              case final sectorsText?) ...[
+            Text(
+              sectorsText,
+              style: TextStyle(color: titleColor, fontSize: 13),
+            ),
+            const SizedBox(height: 4),
+          ],
+          Text(
+            shareCardHighlight(trip),
+            style: TextStyle(color: highlightColor, fontSize: 13),
+          ),
+          const SizedBox(height: 4),
+          Text(dateWeather, style: TextStyle(color: subColor, fontSize: 12)),
+          if (videoPath != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              s.t(
+                '含同步视频：${videoPath!.split('/').last}',
+                'Includes synced video: ${videoPath!.split('/').last}',
+              ),
+              style: TextStyle(color: subColor, fontSize: 12),
+            ),
+          ],
+          if (trimPrivacy)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                s.t(
+                  '隐私：分享轨迹已截掉首尾',
+                  'Privacy: shared track has its ends trimmed',
+                ),
+                style: TextStyle(color: subColor, fontSize: 12),
+              ),
+            ),
+        ],
+      ),
     );
     if (cardBoundaryKey != null) {
       return RepaintBoundary(key: cardBoundaryKey, child: card);
@@ -293,12 +359,20 @@ class ShareCardView extends StatelessWidget {
   }
 
   Widget _kv(String label, String value, Color titleColor, Color subColor) {
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Text('$label ', style: TextStyle(color: subColor, fontSize: 12)),
-      Text(value,
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('$label ', style: TextStyle(color: subColor, fontSize: 12)),
+        Text(
+          value,
           style: TextStyle(
-              color: titleColor, fontSize: 13, fontWeight: FontWeight.bold)),
-    ]);
+            color: titleColor,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -336,7 +410,7 @@ class ShareCardPreviewPage extends StatefulWidget {
   final VoidCallback? onShareCsv;
   final VoidCallback? onShareVideo;
 
-  /// v1.2.18：该行程赛道包有无真实分段点（调用方告知），转发给
+  /// 该行程赛道包有无真实分段点（调用方告知），转发给
   /// [ShareCardView]；null = 未告知，见 [shareCardBestLapSectors]。
   final bool? hasSectorPoints;
 
@@ -374,84 +448,105 @@ class _ShareCardPreviewPageState extends State<ShareCardPreviewPage> {
       body: SingleChildScrollView(
         padding: withAppBarTopInset(context, const EdgeInsets.all(16)),
         child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SegmentedButton<ShareCardStyle>(
-            segments: ShareCardStyle.values
-                .map((v) => ButtonSegment(value: v, label: Text(v.label(s))))
-                .toList(),
-            selected: {_style},
-            onSelectionChanged: (v) => setState(() => _style = v.first),
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFF000000).withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(18),
-                  border:
-                      Border.all(color: Colors.white.withValues(alpha: 0.12)),
-                ),
-                padding: const EdgeInsets.all(10),
-                child: ShareCardView(
-                  trip: widget.trip,
-                  videoPath: widget.videoPath,
-                  trimPrivacy: widget.trimPrivacy,
-                  trajectoryWidget: widget.trajectoryWidget,
-                  mapImageBytes: widget.mapImageBytes,
-                  style: _style,
-                  cardBoundaryKey: widget.cardBoundaryKey,
-                  hasSectorPoints: widget.hasSectorPoints,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SegmentedButton<ShareCardStyle>(
+              segments: ShareCardStyle.values
+                  .map((v) => ButtonSegment(value: v, label: Text(v.label(s))))
+                  .toList(),
+              selected: {_style},
+              onSelectionChanged: (v) => setState(() => _style = v.first),
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF000000).withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.12),
+                    ),
+                  ),
+                  padding: const EdgeInsets.all(10),
+                  child: ShareCardView(
+                    trip: widget.trip,
+                    videoPath: widget.videoPath,
+                    trimPrivacy: widget.trimPrivacy,
+                    trajectoryWidget: widget.trajectoryWidget,
+                    mapImageBytes: widget.mapImageBytes,
+                    style: _style,
+                    cardBoundaryKey: widget.cardBoundaryKey,
+                    hasSectorPoints: widget.hasSectorPoints,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(children: [
-            Text(s.t('截断首尾隐私', 'Trim track ends'),
-                style: const TextStyle(color: Colors.white, fontSize: 14)),
-            const Spacer(),
-            Switch(
-              value: widget.trimPrivacy,
-              onChanged: widget.onTrimPrivacyChanged,
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Text(
+                  s.t('截断首尾隐私', 'Trim track ends'),
+                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                ),
+                const Spacer(),
+                Switch(
+                  value: widget.trimPrivacy,
+                  onChanged: widget.onTrimPrivacyChanged,
+                ),
+              ],
             ),
-          ]),
-          if (widget.trimPrivacy)
+            if (widget.trimPrivacy)
+              Text(
+                s.t(
+                  '开启后分享的轨迹将截掉首尾，统计数字仍为整趟',
+                  'When on, shared tracks have their ends trimmed; stats still cover the whole trip',
+                ),
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (widget.onShareImage != null)
+                  FilledButton.icon(
+                    icon: const Icon(Icons.share),
+                    label: Text(s.t('分享图片', 'Share image')),
+                    onPressed: widget.onShareImage,
+                  ),
+                if (widget.onShareGpx != null)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.file_download),
+                    label: Text(s.t('分享 GPX', 'Share GPX')),
+                    onPressed: widget.onShareGpx,
+                  ),
+                if (widget.onShareCsv != null)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.file_download),
+                    label: Text(s.t('分享 CSV', 'Share CSV')),
+                    onPressed: widget.onShareCsv,
+                  ),
+                if (widget.onShareVideo != null && widget.videoPath != null)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.videocam),
+                    label: Text(s.t('分享视频', 'Share video')),
+                    onPressed: widget.onShareVideo,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
             Text(
-                s.t('开启后分享的轨迹将截掉首尾，统计数字仍为整趟',
-                    'When on, shared tracks have their ends trimmed; stats still cover the whole trip'),
-                style: const TextStyle(color: Colors.white54, fontSize: 12)),
-          const SizedBox(height: 16),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            if (widget.onShareImage != null)
-              FilledButton.icon(
-                  icon: const Icon(Icons.share),
-                  label: Text(s.t('分享图片', 'Share image')),
-                  onPressed: widget.onShareImage),
-            if (widget.onShareGpx != null)
-              OutlinedButton.icon(
-                  icon: const Icon(Icons.file_download),
-                  label: Text(s.t('分享 GPX', 'Share GPX')),
-                  onPressed: widget.onShareGpx),
-            if (widget.onShareCsv != null)
-              OutlinedButton.icon(
-                  icon: const Icon(Icons.file_download),
-                  label: Text(s.t('分享 CSV', 'Share CSV')),
-                  onPressed: widget.onShareCsv),
-            if (widget.onShareVideo != null && widget.videoPath != null)
-              OutlinedButton.icon(
-                  icon: const Icon(Icons.videocam),
-                  label: Text(s.t('分享视频', 'Share video')),
-                  onPressed: widget.onShareVideo),
-          ]),
-          const SizedBox(height: 8),
-          Text(
-              s.t('分享走系统分享，不上传；CSV 为完整数据，请注意隐私。',
-                  'Sharing uses the system share sheet and uploads nothing; the CSV contains full data, so mind your privacy.'),
-              style: const TextStyle(color: Colors.white54, fontSize: 12)),
-        ]),
+              s.t(
+                '分享走系统分享，不上传；CSV 为完整数据，请注意隐私。',
+                'Sharing uses the system share sheet and uploads nothing; the CSV contains full data, so mind your privacy.',
+              ),
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
+            ),
+          ],
+        ),
       ),
     );
   }

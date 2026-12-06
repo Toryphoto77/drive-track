@@ -1,3 +1,4 @@
+import 'crash_log.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -44,7 +45,7 @@ class LocaleController extends ChangeNotifier {
       final dir = await Native.getFilesDir();
       await File('$dir/app_language.txt')
           .writeAsString(next == AppLang.en ? 'en' : 'zh');
-    } catch (_) {}
+    } catch (e, st) { CrashLog.ignore(e, st); }
   }
 }
 
@@ -84,9 +85,7 @@ class LanguageSettingsPage extends StatelessWidget {
     final controller = LocaleScope.of(context);
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: DtAppBar(
-        title: Text(s.t('选择界面语言', 'Choose app language')),
-      ),
+      appBar: DtAppBar(title: Text(s.t('选择界面语言', 'Choose app language'))),
       body: ListView(
         padding: withAppBarTopInset(context, const EdgeInsets.only(bottom: 24)),
         children: [

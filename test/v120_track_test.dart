@@ -33,7 +33,13 @@ const List<String> _kTrackIds = [
   'bathurst',
 ];
 
-Lap _lap(int n, int duration, List<int> sectors, {bool dwell = false}) {
+Lap _lap(
+  int n,
+  int duration,
+  List<int> sectors, {
+  bool dwell = false,
+  bool rule = false,
+}) {
   return Lap(
     number: n,
     startMs: n * 100000,
@@ -41,6 +47,7 @@ Lap _lap(int n, int duration, List<int> sectors, {bool dwell = false}) {
     durationMs: duration,
     pausedMs: 0,
     dwellNotCounted: dwell,
+    ruleNotCounted: rule,
     sectorsMs: sectors,
   );
 }
@@ -96,8 +103,9 @@ void main() {
 
     test('本轮无官方标注：目录分段点已声明为示意，不得冒充官方', () {
       expect(
-        trackSectorData.values
-            .where((d) => d.source == TrackSectorSource.official),
+        trackSectorData.values.where(
+          (d) => d.source == TrackSectorSource.official,
+        ),
         isEmpty,
       );
       // 待核清单恰好为无轮廓依据的 5 条。
@@ -127,8 +135,7 @@ void main() {
       expect(sectorIndexForFraction(sh, 0.1), 0);
       expect(sectorIndexForFraction(sh, 0.6), 1);
       expect(sectorIndexForFraction(sh, 0.9), 2);
-      expect(
-          sectorIndexForFraction(trackSectorData['le_mans']!, 0.5), -1);
+      expect(sectorIndexForFraction(trackSectorData['le_mans']!, 0.5), -1);
       expect(sectorFractionRange(trackSectorData['le_mans']!, 0), isNull);
       expect(sectorFractionRange(sh, 1), isNotNull);
     });
@@ -155,11 +162,19 @@ void main() {
     });
 
     test('无效圈标注逻辑', () {
-      expect(lapInvalidReason(_lap(1, 100000, [30000, 40000, 30000])),
-          isNull);
-      expect(lapInvalidReason(_lap(2, 30000, [10000, 10000, 10000],
-          dwell: true)), contains('无效圈'));
+      expect(lapInvalidReason(_lap(1, 100000, [30000, 40000, 30000])), isNull);
+      expect(
+        lapInvalidReason(_lap(2, 30000, [10000, 10000, 10000], dwell: true)),
+        contains('无效圈'),
+      );
       expect(lapInvalidReason(_lap(3, 60000, [])), contains('分段缺失'));
+      final filtered = [
+        _lap(1, 100000, [30000, 40000, 30000]),
+        _lap(2, 30000, [10000, 10000, 10000], rule: true),
+      ];
+      expect(lapInvalidReason(filtered[1]), contains('计时圈规则'));
+      expect(sessionBestLap(filtered)!.number, 1);
+      expect(bestSectorMs(filtered), [30000, 40000, 30000]);
     });
   });
 
@@ -231,15 +246,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('赛道模式不评分'), findsOneWidget);
+      // 本页顶部不再显示「赛道模式不评分」文字（仍不计算评分）。
+      expect(find.text('赛道模式不评分'), findsNothing);
       // v1.2.1：OBD 占位行改版——通道列明油门/刹车/转速三项，
       // 未连接时以“未连接 OBD，暂无此通道”统一占位（旧文案只提
       // 油门/刹车，未覆盖转速）。
       expect(find.text('未连接 OBD，暂无此通道'), findsOneWidget);
       expect(find.text('理论最佳圈'), findsOneWidget);
       expect(find.textContaining('无效圈'), findsWidgets);
-      // 第一版不做视频联动：页内仅有声明脚注，无视频同步入口。
-      expect(find.text('第一版不做视频联动'), findsOneWidget);
     });
   });
 }

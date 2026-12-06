@@ -26,17 +26,13 @@ import 'dart:typed_data';
 import 'models.dart';
 
 /// 高德 Web 服务 Key（构建时 --dart-define=AMAP_KEY 注入）。
-const String amapWebKey =
-    String.fromEnvironment('AMAP_KEY', defaultValue: '');
+const String amapWebKey = String.fromEnvironment('AMAP_KEY', defaultValue: '');
 
 /// 中国范围粗框（与 widgets.dart / recording_3d_map.dart 的 GCJ 偏移
 /// 守卫同一组边界值）：lon 72.004~137.8347，lat 0.8293~55.8271。
 /// 只做“境内/境外”粗判，不做精确国界判断。
 bool isInChina(double lat, double lon) =>
-    lon >= 72.004 &&
-    lon <= 137.8347 &&
-    lat >= 0.8293 &&
-    lat <= 55.8271;
+    lon >= 72.004 && lon <= 137.8347 && lat >= 0.8293 && lat <= 55.8271;
 
 /// 行程是否可走高德：起终点都在中国粗框内才调（任一在外即跳过）。
 bool tripInChina(List<TrackPoint> points) {
@@ -54,13 +50,17 @@ typedef AmapJsonFetcher = Future<Map<String, dynamic>?> Function(Uri uri);
 
 /// POST JSON → 解析后 JSON，失败返回 null。
 typedef AmapPostFetcher = Future<Map<String, dynamic>?> Function(
-    Uri uri, String body);
+  Uri uri,
+  String body,
+);
 
 /// GET → 原始字节（静态地图图片），失败或服务端回 JSON 报错时返回 null。
 typedef AmapBytesFetcher = Future<Uint8List?> Function(Uri uri);
 
-Future<Map<String, dynamic>?> _defaultJsonFetcher(Uri uri,
-    {HttpClient? client}) async {
+Future<Map<String, dynamic>?> _defaultJsonFetcher(
+  Uri uri, {
+  HttpClient? client,
+}) async {
   final owned = client == null;
   final c = client ?? HttpClient();
   try {
@@ -78,8 +78,11 @@ Future<Map<String, dynamic>?> _defaultJsonFetcher(Uri uri,
   }
 }
 
-Future<Map<String, dynamic>?> _defaultPostFetcher(Uri uri, String body,
-    {HttpClient? client}) async {
+Future<Map<String, dynamic>?> _defaultPostFetcher(
+  Uri uri,
+  String body, {
+  HttpClient? client,
+}) async {
   final owned = client == null;
   final c = client ?? HttpClient();
   try {
@@ -133,17 +136,18 @@ const int kConvertChunkSize = 40;
 /// 转换接口 URL（coordsys=gps 表示输入为 GPS/WGS-84 坐标）。
 Uri buildConvertUrl(String key, List<(double lat, double lon)> points) {
   final locs = points
-      .map((p) =>
-          '${p.$2.toStringAsFixed(6)},${p.$1.toStringAsFixed(6)}')
+      .map((p) => '${p.$2.toStringAsFixed(6)},${p.$1.toStringAsFixed(6)}')
       .join('|');
   return Uri.parse(
-      'https://restapi.amap.com/v3/assistant/coordinate/convert?key=$key&locations=$locs&coordsys=gps');
+    'https://restapi.amap.com/v3/assistant/coordinate/convert?key=$key&locations=$locs&coordsys=gps',
+  );
 }
 
 /// 解析转换回包：status=1 且 locations 为 "lon,lat;lon,lat" 时返回
 /// GCJ-02 点列（顺序与入参一致），否则 null。
 List<(double lat, double lon)>? parseConvertResponse(
-    Map<String, dynamic> json) {
+  Map<String, dynamic> json,
+) {
   if (json['status']?.toString() != '1') return null;
   final locs = json['locations'];
   if (locs is! String || locs.isEmpty) return null;
@@ -170,11 +174,14 @@ Future<List<(double lat, double lon)>?> convertWgsToGcj(
   if (points.isEmpty) return [];
   final k = key ?? amapWebKey;
   if (k.isEmpty) return null;
-  final fetch = jsonFetcher ?? (Uri u) => _defaultJsonFetcher(u, client: httpClient);
+  final fetch =
+      jsonFetcher ?? (Uri u) => _defaultJsonFetcher(u, client: httpClient);
   final out = <(double lat, double lon)>[];
   for (var i = 0; i < points.length; i += kConvertChunkSize) {
     final chunk = points.sublist(
-        i, math.min(i + kConvertChunkSize, points.length));
+      i,
+      math.min(i + kConvertChunkSize, points.length),
+    );
     final json = await fetch(buildConvertUrl(k, chunk));
     if (json == null) return null;
     final parsed = parseConvertResponse(json);
@@ -195,18 +202,52 @@ Future<List<(double lat, double lon)>?> convertWgsToGcj(
     return (gcjLat, gcjLon);
   }
   double transformLat(double x, double y) {
-    var ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * math.sqrt(x.abs());
-    ret += (20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi)) * 2.0 / 3.0;
-    ret += (20.0 * math.sin(y * math.pi) + 40.0 * math.sin(y / 3.0 * math.pi)) * 2.0 / 3.0;
-    ret += (150.0 * math.sin(y / 12.0 * math.pi) + 300.0 * math.sin(y / 30.0 * math.pi)) * 2.0 / 3.0;
+    var ret =
+        -100.0 +
+        2.0 * x +
+        3.0 * y +
+        0.2 * y * y +
+        0.1 * x * y +
+        0.2 * math.sqrt(x.abs());
+    ret +=
+        (20.0 * math.sin(6.0 * x * math.pi) +
+            20.0 * math.sin(2.0 * x * math.pi)) *
+        2.0 /
+        3.0;
+    ret +=
+        (20.0 * math.sin(y * math.pi) + 40.0 * math.sin(y / 3.0 * math.pi)) *
+        2.0 /
+        3.0;
+    ret +=
+        (160.0 * math.sin(y / 12.0 * math.pi) +
+            320.0 * math.sin(y / 30.0 * math.pi)) *
+        2.0 /
+        3.0;
     return ret;
   }
 
   double transformLon(double x, double y) {
-    var ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * math.sqrt(x.abs());
-    ret += (20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi)) * 2.0 / 3.0;
-    ret += (20.0 * math.sin(x * math.pi) + 40.0 * math.sin(x / 3.0 * math.pi)) * 2.0 / 3.0;
-    ret += (150.0 * math.sin(x * math.pi / 12.0 * math.pi) + 300.0 * math.sin(x / 30.0 * math.pi)) * 2.0 / 3.0;
+    var ret =
+        300.0 +
+        x +
+        2.0 * y +
+        0.1 * x * x +
+        0.1 * x * y +
+        0.1 * math.sqrt(x.abs());
+    ret +=
+        (20.0 * math.sin(6.0 * x * math.pi) +
+            20.0 * math.sin(2.0 * x * math.pi)) *
+        2.0 /
+        3.0;
+    ret +=
+        (20.0 * math.sin(x * math.pi) + 40.0 * math.sin(x / 3.0 * math.pi)) *
+        2.0 /
+        3.0;
+    ret +=
+        (150.0 * math.sin(x / 12.0 * math.pi) +
+            300.0 * math.sin(x / 30.0 * math.pi)) *
+        2.0 /
+        3.0;
     return ret;
   }
 
@@ -217,7 +258,8 @@ Future<List<(double lat, double lon)>?> convertWgsToGcj(
   var magic = math.sin(radLat);
   magic = 1 - ee * magic * magic;
   final sqrtMagic = math.sqrt(magic);
-  final dLatDeg = dLat * 180.0 / ((a * (1 - ee)) / (magic * sqrtMagic) * math.pi);
+  final dLatDeg =
+      dLat * 180.0 / ((a * (1 - ee)) / (magic * sqrtMagic) * math.pi);
   final dLonDeg = dLon * 180.0 / (a / sqrtMagic * math.cos(radLat) * math.pi);
   return (gcjLat - dLatDeg, gcjLon - dLonDeg);
 }
@@ -236,18 +278,52 @@ Future<List<(double lat, double lon)>?> convertWgsToGcj(
     return (wgsLat, wgsLon);
   }
   double transformLat(double x, double y) {
-    var ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * math.sqrt(x.abs());
-    ret += (20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi)) * 2.0 / 3.0;
-    ret += (20.0 * math.sin(y * math.pi) + 40.0 * math.sin(y / 3.0 * math.pi)) * 2.0 / 3.0;
-    ret += (150.0 * math.sin(y / 12.0 * math.pi) + 300.0 * math.sin(y / 30.0 * math.pi)) * 2.0 / 3.0;
+    var ret =
+        -100.0 +
+        2.0 * x +
+        3.0 * y +
+        0.2 * y * y +
+        0.1 * x * y +
+        0.2 * math.sqrt(x.abs());
+    ret +=
+        (20.0 * math.sin(6.0 * x * math.pi) +
+            20.0 * math.sin(2.0 * x * math.pi)) *
+        2.0 /
+        3.0;
+    ret +=
+        (20.0 * math.sin(y * math.pi) + 40.0 * math.sin(y / 3.0 * math.pi)) *
+        2.0 /
+        3.0;
+    ret +=
+        (160.0 * math.sin(y / 12.0 * math.pi) +
+            320.0 * math.sin(y / 30.0 * math.pi)) *
+        2.0 /
+        3.0;
     return ret;
   }
 
   double transformLon(double x, double y) {
-    var ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * math.sqrt(x.abs());
-    ret += (20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi)) * 2.0 / 3.0;
-    ret += (20.0 * math.sin(x * math.pi) + 40.0 * math.sin(x / 3.0 * math.pi)) * 2.0 / 3.0;
-    ret += (150.0 * math.sin(x * math.pi / 12.0 * math.pi) + 300.0 * math.sin(x / 30.0 * math.pi)) * 2.0 / 3.0;
+    var ret =
+        300.0 +
+        x +
+        2.0 * y +
+        0.1 * x * x +
+        0.1 * x * y +
+        0.1 * math.sqrt(x.abs());
+    ret +=
+        (20.0 * math.sin(6.0 * x * math.pi) +
+            20.0 * math.sin(2.0 * x * math.pi)) *
+        2.0 /
+        3.0;
+    ret +=
+        (20.0 * math.sin(x * math.pi) + 40.0 * math.sin(x / 3.0 * math.pi)) *
+        2.0 /
+        3.0;
+    ret +=
+        (150.0 * math.sin(x / 12.0 * math.pi) +
+            300.0 * math.sin(x / 30.0 * math.pi)) *
+        2.0 /
+        3.0;
     return ret;
   }
 
@@ -258,7 +334,8 @@ Future<List<(double lat, double lon)>?> convertWgsToGcj(
   var magic = math.sin(radLat);
   magic = 1 - ee * magic * magic;
   final sqrtMagic = math.sqrt(magic);
-  final dLatDeg = dLat * 180.0 / ((a * (1 - ee)) / (magic * sqrtMagic) * math.pi);
+  final dLatDeg =
+      dLat * 180.0 / ((a * (1 - ee)) / (magic * sqrtMagic) * math.pi);
   final dLonDeg = dLon * 180.0 / (a / sqrtMagic * math.cos(radLat) * math.pi);
   return (wgsLat + dLatDeg, wgsLon + dLonDeg);
 }
@@ -273,7 +350,7 @@ const String amapTileAttribution = '© 高德地图';
 /// 高德深色影像路网栅格瓦片 URL（免 Key；换算与 Esri 瓦片同一套
 /// Web Mercator slippy-map 公式）。
 ///
-/// v1.8.1：修复记录页街道底图约 80% 瓦片加载失败的问题。
+/// 修复记录页街道底图约 80% 瓦片加载失败的问题。
 /// - 旧实现写死 webrd01 单主机 + style=7（标准路网，浅色），单主机
 ///   限流/丢包时整幅地图几乎没有可用瓦片；
 /// - 现改为 webrd01~04 四台主机按瓦片坐标轮转，并把 style 换成
@@ -309,8 +386,7 @@ List<TrackPoint> thinPointsForCorrection(List<TrackPoint> points) {
   final out = <TrackPoint>[points.first];
   var lastKept = points.first;
   for (var i = 1; i < points.length - 1; i++) {
-    if (points[i].timeMs - lastKept.timeMs >=
-        kCorrectionMinGapSeconds * 1000) {
+    if (points[i].timeMs - lastKept.timeMs >= kCorrectionMinGapSeconds * 1000) {
       out.add(points[i]);
       lastKept = points[i];
     }
@@ -321,8 +397,7 @@ List<TrackPoint> thinPointsForCorrection(List<TrackPoint> points) {
 
 /// 带重叠的分段（纯函数，可单测）：段长 [size]，相邻段共用 [overlap]
 /// 个输入点；不足一段时只一段。
-List<List<T>> chunkWithOverlap<T>(List<T> items, int size,
-    {int overlap = 1}) {
+List<List<T>> chunkWithOverlap<T>(List<T> items, int size, {int overlap = 1}) {
   if (items.isEmpty) return [];
   if (size <= overlap) return [List<T>.of(items)];
   final out = <List<T>>[];
@@ -400,7 +475,8 @@ String buildCorrectionRequestBody(List<TrackPoint> thinned) {
 /// 解析纠偏回包：errcode=0 且 data.points 为 [{x,y}] 时返回
 /// GCJ-02 点列，否则 null（errcode 30001=纠偏失败、点过少/过稀）。
 List<(double lat, double lon)>? parseCorrectionResponse(
-    Map<String, dynamic> json) {
+  Map<String, dynamic> json,
+) {
   final err = json['errcode'];
   if (err != 0 && err != '0') return null;
   final data = json['data'];
@@ -447,8 +523,12 @@ Future<List<(double lat, double lon)>?> correctTrackPoints(
     reqPts.add(((m['y'] as num).toDouble(), (m['x'] as num).toDouble()));
   }
   if (reqPts.length < 2) return null;
-  final gcj = await convertWgsToGcj(reqPts,
-      key: k, jsonFetcher: jsonFetcher, httpClient: httpClient);
+  final gcj = await convertWgsToGcj(
+    reqPts,
+    key: k,
+    jsonFetcher: jsonFetcher,
+    httpClient: httpClient,
+  );
   if (gcj == null) return null;
   // 按 GCJ 点列重建请求体（x/y 换成转换后的值，其余字段不变）。
   final reqArr = (jsonDecode(body) as List).cast<Map<String, dynamic>>();
@@ -456,13 +536,15 @@ Future<List<(double lat, double lon)>?> correctTrackPoints(
     reqArr[i]['x'] = double.parse(gcj[i].$2.toStringAsFixed(6));
     reqArr[i]['y'] = double.parse(gcj[i].$1.toStringAsFixed(6));
   }
-  final post = postFetcher ??
+  final post =
+      postFetcher ??
       (Uri u, String b) => _defaultPostFetcher(u, b, client: httpClient);
-  final url =
-      Uri.parse('https://restapi.amap.com/v4/grasproad/driving?key=$k');
-  final chunks = chunkWithOverlap<Map<String, dynamic>>(reqArr,
-      kCorrectionChunkSize,
-      overlap: kCorrectionChunkOverlap);
+  final url = Uri.parse('https://restapi.amap.com/v4/grasproad/driving?key=$k');
+  final chunks = chunkWithOverlap<Map<String, dynamic>>(
+    reqArr,
+    kCorrectionChunkSize,
+    overlap: kCorrectionChunkOverlap,
+  );
   final correctedGcj = <(double lat, double lon)>[];
   for (var ci = 0; ci < chunks.length; ci++) {
     final json = await post(url, jsonEncode(chunks[ci]));
@@ -474,9 +556,7 @@ Future<List<(double lat, double lon)>?> correctTrackPoints(
     correctedGcj.addAll(parsed);
   }
   if (correctedGcj.isEmpty) return null;
-  return correctedGcj
-      .map((p) => gcjToWgsLocal(p.$1, p.$2))
-      .toList();
+  return correctedGcj.map((p) => gcjToWgsLocal(p.$1, p.$2)).toList();
 }
 
 // ---------------------------------------------------------------------------
@@ -522,8 +602,7 @@ AmapPlaceName? parseRegeoResponse(Map<String, dynamic> json) {
   var short = comp is Map<String, dynamic> ? buildRegeoShortName(comp) : null;
   short ??= formatted is String && formatted.isNotEmpty ? formatted : null;
   if (short == null) return null;
-  return AmapPlaceName(
-      short, formatted is String ? formatted : short);
+  return AmapPlaceName(short, formatted is String ? formatted : short);
 }
 
 /// 单点逆地理编码：WGS-84 入参先经官方接口转 GCJ-02 再调 regeo。
@@ -537,12 +616,18 @@ Future<AmapPlaceName?> reverseGeocode(
 }) async {
   final k = key ?? amapWebKey;
   if (k.isEmpty) return null;
-  final fetch = jsonFetcher ?? (Uri u) => _defaultJsonFetcher(u, client: httpClient);
-  final gcj = await convertWgsToGcj([(lat, lon)],
-      key: k, jsonFetcher: fetch, httpClient: httpClient);
+  final fetch =
+      jsonFetcher ?? (Uri u) => _defaultJsonFetcher(u, client: httpClient);
+  final gcj = await convertWgsToGcj(
+    [(lat, lon)],
+    key: k,
+    jsonFetcher: fetch,
+    httpClient: httpClient,
+  );
   if (gcj == null || gcj.isEmpty) return null;
   final uri = Uri.parse(
-      'https://restapi.amap.com/v3/geocode/regeo?key=$k&location=${gcj.first.$2.toStringAsFixed(6)},${gcj.first.$1.toStringAsFixed(6)}&extensions=base');
+    'https://restapi.amap.com/v3/geocode/regeo?key=$k&location=${gcj.first.$2.toStringAsFixed(6)},${gcj.first.$1.toStringAsFixed(6)}&extensions=base',
+  );
   final json = await fetch(uri);
   if (json == null) return null;
   return parseRegeoResponse(json);
@@ -567,7 +652,9 @@ const int kStaticMapMaxPoints = 150;
 /// 道格拉斯-普克简化（迭代实现，避免长轨迹递归栈溢出）。
 /// 输入输出均为 (lat, lon)；首尾恒保留。
 List<(double lat, double lon)> simplifyPolyline(
-    List<(double lat, double lon)> points, double toleranceM) {
+  List<(double lat, double lon)> points,
+  double toleranceM,
+) {
   if (points.length <= 2) return List<(double lat, double lon)>.of(points);
   final meanLat =
       points.map((p) => p.$1).reduce((a, b) => a + b) / points.length;
@@ -584,7 +671,8 @@ List<(double lat, double lon)> simplifyPolyline(
     final py = points[i].$1 * 110540;
     final dx = bx - ax, dy = by - ay;
     final len2 = dx * dx + dy * dy;
-    if (len2 == 0) return math.sqrt((px - ax) * (px - ax) + (py - ay) * (py - ay));
+    if (len2 == 0)
+      return math.sqrt((px - ax) * (px - ax) + (py - ay) * (py - ay));
     var t = ((px - ax) * dx + (py - ay) * dy) / len2;
     t = t.clamp(0.0, 1.0);
     final cx = ax + t * dx, cy = ay + t * dy;
@@ -618,11 +706,11 @@ List<(double lat, double lon)> simplifyPolyline(
 /// 静态图用轨迹抽稀：先道格拉斯-普克，再按步长压到最大点数
 /// （首尾恒保留）。纯函数，可单测。
 List<(double lat, double lon)> simplifyForStaticMap(
-    List<(double lat, double lon)> points) {
+  List<(double lat, double lon)> points,
+) {
   var simplified = simplifyPolyline(points, kStaticMapToleranceM);
   if (simplified.length > kStaticMapMaxPoints) {
-    final step =
-        (simplified.length / kStaticMapMaxPoints).ceil();
+    final step = (simplified.length / kStaticMapMaxPoints).ceil();
     final capped = <(double lat, double lon)>[];
     for (var i = 0; i < simplified.length; i += step) {
       capped.add(simplified[i]);
@@ -665,8 +753,7 @@ String buildStaticMapUrl({
   required int zoom,
 }) {
   final path = gcjPoints
-      .map((p) =>
-          '${p.$2.toStringAsFixed(6)},${p.$1.toStringAsFixed(6)}')
+      .map((p) => '${p.$2.toStringAsFixed(6)},${p.$1.toStringAsFixed(6)}')
       .join(';');
   final start = gcjPoints.first;
   final end = gcjPoints.last;
@@ -679,7 +766,7 @@ String buildStaticMapUrl({
       '&markers=$markers';
 }
 
-/// v1.6.0：附近赛道静态地图——中心点 + 若干赛道标注（不含轨迹折线）。
+/// 附近赛道静态地图——中心点 + 若干赛道标注（不含轨迹折线）。
 /// 入参全部是 WGS-84；内部统一转 GCJ-02。键值缺失或点不足时返回 null，
 /// 调用方回落成纯列表（不堵住“附近的赛道”功能）。
 Future<Uint8List?> fetchNearbyStaticMap(
@@ -698,8 +785,12 @@ Future<Uint8List?> fetchNearbyStaticMap(
   // 最多 9 个标号（接口标注只支持 1-9 / A-Z 有限字符集，这里用数字）。
   final marksWgs = marks.take(9).toList();
   final all = <(double lat, double lon)>[center, ...marksWgs];
-  final gcj = await convertWgsToGcj(all,
-      key: k, jsonFetcher: fetch, httpClient: httpClient);
+  final gcj = await convertWgsToGcj(
+    all,
+    key: k,
+    jsonFetcher: fetch,
+    httpClient: httpClient,
+  );
   if (gcj == null || gcj.length != all.length) return null;
   final c = gcj.first;
   final markerParts = <String>[];
@@ -714,7 +805,8 @@ Future<Uint8List?> fetchNearbyStaticMap(
   final centerMark =
       'large,0xFFFFFF,A:${c.$2.toStringAsFixed(6)},${c.$1.toStringAsFixed(6)}';
   final markers = [centerMark, ...markerParts].join('|');
-  final url = 'https://restapi.amap.com/v3/staticmap?key=$k'
+  final url =
+      'https://restapi.amap.com/v3/staticmap?key=$k'
       '&location=${c.$2.toStringAsFixed(6)},${c.$1.toStringAsFixed(6)}'
       '&zoom=$zoom&size=$kStaticMapSize&scale=$kStaticMapScale'
       '&markers=$markers';
@@ -737,8 +829,12 @@ Future<Uint8List?> fetchStaticMapImage(
   if (k.isEmpty || wgsPoints.length < 2) return null;
   var pts = simplifyForStaticMap(wgsPoints);
   if (pts.length < 2) return null;
-  final gcjAll = await convertWgsToGcj(pts,
-      key: k, jsonFetcher: jsonFetcher, httpClient: httpClient);
+  final gcjAll = await convertWgsToGcj(
+    pts,
+    key: k,
+    jsonFetcher: jsonFetcher,
+    httpClient: httpClient,
+  );
   if (gcjAll == null || gcjAll.length != pts.length) return null;
   // 注意：缩点时 WGS 点列与 GCJ 点列按同一索引同步缩减。
   var gcj = gcjAll;
@@ -756,16 +852,18 @@ Future<Uint8List?> fetchStaticMapImage(
       maxLon = math.max(maxLon, p.$2);
     }
     final zoom = fitZoomForStaticMap(
-        minLat: minLat,
-        maxLat: maxLat,
-        minLon: minLon,
-        maxLon: maxLon);
+      minLat: minLat,
+      maxLat: maxLat,
+      minLon: minLon,
+      maxLon: maxLon,
+    );
     url = buildStaticMapUrl(
-        key: k,
-        gcjPoints: gcj,
-        centerLat: (minLat + maxLat) / 2,
-        centerLon: (minLon + maxLon) / 2,
-        zoom: zoom);
+      key: k,
+      gcjPoints: gcj,
+      centerLat: (minLat + maxLat) / 2,
+      centerLon: (minLon + maxLon) / 2,
+      zoom: zoom,
+    );
     if (url.length <= kStaticMapMaxUrlLength || gcj.length <= 2) break;
     // 对半缩点（首尾恒保留），GCJ 与 WGS 同步。
     final nextGcj = <(double lat, double lon)>[];

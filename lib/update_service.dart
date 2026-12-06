@@ -1,7 +1,9 @@
+import 'crash_log.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'app_version.g.dart';
 import 'native.dart';
 import 'sha256.dart';
 
@@ -38,29 +40,29 @@ class UpdateConfig {
   /// v1.6.4：清单备用源，按顺序尝试（前一个拉取失败才轮下一个）。
   final List<String> manifestMirrors;
 
-  const UpdateConfig(
-      {this.manifestUrl,
-      this.githubReleases = false,
-      this.fallbackGithubUrl,
-      this.manifestMirrors = const []});
+  const UpdateConfig({
+    this.manifestUrl,
+    this.githubReleases = false,
+    this.fallbackGithubUrl,
+    this.manifestMirrors = const [],
+  });
 
   /// 默认：未配置。
   const UpdateConfig.unconfigured()
-      : manifestUrl = null,
-        githubReleases = false,
-        fallbackGithubUrl = null,
-        manifestMirrors = const [];
+    : manifestUrl = null,
+      githubReleases = false,
+      fallbackGithubUrl = null,
+      manifestMirrors = const [];
 
   /// v1.0.7：指向 Toryphoto77/drive-track 的最新 Release。
   /// （2026-11-08 修正：此前误写旧账号仓库；正式 Release 在 Toryphoto77/drive-track。）
   /// 注意：Release 本身由主代理后续走浏览器创建；建好之前接口
   /// 返回 404，检查会如实报失败，不谎称“已是最新版”。
   const UpdateConfig.githubReleases()
-      : manifestUrl =
-            'https://api.github.com/repos/Toryphoto77/drive-track/releases/latest',
-        githubReleases = true,
-        fallbackGithubUrl = null,
-        manifestMirrors = const [];
+    : manifestUrl = 'https://api.github.com/repos/Toryphoto77/drive-track/releases/latest',
+      githubReleases = true,
+      fallbackGithubUrl = null,
+      manifestMirrors = const [];
 
   /// 国内优先：先拉 CloudBase 上的 update-manifest.json（国内直连最稳），
   /// 失败再试 jsDelivr 上的同名清单，最后才回落到 GitHub Releases 接口
@@ -75,13 +77,14 @@ class UpdateConfig {
       'https://cdn.jsdelivr.net/gh/Toryphoto77/drive-track@main/update-manifest.json';
 
   const UpdateConfig.domestic()
-      : manifestUrl = cloudbaseManifestUrl,
-        manifestMirrors = const [domesticManifestUrl],
-        githubReleases = false,
-        fallbackGithubUrl =
-            'https://api.github.com/repos/Toryphoto77/drive-track/releases/latest';
+    : manifestUrl = cloudbaseManifestUrl,
+      manifestMirrors = const [domesticManifestUrl],
+      githubReleases = false,
+      fallbackGithubUrl =
+          'https://api.github.com/repos/Toryphoto77/drive-track/releases/latest';
 
-  bool get isConfigured => manifestUrl != null && manifestUrl!.trim().isNotEmpty;
+  bool get isConfigured =>
+      manifestUrl != null && manifestUrl!.trim().isNotEmpty;
 }
 
 /// v1.0.7：语义版本比较（1.0.7 > 1.0.6），非数字段按 0 计。
@@ -156,8 +159,13 @@ class ApkChoice {
   final String? sha256;
   final String? cdnUrl;
   final List<String> mirrors;
-  const ApkChoice(this.abi, this.url, this.sha256,
-      {this.cdnUrl, this.mirrors = const []});
+  const ApkChoice(
+    this.abi,
+    this.url,
+    this.sha256, {
+    this.cdnUrl,
+    this.mirrors = const [],
+  });
 }
 
 /// 下载源种类，用来写进度文案。
@@ -255,7 +263,8 @@ DownloadSourceKind classifyDownloadUrl(String url) {
   if (host == 'github.com' || host.endsWith('.github.com')) {
     return DownloadSourceKind.github;
   }
-  if (trimmed.contains('github.com/') && trimmed.contains('/releases/download/')) {
+  if (trimmed.contains('github.com/') &&
+      trimmed.contains('/releases/download/')) {
     return DownloadSourceKind.githubProxy;
   }
   if (host == 'ghfast.top' ||
@@ -326,8 +335,9 @@ ApkChoice _apkWithMirrors({
   required String? legacyUrl,
 }) {
   final entryCdn = entry == null ? null : _manifestString(entry['cdnUrl']);
-  final entryMirrors =
-      entry == null ? const <String>[] : _manifestStringList(entry['mirrors']);
+  final entryMirrors = entry == null
+      ? const <String>[]
+      : _manifestStringList(entry['mirrors']);
   final sameFile = legacyUrl != null && legacyUrl == url;
   final topCdn = _manifestString(json['cdnUrl']);
   final topMirrors = _manifestStringList(json['mirrors']);
@@ -355,7 +365,10 @@ List<String>? manifestGithubProxyOverride(Map<String, dynamic> json) {
   return _manifestStringList(json['githubProxies']);
 }
 
-List<DownloadSource> sourcesForChoice(ApkChoice choice, Map<String, dynamic> json) {
+List<DownloadSource> sourcesForChoice(
+  ApkChoice choice,
+  Map<String, dynamic> json,
+) {
   return buildDownloadSources(
     url: choice.url,
     cdnUrl: choice.cdnUrl,
@@ -365,13 +378,18 @@ List<DownloadSource> sourcesForChoice(ApkChoice choice, Map<String, dynamic> jso
   );
 }
 
-ApkChoice? selectManifestApk(Map<String, dynamic> json, List<String> deviceAbis) {
+ApkChoice? selectManifestApk(
+  Map<String, dynamic> json,
+  List<String> deviceAbis,
+) {
   final legacyUrl = _manifestString(json['apkUrl'] ?? json['downloadUrl']);
   final apks = json['apks'];
   if (apks is Map) {
     for (final abi in deviceAbis) {
       final e = apks[abi];
-      if (e is Map && e['url'] is String && (e['url'] as String).trim().isNotEmpty) {
+      if (e is Map &&
+          e['url'] is String &&
+          (e['url'] as String).trim().isNotEmpty) {
         final url = (e['url'] as String).trim();
         return _apkWithMirrors(
           abi: abi,
@@ -419,8 +437,24 @@ class UpdateInstallResult {
   final bool ok;
   final bool verified;
   final String message;
-  const UpdateInstallResult({required this.ok, required this.verified, required this.message});
+  const UpdateInstallResult({
+    required this.ok,
+    required this.verified,
+    required this.message,
+  });
 }
+
+/// App 版本（单一来源：pubspec.yaml → tools/sync_version.sh 生成
+/// `app_version.g.dart`；构建脚本再用 --dart-define 注入同一值）。
+/// 未注入（flutter run / 测试）时也显示 pubspec 的真实版本，不再是旧基线。
+const String kAppVersionName = String.fromEnvironment(
+  'APP_VERSION',
+  defaultValue: kPubspecVersionName,
+);
+const int kAppVersionCode = int.fromEnvironment(
+  'APP_VERSION_CODE',
+  defaultValue: kPubspecVersionCode,
+);
 
 class UpdateService {
   static const String currentVersionName = '1.8.4';
@@ -439,10 +473,16 @@ class UpdateService {
   }
 
   static Future<UpdateCheckResult> _checkGithub(
-      HttpClient client, String url, List<String> abis) async {
+    HttpClient client,
+    String url,
+    List<String> abis,
+  ) async {
     final req = await client.getUrl(Uri.parse(url)).timeout(_requestTimeout);
     final resp = await req.close().timeout(_requestTimeout);
-    final body = await resp.transform(utf8.decoder).join().timeout(_requestTimeout);
+    final body = await resp
+        .transform(utf8.decoder)
+        .join()
+        .timeout(_requestTimeout);
     if (resp.statusCode != 200) {
       return const UpdateCheckResult(
         status: UpdateCheckStatus.error,
@@ -468,9 +508,12 @@ class UpdateService {
     }
     // Release 不带 versionCode：下载文件名用的合成码仅作文件名，
     // 不参与版本比较；比较只用语义版本 tag。
-    final parts =
-        remoteName.split('.').map((e) => int.tryParse(e) ?? 0).toList();
-    final syntheticCode = (parts.isNotEmpty ? parts[0] : 0) * 10000 +
+    final parts = remoteName
+        .split('.')
+        .map((e) => int.tryParse(e) ?? 0)
+        .toList();
+    final syntheticCode =
+        (parts.isNotEmpty ? parts[0] : 0) * 10000 +
         (parts.length > 1 ? parts[1] : 0) * 100 +
         (parts.length > 2 ? parts[2] : 0);
     if (compareSemver(remoteName, currentVersionName) > 0) {
@@ -498,15 +541,22 @@ class UpdateService {
   /// 失败（非 200 / 解析失败 / 字段缺失）返回 null，调用方决定
   /// 是否回落 GitHub，绝不谎称最新。
   static Future<UpdateCheckResult?> _checkManifest(
-      HttpClient client, String url, List<String> abis) async {
+    HttpClient client,
+    String url,
+    List<String> abis,
+  ) async {
     final req = await client.getUrl(Uri.parse(url)).timeout(_requestTimeout);
     final resp = await req.close().timeout(_requestTimeout);
-    final body = await resp.transform(utf8.decoder).join().timeout(_requestTimeout);
+    final body = await resp
+        .transform(utf8.decoder)
+        .join()
+        .timeout(_requestTimeout);
     if (resp.statusCode != 200) return null;
     final json = jsonDecode(body) as Map<String, dynamic>;
     final remoteCode = (json['versionCode'] as num?)?.toInt();
     final remoteName = json['versionName'] as String?;
-    final hasAnyApk = json['apks'] is Map ||
+    final hasAnyApk =
+        json['apks'] is Map ||
         ((json['apkUrl'] ?? json['downloadUrl']) as String?) != null;
     if (remoteCode == null || remoteName == null || !hasAnyApk) {
       return null;
@@ -556,7 +606,7 @@ class UpdateService {
     try {
       final abis = await Native.supportedAbis();
       if (abis.isNotEmpty) return abis;
-    } catch (_) {}
+    } catch (e, st) { CrashLog.ignore(e, st); }
     return const ['arm64-v8a'];
   }
 
@@ -565,6 +615,14 @@ class UpdateService {
     HttpClient? httpClient,
     List<String>? abis,
   }) async {
+    // iOS 不允许 App 自更新（App Store 条款），也不存在 APK 安装链路；
+    // 如实说明分发方式，不把 Android 的更新清单硬套到 iOS。
+    if (Platform.isIOS) {
+      return const UpdateCheckResult(
+        status: UpdateCheckStatus.unconfigured,
+        message: 'iOS 版通过 App Store 分发，App 内不提供自更新',
+      );
+    }
     if (!config.isConfigured) {
       return const UpdateCheckResult(
         status: UpdateCheckStatus.unconfigured,
@@ -576,7 +634,11 @@ class UpdateService {
     final closeClient = httpClient == null;
     try {
       if (config.githubReleases) {
-        return await _checkGithub(client, config.manifestUrl!.trim(), deviceAbiList);
+        return await _checkGithub(
+          client,
+          config.manifestUrl!.trim(),
+          deviceAbiList,
+        );
       }
       final manifestUrls = <String>[
         config.manifestUrl!.trim(),
@@ -656,10 +718,23 @@ class UpdateService {
     Duration stallWindow = const Duration(seconds: 8),
     int stallMinBytes = 64 * 1024,
   }) async {
-    final expected = normalizeSha256(expectedSha256);
-    if (expectedSha256 != null && expectedSha256.trim().isNotEmpty && expected == null) {
+    // iOS 无 APK 安装链路（App Store 条款），如实返回不支持，不假装在下载。
+    if (Platform.isIOS) {
       return const UpdateInstallResult(
-          ok: false, verified: false, message: 'Invalid checksum in update manifest; download not started');
+        ok: false,
+        verified: false,
+        message: 'iOS 版通过 App Store 分发，App 内不提供自更新',
+      );
+    }
+    final expected = normalizeSha256(expectedSha256);
+    if (expectedSha256 != null &&
+        expectedSha256.trim().isNotEmpty &&
+        expected == null) {
+      return const UpdateInstallResult(
+        ok: false,
+        verified: false,
+        message: 'Invalid checksum in update manifest; download not started',
+      );
     }
     final plan = (sources != null && sources.isNotEmpty)
         ? sources
@@ -672,15 +747,17 @@ class UpdateService {
         final source = plan[i];
         void report(int received, int? total, double? bps) {
           onProgress?.call(received, total);
-          onProgressDetail?.call(DownloadProgress(
-            received: received,
-            total: total,
-            kind: source.kind,
-            index: i,
-            count: plan.length,
-            bytesPerSecond: bps,
-            restarted: i > 0 && received == 0,
-          ));
+          onProgressDetail?.call(
+            DownloadProgress(
+              received: received,
+              total: total,
+              kind: source.kind,
+              index: i,
+              count: plan.length,
+              bytesPerSecond: bps,
+              restarted: i > 0 && received == 0,
+            ),
+          );
         }
 
         report(0, null, null);
@@ -699,7 +776,11 @@ class UpdateService {
         if (last.ok) return last;
       }
       return last ??
-          const UpdateInstallResult(ok: false, verified: false, message: 'Download failed');
+          const UpdateInstallResult(
+            ok: false,
+            verified: false,
+            message: 'Download failed',
+          );
     } finally {
       if (closeClient) client.close();
     }
@@ -723,11 +804,16 @@ class UpdateService {
       final path = '$dir/update-$remoteVersionCode.apk';
       part = File('$path.part');
       if (await part.exists()) await part.delete();
-      final req = await client.getUrl(Uri.parse(source.url)).timeout(_requestTimeout);
+      final req = await client
+          .getUrl(Uri.parse(source.url))
+          .timeout(_requestTimeout);
       final resp = await req.close().timeout(_requestTimeout);
       if (resp.statusCode != 200) {
         return UpdateInstallResult(
-            ok: false, verified: false, message: 'Download failed (HTTP ${resp.statusCode})');
+          ok: false,
+          verified: false,
+          message: 'Download failed (HTTP ${resp.statusCode})',
+        );
       }
       final hasher = Sha256();
       var received = 0;
@@ -770,39 +856,60 @@ class UpdateService {
       if (resp.contentLength >= 0 && received != resp.contentLength) {
         await part.delete();
         part = null;
-        return const UpdateInstallResult(ok: false, verified: false, message: 'Download incomplete; please retry');
+        return const UpdateInstallResult(
+          ok: false,
+          verified: false,
+          message: 'Download incomplete; please retry',
+        );
       }
       final actual = hasher.hexDigest();
       if (expected != null && actual != expected) {
         await part.delete();
         part = null;
         return const UpdateInstallResult(
-            ok: false, verified: false, message: 'Checksum mismatch; download discarded and not installed');
+          ok: false,
+          verified: false,
+          message: 'Checksum mismatch; download discarded and not installed',
+        );
       }
       final apk = await part.rename(path);
       part = null;
       final launched = await install(apk.path);
       if (!launched) {
-        return UpdateInstallResult(ok: false, verified: expected != null, message: 'Could not open the system installer');
+        return UpdateInstallResult(
+          ok: false,
+          verified: expected != null,
+          message: 'Could not open the system installer',
+        );
       }
       return UpdateInstallResult(
         ok: true,
         verified: expected != null,
-        message: expected != null
-            ? 'Checksum verified; installer opened'
-            : 'No checksum published for this package; integrity NOT verified. Android will still reject a package signed with a different key.',
+        message: expected != null ? 'Checksum verified; installer opened' : 'No checksum published for this package; integrity NOT verified. Android will still reject a package signed with a different key.',
       );
     } on _DownloadStalled {
-      return const UpdateInstallResult(ok: false, verified: false, message: 'Download stalled; trying next source');
+      return const UpdateInstallResult(
+        ok: false,
+        verified: false,
+        message: 'Download stalled; trying next source',
+      );
     } on TimeoutException {
-      return const UpdateInstallResult(ok: false, verified: false, message: 'Download timed out; please retry');
+      return const UpdateInstallResult(
+        ok: false,
+        verified: false,
+        message: 'Download timed out; please retry',
+      );
     } catch (e) {
-      return UpdateInstallResult(ok: false, verified: false, message: 'Download failed: $e');
+      return UpdateInstallResult(
+        ok: false,
+        verified: false,
+        message: 'Download failed: $e',
+      );
     } finally {
       if (part != null) {
         try {
           if (await part.exists()) await part.delete();
-        } catch (_) {}
+        } catch (e, st) { CrashLog.ignore(e, st); }
       }
     }
   }

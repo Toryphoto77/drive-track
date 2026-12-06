@@ -1,12 +1,12 @@
-/// 海拔剖面与道路类型（估算）——v0.1.7 追加项 5。
+/// 海拔剖面与道路类型（估算）——追加项 5。
 ///
 /// 海拔来源（已核实，见回执）：
 /// - 手机 GPS：原生 MainActivity.onLocationChanged 传 location.altitude，
-///   并自 v0.1.7 起附带 hasAlt（Location.hasAltitude()）；NETWORK
+///   并附带 hasAlt（Location.hasAltitude()）；NETWORK
 ///   定位无海拔时 altitude 为占位 0，Recorder 以 altValid=false 存入。
 /// - BleDIY 外接 GPS：GGA 第 9 字段即海拔（平均海平面以上，米），
-///   v0.1.7 前 blediy_gps.dart 解析时丢弃了该字段，导致外接点恒写
-///   alt: 0；现已接通，RMC 单独定位时沿用上一次 GGA 海拔，从未
+///   blediy_gps.dart 解析该字段写入 alt，外接点不会恒写
+///   alt: 0；RMC 单独定位时沿用上一次 GGA 海拔，从未
 ///   收到 GGA 时为无海拔（altValid=false）。
 /// - 无海拔的点一律排除：不画进剖面图、不计入爬升、不进 GPX
 ///   的 <ele>；页面会注明排除了多少点。0 米占位绝不等同于海平面。
@@ -87,8 +87,16 @@ AltitudeProfileData computeAltitudeProfile(List<TrackPoint> points) {
   }
   final distances = <double>[0];
   for (var i = 1; i < valid.length; i++) {
-    distances.add(distances.last +
-        haversineM(valid[i - 1].lat, valid[i - 1].lon, valid[i].lat, valid[i].lon) / 1000);
+    distances.add(
+      distances.last +
+          haversineM(
+                valid[i - 1].lat,
+                valid[i - 1].lon,
+                valid[i].lat,
+                valid[i].lon,
+              ) /
+              1000,
+    );
   }
   // 注意：被排除的无海拔点之间的里程，在此按相邻有效点的直线
   // 距离 bridging，剖面横轴因此在缺口处是近似值，不是逐点里程。
@@ -123,7 +131,12 @@ class RoadBucket {
 List<RoadBucket> estimateRoadMix(List<TrackPoint> points) {
   var low = 0.0, urban = 0.0, arterial = 0.0, highway = 0.0;
   for (var i = 1; i < points.length; i++) {
-    final d = haversineM(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon);
+    final d = haversineM(
+      points[i - 1].lat,
+      points[i - 1].lon,
+      points[i].lat,
+      points[i].lon,
+    );
     if (d <= 0) continue;
     final kmh = points[i].speed * 3.6;
     if (kmh < 10) {
@@ -138,11 +151,11 @@ List<RoadBucket> estimateRoadMix(List<TrackPoint> points) {
   }
   final total = low + urban + arterial + highway;
   RoadBucket b(String label, bool isRoad, double d) => RoadBucket(
-        label: label,
-        isRoadType: isRoad,
-        distanceM: d,
-        share: total > 0 ? d / total : 0,
-      );
+    label: label,
+    isRoadType: isRoad,
+    distanceM: d,
+    share: total > 0 ? d / total : 0,
+  );
   return [
     b('低速 / 停车', false, low),
     b('城市道路 / 乡村道路（估算）', true, urban),
@@ -183,36 +196,48 @@ class _AltitudeProfileChartState extends State<AltitudeProfileChart> {
   Widget build(BuildContext context) {
     final data = widget.data;
     final sel = _sel;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(
-        height: 200,
-        width: double.infinity,
-        child: LayoutBuilder(builder: (_, constraints) {
-          final size = Size(constraints.maxWidth, 200);
-          return GestureDetector(
-            onTapDown: (d) => _pick(d.localPosition, size),
-            onPanUpdate: (d) => _pick(d.localPosition, size),
-            child: CustomPaint(
-              size: size,
-              painter: _AltitudePainter(
-                distancesKm: data.distancesKm,
-                altitudesM: data.smoothedAltM,
-                selected: sel,
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 200,
+          width: double.infinity,
+          child: LayoutBuilder(
+            builder: (_, constraints) {
+              final size = Size(constraints.maxWidth, 200);
+              return GestureDetector(
+                onTapDown: (d) => _pick(d.localPosition, size),
+                onPanUpdate: (d) => _pick(d.localPosition, size),
+                child: CustomPaint(
+                  size: size,
+                  painter: _AltitudePainter(
+                    distancesKm: data.distancesKm,
+                    altitudesM: data.smoothedAltM,
+                    selected: sel,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 6),
+        // TEST79：固定两行高度，避免逐点数值位数变化导致卡片高度跳动。
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: Text(
+              sel != null && sel >= 0 && sel < data.validPoints.length
+                  ? '${data.distancesKm[sel].toStringAsFixed(2)} km · '
+                        '海拔 ${data.smoothedAltM[sel].toStringAsFixed(0)} m · '
+                        '${_fmtClock(data.validPoints[sel].timeMs)}'
+                  : '点击或拖动曲线查看该点里程与海拔',
+              style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
             ),
-          );
-        }),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        sel != null && sel >= 0 && sel < data.validPoints.length
-            ? '${data.distancesKm[sel].toStringAsFixed(2)} km · '
-                '海拔 ${data.smoothedAltM[sel].toStringAsFixed(0)} m · '
-                '${_fmtClock(data.validPoints[sel].timeMs)}'
-            : '点击或拖动曲线查看该点里程与海拔',
-        style: const TextStyle(color: Colors.white70, fontSize: 13),
-      ),
-    ]);
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -240,7 +265,11 @@ class _AltitudePainter extends CustomPainter {
     lo -= pad;
     hi += pad;
     final totalKm = distancesKm.isEmpty ? 0.0 : distancesKm.last;
-    double x(int i) => padL + (totalKm > 0 ? w * distancesKm[i] / totalKm : w * i / (altitudesM.length - 1));
+    double x(int i) =>
+        padL +
+        (totalKm > 0
+            ? w * distancesKm[i] / totalKm
+            : w * i / (altitudesM.length - 1));
     double y(double v) => padT + h * (1 - (v - lo) / (hi - lo));
 
     final grid = Paint()
@@ -252,18 +281,18 @@ class _AltitudePainter extends CustomPainter {
       final yy = y(v);
       canvas.drawLine(Offset(padL, yy), Offset(padL + w, yy), grid);
       final tp = TextPainter(
-          text: TextSpan(text: v.toStringAsFixed(0), style: textStyle),
-          textDirection: TextDirection.ltr)
-        ..layout();
+        text: TextSpan(text: v.toStringAsFixed(0), style: textStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
       tp.paint(canvas, Offset(2, yy - 6));
     }
     for (final frac in [0.0, 0.5, 1.0]) {
       final xx = padL + w * frac;
       final label = (totalKm * frac).toStringAsFixed(1);
       final tp = TextPainter(
-          text: TextSpan(text: '$label km', style: textStyle),
-          textDirection: TextDirection.ltr)
-        ..layout();
+        text: TextSpan(text: '$label km', style: textStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
       tp.paint(canvas, Offset(xx - tp.width / 2, padT + h + 4));
     }
 
@@ -276,25 +305,36 @@ class _AltitudePainter extends CustomPainter {
       ..lineTo(x(0), padT + h)
       ..close();
     canvas.drawPath(
-        fill,
-        Paint()
-          ..color = const Color(0xFF22D3EE).withValues(alpha: 0.18)
-          ..style = PaintingStyle.fill);
+      fill,
+      Paint()
+        ..color = const Color(0xFF22D3EE).withValues(alpha: 0.18)
+        ..style = PaintingStyle.fill,
+    );
     canvas.drawPath(
-        path,
-        Paint()
-          ..color = const Color(0xFF22D3EE)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..strokeJoin = StrokeJoin.round);
+      path,
+      Paint()
+        ..color = const Color(0xFF22D3EE)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..strokeJoin = StrokeJoin.round,
+    );
     if (selected != null && selected! >= 0 && selected! < altitudesM.length) {
       final sx = x(selected!);
-      canvas.drawLine(Offset(sx, padT), Offset(sx, padT + h),
-          Paint()..color = Colors.white.withValues(alpha: 0.35));
-      canvas.drawCircle(Offset(sx, y(altitudesM[selected!])), 5,
-          Paint()..color = Colors.white);
-      canvas.drawCircle(Offset(sx, y(altitudesM[selected!])), 3,
-          Paint()..color = const Color(0xFF22D3EE));
+      canvas.drawLine(
+        Offset(sx, padT),
+        Offset(sx, padT + h),
+        Paint()..color = Colors.white.withValues(alpha: 0.35),
+      );
+      canvas.drawCircle(
+        Offset(sx, y(altitudesM[selected!])),
+        5,
+        Paint()..color = Colors.white,
+      );
+      canvas.drawCircle(
+        Offset(sx, y(altitudesM[selected!])),
+        3,
+        Paint()..color = const Color(0xFF22D3EE),
+      );
     }
   }
 

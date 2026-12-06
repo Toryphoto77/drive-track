@@ -1,3 +1,4 @@
+import 'crash_log.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7,7 +8,7 @@ import 'app_locale.dart';
 import 'native.dart';
 import 'voice_service.dart';
 
-/// 全屏倒计时页（v0.1.3 新建文件，不改旧文件）。
+/// 全屏倒计时页。
 ///
 /// 流程：3-2-1-GO，每秒一次短震动，GO 时一次长震动（见下方震动说明），
 /// GO 亮约 800ms 后自动调用 [onFinish]；倒计时中点“取消”或按系统返回键
@@ -19,7 +20,7 @@ import 'voice_service.dart';
 /// 再调回调，因此总协调的 onFinish/onCancel 里不要再 pop 一次
 /// （否则会多弹一层路由）。
 ///
-/// 震动说明（v1.5.1 改原生可控时长震动）：Flutter 的 HapticFeedback
+/// 震动说明：Flutter 的 HapticFeedback
 /// 没有时长参数，heavyImpact 只有约 20ms，用户反馈 321 强震感不够、
 /// GO 要一次长震——现改走原生 Vibrator：每拍 200ms 强震、GO 时
 /// 700ms 长震（见 [_vibrateTick] / [_vibrateGo]）；原生失败或无马达
@@ -115,7 +116,7 @@ class _CountdownPageState extends State<CountdownPage> {
     if (!await Native.vibrate(200)) {
       try {
         HapticFeedback.heavyImpact();
-      } catch (_) {}
+      } catch (e, st) { CrashLog.ignore(e, st); }
     }
   }
 
@@ -125,7 +126,7 @@ class _CountdownPageState extends State<CountdownPage> {
     if (!await Native.vibrate(700)) {
       try {
         HapticFeedback.heavyImpact();
-      } catch (_) {}
+      } catch (e, st) { CrashLog.ignore(e, st); }
     }
   }
 
@@ -193,7 +194,7 @@ class _CountdownPageState extends State<CountdownPage> {
       child: Scaffold(
         backgroundColor: const Color(0xFF000000),
         body: SafeArea(
-          // v1.8.1：数字 / GO 严格居中（旧版用 Column + Spacer，会被
+          // 数字 / GO 严格居中（旧版用 Column + Spacer，会被
           // 下方说明文字和取消按钮挤得偏上）。说明文字与取消按钮
           // 改为相对屏幕对齐，不再参与数字的垂直居中计算。
           child: Stack(
@@ -210,7 +211,8 @@ class _CountdownPageState extends State<CountdownPage> {
                     key: ValueKey<int>(_remaining),
                     // 继承当前 Orbitron / Racing Sans One 与中文回退，不硬编码字体。
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                    style:
+                        Theme.of(context).textTheme.displayLarge?.copyWith(
                           fontSize: 140,
                           fontWeight: FontWeight.bold,
                           color: isGo ? accent : Colors.white,

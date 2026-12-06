@@ -36,6 +36,12 @@ class CrashLog {
     }
   }
 
+  /// 可忽略异常的统一入口：替代散落的空 catch。
+  /// 仍然落盘（带 tag），方便现场排查“为什么某功能静默失败”。
+  static void ignore(Object error, [StackTrace? stack]) {
+    record(error, stack, tag: 'ignored');
+  }
+
   /// 记录一条异常。任何情况下都不向外抛，日志失败只落到 logcat。
   static void record(Object error, StackTrace? stack, {String tag = ''}) {
     final when = DateTime.now().toIso8601String();

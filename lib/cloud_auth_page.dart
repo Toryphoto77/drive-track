@@ -4,13 +4,15 @@ import 'app_locale.dart';
 import 'app_notice.dart';
 import 'cloud_phone.dart';
 import 'cloud_service.dart';
+import 'dt_page_route.dart';
+import 'legal_page.dart';
 
 /// 云端账号页的入口：手机号 / 邮箱登录、注册、匿名账号绑定升级。
 enum CloudAuthMode { login, register, link }
 
 /// 极简登录 / 注册门。没有非匿名会话时作为启动后的第一屏。
 ///
-/// v1.7.0 改版：参考主流账号页的极简结构，一屏一个任务。
+/// 参考主流账号页的极简结构，一屏一个任务。
 /// - 首屏只有品牌标识、渐变能力词条、一句理念标题、两个按钮和协议勾选；
 /// - 点「手机号登录」进手机号视图，点「邮箱登录」进邮箱视图；
 /// - 手机号发码后进 6 位验证码视图，验证完成即登录或注册。
@@ -111,7 +113,10 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
     final s = S.of(context);
     showAppNotice(
       context,
-      s.t('请先阅读并同意用户协议和隐私政策', 'Please accept the terms and privacy policy first'),
+      s.t(
+        '请先阅读并同意用户协议和隐私政策',
+        'Please accept the terms and privacy policy first',
+      ),
       AppNoticeKind.warning,
     );
     return false;
@@ -221,10 +226,12 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
     if (!_checkAgree() || !_checkConfigured()) return;
     final phone = formatCloudPhoneNumber(_dial, _phoneCtrl.text);
     if (!isValidCloudPhoneNumber(phone)) {
-      setState(() => _error = s.t(
-            '请输入有效手机号，号码按国际格式提交。',
-            'Enter a valid phone number in international format.',
-          ));
+      setState(
+        () => _error = s.t(
+          '请输入有效手机号，号码按国际格式提交。',
+          'Enter a valid phone number in international format.',
+        ),
+      );
       return;
     }
     final captcha = _captchaCtrl.text.trim();
@@ -240,14 +247,23 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
       result = await svc.linkPhone(phone);
     } else if (_intent == 'signUp') {
       _codeKind = 'phoneSignUp';
-      result = await svc.requestPhoneSignUpCode(phone, captchaToken: captchaToken);
+      result = await svc.requestPhoneSignUpCode(
+        phone,
+        captchaToken: captchaToken,
+      );
     } else {
       _codeKind = 'phoneSignIn';
-      result = await svc.requestPhoneSignInCode(phone, captchaToken: captchaToken);
+      result = await svc.requestPhoneSignInCode(
+        phone,
+        captchaToken: captchaToken,
+      );
       // 单入口：未注册的号码自动改走注册发码，用户不用先选登录还是注册。
       if (!result.ok && _looksUnregistered(result)) {
         _codeKind = 'phoneSignUp';
-        result = await svc.requestPhoneSignUpCode(phone, captchaToken: captchaToken);
+        result = await svc.requestPhoneSignUpCode(
+          phone,
+          captchaToken: captchaToken,
+        );
       }
     }
     if (!mounted) return;
@@ -295,13 +311,18 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
     }
     if (!link) {
       if (!isValidCloudPassword(password)) {
-        setState(() =>
-            _error = s.t('密码至少 6 位', 'Password must be at least 6 characters'));
+        setState(
+          () => _error = s.t(
+            '密码至少 6 位',
+            'Password must be at least 6 characters',
+          ),
+        );
         return;
       }
       if (_emailRegister && _confirmCtrl.text != password) {
-        setState(() =>
-            _error = s.t('两次输入的密码不一致', 'The two passwords do not match'));
+        setState(
+          () => _error = s.t('两次输入的密码不一致', 'The two passwords do not match'),
+        );
         return;
       }
     }
@@ -423,11 +444,11 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
   }
 
   Widget _body(S s, bool upgrade) => switch (_view) {
-        _AuthView.landing => _landing(s, upgrade),
-        _AuthView.phone => _phoneView(s),
-        _AuthView.code => _codeView(s),
-        _AuthView.email => _emailView(s),
-      };
+    _AuthView.landing => _landing(s, upgrade),
+    _AuthView.phone => _phoneView(s),
+    _AuthView.code => _codeView(s),
+    _AuthView.email => _emailView(s),
+  };
 
   Widget _topBar(S s) {
     return SizedBox(
@@ -477,7 +498,13 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
       mainAxisSize: MainAxisSize.min,
       children: [
         item('中文', AppLang.zh),
-        Text(' / ', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.18))),
+        Text(
+          ' / ',
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.white.withValues(alpha: 0.18),
+          ),
+        ),
         item('EN', AppLang.en),
       ],
     );
@@ -542,7 +569,11 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
               child: Row(
                 children: [
                   if (row.$3 != null) ...[
-                    Icon(row.$3, size: 20, color: accent.withValues(alpha: 0.9)),
+                    Icon(
+                      row.$3,
+                      size: 20,
+                      color: accent.withValues(alpha: 0.9),
+                    ),
                     const SizedBox(width: 9),
                   ],
                   Flexible(
@@ -599,13 +630,17 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
         const SizedBox(height: 26),
         _primaryButton(
           icon: Icons.phone_iphone,
-          label: upgrade ? s.t('绑定手机号', 'Bind phone') : s.t('手机号登录', 'Phone sign-in'),
+          label: upgrade
+              ? s.t('绑定手机号', 'Bind phone')
+              : s.t('手机号登录', 'Phone sign-in'),
           onTap: () => _startPhone(upgrade ? 'link' : 'auto'),
         ),
         const SizedBox(height: 10),
         _ghostButton(
           icon: Icons.alternate_email,
-          label: upgrade ? s.t('绑定邮箱', 'Bind email') : s.t('邮箱登录', 'Email sign-in'),
+          label: upgrade
+              ? s.t('绑定邮箱', 'Bind email')
+              : s.t('邮箱登录', 'Email sign-in'),
           onTap: () => _startEmail(link: upgrade),
         ),
         const SizedBox(height: 14),
@@ -630,6 +665,19 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
           _warnBanner(s),
         ],
         const SizedBox(height: 18),
+        Center(
+          child: TextButton(
+            onPressed: _showRecoverHelp,
+            child: Text(
+              s.t('找回账号', 'Recover account'),
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.6),
+                fontSize: 12.5,
+                decoration: TextDecoration.underline,
+              ),
+            ),
+          ),
+        ),
         _agreeRow(s),
         const SizedBox(height: 6),
         Text(
@@ -649,39 +697,43 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
     final title = link
         ? s.t('绑定手机号', 'Bind phone')
         : signUp
-            ? s.t('手机号注册', 'Phone sign-up')
-            : s.t('手机号登录', 'Phone sign-in');
+        ? s.t('手机号注册', 'Phone sign-up')
+        : s.t('手机号登录', 'Phone sign-in');
     final subtitle = link
         ? s.t(
             '绑定后仍是同一个账号，云端行程保留。',
             'The account stays the same and keeps its cloud trips.',
           )
         : signUp
-            ? s.t(
-                '输入未注册的号码，验证后创建账号。',
-                'Use a new number; verification creates the account.',
-              )
-            : s.t(
-                '未注册的号码验证后会自动创建账号。',
-                'Unregistered numbers get an account after verification.',
-              );
+        ? s.t(
+            '输入未注册的号码，验证后创建账号。',
+            'Use a new number; verification creates the account.',
+          )
+        : s.t(
+            '未注册的号码验证后会自动创建账号。',
+            'Unregistered numbers get an account after verification.',
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-            )),
+        Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+          ),
+        ),
         const SizedBox(height: 6),
-        Text(subtitle,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.42),
-              fontSize: 12.5,
-              height: 1.45,
-            )),
+        Text(
+          subtitle,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.42),
+            fontSize: 12.5,
+            height: 1.45,
+          ),
+        ),
         const SizedBox(height: 26),
         _phoneField(s),
         if (_needsCaptcha) ...[
@@ -710,8 +762,8 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
               link
                   ? s.t('改用邮箱绑定', 'Bind an email instead')
                   : signUp
-                      ? s.t('改用邮箱注册', 'Sign up with email')
-                      : s.t('改用邮箱登录', 'Sign in with email'),
+                  ? s.t('改用邮箱注册', 'Sign up with email')
+                  : s.t('改用邮箱登录', 'Sign in with email'),
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.45),
                 fontSize: 12.5,
@@ -720,6 +772,19 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
           ),
         ),
         const SizedBox(height: 8),
+        Center(
+          child: TextButton(
+            onPressed: _showRecoverHelp,
+            child: Text(
+              s.t('找回账号', 'Recover account'),
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.6),
+                fontSize: 12.5,
+                decoration: TextDecoration.underline,
+              ),
+            ),
+          ),
+        ),
         _agreeRow(s),
       ],
     );
@@ -736,7 +801,9 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
       child: Row(
         children: [
           InkWell(
-            borderRadius: const BorderRadius.horizontal(left: Radius.circular(16)),
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(16),
+            ),
             onTap: _submitting ? null : _pickDial,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -748,13 +815,20 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
                     style: const TextStyle(color: Colors.white, fontSize: 13.5),
                   ),
                   const SizedBox(width: 2),
-                  Icon(Icons.keyboard_arrow_down,
-                      size: 18, color: Colors.white.withValues(alpha: 0.38)),
+                  Icon(
+                    Icons.keyboard_arrow_down,
+                    size: 18,
+                    color: Colors.white.withValues(alpha: 0.38),
+                  ),
                 ],
               ),
             ),
           ),
-          Container(width: 1, height: 22, color: Colors.white.withValues(alpha: 0.1)),
+          Container(
+            width: 1,
+            height: 22,
+            color: Colors.white.withValues(alpha: 0.1),
+          ),
           Expanded(
             child: TextField(
               controller: _phoneCtrl,
@@ -765,8 +839,13 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
                 isDense: true,
                 border: InputBorder.none,
                 hintText: s.t('手机号', 'Phone number'),
-                hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.24)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+                hintStyle: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.24),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 18,
+                ),
               ),
             ),
           ),
@@ -791,7 +870,9 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
         ),
         const SizedBox(height: 6),
         Text(
-          _codeMessage.isEmpty ? s.t('验证码已发送。', 'The code has been sent.') : _codeMessage,
+          _codeMessage.isEmpty
+              ? s.t('验证码已发送。', 'The code has been sent.')
+              : _codeMessage,
           style: TextStyle(
             color: Colors.white.withValues(alpha: 0.42),
             fontSize: 12.5,
@@ -801,8 +882,10 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
         if (_sentPhone.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(
-            s.t('发送至 ${_maskPhone(_sentPhone)}',
-                'Sent to ${_maskPhone(_sentPhone)}'),
+            s.t(
+              '发送至 ${_maskPhone(_sentPhone)}',
+              'Sent to ${_maskPhone(_sentPhone)}',
+            ),
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.3),
               fontSize: 11.5,
@@ -839,7 +922,9 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+              borderSide: BorderSide(
+                color: Colors.white.withValues(alpha: 0.35),
+              ),
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
@@ -853,8 +938,8 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
           label: _submitting
               ? s.t('验证中…', 'Verifying…')
               : link
-                  ? s.t('验证并绑定', 'Verify and bind')
-                  : s.t('验证并继续', 'Verify and continue'),
+              ? s.t('验证并绑定', 'Verify and bind')
+              : s.t('验证并继续', 'Verify and continue'),
           loading: _submitting,
           onTap: _submitting ? null : _submitCode,
         ),
@@ -880,36 +965,40 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
     final title = link
         ? s.t('绑定邮箱', 'Bind email')
         : _emailRegister
-            ? s.t('注册邮箱账号', 'Email sign-up')
-            : s.t('邮箱登录', 'Email sign-in');
+        ? s.t('注册邮箱账号', 'Email sign-up')
+        : s.t('邮箱登录', 'Email sign-in');
     final subtitle = link
         ? s.t(
             '邮箱绑定分两步：先收取验证码，再输入 6 位验证码完成。',
             'Two steps: request a code, then enter the 6 digits.',
           )
         : _emailRegister
-            ? s.t(
-                '填写邮箱和密码，验证码验证后创建账号。',
-                'Enter an email and password, then confirm with a code.',
-              )
-            : s.t('使用邮箱和密码登录。', 'Sign in with email and password.');
+        ? s.t(
+            '填写邮箱和密码，验证码验证后创建账号。',
+            'Enter an email and password, then confirm with a code.',
+          )
+        : s.t('使用邮箱和密码登录。', 'Sign in with email and password.');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-            )),
+        Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+          ),
+        ),
         const SizedBox(height: 6),
-        Text(subtitle,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.42),
-              fontSize: 12.5,
-              height: 1.45,
-            )),
+        Text(
+          subtitle,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.42),
+            fontSize: 12.5,
+            height: 1.45,
+          ),
+        ),
         const SizedBox(height: 26),
         _labeledField(
           label: s.t('邮箱', 'Email'),
@@ -939,10 +1028,10 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
           label: _submitting
               ? s.t('提交中…', 'Submitting…')
               : link
-                  ? s.t('发送验证码', 'Send code')
-                  : _emailRegister
-                      ? s.t('注册', 'Sign up')
-                      : s.t('登录', 'Sign in'),
+              ? s.t('发送验证码', 'Send code')
+              : _emailRegister
+              ? s.t('注册', 'Sign up')
+              : s.t('登录', 'Sign in'),
           loading: _submitting,
           onTap: _submitting ? null : _submitEmail,
         ),
@@ -953,9 +1042,9 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
               onPressed: _submitting
                   ? null
                   : () => setState(() {
-                        _emailRegister = !_emailRegister;
-                        _error = null;
-                      }),
+                      _emailRegister = !_emailRegister;
+                      _error = null;
+                    }),
               child: Text(
                 _emailRegister
                     ? s.t('已有账号？直接登录', 'Already have an account? Sign in')
@@ -967,6 +1056,20 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
               ),
             ),
           ),
+          if (!_emailRegister)
+            Center(
+              child: TextButton(
+                onPressed: _showRecoverHelp,
+                child: Text(
+                  s.t('找回账号', 'Recover account'),
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.6),
+                    fontSize: 12.5,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
+            ),
         ],
         const SizedBox(height: 8),
         _agreeRow(s),
@@ -985,9 +1088,7 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
       height: 56,
       width: double.infinity,
       child: Material(
-        color: enabled
-            ? _kPrimaryBtn
-            : _kPrimaryBtn.withValues(alpha: 0.45),
+        color: enabled ? _kPrimaryBtn : _kPrimaryBtn.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(28),
         child: InkWell(
           borderRadius: BorderRadius.circular(28),
@@ -1050,8 +1151,11 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
                 if (icon != null)
                   Positioned(
                     left: 24,
-                    child: Icon(icon,
-                        size: 20, color: Colors.white.withValues(alpha: 0.75)),
+                    child: Icon(
+                      icon,
+                      size: 20,
+                      color: Colors.white.withValues(alpha: 0.75),
+                    ),
                   ),
                 Text(
                   label,
@@ -1101,15 +1205,19 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
             fillColor: _kFieldBg,
             hintText: hint,
             hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.22)),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 17),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 17,
+            ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: const BorderSide(color: _kFieldBorder),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+              borderSide: BorderSide(
+                color: Colors.white.withValues(alpha: 0.35),
+              ),
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
@@ -1180,6 +1288,41 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
     );
   }
 
+  /// 找回账号说明：不伪造密码重置接口，按实际能力给出可执行路径。
+  void _showRecoverHelp() {
+    final s = S.of(context);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1A1A1A),
+        title: Text(s.t('找回账号', 'Recover account')),
+        content: Text(
+          s.t(
+            '1. 记得注册手机号：直接用该号码收验证码登录，账号与云端数据会自动恢复。\n'
+                '2. 只记得邮箱：用邮箱和密码登录；忘记密码时，先用绑定的手机号登录，再在账号管理里重新绑定邮箱。\n'
+                '3. 账号与登录号码一致，同一号码登录不会新建账号，数据仍归原账号。\n'
+                '4. 以上都不行：在“设置 → 账号管理”提交问题，我们会协助核对。',
+            '1. If you remember the phone number, sign in with its code and your account and cloud data are restored.\n'
+                '2. If you only remember the email, sign in with email and password. If the password is lost, sign in with the bound phone number, then rebind the email in Account settings.\n'
+                '3. An account follows its sign-in number; signing in with the same number never creates a new one.\n'
+                '4. Otherwise, submit the issue under Settings → Account and we will help.',
+          ),
+          style: const TextStyle(
+            color: Colors.white70,
+            fontSize: 13,
+            height: 1.6,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(s.t('知道了', 'Got it')),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _agreeRow(S s) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -1205,19 +1348,42 @@ class _CloudAuthPageState extends State<CloudAuthPage> {
           ),
           const SizedBox(width: 9),
           Expanded(
-            child: Text(
-              s.t(
-                '我已阅读并同意《用户协议》和《隐私政策》',
-                'I accept the Terms of Service and Privacy Policy',
-              ),
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.45),
-                fontSize: 11.5,
-                height: 1.4,
-              ),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(s.t('我已阅读并同意', 'I accept the '), style: _agreeTextStyle),
+                _legalLink(s.t('《用户协议》', 'Terms of Service'), LegalDoc.terms),
+                Text(s.t('和', ' and '), style: _agreeTextStyle),
+                _legalLink(s.t('《隐私政策》', 'Privacy Policy'), LegalDoc.privacy),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  TextStyle get _agreeTextStyle => TextStyle(
+    color: Colors.white.withValues(alpha: 0.45),
+    fontSize: 11.5,
+    height: 1.4,
+  );
+
+  /// 协议链接：点按只打开正文页，不切换勾选状态。
+  Widget _legalLink(String text, LegalDoc doc) {
+    return GestureDetector(
+      onTap: () =>
+          Navigator.of(context)
+              .push(DtPageRoute(builder: (_) => LegalPage(initial: doc))),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: _kPrimaryBtn,
+          fontSize: 11.5,
+          height: 1.4,
+          decoration: TextDecoration.underline,
+          decorationColor: _kPrimaryBtn.withValues(alpha: 0.6),
+        ),
       ),
     );
   }

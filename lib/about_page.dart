@@ -1,6 +1,8 @@
+import 'crash_log.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
 import 'app_bar_style.dart';
 import 'app_locale.dart';
 import 'app_notice.dart';
@@ -8,23 +10,25 @@ import 'app_notice.dart';
 import 'app_icon_choice.dart';
 import 'card_style.dart';
 import 'disclaimer_page.dart';
+import 'dt_page_route.dart';
+import 'feedback_page.dart';
 import 'glass_button.dart';
 import 'native.dart';
 import 'update_service.dart';
 
-/// v1.0.7 关于页链接（公开仓库，点按用系统浏览器打开）。
+/// 关于页链接（公开仓库，点按用系统浏览器打开）。
 const String kDriveTrackRepoUrl = 'https://github.com/Toryphoto77/drive-track';
 const String kDriveTrackAuthorUrl = 'https://github.com/Toryphoto77';
-const String kDriveTrackIssuesUrl = 'https://github.com/Toryphoto77/drive-track/issues';
+const String kDriveTrackIssuesUrl =
+    'https://github.com/Toryphoto77/drive-track/issues';
 
-/// 关于页（v1.0.3：顶部信息合并 + 强调色回主题色 + 图标跟随选择）。
+/// 关于页（顶部信息合并 + 强调色用主题色 + 图标跟随选择）。
 ///
 /// 结构：顶部一张有边框大卡（图标 + App 名 + 正式版胶囊 + 版本 /
 /// 包名 / 图标 / 开发者 / 数据存储，分行显示）→ 下面只留必要独立卡
-/// （在线更新、免责声明入口）。v1.0.2 的“每项一张小卡”已合并，
-/// 卡片总数由 7 张减为 3 张。
-/// - 版本由调用方传 1.0.3（见 main.dart _showAbout；pubspec 版本号
-///   本任务同步改 1.0.3+15，本页不改版本号）。
+/// （在线更新、免责声明入口），共 3 张卡。
+/// - 版本由调用方传入（见 main.dart _showAbout；pubspec 版本号
+///   与本页显示保持同步）。
 /// - 更新通道如实表述：正式源未配置时写“正式版更新通道待配置”，
 ///   不伪造“已是最新版”或假下载链接；检查更新逻辑与
 ///   update_service.dart 一致（已配置时才按检查结果说话）。
@@ -40,21 +44,21 @@ class AboutPage extends StatefulWidget {
   final String displayFont;
   final UpdateConfig updateConfig;
 
-  /// v1.0.3：当前启动图标选择（'red' 默认，见 AppIconChoice），顶部大卡的
+  /// 当前启动图标选择（'red' 默认，见 AppIconChoice），顶部大卡的
   /// 图标与“图标”行与桌面 alias 同步，不再固定显示旧转速表图。
   final String appIconKey;
 
   /// 已废弃：关于页已无安全区，传 true 也不再滚动（保留仅为兼容）。
   final bool scrollToSafety;
 
-  /// v1.0.7：数据备份入口回调（调用方推已有数据导出/备份页，
+  /// 数据备份入口回调（调用方推已有数据导出/备份页，
   /// 关于页不另造一套备份逻辑）。
   final VoidCallback? onOpenBackup;
 
   const AboutPage({
     super.key,
-    this.versionName = UpdateService.currentVersionName,
-    this.versionCode = UpdateService.currentVersionCode,
+    this.versionName = kAppVersionName,
+    this.versionCode = kAppVersionCode,
     this.packageName = UpdateService.packageName,
     this.channelLabel = '正式版',
     this.displayFont = 'Orbitron',
@@ -84,7 +88,7 @@ class _AboutPageState extends State<AboutPage> {
   bool _downloadRestarted = false;
   String? _cacheMsg;
 
-  /// v1.0.7：清除缓存（天气缓存、路网缓存、更新下载包等缓存目录
+  /// 清除缓存（天气缓存、路网缓存、更新下载包等缓存目录
   /// 下的缓存文件）。只删缓存目录，不删行程数据（filesDir 的
   /// trips 等）与设置（profile.json 在 filesDir，不在缓存目录）。
   Future<void> _clearCache() async {
@@ -101,16 +105,18 @@ class _AboutPageState extends State<AboutPage> {
             try {
               await e.delete(recursive: true);
               count++;
-            } catch (_) {}
+            } catch (e, st) { CrashLog.ignore(e, st); }
           }
         }
       }
-    } catch (_) {}
+    } catch (e, st) { CrashLog.ignore(e, st); }
     if (mounted) {
       final s = S.of(context);
-      setState(() => _cacheMsg = count > 0
-          ? s.t('已清除 $count 个缓存文件。', 'Cleared $count cache files.')
-          : s.t('暂无可清除的缓存文件。', 'No cache files to clear.'));
+      setState(
+        () => _cacheMsg = count > 0
+            ? s.t('已清除 $count 个缓存文件。', 'Cleared $count cache files.')
+            : s.t('暂无可清除的缓存文件。', 'No cache files to clear.'),
+      );
       showAppNotice(context, _cacheMsg!, appNoticeKindFromMessage(_cacheMsg!));
     }
   }
@@ -131,7 +137,8 @@ class _AboutPageState extends State<AboutPage> {
 
   Future<void> _onDownloadAndInstall() async {
     final r = _check;
-    if (r == null || r.downloadUrl == null || r.remoteVersionCode == null) return;
+    if (r == null || r.downloadUrl == null || r.remoteVersionCode == null)
+      return;
     setState(() {
       _downloading = true;
       _downloadReceived = 0;
@@ -180,24 +187,34 @@ class _AboutPageState extends State<AboutPage> {
       DownloadSourceKind.direct => s.t('下载源', 'Download'),
       null => s.t('下载中', 'Downloading'),
     };
-    final speed = _downloadBps == null ? '' : ' · ${formatDownloadSpeed(_downloadBps!)}';
+    final speed = _downloadBps == null
+        ? ''
+        : ' · ${formatDownloadSpeed(_downloadBps!)}';
     final pct = percent == null ? '' : ' · $percent%';
     if (_downloadRestarted && _downloadReceived == 0) {
-      return s.t('$source · 上一源失败，重新下载', '$source · previous source failed, starting over');
+      return s.t(
+        '$source · 上一源失败，重新下载',
+        '$source · previous source failed, starting over',
+      );
     }
     return '$source$speed$pct';
   }
 
-  /// 有边框信息卡：标题 + 内容（v1.0.3 仅在线更新区用，顶部信息
+  /// 有边框信息卡：标题 + 内容（仅在线更新区用，顶部信息
   /// 已合并进一张大卡，不再每项一张卡）。
   Widget _infoCard({required String title, required Widget child}) {
     return DriveTrackCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title,
-              style: const TextStyle(
-                  fontSize: 13, color: Colors.white54, fontWeight: FontWeight.bold)),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 13,
+              color: Colors.white54,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 6),
           child,
         ],
@@ -214,7 +231,9 @@ class _AboutPageState extends State<AboutPage> {
     final check = _check;
     final accent = CardStyle.accent(context);
     final knownTotal = _downloadTotal != null && _downloadTotal! > 0;
-    final progress = knownTotal ? (_downloadReceived / _downloadTotal!).clamp(0.0, 1.0).toDouble() : null;
+    final progress = knownTotal
+        ? (_downloadReceived / _downloadTotal!).clamp(0.0, 1.0).toDouble()
+        : null;
     final percent = knownTotal ? (progress! * 100).round() : null;
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -223,7 +242,10 @@ class _AboutPageState extends State<AboutPage> {
         title: Text(s.t('关于', 'About')),
       ),
       body: ListView(
-        padding: withAppBarTopInset(context, const EdgeInsets.fromLTRB(16, 24, 16, 32)),
+        padding: withAppBarTopInset(
+          context,
+          const EdgeInsets.fromLTRB(16, 24, 16, 32),
+        ),
         children: [
           // ---- 顶部一张有边框大卡：图标 + App 名 + 正式版胶囊 +
           // ---- 版本 / 包名 / 图标 / 开发者 / 数据存储（分行显示） ----
@@ -232,8 +254,11 @@ class _AboutPageState extends State<AboutPage> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(20),
-                  child: Image.asset(AppIconChoice.assetFor(widget.appIconKey),
-                      width: 72, height: 72),
+                  child: Image.asset(
+                    AppIconChoice.assetFor(widget.appIconKey),
+                    width: 72,
+                    height: 72,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -247,7 +272,10 @@ class _AboutPageState extends State<AboutPage> {
                 ),
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: 0.22),
                     borderRadius: BorderRadius.circular(999),
@@ -256,14 +284,15 @@ class _AboutPageState extends State<AboutPage> {
                   child: Text(
                     channel,
                     style: TextStyle(
-                        color: accent,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14),
+                      color: accent,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
-                // v1.0.7：顶部大卡只留图标、App 名、正式版胶囊、版本号；
-                // 包名、图标说明、开发者、数据存储等分行说明全部删掉。
+                // 顶部大卡只留图标、App 名、正式版胶囊、版本号；
+                // 包名、图标说明、开发者、数据存储等分行说明不展示。
                 Text(
                   s.t(
                     '版本 ${widget.versionName} $channel',
@@ -281,8 +310,13 @@ class _AboutPageState extends State<AboutPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(s.t('当前版本：${widget.versionName}', 'Version ${widget.versionName}'),
-                    style: const TextStyle(fontSize: 14)),
+                Text(
+                  s.t(
+                    '当前版本：${widget.versionName}',
+                    'Version ${widget.versionName}',
+                  ),
+                  style: const TextStyle(fontSize: 14),
+                ),
                 const SizedBox(height: 4),
                 Text(
                   s.t(
@@ -294,19 +328,23 @@ class _AboutPageState extends State<AboutPage> {
                     color: check?.status == UpdateCheckStatus.error
                         ? Colors.orange
                         : widget.updateConfig.isConfigured
-                            ? Colors.white70
-                            : Colors.orange,
+                        ? Colors.white70
+                        : Colors.orange,
                   ),
                 ),
                 if (check?.notes != null && check!.notes!.isNotEmpty) ...[
                   const SizedBox(height: 4),
-                  Text(s.t('新版说明：${check.notes}', 'Notes: ${check.notes}'),
-                      style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                  Text(
+                    s.t('新版说明：${check.notes}', 'Notes: ${check.notes}'),
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
                 ],
                 if (_downloadError != null) ...[
                   const SizedBox(height: 4),
-                  Text(_downloadError!,
-                      style: const TextStyle(color: Colors.orange, fontSize: 13)),
+                  Text(
+                    _downloadError!,
+                    style: const TextStyle(color: Colors.orange, fontSize: 13),
+                  ),
                 ],
                 if (_downloading) ...[
                   const SizedBox(height: 12),
@@ -326,27 +364,37 @@ class _AboutPageState extends State<AboutPage> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                Row(children: [
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _checking ? null : _onCheckUpdate,
-                      child: Text(_checking ? s.t('检查中…', 'Checking…') : s.t('检查更新', 'Check')),
-                    ),
-                  ),
-                  if (check?.status == UpdateCheckStatus.available) ...[
-                    const SizedBox(width: 12),
+                Row(
+                  children: [
                     Expanded(
-                      child: OutlinedButton(
-                        onPressed: _downloading ? null : _onDownloadAndInstall,
-                        child: Text(_downloading
-                            ? (percent == null
-                                ? s.t('下载中…', 'Downloading…')
-                                : '$percent%')
-                            : s.t('下载并安装', 'Download')),
+                      child: FilledButton(
+                        onPressed: _checking ? null : _onCheckUpdate,
+                        child: Text(
+                          _checking
+                              ? s.t('检查中…', 'Checking…')
+                              : s.t('检查更新', 'Check'),
+                        ),
                       ),
                     ),
+                    if (check?.status == UpdateCheckStatus.available) ...[
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _downloading
+                              ? null
+                              : _onDownloadAndInstall,
+                          child: Text(
+                            _downloading
+                                ? (percent == null
+                                      ? s.t('下载中…', 'Downloading…')
+                                      : '$percent%')
+                                : s.t('下载并安装', 'Download'),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
-                ]),
+                ),
               ],
             ),
           ),
@@ -365,52 +413,90 @@ class _AboutPageState extends State<AboutPage> {
           // 免责声明入口：关于页本身不再放免责正文，只留入口。
           DriveTrackCard(
             onTap: () => Navigator.pushNamed(context, DisclaimerPage.routeName),
-            child: Row(children: [
-              const Icon(Icons.description_outlined, color: Colors.white70),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(s.t('免责声明', 'Disclaimer'),
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-              ),
-              const Icon(Icons.chevron_right, color: Colors.white38),
-            ]),
+            child: Row(
+              children: [
+                const Icon(Icons.description_outlined, color: Colors.white70),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    s.t('免责声明', 'Disclaimer'),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: Colors.white38),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
-          // v1.0.7：意见反馈（无服务端，打开 GitHub Issues 页，不假装提交成功）。
+          // 意见反馈：进入独立邮件反馈页，由用户在邮件应用中确认发送。
           _linkCard(
             icon: Icons.feedback_outlined,
             title: s.t('意见反馈', 'Feedback'),
-            subtitle: s.t('打开 GitHub Issues 页提交', 'Opens GitHub Issues'),
-            onTap: () => Native.openUrl(kDriveTrackIssuesUrl),
+            subtitle: s.t('通过邮件提交建议或问题', 'Send suggestions or issues by email'),
+            onTap: () => Navigator.of(context).push(
+              DtPageRoute<void>(
+                builder: (_) => FeedbackPage(
+                  versionName: widget.versionName,
+                  packageName: widget.packageName,
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: 12),
           DriveTrackCard(
             onTap: _clearCache,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                const Icon(Icons.cleaning_services_outlined, color: Colors.white70),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(s.t('清除缓存', 'Clear cache'),
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.cleaning_services_outlined,
+                      color: Colors.white70,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        s.t('清除缓存', 'Clear cache'),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right, color: Colors.white38),
+                  ],
                 ),
-                const Icon(Icons.chevron_right, color: Colors.white38),
-              ]),
-              const SizedBox(height: 4),
-              Text(s.t('只清缓存，不删行程和设置。', 'Clears cache only. Trips and settings stay.'),
-                  style: const TextStyle(color: Colors.white54, fontSize: 12)),
-              if (_cacheMsg != null) ...[
                 const SizedBox(height: 4),
-                Text(_cacheMsg!, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                Text(
+                  s.t(
+                    '只清缓存，不删行程和设置。',
+                    'Clears cache only. Trips and settings stay.',
+                  ),
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+                if (_cacheMsg != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    _cacheMsg!,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                ],
               ],
-            ]),
+            ),
           ),
           const SizedBox(height: 12),
-          // v1.0.7：数据备份（复用已有数据导出/备份页，不另造备份逻辑）。
+          // 数据备份（复用已有数据导出/备份页，不另造备份逻辑）。
           _linkCard(
             icon: Icons.backup_outlined,
             title: s.t('数据备份', 'Backup'),
-            subtitle: s.t('导出 / 恢复本机行程与设置备份', 'Export or restore trips and settings'),
+            subtitle: s.t(
+              '导出 / 恢复本机行程与设置备份',
+              'Export or restore trips and settings',
+            ),
             onTap: widget.onOpenBackup,
           ),
         ],
@@ -427,19 +513,32 @@ class _AboutPageState extends State<AboutPage> {
   }) {
     return DriveTrackCard(
       onTap: onTap,
-      child: Row(children: [
-        Icon(icon, color: Colors.white70),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 2),
-            Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-          ]),
-        ),
-        const Icon(Icons.chevron_right, color: Colors.white38),
-      ]),
+      child: Row(
+        children: [
+          Icon(icon, color: Colors.white70),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: Colors.white38),
+        ],
+      ),
     );
   }
 }
-

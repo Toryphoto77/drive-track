@@ -1,3 +1,4 @@
+import 'crash_log.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -49,9 +50,22 @@ class SavedDevice {
     required this.characteristicUuid,
     required this.type,
     this.address,
+    this.displayName,
   });
 
+  /// 蓝牙广播名（设备身份证据）：用于名称匹配、硬件识别、是否请求配对，
+  /// 不随用户改名而改写，改名只动 [displayName]。
   final String name;
+
+  /// 用户自定义名称；空 = 沿用蓝牙广播名 [name]。
+  final String? displayName;
+
+  /// 界面展示用名称。
+  String get label =>
+      (displayName != null && displayName!.trim().isNotEmpty)
+      ? displayName!.trim()
+      : name;
+
   final String serviceUuid;
   final String characteristicUuid;
   final String type;
@@ -63,16 +77,21 @@ class SavedDevice {
     'characteristicUuid': characteristicUuid,
     'type': type,
     if (address != null && address!.isNotEmpty) 'address': address,
+    if (displayName != null && displayName!.isNotEmpty)
+      'displayName': displayName,
   };
 
   static SavedDevice fromJson(Map<String, dynamic> json) => SavedDevice(
     name: (json['name'] ?? '').toString(),
     serviceUuid: (json['serviceUuid'] ?? '').toString(),
     characteristicUuid: (json['characteristicUuid'] ?? '').toString(),
-    type: (json['type'] ?? '其他').toString(),
+    type: normalizeDeviceTypeLabel((json['type'] ?? '其他').toString()),
     address: (json['address'] as String?)?.isEmpty == true
         ? null
         : json['address'] as String?,
+    displayName: (json['displayName'] as String?)?.isEmpty == true
+        ? null
+        : json['displayName'] as String?,
   );
 }
 
@@ -393,12 +412,20 @@ ExternalGpsKind gpsProfileKindForDevice(Map<String, dynamic> dev) {
 /// - 原生单 GATT：一次只能连一台 BLE 设备，连新设备会断开旧的；
 ///   SPP 不占 GATT 名额，可与 BLE 传感器共存。
 class ExternalGpsSection extends StatefulWidget {
-  const ExternalGpsSection({super.key, this.onPaired});
+  const ExternalGpsSection({
+    super.key,
+    this.onPaired,
+    this.autoStart = false,
+  });
 
   /// 设备真正连上（BLE / SPP）时回调一次：把这次连接的服务 / 特征
   /// UUID 与名称交给设备中心落盘，供“我的设备”展示和开机自动重连。
   /// 设备中心是唯一的持久化写入方，本区不自己写文件。
   final void Function(SavedDevice device)? onPaired;
+
+  /// 切到本页即自动开始扫描（与运动相机紧凑页一致，省掉再点一次）。
+  /// 仅触发一次：已在扫描或已连接设备时不重复启动。
+  final bool autoStart;
 
   @override
   State<ExternalGpsSection> createState() => _ExternalGpsSectionState();
@@ -429,7 +456,7 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
   ({String address, String service, String tx})? _pendingSubscribe;
 
   /// v1.7.0：连上自研硬件后，本卡切换为硬件管理界面（电量、固件、
-  /// 实时状态、圈速导入、关机）。判定条件：设备热点 /api/info 可达，
+  /// 实时状态、圈速导入、关机）。判定条件：BLE 私有协议 `info` 可达，
   /// 或广播名带 DriveTrack 前缀。第三方 GPS 不会误进管理界面。
   bool _showHardwareCard = false;
 
@@ -541,7 +568,7 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
           _connectedChannel = null;
           _pendingSubscribe = null;
           _connectingAddress = null;
-          _notice = '外接 GPS 已断开，行程定位已回落手机 GPS。';
+          _notice = 'GPS模块已断开，行程定位已回落手机 GPS。';
           _showHardwareCard = false;
         });
         _connectedName = null;
@@ -554,7 +581,7 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
           _connectedAddress = addr.isEmpty ? null : addr;
           _connectedChannel = addr.isEmpty ? null : 'spp';
           _connectingAddress = null;
-          _notice = 'SPP 已连接，行程改用外接 GPS。';
+          _notice = 'SPP 已连接，行程改用 GPS模块。';
         });
         _publishGpsStatus();
         _notifyPaired();
@@ -596,10 +623,23 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
         _feed.feedBytes(bytes);
       }
     }, onError: (_) {});
+    // 切到 GPS 匹配页即自动扫描（与运动相机紧凑页一致）。
+    // 放在 postFrame，确保mounted 且首帧渲染完成后再申请权限/起扫描。
+    if (widget.autoStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_adaptScanning && _connectedAddress == null) {
+          _toggleAdaptScan();
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
+    if (_adaptScanning) {
+      Native.stopBleScan().catchError((_) {});
+      Native.stopClassicDiscovery().catchError((_) {});
+    }
     _devSub?.cancel();
     _dataSub?.cancel();
     _btGpsSub?.cancel();
@@ -608,7 +648,7 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
     super.dispose();
   }
 
-  /// 判断刚连上的设备是否自研硬件：设备热点 /api/info 可达，
+  /// 判断刚连上的设备是否自研硬件：BLE 私有协议 `info` 可达，
   /// 或广播名以 DriveTrack 开头。命中才把扫描卡换成硬件管理卡；
   /// 第三方 GPS（Garmin / RaceBox 等）保持原界面。
   Future<void> _detectHardware() async {
@@ -617,7 +657,7 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
         name.startsWith('drivetrack') || name.contains('drivetrack');
     FirmwareUpdateService? service;
     try {
-      service = FirmwareUpdateService();
+      service = FirmwareUpdateService(address: _connectedAddress);
       final info = await service.probeDevice(
         timeout: const Duration(seconds: 2),
       );
@@ -674,7 +714,7 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
         name: rawName.isNotEmpty ? rawName : 'GPS $tail',
         serviceUuid: uuids?.service ?? '',
         characteristicUuid: uuids?.tx ?? '',
-        type: '外接GPS',
+        type: 'GPS模块',
         address: addr,
       ),
     );
@@ -709,7 +749,7 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
         } else {
           await Native.disconnectBle();
         }
-      } catch (_) {}
+      } catch (e, st) { CrashLog.ignore(e, st); }
       _feed.reset();
       if (!mounted) return;
       setState(() {
@@ -736,7 +776,7 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
       } else {
         await Native.disconnectBle();
       }
-    } catch (_) {}
+    } catch (e, st) { CrashLog.ignore(e, st); }
     _feed.reset();
     if (!mounted) return;
     setState(() {
@@ -744,7 +784,7 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
       _connectedChannel = null;
       _pendingSubscribe = null;
       _connectingAddress = null;
-      _notice = '外接 GPS 已断开，行程定位已回落手机 GPS。';
+      _notice = 'GPS模块已断开，行程定位已回落手机 GPS。';
     });
     _connectedName = null;
     _publishGpsStatus();
@@ -759,10 +799,10 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
     if (_adaptScanning) {
       try {
         await Native.stopBleScan();
-      } catch (_) {}
+      } catch (e, st) { CrashLog.ignore(e, st); }
       try {
         await Native.stopClassicDiscovery();
-      } catch (_) {}
+      } catch (e, st) { CrashLog.ignore(e, st); }
       if (!mounted) return;
       setState(() {
         _adaptScanning = false;
@@ -787,10 +827,7 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
         for (final d in bonded) {
           _mergeScanned(d, 'spp', bonded: true);
         }
-        _notice = S.current.t(
-          '正在扫描附近 GPS（BLE、经典蓝牙、已配对）…',
-          'Scanning nearby GPS (BLE, classic, paired)…',
-        );
+        _notice = '正在扫描附近 GPS（BLE、经典蓝牙、已配对）…';
       });
     } catch (e) {
       if (!mounted) return;
@@ -945,7 +982,7 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
       setState(() {
         _subscribeError = ok ? null : (r['error']?.toString() ?? 'unknown');
         _notice = ok
-            ? '已订阅 NMEA 特征，行程改用外接 GPS；5 秒无新定位自动回落手机 GPS。'
+            ? '已订阅 NMEA 特征，行程改用 GPS模块；5 秒无新定位自动回落手机 GPS。'
             : '订阅失败：${_subscribeError}（请核对设备实际广播的服务 / 特征 UUID）。';
       });
       if (ok) _pendingSubscribe = null;
@@ -1011,9 +1048,14 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
     // 空态 / 扫描中 / 有结果（无可适配时也在这里说清，不另起文案）。
     final adaptable = _scanned.where(gpsDeviceIsAdaptable).toList();
     final scanStatusLine = _adaptScanning
-        ? s.t('正在扫描附近的 GPS 模块…', 'Scanning nearby GPS modules…')
+        ? s.t('正在扫描附近的 GPS…', 'Scanning nearby GPS…')
         : _scanned.isEmpty
-        ? s.t('尚未扫描，点「扫描适配设备」。', 'Not scanned. Tap Scan devices.')
+        ? (Platform.isIOS
+              ? s.t(
+                  '尚未找到设备：点上方「扫描适配设备」开始；iOS 仅支持 BLE 外接 GPS（经典蓝牙 SPP 不可用）。',
+                  'No devices yet. Tap scan above; iOS supports BLE GPS only (classic SPP unavailable).',
+                )
+              : s.t('打开 GPS 后点扫描', 'Power on the GPS, then scan'))
         : adaptable.isEmpty
         ? s.t(
             '已扫 ${_scanned.length} 台，没有可适配 GPS。',
@@ -1032,14 +1074,27 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
         // 界面（电量 / 固件 / 实时状态 / 圈速导入 / 关机），第三方 GPS
         // 仍显示扫描卡。
         if (_showHardwareCard)
-          const DeviceHardwareCard()
+          DeviceHardwareCard(
+            address: _connectedAddress,
+            serviceUuid: _effectiveUuids?.service ?? '',
+            onConnect: _connectedAddress == null
+                ? null
+                : () => Native.connectBle(_connectedAddress!),
+          )
         else
           DeviceScanCard(
-            title: s.t('外接 GPS', 'External GPS'),
-            description: s.t(
-              '点扫描后点设备即连。SPP 须先在系统蓝牙配对。',
-              'Scan, then tap a device. Pair SPP in system Bluetooth first.',
-            ),
+            // 底部面板内嵌，去掉外层卡片框，避免卡片套卡片。
+            flat: true,
+            title: s.t('GPS模块', 'GPS module'),
+            description: Platform.isIOS
+                ? s.t(
+                    '点“扫描适配设备”扫描周围的 BLE GPS 设备，点列表里的设备即自动连接；iOS 不支持经典蓝牙 SPP。',
+                    'Scan nearby BLE GPS devices and tap one to connect. iOS does not support classic Bluetooth SPP.',
+                  )
+                : s.t(
+                    '点扫描后点设备即连。SPP 须先在系统蓝牙配对。',
+                    'Scan, then tap a device. Pair SPP in system Bluetooth first.',
+                  ),
             icon: Icons.satellite_alt,
             scanning: _adaptScanning,
             scanLabel: s.t('扫描适配设备', 'Scan devices'),
@@ -1047,10 +1102,6 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
             onScanToggle: _toggleAdaptScan,
             statusLine: scanStatusLine,
             scanButtonIcon: Icons.bluetooth_searching,
-            footnote: s.t(
-              '找不到？确认设备已开机并处于可发现状态。',
-              'Not found? Make sure the device is on and discoverable.',
-            ),
             permNotice: _permNotice,
             onOpenSettings: () => Native.openAppSettings(),
           ),
@@ -1092,24 +1143,7 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
               ],
             ),
           ),
-        const SizedBox(height: 16),
-        Text(
-          s.t('可适配设备', 'Compatible'),
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (_scanned.isEmpty)
-          Text(
-            s.t(
-              '还没有设备。点扫描；打开设备与蓝牙。SPP 须先配对。',
-              'No devices yet. Tap Scan. Device and Bluetooth on. Pair SPP first.',
-            ),
-            style: const TextStyle(color: Colors.white54, fontSize: 12),
-          ),
+        if (adaptable.isNotEmpty) const SizedBox(height: 12),
         for (final dev in adaptable)
           Builder(
             builder: (context) {
@@ -1153,30 +1187,14 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
               );
             },
           ),
-        const SizedBox(height: 8),
-        // v1.5.4：高级 / 手动添加区已删（档案卡、自定义 UUID、分别
-        // 扫描、全部扫描结果均不在此页；扫描只走上方「扫描适配设备」）。
-        const SizedBox(height: 8),
-        // （高级区其余内容——自定义 UUID、分别扫描、全部扫描结果——
-        // 随高级区一并删除，见上方注释。）
-        const SizedBox(height: 8),
-        // （高级区全部扫描结果列表随高级区一并删除。）
-        const SizedBox(height: 8),
-        const SizedBox(height: 8),
-        // _notice 与卡片状态行同文时只在卡片里出现一次（扫描中提示），
-        // 避免同一文案在页面上出现两处；其余提示（连接 / 断开 / 停止等）
-        // 仍在这里显示。权限提示已收进卡片，不再另起一块。
-        if (_notice != null && _notice != scanStatusLine)
-          Text(
-            _notice!,
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
+        if (!_adaptScanning && _notice != null && _notice != scanStatusLine)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              _notice!,
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
           ),
-        const SizedBox(height: 8),
-        // v1.5.4：「外接 GPS：未连接」状态卡已删（连接状态只看首页
-        // 状态药丸与上方主列表，不在此页另起一块；「保存到本机清单」
-        // 按钮随卡一并删除）。
-        const SizedBox(height: 8),
-        const SizedBox(height: 8),
       ],
     );
   }
@@ -1339,7 +1357,7 @@ class _ObdSectionState extends State<ObdSection> {
                     ),
                     TextButton(
                       onPressed: () => Native.openAppSettings(),
-                      child: const Text('去设置'),
+                      child: Text(S.current.t('去设置', 'Open settings')),
                     ),
                   ],
                 ),
@@ -1369,19 +1387,17 @@ class _ObdSectionState extends State<ObdSection> {
                   ),
                 ),
                 if (connected)
-                  TextButton(onPressed: _disconnect, child: const Text('断开')),
+                  TextButton(onPressed: _disconnect, child: Text(S.current.t('断开', 'Disconnect'))),
               ],
             ),
             const SizedBox(height: 4),
             if (!connected && !connecting)
-              const Text(
-                '未连接 OBD。先在系统蓝牙里配对 ELM327，再来这里连接；'
+              Text('未连接 OBD。先在系统蓝牙里配对 ELM327，再来这里连接；'
                 '未连接时不显示任何读数、不存采样。',
                 style: TextStyle(color: Colors.white60, fontSize: 12),
               )
             else if (connected) ...[
-              const Text(
-                '实时读数（ELM327 实测，1 秒采样进本趟行程）：',
+              Text('实时读数（ELM327 实测，1 秒采样进本趟行程）：',
                 style: TextStyle(color: Colors.white60, fontSize: 12),
               ),
               const SizedBox(height: 8),
@@ -1440,8 +1456,7 @@ class _ObdSectionState extends State<ObdSection> {
             ),
             const SizedBox(height: 8),
             if (_paired.isEmpty)
-              const Text(
-                '尚未载入已配对设备：点上方按钮载入；ELM327 须开机、'
+              Text('尚未载入已配对设备：点上方按钮载入；ELM327 须开机、'
                 '且先在系统蓝牙里配对。',
                 style: TextStyle(color: Colors.white54, fontSize: 12),
               ),
@@ -1453,56 +1468,25 @@ class _ObdSectionState extends State<ObdSection> {
                   final isConnecting = _connectingAddress == addr;
                   final isThisConnected =
                       connected && _connectedAddress == addr;
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0B0E13),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isThisConnected
-                            ? Colors.green.withValues(alpha: 0.6)
-                            : Colors.white12,
-                      ),
-                    ),
-                    // ListTile 的墨水效果要画在 Material 祖先上：
-                    // 直接放带底色的 Container 里会触发 debug 断言。
-                    child: Material(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
-                      child: ListTile(
-                        title: Text(
-                          name.isEmpty ? '未命名设备' : name,
-                          style: const TextStyle(color: Colors.white),
-                        ),
-                        subtitle: Text(
-                          addr,
-                          style: const TextStyle(
-                            color: Colors.white54,
-                            fontSize: 12,
-                          ),
-                        ),
-                        trailing: isThisConnected
-                            ? const Text(
-                                '已连接',
-                                style: TextStyle(
-                                  color: Colors.greenAccent,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              )
-                            : isConnecting
-                            ? const Text(
-                                '连接中…',
-                                style: TextStyle(color: Colors.orangeAccent),
-                              )
-                            : const Text(
-                                '点按连接',
-                                style: TextStyle(color: Colors.white70),
-                              ),
-                        onTap: (isThisConnected || isConnecting)
-                            ? null
-                            : () => _connect(dev),
-                      ),
-                    ),
+                  // 与 GPS 区统一用 DeviceScanRow，不再单独一套 ListTile。
+                  return DeviceScanRow(
+                    title: name.isEmpty ? '未命名设备' : name,
+                    badgeLabel: 'OBD',
+                    detail: addr,
+                    meta: addr,
+                    actionLabel: isThisConnected
+                        ? '已连接'
+                        : isConnecting
+                        ? '连接中…'
+                        : '点按连接',
+                    actionIsOutline: !isThisConnected,
+                    connectingLabel: '连接中…',
+                    isConnecting: isConnecting,
+                    isConnected: isThisConnected,
+                    icon: Icons.speed,
+                    onTap: (isThisConnected || isConnecting)
+                        ? () {}
+                        : () => _connect(dev),
                   );
                 },
               ),
@@ -1528,6 +1512,7 @@ class DeviceCenterPage extends StatefulWidget {
     this.onSavedDeviceConnected,
     this.embedded = false,
     this.store,
+    this.onTripsImported,
   });
 
   /// 返回上一页的回调；不传则用 Navigator.maybePop。
@@ -1544,6 +1529,9 @@ class DeviceCenterPage extends StatefulWidget {
   /// 行程库（视频同步入口需要读写行程）。不传时本页自行创建一个。
   final Store? store;
 
+  /// v1.8.5 test27：设备回传并导入新场次后，通知外层刷新行程列表。
+  final VoidCallback? onTripsImported;
+
   @override
   State<DeviceCenterPage> createState() => _DeviceCenterPageState();
 }
@@ -1552,6 +1540,13 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
   List<SavedDevice> _saved = [];
   final Map<String, DeviceLinkStatus> _statusByAddress = {};
   String? _notice;
+
+  /// “我的设备”多台时的横向轮播：viewportFraction < 1 露出下一张边缘，
+  /// 提示可滑动；动画由 pageController.page 的连续值驱动，跟手且平滑。
+  final PageController _devicePageController = PageController(
+    viewportFraction: 0.88,
+  );
+  int _devicePage = 0;
 
   /// 从“我的设备”点重连时记下待订阅的服务 / 特征；连接与
   /// 服务发现事件到达后自动订阅，避免重连后仍无定位。
@@ -1584,7 +1579,7 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
               name: rawName.isNotEmpty ? rawName : 'GPS $tail',
               serviceUuid: '',
               characteristicUuid: '',
-              type: '外接GPS',
+              type: 'GPS模块',
               address: addr,
             );
             _saved = [..._saved, newlySaved!];
@@ -1615,6 +1610,7 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
 
   @override
   void dispose() {
+    _devicePageController.dispose();
     _dataSub?.cancel();
     super.dispose();
   }
@@ -1671,7 +1667,7 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
   Future<void> _connectSaved(SavedDevice device) async {
     final addr = device.address;
     if (addr == null || addr.isEmpty) {
-      setState(() => _notice = '“${device.name}”未保存蓝牙地址，无法重连，请重新扫描连接。');
+      setState(() => _notice = '“${device.label}”未保存蓝牙地址，无法重连，请重新扫描连接。');
       return;
     }
     final service = device.serviceUuid.isNotEmpty
@@ -1690,7 +1686,7 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
         addr,
         requestBond: !isDriveTrackHardwareName(device.name),
       );
-      setState(() => _notice = '正在连接“${device.name}”…');
+      setState(() => _notice = '正在连接“${device.label}”…');
     } catch (e) {
       setState(() {
         _statusByAddress[addr] = DeviceLinkStatus.disconnected;
@@ -1718,7 +1714,7 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
       if (addr != null) {
         _statusByAddress[addr] = DeviceLinkStatus.disconnected;
       }
-      _notice = '已断开“${device.name}”。';
+      _notice = '已断开“${device.label}”。';
     });
   }
 
@@ -1737,7 +1733,7 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
         if (!mounted) return;
         setState(() => _notice = '已连接并订阅定位数据。');
       }
-    } catch (_) {}
+    } catch (e, st) { CrashLog.ignore(e, st); }
   }
 
   @override
@@ -1780,8 +1776,8 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
         const SizedBox(height: 12),
         Text(
           s.t(
-            '外接 GPS 断线或 5 秒无新定位时，自动回落手机 GPS。',
-            'If external GPS drops or is silent for 5s, phone GPS takes over.',
+            'GPS模块断线或 5 秒无新定位时，自动回落手机 GPS。',
+            'If the external GPS module drops or is silent for 5s, phone GPS takes over.',
           ),
           style: const TextStyle(color: Colors.white38, fontSize: 11),
         ),
@@ -1815,7 +1811,7 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
     await Navigator.of(context).push(
       DtPageRoute(
         builder: (_) => DeviceManagementPage(
-          deviceName: device.name,
+          deviceName: device.label,
           address: addr,
           deviceType: device.type,
           serviceUuid: device.serviceUuid,
@@ -1823,6 +1819,8 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
           connected: connected,
           onConnect: () => _connectSaved(device),
           onDisconnect: () => _disconnectSaved(device),
+          store: widget.store,
+          onTripsImported: widget.onTripsImported,
         ),
       ),
     );
@@ -1851,8 +1849,8 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
                   const SizedBox(height: 2),
                   Text(
                     s.t(
-                      '连接传感器或外接 GPS 后在这里管理',
-                      'Connected sensors and GPS show up here',
+                      '连接传感器或GPS模块后在这里管理',
+                      'Connected sensors and GPS modules show up here',
                     ),
                     style: const TextStyle(color: Colors.white38, fontSize: 12),
                   ),
@@ -1863,14 +1861,93 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
         ),
       );
     }
+    // 单台设备无需滑动，保持原卡片，避免多一层嵌套滚动手势。
+    if (_saved.length == 1) {
+      return ValueListenableBuilder<ExternalGpsStatus>(
+        valueListenable: externalGpsStatus,
+        builder: (context, st, _) => _savedDeviceTile(_saved.first, st),
+      );
+    }
+    // 多台设备：横向轮播替代纵向平铺。scroll 手势在内层 PageView，
+    // 外层 Tab PageView 只处理 depth 0，二者不会互相抢。
     return ValueListenableBuilder<ExternalGpsStatus>(
       valueListenable: externalGpsStatus,
       builder: (context, st, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final device in _saved)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _savedDeviceTile(device, st),
+          SizedBox(
+            // 固定高度让 PageView 有界；卡片内容按此高度自适应。
+            height: 300,
+            child: AnimatedBuilder(
+              animation: _devicePageController,
+              builder: (context, _) {
+                final page = _devicePageController.hasClients
+                    ? (_devicePageController.page ?? _devicePage).toDouble()
+                    : _devicePage.toDouble();
+                return PageView.builder(
+                  controller: _devicePageController,
+                  itemCount: _saved.length,
+                  onPageChanged: (i) {
+                    if (i != _devicePage) setState(() => _devicePage = i);
+                  },
+                  itemBuilder: (context, i) {
+                    // 页码差：当前页 0，越远越大；做跟手的缩放 + 淡出。
+                    final diff = (i - page).abs().clamp(0.0, 2.0);
+                    final scale = (1.0 - 0.06 * diff).clamp(0.84, 1.0);
+                    final opacity = (1.0 - 0.22 * diff).clamp(0.55, 1.0);
+                    return Transform.scale(
+                      scale: scale,
+                      alignment: Alignment.center,
+                      child: Opacity(
+                        opacity: opacity,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 10),
+                          child: _savedDeviceTile(_saved[i], st),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          // 分页指示点：当前页高亮拉长，其余为小圆点，点击可跳转。
+          _devicePageDots(),
+        ],
+      ),
+    );
+  }
+
+  /// 设备轮播的页面指示点。
+  Widget _devicePageDots() {
+    final accent = Theme.of(context).colorScheme.primary;
+    return Semantics(
+      label: '${_devicePage + 1}/${_saved.length}',
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < _saved.length; i++)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _devicePageController.animateToPage(
+                i,
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutCubic,
+              ),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                width: i == _devicePage ? 20 : 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: i == _devicePage
+                      ? accent
+                      : Colors.white.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
             ),
         ],
       ),
@@ -1886,10 +1963,10 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
       padding: EdgeInsets.zero,
       child: _deviceEntry(
         glyph: DeviceGlyphKind.video,
-        title: s.t('视频同步', 'Video sync'),
+        title: s.t('导入视频/编辑', 'Import & edit video'),
         subtitle: s.t(
-          '读取相册视频，关联赛道记录并添加 HUD',
-          'Link gallery clips to a trip and add HUD',
+          '读取相册视频，关联行程并添加 HUD 与数据叠加',
+          'Link gallery clips to a trip with HUD and data overlay',
         ),
         trailing: s.t('进入', 'Open'),
         onTap: _openVideoSync,
@@ -1913,27 +1990,19 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
         children: [
           _deviceEntry(
             glyph: DeviceGlyphKind.actionCam,
-            title: s.t('运动相机', 'Action cam'),
-            subtitle: 'GoPro · Insta360 · DJI',
-            trailing: s.t('连接', 'Connect'),
-            onTap: _openCameraSheet,
-          ),
-          _dividerLine(),
-          _deviceEntry(
-            glyph: DeviceGlyphKind.gpsModule,
-            title: s.t('外接 GPS 模块', 'External GPS'),
-            subtitle: s.t(
-              '断线自动回落手机 GPS',
-              'Falls back to phone GPS on disconnect',
-            ),
-            trailing: s.t('扫描', 'Scan'),
-            onTap: _openGpsSheet,
+            title: s.t('匹配设备', 'Pair device'),
+            subtitle: s.t('运动相机 · GPS模块', 'Action cam · GPS module'),
+            trailing: s.t('匹配', 'Pair'),
+            onTap: _openDeviceSheet,
           ),
           _dividerLine(),
           _deviceEntry(
             glyph: DeviceGlyphKind.obd,
-            title: s.t('OBD（ELM327）', 'OBD (ELM327)'),
-            subtitle: s.t('车速 / 转速 / 油门 / 水温', 'Speed / rpm / throttle'),
+            title: s.t('OBD', 'OBD'),
+            subtitle: s.t(
+              '车辆端数据接口，可解锁更多功能',
+              'Vehicle data interface for more features',
+            ),
             trailing: s.t('敬请期待', 'Soon'),
             enabled: false,
             onTap: _showObdComingSoon,
@@ -2020,9 +2089,8 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
     );
   }
 
-  /// 扫描底部面板：打开即扫描，关闭即停止；结果直接可连。
-  /// 运动相机按 GoPro BLE 直连（紧凑版相机页内嵌），外接 GPS 打开配对面板。
-  Future<void> _openCameraSheet() async {
+  /// 相机与 GPS 共用一个匹配面板；切换类型时销毁旧扫描组件。
+  Future<void> _openDeviceSheet() async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -2030,95 +2098,7 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.85,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        builder: (ctx, controller) {
-          final s = S.of(ctx);
-          return Column(
-            children: [
-              const _SheetHandle(),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        s.t('扫描设备', 'Scan devices'),
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      child: Text(s.t('取消', 'Cancel')),
-                    ),
-                  ],
-                ),
-              ),
-              const Expanded(child: CameraConnectPage(compact: true)),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  /// 外接 GPS 面板：保留完整的 ExternalGpsSection（扫描 / 配对 /
-  /// 硬件管理都在里面），只是从页面内嵌改成点“扫描”拉起。
-  Future<void> _openGpsSheet() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF121212),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.85,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        builder: (ctx, controller) {
-          final s = S.of(ctx);
-          return Column(
-            children: [
-              const _SheetHandle(),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        s.t('扫描设备', 'Scan devices'),
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      child: Text(s.t('取消', 'Cancel')),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  controller: controller,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                  child: ExternalGpsSection(onPaired: _rememberDevice),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+      builder: (_) => _DeviceMatchSheet(onPaired: _rememberDevice),
     );
   }
 
@@ -2211,6 +2191,65 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
     return parts.isEmpty ? '未保存蓝牙地址' : parts.join(' · ');
   }
 
+  /// 自定义设备名：只写 displayName，蓝牙广播名 name 原样保留。
+  /// 广播名是硬件识别 / 名称匹配 / 是否请求配对的证据，不能被用户改名覆盖。
+  Future<void> _renameDevice(SavedDevice device) async {
+    final s = S.of(context);
+    final ctrl = TextEditingController(text: device.label);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('修改设备名称', 'Rename device')),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          maxLength: 24,
+          decoration: InputDecoration(
+            labelText: s.t('设备名称', 'Device name'),
+            hintText: device.name,
+          ),
+          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(s.t('取消', 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: Text(s.t('保存', 'Save')),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (!mounted || result == null || result.isEmpty || result == device.label) {
+      return;
+    }
+    final idx = _saved.indexWhere(
+      (d) =>
+          d.name == device.name &&
+          d.address == device.address &&
+          d.serviceUuid == device.serviceUuid,
+    );
+    if (idx < 0) return;
+    final old = _saved[idx];
+    final next = List<SavedDevice>.from(_saved);
+    next[idx] = SavedDevice(
+      name: old.name,
+      displayName: result,
+      serviceUuid: old.serviceUuid,
+      characteristicUuid: old.characteristicUuid,
+      type: old.type,
+      address: old.address,
+    );
+    setState(() {
+      _saved = next;
+      _notice = s.t('设备名称已更新。', 'Device name updated.');
+    });
+    await _persist(silent: true);
+  }
+
   Widget _savedDeviceTile(SavedDevice device, ExternalGpsStatus st) {
     final s = S.of(context);
     final accent = Theme.of(context).colorScheme.primary;
@@ -2221,6 +2260,8 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
     final connected = status == DeviceLinkStatus.connected;
     final connecting = status == DeviceLinkStatus.connecting;
     final ownHardware = isDriveTrackHardwareName(device.name);
+    final typeLabel = normalizeDeviceTypeLabel(device.type);
+    final isGpsModule = typeLabel.contains('GPS');
     return DriveTrackCard(
       padding: const EdgeInsets.all(18),
       borderColor: connected ? accent.withValues(alpha: 0.55) : null,
@@ -2229,25 +2270,53 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _iconTile(ownHardware ? Icons.memory : Icons.sensors, size: 48),
+              // 已连接设备卡：GPS 模块一律用自绘接收器图标，不再因为
+              // 设备名带 DriveTrack 就画成通用芯片；芯片只留给非 GPS 的
+              // 自研硬件。
+              SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(
+                  child: isGpsModule
+                      ? DeviceGlyph(
+                          kind: DeviceGlyphKind.gpsModule,
+                          size: 34,
+                          color: Colors.white70,
+                        )
+                      : ownHardware
+                          ? Icon(
+                              Icons.memory,
+                              size: 30,
+                              color: Colors.white70,
+                            )
+                          : DeviceGlyph(
+                              kind: DeviceGlyphKind.gpsModule,
+                              size: 30,
+                              color: Colors.white70,
+                            ),
+                ),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      device.name,
+                      device.label,
+                      // 最多两行、超出省略；字体比原来小一号，绝大多数
+                      // 广播名能在设备卡里一行放下，不再挤掉类型行。
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 18,
+                        fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      device.type,
+                      normalizeDeviceTypeLabel(device.type),
                       style: const TextStyle(
                         color: Colors.white54,
                         fontSize: 12,
@@ -2256,24 +2325,43 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
+              const SizedBox(width: 4),
+              // 自定义名称只改展示名，蓝牙广播名保持原样用于识别 / 配对。
+              IconButton(
+                key: ValueKey('rename-${device.address ?? device.name}'),
+                tooltip: s.t('修改设备名称', 'Rename device'),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                color: Colors.white54,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 32,
+                  height: 32,
                 ),
-                decoration: BoxDecoration(
-                  color: connected
-                      ? const Color(0xFF34C759).withValues(alpha: 0.14)
-                      : Colors.white.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  status.label,
-                  style: TextStyle(
-                    color: connected ? Colors.greenAccent : Colors.white54,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
+                onPressed: () => _renameDevice(device),
+              ),
+              const SizedBox(width: 4),
+              // Row 改为顶部对齐，状态胶囊再下移 2px，和第一行设备名
+              // 而不是「设备名 + 类型」两行整体居中对齐。
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: connected
+                        ? const Color(0xFF34C759).withValues(alpha: 0.14)
+                        : Colors.white.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    status.label,
+                    style: TextStyle(
+                      color: connected ? Colors.greenAccent : Colors.white54,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -2314,10 +2402,7 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
                           '连接、信号与设备信息',
                           'Connection, signal & device information',
                         ),
-                  style: const TextStyle(
-                    color: Colors.white38,
-                    fontSize: 11.5,
-                  ),
+                  style: const TextStyle(color: Colors.white38, fontSize: 11.5),
                 ),
               ],
             ),
@@ -2355,9 +2440,25 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
               IconButton(
                 tooltip: s.t('删除', 'Delete'),
                 onPressed: () async {
+                  final removedIndex = _saved.indexOf(device);
                   setState(
                     () => _saved = _saved.where((d) => d != device).toList(),
                   );
+                  // 轮播删卡后修正页码，防止索引越界闪退。
+                  if (_devicePage >= _saved.length) {
+                    final next = _saved.isEmpty
+                        ? 0
+                        : (_devicePage - 1).clamp(0, _saved.length - 1);
+                    setState(() => _devicePage = next);
+                    if (_devicePageController.hasClients) {
+                      _devicePageController.jumpToPage(next);
+                    }
+                  } else if (removedIndex >= 0 &&
+                      removedIndex < _devicePage &&
+                      _devicePageController.hasClients) {
+                    _devicePageController.jumpToPage(_devicePage - 1);
+                    setState(() => _devicePage = _devicePage - 1);
+                  }
                   await _persist();
                 },
                 icon: const Icon(
@@ -2374,7 +2475,155 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
   }
 }
 
-/// 底部面板顶部的拖拽提示条（两张面板共用）。
+class _DeviceMatchSheet extends StatefulWidget {
+  const _DeviceMatchSheet({required this.onPaired});
+
+  final void Function(SavedDevice device) onPaired;
+
+  @override
+  State<_DeviceMatchSheet> createState() => _DeviceMatchSheetState();
+}
+
+class _DeviceMatchSheetState extends State<_DeviceMatchSheet> {
+  bool _showCamera = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.82,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      builder: (ctx, controller) => Column(
+        children: [
+          const _SheetHandle(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 8, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    s.t('匹配设备', 'Pair device'),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: s.t('关闭', 'Close'),
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            child: Row(
+              children: [
+                _typeButton(
+                  key: const Key('device-match-camera'),
+                  icon: Icons.videocam_outlined,
+                  label: s.t('运动相机', 'Action cam'),
+                  selected: _showCamera,
+                  onTap: () {
+                    if (!_showCamera) setState(() => _showCamera = true);
+                  },
+                ),
+                const SizedBox(width: 12),
+                _typeButton(
+                  key: const Key('device-match-gps'),
+                  icon: Icons.gps_fixed,
+                  label: s.t('GPS模块', 'GPS module'),
+                  selected: !_showCamera,
+                  onTap: () {
+                    if (_showCamera) setState(() => _showCamera = false);
+                  },
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _showCamera
+                ? const CameraConnectPage(
+                    key: ValueKey('camera-matcher'),
+                    compact: true,
+                  )
+                : SingleChildScrollView(
+                    key: const ValueKey('gps-matcher'),
+                    controller: controller,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    // 切到 GPS 页即自动开始扫描（同运动相机页交互）。
+                    child: ExternalGpsSection(
+                      onPaired: widget.onPaired,
+                      autoStart: true,
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _typeButton({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Expanded(
+      child: Material(
+        color: selected
+            ? primary.withValues(alpha: 0.14)
+            : const Color(0xFF1B1B1B),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: selected ? primary : Colors.white10,
+            width: selected ? 1.4 : 1,
+          ),
+        ),
+        child: InkWell(
+          key: key,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 30,
+                  color: selected ? primary : Colors.white54,
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: selected ? Colors.white : Colors.white70,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 底部面板顶部的拖拽提示条。
 class _SheetHandle extends StatelessWidget {
   const _SheetHandle();
 

@@ -318,7 +318,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('理论最佳圈'), findsOneWidget);
-      expect(find.text('1:27.000'), findsOneWidget);
+      // 理论圈在摘要栏与圈速板理论行各显示一次。
+      expect(find.text('1:27.000'), findsWidgets);
     });
   });
 }

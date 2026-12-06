@@ -1,4 +1,4 @@
-/// 驰迹全新天气条（v0.1.3 新文件，不改动 lib/widgets.dart 的旧 WeatherMarquee）。
+/// 驰迹全新天气条。
 ///
 /// 旧条重叠根因（见回执结论，这里只写本文件的对策）：
 /// 旧条用 Stack + 两份 Positioned 文本做无缝循环，循环周期取的是视口宽度，
@@ -7,14 +7,17 @@
 ///
 /// 本文件对策：
 /// 1. 只用 TextPainter 实测每段文本宽度，算出整条内容的实测总宽 [contentWidth]；
-/// 2. 循环周期 = contentWidth + 固定份间间距，两份起点间距严格等于该周期，
-///    动画值 1→0 跳变时两份位置视觉上完全重合，无缝且永不重叠；
+/// 2. 循环周期 = contentWidth + 固定份间间距，两份起点间距严格等于该周期；
 /// 3. 内容短于视口时不滚动、不复制，只居中显示一份；
-/// 4. 图标是每段 Row 的一部分，随文字一起滚动，不存在固定图标；
-/// 5. 点按走 Material + InkWell 水波纹，只调 widget.onTap，不碰动画控制器。
+/// 4. 位置用 Ticker 累计“已走距离”驱动，而不是 AnimationController 的
+///    0→1 比例：文本变化导致周期变化时只做取模，不会重置进度、不会重新
+///    计时，因此不会出现速度突变或“一抽一抽”的跳动；
+/// 5. 每帧只做 paint 级 Transform.translate，不重建文本、不重新排版；
+/// 6. 图标是每段 Row 的一部分，随文字一起滚动；点按只调 widget.onTap。
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 /// 天气条的一段：图标 + 一段文字。图标与文字同为白色，随文字一起滚动。
 class WeatherStripSegment {
@@ -42,7 +45,10 @@ class WeatherStrip extends StatefulWidget {
   });
 
   /// 便捷构造：只有一段文字时用（图标默认云）。
-  factory WeatherStrip.simple({required String text, IconData icon = Icons.cloud}) {
+  factory WeatherStrip.simple({
+    required String text,
+    IconData icon = Icons.cloud,
+  }) {
     return WeatherStrip(segments: [WeatherStripSegment(icon, text)]);
   }
 
@@ -58,26 +64,25 @@ class _WeatherStripState extends State<WeatherStrip>
   static const double _copyGap = 48;
   static const String _separator = '   •   ';
 
-  TextStyle _textStyle = const TextStyle(
-    fontSize: 13,
-    color: Colors.white,
-  );
+  TextStyle _textStyle = const TextStyle(fontSize: 13, color: Colors.white);
 
-  // v0.1.3 统合修复：控制器必须先有 duration 才能 repeat，否则首帧
-  // 在 _remeasure 设时长前 repeat 会抛错（真机同样会炸）。先给默认时长，
-  // _remeasure 再按实测宽度重设时长并重启。
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 20),
-  )..repeat();
+  late final Ticker _ticker = createTicker(_onTick);
+  final ValueNotifier<double> _offset = ValueNotifier<double>(0);
 
+  /// 上一帧的 Ticker 时间，用于按真实帧间隔累加位移。
+  Duration? _lastElapsed;
   double _contentWidth = 0;
   String _segmentsKey = '';
+
+  /// 当前是否需要滚动（build 时由视口宽度决定）。不需要滚动时
+  /// 每帧不再推进位移，省掉空闲首页上的无效通知与重绘。
+  bool _scrolling = false;
 
   @override
   void initState() {
     super.initState();
     _remeasure();
+    _ticker.start();
   }
 
   @override
@@ -89,9 +94,8 @@ class _WeatherStripState extends State<WeatherStrip>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final style = DefaultTextStyle.of(
-      context,
-    ).style.copyWith(fontSize: 13, color: Colors.white);
+    final style = DefaultTextStyle.of(context).style
+        .copyWith(fontSize: 13, color: Colors.white);
     if (style != _textStyle) {
       _textStyle = style;
       _segmentsKey = '';
@@ -101,8 +105,24 @@ class _WeatherStripState extends State<WeatherStrip>
 
   @override
   void dispose() {
-    _controller.dispose();
+    _ticker.dispose();
+    _offset.dispose();
     super.dispose();
+  }
+
+  /// 每帧按“速度 × 帧间隔”累加位移，再对周期取模。
+  /// 周期变化（天气文案更新）时只影响取模结果，不会重置已走距离。
+  void _onTick(Duration elapsed) {
+    final last = _lastElapsed;
+    _lastElapsed = elapsed;
+    if (last == null) return;
+    final dtMs = (elapsed - last).inMicroseconds / 1000.0;
+    if (dtMs <= 0 || dtMs > 250) return; // 掉帧/后台返回不补跳
+    if (!_scrolling) return;
+    final period = _contentWidth + _copyGap;
+    if (period <= 0) return;
+    _offset.value =
+        (_offset.value + widget.speedPxPerSecond * dtMs / 1000.0) % period;
   }
 
   String _keyOf(List<WeatherStripSegment> segments) =>
@@ -116,7 +136,7 @@ class _WeatherStripState extends State<WeatherStrip>
     return painter.width;
   }
 
-  /// 用 TextPainter 实测整条内容宽度，并按实测周期重设动画时长（速度恒定）。
+  /// 用 TextPainter 实测整条内容宽度；文本未变时不重复测量。
   void _remeasure() {
     final key = _keyOf(widget.segments);
     if (key == _segmentsKey && _contentWidth > 0) return;
@@ -129,27 +149,22 @@ class _WeatherStripState extends State<WeatherStrip>
       width += _measureText(widget.segments[i].text);
     }
     _contentWidth = width;
-    final period = _contentWidth + _copyGap;
-    final seconds = (period / widget.speedPxPerSecond).clamp(4.0, 120.0);
-    _controller.duration = Duration(milliseconds: (seconds * 1000).round());
-    if (!_controller.isAnimating) _controller.repeat();
   }
 
   Widget _contentRow() {
     final children = <Widget>[];
     for (var i = 0; i < widget.segments.length; i++) {
       if (i > 0) {
-        children.add(Text(_separator, style: _textStyle, maxLines: 1, softWrap: false));
+        children.add(
+          Text(_separator, style: _textStyle, maxLines: 1, softWrap: false),
+        );
       }
       final segment = widget.segments[i];
       children.add(Icon(segment.icon, size: _iconSize, color: Colors.white));
       children.add(const SizedBox(width: _iconTextGap));
-      children.add(Text(
-        segment.text,
-        style: _textStyle,
-        maxLines: 1,
-        softWrap: false,
-      ));
+      children.add(
+        Text(segment.text, style: _textStyle, maxLines: 1, softWrap: false),
+      );
     }
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -191,33 +206,29 @@ class _WeatherStripState extends State<WeatherStrip>
                   final viewport = constraints.maxWidth;
                   final scrolling =
                       widget.segments.isNotEmpty && _contentWidth > viewport;
+                  _scrolling = scrolling;
                   if (!scrolling) {
                     return Center(child: effectiveRow);
                   }
-                  final period = _contentWidth + _copyGap;
-                  return AnimatedBuilder(
-                    animation: _controller,
-                    builder: (_, __) {
-                      final offset = -_controller.value * period;
-                      return SizedBox(
-                        width: viewport,
-                        height: _height,
-                        child: Stack(
-                          children: [
-                            Positioned(
-                              left: offset,
-                              top: 0,
-                              child: SizedBox(height: _height, child: effectiveRow),
-                            ),
-                            Positioned(
-                              left: offset + period,
-                              top: 0,
-                              child: SizedBox(height: _height, child: effectiveRow),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                  return ValueListenableBuilder<double>(
+                    valueListenable: _offset,
+                    child: OverflowBox(
+                      alignment: Alignment.centerLeft,
+                      minWidth: 0,
+                      maxWidth: double.infinity,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          effectiveRow,
+                          const SizedBox(width: _copyGap),
+                          effectiveRow,
+                        ],
+                      ),
+                    ),
+                    builder: (context, offset, child) => Transform.translate(
+                      offset: Offset(-offset, 0),
+                      child: child,
+                    ),
                   );
                 },
               ),

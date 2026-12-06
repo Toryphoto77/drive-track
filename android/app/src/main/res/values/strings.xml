@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 长按图标快捷方式文案（AAPT2 要求 shortcut 标签用资源引用） -->
+    <string name="shortcut_start_short">开始记录</string>
+    <string name="shortcut_start_long">打开驰迹并开始记录</string>
+    <string name="shortcut_trips_short">行程</string>
+    <string name="shortcut_trips_long">查看行程与统计</string>
+</resources>

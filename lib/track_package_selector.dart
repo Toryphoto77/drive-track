@@ -9,7 +9,6 @@
 import 'package:flutter/material.dart';
 
 import 'track_library.dart';
-import 'track_satellite_preview.dart';
 import 'track_widgets.dart';
 
 /// 选赛道列表（包版）。
@@ -33,12 +32,10 @@ class TrackPackageSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final domestic =
-        packages.where((p) => p.region == '中国').toList()
-          ..sort((a, b) => a.nameCn.compareTo(b.nameCn));
-    final overseas =
-        packages.where((p) => p.region != '中国').toList()
-          ..sort((a, b) => a.nameCn.compareTo(b.nameCn));
+    final domestic = packages.where((p) => p.region == '中国').toList()
+      ..sort((a, b) => a.nameCn.compareTo(b.nameCn));
+    final overseas = packages.where((p) => p.region != '中国').toList()
+      ..sort((a, b) => a.nameCn.compareTo(b.nameCn));
     final mine = userTracks.toList()
       ..sort((a, b) => a.nameCn.compareTo(b.nameCn));
     return Column(
@@ -46,11 +43,13 @@ class TrackPackageSelector extends StatelessWidget {
       children: [
         const Padding(
           padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
-          child: Text(
-            '点 ⓘ 看赛道简介，点其他区域选中。卫星预览仅作示意，不用于导航与计时',
+          child: Text('点 ⓘ 看赛道简介，点其他区域选中。卫星预览仅作示意，不用于导航与计时',
             style: TextStyle(color: TrackTheme.textDim, fontSize: 11),
           ),
         ),
+        // v1.8.5：自定义录入的赛道（3D 实测 / 卫星绘制）排在最前，
+        // 不再沉在上百条官方包之后，让用户一眼看到自己录的赛道。
+        if (mine.isNotEmpty) ...[_sectionTitle('我的赛道'), ...mine.map(_tile)],
         if (domestic.isNotEmpty) ...[
           _sectionTitle('国内'),
           ...domestic.map(_tile),
@@ -59,15 +58,10 @@ class TrackPackageSelector extends StatelessWidget {
           _sectionTitle('国外'),
           ...overseas.map(_tile),
         ],
-        if (mine.isNotEmpty) ...[
-          _sectionTitle('我的赛道'),
-          ...mine.map(_tile),
-        ],
         if (domestic.isEmpty && overseas.isEmpty && mine.isEmpty)
           const Padding(
             padding: EdgeInsets.all(16),
-            child: Text(
-              '暂无赛道包',
+            child: Text('暂无赛道包',
               style: TextStyle(color: TrackTheme.textDim, fontSize: 14),
               textAlign: TextAlign.center,
             ),
@@ -116,10 +110,7 @@ class TrackPackageSelector extends StatelessWidget {
                 tooltip: '赛道简介',
                 onPressed: () => onInfo(pkg),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 36,
-                  minHeight: 36,
-                ),
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
               ),
               Expanded(
                 child: InkWell(
@@ -130,22 +121,17 @@ class TrackPackageSelector extends StatelessWidget {
                       SizedBox(
                         width: 96,
                         child: pkg.hasCenterline
-                            ? TrackSatellitePreview(
-                                centerline: pkg.centerline,
-                                start: pkg.start,
-                                finish: pkg.finish,
+                            // 第 8 项：选赛道列表不再用卫星贴图（观感差且
+                            // 依赖网络），统一画真实中心线归一化轮廓。
+                            ? TrackSchematicDiagram(
+                                track: info,
                                 height: 64,
-                                fallback: TrackSchematicDiagram(
-                                  track: info,
-                                  height: 64,
-                                  showCaption: false,
-                                ),
+                                showCaption: false,
                               )
                             : Container(
                                 height: 64,
                                 alignment: Alignment.center,
-                                child: const Text(
-                                  '轮廓待补',
+                                child: Text('轮廓待补',
                                   style: TextStyle(
                                     color: TrackTheme.textDim,
                                     fontSize: 12,

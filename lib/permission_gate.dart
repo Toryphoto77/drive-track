@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -29,7 +30,8 @@ class _PermissionGateState extends State<PermissionGate>
   bool _ready = false;
   bool _showSettings = false;
   bool _running = false;
-  /// v1.6.0：首次 checkPermissions 还没返回时为 true。
+
+  /// 首次 checkPermissions 还没返回时为 true。
   /// 这段时间不画权限引导页（只留纯黑底），因为绝大多数用户权限早就给过，
   /// 引导页一闪而过就是“进主页面前闪过一帧权限页”。
   bool _checking = true;
@@ -63,11 +65,16 @@ class _PermissionGateState extends State<PermissionGate>
   /// 永久拒绝判定：只在刚发起过 foreground 请求、复查仍拒绝时采信。
   /// 首次 check 时从未申请过的权限 rationale 同样为 false，不能直接当永久拒绝。
   static bool _foregroundPermanentlyDenied(Map<String, dynamic> status) {
+    // iOS 没有 Android 权限名字符串：原生用 permanentLocationDenied 明确回执
+    // “定位已拒绝 / 受限”，避免把 Android 权限名硬套到 iOS。
+    if (status['permanentLocationDenied'] == true) return true;
     final raw = status['permanentlyDenied'];
     if (raw is! List) return false;
-    return raw.any((e) =>
-        e == 'android.permission.ACCESS_FINE_LOCATION' ||
-        e == 'android.permission.ACCESS_COARSE_LOCATION');
+    return raw.any(
+      (e) =>
+          e == 'android.permission.ACCESS_FINE_LOCATION' ||
+          e == 'android.permission.ACCESS_COARSE_LOCATION',
+    );
   }
 
   /// extras / background 被拒绝或出错都不阻塞主流程。
@@ -106,7 +113,7 @@ class _PermissionGateState extends State<PermissionGate>
     try {
       var status = await Native.checkPermissions();
       if (!mounted) return;
-      // v1.6.0：check 返回后才允许出现权限引导页；已授权则直接进首页。
+      // check 返回后才允许出现权限引导页；已授权则直接进首页。
       if (mounted) setState(() => _checking = false);
       if (_foregroundGranted(status)) {
         // 已授权：立即淡入首页，extras / background 的补申请放后台跑，
@@ -177,15 +184,17 @@ class _PermissionGateState extends State<PermissionGate>
   }
 
   String _localizedStatus(S s) => switch (_status) {
-        '正在自动申请权限…' => s.t('正在自动申请权限…', 'Requesting permissions…'),
-        '定位权限被拒绝，驰迹无法记录轨迹。' => s.t(
-            '定位权限被拒绝，驰迹无法记录轨迹。',
-            'Location permission denied. DriveTrack cannot record a track.'),
-        '权限检查失败，返回前台后自动重试。' => s.t(
-            '权限检查失败，返回前台后自动重试。',
-            'Permission check failed. It retries when you come back.'),
-        _ => _status,
-      };
+    '正在自动申请权限…' => s.t('正在自动申请权限…', 'Requesting permissions…'),
+    '定位权限被拒绝，驰迹无法记录轨迹。' => s.t(
+      '定位权限被拒绝，驰迹无法记录轨迹。',
+      'Location permission denied. DriveTrack cannot record a track.',
+    ),
+    '权限检查失败，返回前台后自动重试。' => s.t(
+      '权限检查失败，返回前台后自动重试。',
+      'Permission check failed. It retries when you come back.',
+    ),
+    _ => _status,
+  };
 
   Widget _buildGuide() {
     final s = S.of(context);
@@ -209,23 +218,45 @@ class _PermissionGateState extends State<PermissionGate>
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  s.t('记录轨迹需要以下权限，正在自动申请：', 'Recording needs these permissions. Requesting them now:'),
+                  s.t(
+                    '记录轨迹需要以下权限，正在自动申请：',
+                    'Recording needs these permissions. Requesting them now:',
+                  ),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70, fontSize: 15, height: 1.6),
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 15,
+                    height: 1.6,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  s.t(
-                    '· 前台定位：记录轨迹与车速\n'
-                    '· 后台定位：切后台后继续记录\n'
-                    '· 通知：后台记录时显示常驻通知\n'
-                    '· 蓝牙：连接骑行功率计 / 踏频 / 心率带',
-                    '· Foreground location: track and speed\n'
-                    '· Background location: keep recording\n'
-                    '· Notifications: ongoing recording notice\n'
-                    '· Bluetooth: power, cadence, heart rate',
+                  Platform.isIOS
+                      ? s.t(
+                          '· 前台定位：记录轨迹与车速\n'
+                              '· 始终允许定位：锁屏 / 切后台后继续记录\n'
+                              '· 通知：iOS 不使用常驻通知\n'
+                              '· 蓝牙：连接心率带 / 外置 GPS / 运动相机',
+                          '· Foreground location: track and speed\n'
+                              '· Always allow: keep recording in background\n'
+                              '· Notifications: iOS does not use an ongoing notice\n'
+                              '· Bluetooth: heart rate, external GPS, action camera',
+                        )
+                      : s.t(
+                          '· 前台定位：记录轨迹与车速\n'
+                              '· 后台定位：切后台后继续记录\n'
+                              '· 通知：后台记录时显示常驻通知\n'
+                              '· 蓝牙：连接骑行功率计 / 踏频 / 心率带',
+                          '· Foreground location: track and speed\n'
+                              '· Background location: keep recording\n'
+                              '· Notifications: ongoing recording notice\n'
+                              '· Bluetooth: power, cadence, heart rate',
+                        ),
+                  style: const TextStyle(
+                    color: Colors.white54,
+                    fontSize: 14,
+                    height: 1.8,
                   ),
-                  style: const TextStyle(color: Colors.white54, fontSize: 14, height: 1.8),
                 ),
                 const SizedBox(height: 32),
                 // 唯一按钮：仅在 foreground 永久拒绝（或自动重拉耗尽仍拒绝）
@@ -235,12 +266,17 @@ class _PermissionGateState extends State<PermissionGate>
                     _localizedStatus(s),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                        color: Colors.white70, fontSize: 14, height: 1.6),
+                      color: Colors.white70,
+                      fontSize: 14,
+                      height: 1.6,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   TextButton(
                     onPressed: Native.openAppSettings,
-                    child: Text(s.t('去系统设置开启定位权限', 'Open system settings for location')),
+                    child: Text(
+                      s.t('去系统设置开启定位权限', 'Open system settings for location'),
+                    ),
                   ),
                 ] else ...[
                   const CircularProgressIndicator(color: Colors.white70),
@@ -261,7 +297,7 @@ class _PermissionGateState extends State<PermissionGate>
 
   @override
   Widget build(BuildContext context) {
-    // v1.6.0：还在自检权限时用一层纯黑遮罩盖住引导页——权限早就给过的用户
+    // 还在自检权限时用一层纯黑遮罩盖住引导页——权限早就给过的用户
     // 不会再看到权限页一闪而过；确实缺权限时才在 check 返回后显示引导页。
     // 注意：这里不改写整棵子树（首页仍在 Stack 里，只是透明度 0），
     // 否则自检期间首页会被摘掉，稳定的控件树被破坏（测试与热重载都受影响）。
@@ -278,9 +314,7 @@ class _PermissionGateState extends State<PermissionGate>
         ),
         // 自检期间的纯黑遮罩：盖住引导页，避免“进主页面瞬间闪一下权限页”。
         if (_checking && !_ready)
-          const Positioned.fill(
-            child: ColoredBox(color: Color(0xFF000000)),
-          ),
+          const Positioned.fill(child: ColoredBox(color: Color(0xFF000000))),
       ],
     );
   }

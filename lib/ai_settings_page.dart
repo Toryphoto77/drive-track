@@ -7,7 +7,7 @@ import 'app_notice.dart';
 import 'card_style.dart';
 import 'glass_button.dart';
 
-/// AI 分析设置页（v1.7.0）：OpenAI 兼容接口配置。
+/// AI 分析设置页：OpenAI 兼容接口配置。
 ///
 /// 风格与语音设置页一致（同一套 DtAppBar + 深色卡片 + 分组标题）。
 /// Key 只写本机文件，页面明确说明请求何时发起、哪些数据会外发。
@@ -22,10 +22,14 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   final _baseCtrl = TextEditingController();
   final _keyCtrl = TextEditingController();
   final _modelCtrl = TextEditingController();
+  final _aiService = AiAnalysisService();
   bool _enabled = false;
   bool _showKey = false;
   bool _loaded = false;
   bool _saving = false;
+  bool _testing = false;
+  bool _testOk = false;
+  String? _testMessage;
 
   @override
   void initState() {
@@ -47,7 +51,68 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     _baseCtrl.dispose();
     _keyCtrl.dispose();
     _modelCtrl.dispose();
+    _aiService.close();
     super.dispose();
+  }
+
+  /// 常见 OpenAI 兼容服务预设：一键填 Base URL + 模型名，减少
+  /// “Base URL 少 /v1、模型名填错”这类导致 AI 用不了的配置错误。
+  static const _presets = <(String, String, String)>[
+    ('OpenAI', 'https://api.openai.com/v1', 'gpt-4o-mini'),
+    ('DeepSeek', 'https://api.deepseek.com/v1', 'deepseek-chat'),
+    ('通义千问', 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'qwen-plus'),
+    ('Kimi', 'https://api.moonshot.cn/v1', 'moonshot-v1-8k'),
+  ];
+
+  void _applyPreset((String, String, String) preset) {
+    setState(() {
+      _baseCtrl.text = preset.$2;
+      _modelCtrl.text = preset.$3;
+      _testMessage = null;
+    });
+  }
+
+  /// 用当前输入做一次最小请求，验证 Base URL / Key / 模型是否可用。
+  Future<void> _testConnection() async {
+    final s = S.of(context);
+    final base = _baseCtrl.text.trim();
+    final key = _keyCtrl.text.trim();
+    final model = _modelCtrl.text.trim();
+    if (key.isEmpty || model.isEmpty) {
+      showAppNotice(
+        context,
+        s.t('请先填写 API Key 与模型名', 'Fill in the API key and model first'),
+        AppNoticeKind.error,
+      );
+      return;
+    }
+    setState(() {
+      _testing = true;
+      _testMessage = null;
+    });
+    try {
+      final msg = await _aiService.testConnection(
+        settings: AiSettings(
+          enabled: true,
+          baseUrl: base.isEmpty ? AiSettings.defaultBaseUrl : base,
+          apiKey: key,
+          model: model,
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        _testing = false;
+        _testOk = true;
+        _testMessage = msg;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _testing = false;
+        _testOk = false;
+        _testMessage = e is AiAnalysisException ? e.message : '$e';
+      });
+    }
   }
 
   Future<void> _save() async {
@@ -220,8 +285,8 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                     labelText: s.t('Base URL', 'Base URL'),
                     hintText: AiSettings.defaultBaseUrl,
                     helperText: s.t(
-                      '填到 /v1 即可，会自动补 /chat/completions',
-                      'End at /v1; /chat/completions is appended',
+                      '可只填到域名，会自动补 /v1 与 /chat/completions',
+                      'Domain is enough; /v1 and /chat/completions are appended',
                     ),
                   ),
                 ),
@@ -252,6 +317,56 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                     hintText: AiSettings.defaultModel,
                   ),
                 ),
+                const SizedBox(height: 10),
+                Text(
+                  s.t('常用服务（一键填入地址与模型）', 'Presets (fill URL and model)'),
+                  style: const TextStyle(color: Colors.white54, fontSize: 11.5),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final p in _presets)
+                      ActionChip(
+                        label: Text(p.$1),
+                        onPressed: () => _applyPreset(p),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _testing ? null : _testConnection,
+                      icon: _testing
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.network_check, size: 18),
+                      label: Text(
+                        _testing
+                            ? s.t('测试中…', 'Testing…')
+                            : s.t('测试连接', 'Test connection'),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_testMessage != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _testMessage!,
+                      style: TextStyle(
+                        color: _testOk ? const Color(0xFF22C55E) : Colors.orangeAccent,
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

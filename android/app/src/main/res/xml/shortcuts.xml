@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="start_recording"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_steering"
+        android:shortcutShortLabel="@string/shortcut_start_short"
+        android:shortcutLongLabel="@string/shortcut_start_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="${applicationId}"
+            android:targetClass="com.chixi.drive_track.MainActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="trip_list"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_steering"
+        android:shortcutShortLabel="@string/shortcut_trips_short"
+        android:shortcutLongLabel="@string/shortcut_trips_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="${applicationId}"
+            android:targetClass="com.chixi.drive_track.MainActivity" />
+    </shortcut>
+</shortcuts>

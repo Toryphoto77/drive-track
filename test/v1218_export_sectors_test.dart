@@ -52,7 +52,10 @@ Lap _lap(int n, int duration, List<int> sectors) {
   );
 }
 
-Trip _trip({bool isTrackMode = false, List<Map<String, dynamic>> lapsJson = const []}) {
+Trip _trip({
+  bool isTrackMode = false,
+  List<Map<String, dynamic>> lapsJson = const [],
+}) {
   return Trip(
     id: 't1',
     mode: TripMode.car,
@@ -74,12 +77,18 @@ Trip _trip({bool isTrackMode = false, List<Map<String, dynamic>> lapsJson = cons
 String _oldGpx(Trip trip) {
   final b = StringBuffer()
     ..writeln('<?xml version="1.0" encoding="UTF-8"?>')
-    ..writeln('<gpx version="1.1" creator="DriveTrack" xmlns="http://www.topografix.com/GPX/1/1">')
-    ..writeln('<trk><name>${trip.mode.label} ${DateTime.fromMillisecondsSinceEpoch(trip.startMs)}</name><trkseg>');
+    ..writeln(
+      '<gpx version="1.1" creator="DriveTrack" xmlns="http://www.topografix.com/GPX/1/1">',
+    )
+    ..writeln(
+      '<trk><name>${trip.mode.label} ${DateTime.fromMillisecondsSinceEpoch(trip.startMs)}</name><trkseg>',
+    );
   for (final p in trip.points) {
     final ele = p.altValid ? '<ele>${p.alt.toStringAsFixed(1)}</ele>' : '';
-    b.writeln('<trkpt lat="${p.lat}" lon="${p.lon}">$ele'
-        '<time>${DateTime.fromMillisecondsSinceEpoch(p.timeMs).toUtc().toIso8601String()}</time></trkpt>');
+    b.writeln(
+      '<trkpt lat="${p.lat}" lon="${p.lon}">$ele'
+      '<time>${DateTime.fromMillisecondsSinceEpoch(p.timeMs).toUtc().toIso8601String()}</time></trkpt>',
+    );
   }
   b.writeln('</trkseg></trk></gpx>');
   return b.toString();
@@ -88,13 +97,17 @@ String _oldGpx(Trip trip) {
 /// 改前 CSV（无分段小节）的逐字节期望：按旧 toCsv 实现逐行拼出。
 String _oldCsv(Trip trip) {
   final b = StringBuffer()
-    ..writeln('time,lat,lon,alt_m,speed_kmh,bearing,hAcc_m,longG,latG,pitch_deg,roll_deg,powerW,powerEstimated,cadenceRpm,heartRate,sensorStatus');
+    ..writeln(
+      'time,lat,lon,alt_m,speed_kmh,bearing,hAcc_m,longG,latG,pitch_deg,roll_deg,powerW,powerEstimated,cadenceRpm,heartRate,sensorStatus',
+    );
   for (final p in trip.points) {
-    b.writeln('${DateTime.fromMillisecondsSinceEpoch(p.timeMs).toIso8601String()},${p.lat},${p.lon},'
-        '${p.alt.toStringAsFixed(1)},${(p.speed * 3.6).toStringAsFixed(1)},${p.bearing.toStringAsFixed(0)},'
-        '${p.hAcc.toStringAsFixed(1)},${p.longG.toStringAsFixed(3)},${p.latG.toStringAsFixed(3)},'
-        '${p.pitch.toStringAsFixed(1)},${p.roll.toStringAsFixed(1)},${p.powerW ?? ''},${p.powerEstimated},'
-        '${p.cadenceRpm ?? ''},${p.heartRate ?? ''},${p.sensorStatus}');
+    b.writeln(
+      '${DateTime.fromMillisecondsSinceEpoch(p.timeMs).toUtc().toIso8601String()},${p.lat},${p.lon},'
+      '${p.alt.toStringAsFixed(1)},${(p.speed * 3.6).toStringAsFixed(1)},${p.bearing.toStringAsFixed(0)},'
+      '${p.hAcc.toStringAsFixed(1)},${p.longG.toStringAsFixed(3)},${p.latG.toStringAsFixed(3)},'
+      '${p.pitch.toStringAsFixed(1)},${p.roll.toStringAsFixed(1)},${p.powerW ?? ''},${p.powerEstimated},'
+      '${p.cadenceRpm ?? ''},${p.heartRate ?? ''},${p.sensorStatus}',
+    );
   }
   return b.toString();
 }
@@ -110,12 +123,24 @@ void main() {
         _trip(isTrackMode: true),
         trimmed: false,
         startFinish: const GeoPoint(31.0, 121.0),
-        sectorPoints: const [GeoPoint(31.005, 121.005), GeoPoint(31.008, 121.008)],
+        sectorPoints: const [
+          GeoPoint(31.005, 121.005),
+          GeoPoint(31.008, 121.008),
+        ],
       );
       expect(_wptCount(gpx), 3);
-      expect(gpx, contains('<wpt lat="31.0" lon="121.0"><name>起终点</name></wpt>'));
-      expect(gpx, contains('<wpt lat="31.005" lon="121.005"><name>S1</name></wpt>'));
-      expect(gpx, contains('<wpt lat="31.008" lon="121.008"><name>S2</name></wpt>'));
+      expect(
+        gpx,
+        contains('<wpt lat="31.0" lon="121.0"><name>起终点</name></wpt>'),
+      );
+      expect(
+        gpx,
+        contains('<wpt lat="31.005" lon="121.005"><name>S1</name></wpt>'),
+      );
+      expect(
+        gpx,
+        contains('<wpt lat="31.008" lon="121.008"><name>S2</name></wpt>'),
+      );
       // 航点按 GPX 1.1 XSD 顺序写在 <trk> 之前，且不在 <trkseg> 内。
       expect(gpx.indexOf('<wpt '), lessThan(gpx.indexOf('<trk>')));
       expect(gpx.indexOf('</trk>'), lessThan(gpx.indexOf('</gpx>')));
@@ -138,7 +163,10 @@ void main() {
       final gpx = store.toGpx(
         _trip(isTrackMode: true),
         trimmed: false,
-        sectorPoints: const [GeoPoint(31.005, 121.005), GeoPoint(31.008, 121.008)],
+        sectorPoints: const [
+          GeoPoint(31.005, 121.005),
+          GeoPoint(31.008, 121.008),
+        ],
       );
       expect(_wptCount(gpx), 2);
       expect(gpx, isNot(contains('起终点')));
@@ -165,46 +193,57 @@ void main() {
 
   group('CSV 分段小节', () {
     test('赛道行程追加小节，缺失段留空（绝不填 0）', () {
-      final trip = _trip(isTrackMode: true, lapsJson: [
-        _lap(1, 100000, [30000, 40000, 30000]).toJson(),
-        // 第 2 圈只触发了 S1：S2/S3 缺失，留空。
-        _lap(2, 99000, [28000]).toJson(),
-      ]);
-      // 告知有真实分段点：按实际长度写值。
+      final trip = _trip(
+        isTrackMode: true,
+        lapsJson: [
+          _lap(1, 100000, [30000, 40000, 30000]).toJson(),
+          // 第 2 圈只触发了 S1：S2/S3 缺失，留空。
+          _lap(2, 99000, [28000]).toJson(),
+        ],
+      );
+      // 逐点 CSV 只含逐点行，圈速另存一张表。
       final csv = store.toCsv(trip, hasSectorPoints: true);
-      // 逐点行部分与改前一致。
-      expect(csv.startsWith(_oldCsv(trip)), isTrue);
-      // 小节：空行 + 表头 + 每圈一行（圈号从 1 起按 lapsJson 顺序）。
+      expect(csv, _oldCsv(trip));
+      expect(csv, isNot(contains('lap,total_ms')));
+      final laps = store.toLapsCsv(trip, hasSectorPoints: true);
       expect(
-        csv.substring(_oldCsv(trip).length),
-        '\nlap,total_ms,s1_ms,s2_ms,s3_ms\n'
+        laps,
+        'lap,total_ms,s1_ms,s2_ms,s3_ms\n'
         '1,100000,30000,40000,30000\n'
         '2,99000,28000,,\n',
       );
     });
 
     test('hasSectorPoints=false 时三列全留空（不把退化半圈当分段）', () {
-      final trip = _trip(isTrackMode: true, lapsJson: [
-        _lap(1, 100000, [50000, 50000]).toJson(),
-      ]);
+      final trip = _trip(
+        isTrackMode: true,
+        lapsJson: [
+          _lap(1, 100000, [50000, 50000]).toJson(),
+        ],
+      );
       final csv = store.toCsv(trip, hasSectorPoints: false);
+      expect(csv, _oldCsv(trip));
       expect(
-        csv.substring(_oldCsv(trip).length),
-        '\nlap,total_ms,s1_ms,s2_ms,s3_ms\n'
+        store.toLapsCsv(trip, hasSectorPoints: false),
+        'lap,total_ms,s1_ms,s2_ms,s3_ms\n'
         '1,100000,,,\n',
       );
     });
 
     test('未告知时 2 段退化半圈留空、3 段才写值', () {
-      final trip = _trip(isTrackMode: true, lapsJson: [
-        _lap(1, 95000, [32451, 28103, 35220]).toJson(),
-        // 2 段可能是无分段点的退化半圈：未告知时不写。
-        _lap(2, 100000, [50000, 50000]).toJson(),
-      ]);
+      final trip = _trip(
+        isTrackMode: true,
+        lapsJson: [
+          _lap(1, 95000, [32451, 28103, 35220]).toJson(),
+          // 2 段可能是无分段点的退化半圈：未告知时不写。
+          _lap(2, 100000, [50000, 50000]).toJson(),
+        ],
+      );
       final csv = store.toCsv(trip);
+      expect(csv, _oldCsv(trip));
       expect(
-        csv.substring(_oldCsv(trip).length),
-        '\nlap,total_ms,s1_ms,s2_ms,s3_ms\n'
+        store.toLapsCsv(trip),
+        'lap,total_ms,s1_ms,s2_ms,s3_ms\n'
         '1,95000,32451,28103,35220\n'
         '2,100000,,,\n',
       );

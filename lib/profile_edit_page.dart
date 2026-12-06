@@ -5,9 +5,10 @@ import 'package:flutter/material.dart';
 import 'app_bar_style.dart';
 import 'app_locale.dart';
 import 'app_notice.dart';
+import 'crash_log.dart';
 import 'my_page.dart';
 
-/// 个人资料编辑页（v1.5.1，全页跳转，取代卡片内展开编辑器与旧对话框）。
+/// 个人资料编辑页（全页跳转，取代卡片内展开编辑器与旧对话框）。
 ///
 /// 样式参考用户给的资料页：头像居中在上、右下角相机钮；下方每行
 /// 左标签、右内容（昵称 / 性别 / 生日 / 行业 / 个人签名 /
@@ -51,18 +52,24 @@ class ProfileEditPage extends StatefulWidget {
 }
 
 class _ProfileEditPageState extends State<ProfileEditPage> {
-  late final TextEditingController _nameCtrl =
-      TextEditingController(text: widget.username);
-  late final TextEditingController _bioCtrl =
-      TextEditingController(text: widget.bio);
-  late final TextEditingController _industryCtrl =
-      TextEditingController(text: widget.industry);
-  late final TextEditingController _brandCtrl =
-      TextEditingController(text: widget.vehicleBrand);
-  late final TextEditingController _modelCtrl =
-      TextEditingController(text: widget.vehicleModel);
-  late final TextEditingController _emailCtrl =
-      TextEditingController(text: widget.email);
+  late final TextEditingController _nameCtrl = TextEditingController(
+    text: widget.username,
+  );
+  late final TextEditingController _bioCtrl = TextEditingController(
+    text: widget.bio,
+  );
+  late final TextEditingController _industryCtrl = TextEditingController(
+    text: widget.industry,
+  );
+  late final TextEditingController _brandCtrl = TextEditingController(
+    text: widget.vehicleBrand,
+  );
+  late final TextEditingController _modelCtrl = TextEditingController(
+    text: widget.vehicleModel,
+  );
+  late final TextEditingController _emailCtrl = TextEditingController(
+    text: widget.email,
+  );
   late String _gender = widget.gender;
   late String _birthday = widget.birthday;
   late String? _avatarPath = widget.avatarPath;
@@ -85,7 +92,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       if (mounted) {
         showAppNotice(
           context,
-          S.of(context).t('换头像暂不可用。', 'Changing the avatar is unavailable.'),
+          '换头像暂不可用。',
           AppNoticeKind.info,
         );
       }
@@ -98,11 +105,14 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       if (path != null && path.isNotEmpty && mounted) {
         setState(() => _avatarPath = path);
       }
-    } catch (e) {
+    } catch (e, st) {
+      // 原始异常只写日志：文件选择器异常常带超长路径 / 系统报文，
+      // 直接拼进提示就是一串看不懂的报错码。
+      CrashLog.ignore(e, st);
       if (mounted) {
         showAppNotice(
           context,
-          S.of(context).t('换头像失败：$e', 'Failed to change avatar: $e'),
+          '换头像失败，请重试',
           AppNoticeKind.error,
         );
       }
@@ -127,15 +137,19 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
           children: [
             for (final g in const ['男', '女', '不填'])
               ListTile(
-                title: Text(labelOf(g),
-                    style: TextStyle(
-                        color: _gender == g ||
-                                (g == '不填' && _gender.isEmpty)
-                            ? Theme.of(context).colorScheme.primary
-                            : Colors.white)),
+                title: Text(
+                  labelOf(g),
+                  style: TextStyle(
+                    color: _gender == g || (g == '不填' && _gender.isEmpty)
+                        ? Theme.of(context).colorScheme.primary
+                        : Colors.white,
+                  ),
+                ),
                 trailing: (_gender == g || (g == '不填' && _gender.isEmpty))
-                    ? Icon(Icons.check,
-                        color: Theme.of(context).colorScheme.primary)
+                    ? Icon(
+                        Icons.check,
+                        color: Theme.of(context).colorScheme.primary,
+                      )
                     : null,
                 onTap: () => Navigator.pop(ctx, g),
               ),
@@ -161,8 +175,10 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       confirmText: s.t('确定', 'OK'),
     );
     if (picked != null && mounted) {
-      setState(() => _birthday =
-          '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}');
+      setState(
+        () => _birthday =
+            '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}',
+      );
     }
   }
 
@@ -174,33 +190,45 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       return;
     }
     if (name.length > 32) {
-      setState(() => _error = s.t('昵称最多 32 个字。', 'Name can be at most 32 characters.'));
+      setState(
+        () => _error = s.t('昵称最多 32 个字。', 'Name can be at most 32 characters.'),
+      );
       return;
     }
     if (_bioCtrl.text.trim().length > 200) {
-      setState(() => _error = s.t('个人签名最多 200 个字。', 'Bio can be at most 200 characters.'));
+      setState(
+        () => _error = s.t(
+          '个人签名最多 200 个字。',
+          'Bio can be at most 200 characters.',
+        ),
+      );
       return;
     }
     final email = _emailCtrl.text.trim();
     if (email.isNotEmpty &&
         !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      setState(() => _error = s.t(
+      setState(
+        () => _error = s.t(
           '邮箱格式不对，请检查后再保存（可留空不填）。',
-          'Invalid email address. Check it or leave it empty.'));
+          'Invalid email address. Check it or leave it empty.',
+        ),
+      );
       return;
     }
     setState(() => _error = null);
-    widget.onSave?.call(ProfileEditResult(
-      username: name,
-      bio: _bioCtrl.text.trim(),
-      avatarPath: _avatarPath,
-      email: email,
-      gender: _gender,
-      birthday: _birthday,
-      industry: _industryCtrl.text.trim(),
-      vehicleBrand: _brandCtrl.text.trim(),
-      vehicleModel: _modelCtrl.text.trim(),
-    ));
+    widget.onSave?.call(
+      ProfileEditResult(
+        username: name,
+        bio: _bioCtrl.text.trim(),
+        avatarPath: _avatarPath,
+        email: email,
+        gender: _gender,
+        birthday: _birthday,
+        industry: _industryCtrl.text.trim(),
+        vehicleBrand: _brandCtrl.text.trim(),
+        vehicleModel: _modelCtrl.text.trim(),
+      ),
+    );
     if (mounted) Navigator.pop(context);
   }
 
@@ -229,16 +257,23 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         actions: [
           TextButton(
             onPressed: _save,
-            child: Text(s.t('保存', 'Save'),
-                style: TextStyle(
-                    color: accent, fontWeight: FontWeight.bold, fontSize: 16)),
+            child: Text(
+              s.t('保存', 'Save'),
+              style: TextStyle(
+                color: accent,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
           ),
           const SizedBox(width: 8),
         ],
       ),
       body: SingleChildScrollView(
         padding: withAppBarTopInset(
-            context, const EdgeInsets.fromLTRB(16, 24, 16, 24)),
+          context,
+          const EdgeInsets.fromLTRB(16, 24, 16, 24),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -256,14 +291,18 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                         border: Border.all(color: accent, width: 2),
                       ),
                       child: ClipOval(
-                        child: _avatarPath != null &&
+                        child:
+                            _avatarPath != null &&
                                 _avatarPath!.isNotEmpty &&
                                 File(_avatarPath!).existsSync()
                             ? Image.file(File(_avatarPath!), fit: BoxFit.cover)
                             : Container(
                                 color: Colors.black54,
-                                child: Icon(Icons.person,
-                                    size: 56, color: accent),
+                                child: Icon(
+                                  Icons.person,
+                                  size: 56,
+                                  color: accent,
+                                ),
                               ),
                       ),
                     ),
@@ -277,7 +316,9 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                           color: accent,
                           shape: BoxShape.circle,
                           border: Border.all(
-                              color: const Color(0xFF121212), width: 2),
+                            color: const Color(0xFF121212),
+                            width: 2,
+                          ),
                         ),
                         child: Icon(
                           _pickingAvatar
@@ -311,47 +352,66 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               label: s.t('性别', 'Gender'),
               child: InkWell(
                 onTap: _pickGender,
-                child: Row(children: [
-                  Expanded(
-                    child: Text(
-                      _genderText(s),
-                      style: TextStyle(
-                          color: _gender.isEmpty ? Colors.white38 : Colors.white,
-                          fontSize: 15),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _genderText(s),
+                        style: TextStyle(
+                          color: _gender.isEmpty
+                              ? Colors.white38
+                              : Colors.white,
+                          fontSize: 15,
+                        ),
+                      ),
                     ),
-                  ),
-                  const Icon(Icons.chevron_right,
-                      size: 20, color: Colors.white38),
-                ]),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: Colors.white38,
+                    ),
+                  ],
+                ),
               ),
             ),
             _row(
               label: s.t('生日', 'Birthday'),
               child: InkWell(
                 onTap: _pickBirthday,
-                child: Row(children: [
-                  Expanded(
-                    child: Text(
-                      _birthday.isEmpty ? s.t('未填', 'Not set') : _birthday,
-                      style: TextStyle(
-                          color:
-                              _birthday.isEmpty ? Colors.white38 : Colors.white,
-                          fontSize: 15),
-                    ),
-                  ),
-                  if (_birthday.isNotEmpty)
-                    InkWell(
-                      onTap: () => setState(() => _birthday = ''),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Text(s.t('清除', 'Clear'),
-                            style: const TextStyle(
-                                color: Colors.white38, fontSize: 13)),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _birthday.isEmpty ? s.t('未填', 'Not set') : _birthday,
+                        style: TextStyle(
+                          color: _birthday.isEmpty
+                              ? Colors.white38
+                              : Colors.white,
+                          fontSize: 15,
+                        ),
                       ),
                     ),
-                  const Icon(Icons.chevron_right,
-                      size: 20, color: Colors.white38),
-                ]),
+                    if (_birthday.isNotEmpty)
+                      InkWell(
+                        onTap: () => setState(() => _birthday = ''),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text(
+                            s.t('清除', 'Clear'),
+                            style: const TextStyle(
+                              color: Colors.white38,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: Colors.white38,
+                    ),
+                  ],
+                ),
               ),
             ),
             _row(
@@ -413,8 +473,10 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
                   border: InputBorder.none,
-                  hintText: s.t('仅存本机，用作反馈联系方式',
-                      'Stored on this device only, used for feedback'),
+                  hintText: s.t(
+                    '仅存本机，用作反馈联系方式',
+                    'Stored on this device only, used for feedback',
+                  ),
                   hintStyle: const TextStyle(color: Colors.white38),
                 ),
                 style: const TextStyle(color: Colors.white, fontSize: 15),
@@ -430,8 +492,10 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!,
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
+              Text(
+                _error!,
+                style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+              ),
             ],
           ],
         ),
@@ -453,8 +517,10 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         children: [
           SizedBox(
             width: 96,
-            child: Text(label,
-                style: const TextStyle(color: Colors.white, fontSize: 15)),
+            child: Text(
+              label,
+              style: const TextStyle(color: Colors.white, fontSize: 15),
+            ),
           ),
           Expanded(child: child),
         ],

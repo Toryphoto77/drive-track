@@ -1,3 +1,4 @@
+import 'app_locale.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -9,7 +10,7 @@ import 'vehicle_3d_models.dart';
 
 /// 地图车标选择与画笔。
 ///
-/// v1.5.9：汽车与卡丁车使用 vehicle_3d_models.dart 中自建的三维顶点、
+/// 汽车与卡丁车使用 vehicle_3d_models.dart 中自建的三维顶点、
 /// 面与轮组，经透视投影、逐面深度排序和方向光照后仍由 CustomPainter
 /// 绘制；headingDeg 是绕车辆竖轴的航向，pitchDeg 是观察俯仰角。
 /// 模型只追求可辨识的车型比例与结构，不使用品牌 Logo，不声称是品牌
@@ -20,10 +21,34 @@ import 'vehicle_3d_models.dart';
 // 风格枚举（styleKey 即持久化存的值，改名会断旧存档，勿随意改）
 // ------------------------------------------------------------------
 
-/// 汽车车体：轿车 / 跑车 / SUV / 皮卡 / 越野车。
-/// 只追加、不改名、不调顺序：sedan / sport 仍是前两位，旧存档
-/// 的 'sedan' / 'sport' 不受影响；新值追加在后。
-enum CarMarkerStyle { sedan, sport, suv, pickup, offroad }
+/// 汽车车体：轿车 / 跑车 / SUV / 皮卡 / 越野车 / 911 / 488 Pista。
+/// 只追加、不改名、不调顺序：旧存档的 'sedan' / 'sport' 不受影响；
+/// 新值追加在后。streetCarMarkerStyles 只把 911 / 488 暴露给街道车模，
+/// legacyCarMarkerStyles 保留给卡丁车与旧存档。
+enum CarMarkerStyle {
+  sedan,
+  sport,
+  suv,
+  pickup,
+  offroad,
+  porsche911,
+  ferrari488Pista,
+}
+
+/// 街道记录页可选的汽车车模（默认 911）。
+const List<CarMarkerStyle> streetCarMarkerStyles = [
+  CarMarkerStyle.porsche911,
+  CarMarkerStyle.ferrari488Pista,
+];
+
+/// 卡丁车沿用的旧汽车风格；不包含 911 / 488，避免改到赛道那套车模。
+const List<CarMarkerStyle> legacyCarMarkerStyles = [
+  CarMarkerStyle.sedan,
+  CarMarkerStyle.sport,
+  CarMarkerStyle.suv,
+  CarMarkerStyle.pickup,
+  CarMarkerStyle.offroad,
+];
 
 extension CarMarkerStyleLabel on CarMarkerStyle {
   String get key => name;
@@ -33,6 +58,8 @@ extension CarMarkerStyleLabel on CarMarkerStyle {
     CarMarkerStyle.suv => 'SUV',
     CarMarkerStyle.pickup => '皮卡',
     CarMarkerStyle.offroad => '越野车',
+    CarMarkerStyle.porsche911 => '911 风格',
+    CarMarkerStyle.ferrari488Pista => '488 Pista 风格',
   };
 
   /// 选择页副文案：一眼区分的造型要点（只描述本页画出的轮廓）。
@@ -42,11 +69,20 @@ extension CarMarkerStyleLabel on CarMarkerStyle {
     CarMarkerStyle.suv => '高车身 · 方正轮廓 · 行李架',
     CarMarkerStyle.pickup => '驾驶舱 + 开放货斗',
     CarMarkerStyle.offroad => '粗轮胎 · 行李架 · 前杠',
+    CarMarkerStyle.porsche911 => '宽后轮拱 · 溜背 · 贯穿尾灯',
+    CarMarkerStyle.ferrari488Pista => '中置引擎 · 宽体 · 四圆尾灯',
   };
   static CarMarkerStyle fromKey(String? k) => CarMarkerStyle.values.firstWhere(
     (e) => e.name == k,
     orElse: () => CarMarkerStyle.sedan,
   );
+
+  /// 街道车模专用解析：缺省 / 非法值都回落到 911。
+  static CarMarkerStyle fromStreetKey(String? k) =>
+      streetCarMarkerStyles.firstWhere(
+        (e) => e.name == k,
+        orElse: () => CarMarkerStyle.porsche911,
+      );
 }
 
 /// 摩托风格：名字仅作风格区分，非官方授权模型。
@@ -108,26 +144,31 @@ extension BikeMarkerStyleLabel on BikeMarkerStyle {
 // 建议写进现有 profile.json（与 AppPrefs 同一文件，不另起文件）：
 //   'vehicleMarkerCar'   : 'sedan' | 'sport' | 'suv' | 'pickup' |
 //                            'offroad'                  （默认 'sedan'）
+//   'vehicleMarkerStreetCar' : 'porsche911' | 'ferrari488Pista'
+//                                                          （默认 'porsche911'）
 //   'vehicleMarkerMoto'  : 'ducati'|'yamaha'|'honda'|'kawasaki'
 //                                                          （默认 'ducati'）
 //   'vehicleMarkerBike'  : 'road' | 'mountain' | 'city' （默认 'road'）
 // 旧存档缺失任一键时按上述默认值回填，不崩溃、不编造已选记录。
 
 /// 三模式各自的车标选择（一次只对当前模式生效，另两模式各自保留）。
+/// car 仍供卡丁车与旧存档使用；streetCar 只给街道记录页的汽车。
 class VehicleMarkerSelection {
   final CarMarkerStyle car;
+  final CarMarkerStyle streetCar;
   final MotoMarkerStyle moto;
   final BikeMarkerStyle bike;
 
   const VehicleMarkerSelection({
     this.car = CarMarkerStyle.sedan,
+    this.streetCar = CarMarkerStyle.porsche911,
     this.moto = MotoMarkerStyle.ducati,
     this.bike = BikeMarkerStyle.road,
   });
 
   /// 按当前出行模式取 styleKey（给地图层用）。
   String keyFor(TripMode mode) => switch (mode) {
-    TripMode.car => car.key,
+    TripMode.car => streetCar.key,
     TripMode.moto => moto.key,
     TripMode.kart => car.key,
     TripMode.bike => bike.key,
@@ -135,6 +176,7 @@ class VehicleMarkerSelection {
 
   Map<String, dynamic> toJson() => {
     'vehicleMarkerCar': car.key,
+    'vehicleMarkerStreetCar': streetCar.key,
     'vehicleMarkerMoto': moto.key,
     'vehicleMarkerBike': bike.key,
   };
@@ -142,16 +184,21 @@ class VehicleMarkerSelection {
   static VehicleMarkerSelection fromJson(Map<String, dynamic> j) =>
       VehicleMarkerSelection(
         car: CarMarkerStyleLabel.fromKey(j['vehicleMarkerCar'] as String?),
+        streetCar: CarMarkerStyleLabel.fromStreetKey(
+          j['vehicleMarkerStreetCar'] as String?,
+        ),
         moto: MotoMarkerStyleLabel.fromKey(j['vehicleMarkerMoto'] as String?),
         bike: BikeMarkerStyleLabel.fromKey(j['vehicleMarkerBike'] as String?),
       );
 
   VehicleMarkerSelection copyWith({
     CarMarkerStyle? car,
+    CarMarkerStyle? streetCar,
     MotoMarkerStyle? moto,
     BikeMarkerStyle? bike,
   }) => VehicleMarkerSelection(
     car: car ?? this.car,
+    streetCar: streetCar ?? this.streetCar,
     moto: moto ?? this.moto,
     bike: bike ?? this.bike,
   );
@@ -159,9 +206,9 @@ class VehicleMarkerSelection {
 
 /// 当前模式下可选的风格名（给选择页列表用，不含画笔）。
 List<String> markerOptionsFor(TripMode mode) => switch (mode) {
-  TripMode.car => CarMarkerStyle.values.map((e) => e.label).toList(),
+  TripMode.car => streetCarMarkerStyles.map((e) => e.label).toList(),
   TripMode.moto => MotoMarkerStyle.values.map((e) => e.label).toList(),
-  TripMode.kart => CarMarkerStyle.values.map((e) => e.label).toList(),
+  TripMode.kart => legacyCarMarkerStyles.map((e) => e.label).toList(),
   TripMode.bike => BikeMarkerStyle.values.map((e) => e.label).toList(),
 };
 
@@ -191,6 +238,18 @@ class VehicleMarkerPainter extends CustomPainter {
   /// 三维预览的额外缩放倍率；地图车标保持 1。
   final double zoom;
 
+  /// true 时相机放到车尾后上方：能看到车顶、侧面和车尾三个面，
+  /// 车头仍朝上，不改变车标朝向语义。
+  final bool viewFromRear;
+
+  /// 3/4 侧视的相机偏航角（只影响投影观感，不影响车辆真实朝向）。
+  /// 没有偏航时侧面与视线平行，会看不到侧面转折。
+  final double viewYawDeg;
+
+  /// 街道记录页用的高对比光照：受光面更亮、背光面更暗，
+  /// 小尺寸下也能看出体积转折；其他入口保持默认柔和光照。
+  final bool highContrast;
+
   const VehicleMarkerPainter({
     required this.mode,
     required this.styleKey,
@@ -198,6 +257,9 @@ class VehicleMarkerPainter extends CustomPainter {
     this.headingDeg = 0,
     this.pitchDeg = 0,
     this.zoom = 1,
+    this.viewFromRear = false,
+    this.viewYawDeg = 0,
+    this.highContrast = false,
   });
 
   /// 俯仰强度 0..1.2（0 = 俯视）：挤出与阴影据此加深。
@@ -221,18 +283,18 @@ class VehicleMarkerPainter extends CustomPainter {
     canvas.translate(-cx, -cy);
     switch (mode) {
       case TripMode.car:
-        _paintCar(canvas, size, CarMarkerStyleLabel.fromKey(styleKey));
+        _paintCar(canvas, size);
       case TripMode.moto:
         _paintMoto(canvas, size, MotoMarkerStyleLabel.fromKey(styleKey));
       case TripMode.kart:
-        _paintCar(canvas, size, CarMarkerStyleLabel.fromKey(styleKey));
+        _paintCar(canvas, size);
       case TripMode.bike:
         _paintBike(canvas, size, BikeMarkerStyleLabel.fromKey(styleKey));
     }
     canvas.restore();
   }
 
-  /// v1.2.0 双层地面阴影：外层宽淡投影（离地高度感）+ 内层
+  /// 双层地面阴影：外层宽淡投影（离地高度感）+ 内层
   /// 紧贴车体的深色接触影（地面贴合感），两者都向右下偏移，
   /// 光源方向一致，车标不飘。俯仰角越大，阴影向右下拖得越长
   /// （按 _pitchT 拉伸偏移与宽度，模拟低角度光照下的拖影）。
@@ -263,7 +325,7 @@ class VehicleMarkerPainter extends CustomPainter {
     );
   }
 
-  /// v1.2.0 侧壁挤出层：把 [path] 下移 [dy] 以暗色先画一遍，
+  /// 侧壁挤出层：把 [path] 下移 [dy] 以暗色先画一遍，
   /// 再画本体，车体即有厚度而非一片平色；dy 很小，不改轮廓。
   /// 俯仰角越大挤出越厚（按 perspectiveExtrudeFactor 放大）。
   void _extrude(Canvas canvas, Path path, double dy) {
@@ -276,24 +338,42 @@ class VehicleMarkerPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _paintCar(Canvas canvas, Size size, CarMarkerStyle style) {
+  void _paintCar(Canvas canvas, Size size) {
     final isKart = mode == TripMode.kart;
     _shadow(canvas, size, isKart ? 0.78 : 0.64, 0.82);
-    final base = bodyColor ?? const Color(0xFF52636F);
+    // 街道记录页传 911 / 488 的 key 时走专用网格；其余 key 仍先归一化，
+    // 保持行程详情/车标选择页的既有行为不变。
+    final meshKey = switch (styleKey) {
+      '911' || 'porsche911' => '911',
+      'pista' || 'ferrari488Pista' => 'pista',
+      _ => CarMarkerStyleLabel.fromKey(styleKey).key,
+    };
+    // 911 按实拍图固定为黑色车漆，488 Pista 固定为红色车漆与白色条纹；
+    // 两者不再跟随主题色，避免用户换主题后和参考图对不上。
+    final base = switch (meshKey) {
+      '911' => const Color(0xFF262B31),
+      'pista' => const Color(0xFFD40808),
+      _ => bodyColor ?? const Color(0xFF52636F),
+    };
     final mesh = isKart
-        ? Vehicle3DMesh.kart(style.key)
-        : Vehicle3DMesh.car(style.key);
+        ? Vehicle3DMesh.kart(meshKey)
+        : Vehicle3DMesh.car(meshKey);
     final faces = projectVehicle3DMesh(
       mesh,
       size,
-      yawDeg: headingDeg,
+      yawDeg: headingDeg + viewYawDeg,
       pitchDeg: pitchDeg,
       zoom: zoom,
+      viewFromRear: viewFromRear,
     );
     for (final face in faces) {
       final materialColor = switch (face.source.material) {
         Vehicle3DMaterial.body => base,
-        Vehicle3DMaterial.glass => const Color(0xFF8EB5C9),
+        Vehicle3DMaterial.glass => switch (meshKey) {
+          '911' => const Color(0xFF2A343C),
+          'pista' => const Color(0xFF223039),
+          _ => const Color(0xFF8EB5C9),
+        },
         Vehicle3DMaterial.tyre => const Color(0xFF111419),
         Vehicle3DMaterial.rim => const Color(0xFFD5DCE2),
         Vehicle3DMaterial.headlight => const Color(0xFFFFF1B0),
@@ -301,17 +381,55 @@ class VehicleMarkerPainter extends CustomPainter {
         Vehicle3DMaterial.metal => const Color(0xFF8E9AA3),
         Vehicle3DMaterial.dark => const Color(0xFF20262C),
         Vehicle3DMaterial.seat => const Color(0xFF181B20),
+        Vehicle3DMaterial.stripe => const Color(0xFFF2F2EE),
+        Vehicle3DMaterial.plate => const Color(0xFFE7E7DF),
+        Vehicle3DMaterial.engineGlass => const Color(0xFF2F3B45),
       };
       final emissive =
           face.source.material == Vehicle3DMaterial.headlight ||
           face.source.material == Vehicle3DMaterial.tailLight;
-      final color = emissive
-          ? materialColor
-          : Color.lerp(
-              Colors.black,
-              materialColor,
-              0.42 + face.illumination * 0.58,
-            )!;
+      final isBody = face.source.material == Vehicle3DMaterial.body;
+      Color color;
+      if (emissive) {
+        color = materialColor;
+      } else if (highContrast) {
+        // 高对比：顶面亮、侧面暗、车尾最暗，体积一眼可辨。
+        final shade = switch (face.source.material) {
+          Vehicle3DMaterial.glass => 0.34 + face.illumination * 0.66,
+          Vehicle3DMaterial.stripe => 0.58 + face.illumination * 0.42,
+          Vehicle3DMaterial.plate => 0.45 + face.illumination * 0.55,
+          Vehicle3DMaterial.engineGlass => 0.30 + face.illumination * 0.70,
+          _ => 0.12 + 0.88 * math.pow(face.illumination, 2.2),
+        };
+        // 黑色 911 用“深色环境光→车漆高光”的插值，纯黑相乘会把
+        // 分面全部压成一片，看不出车顶/车尾转折。
+        if (isBody && meshKey == '911') {
+          color = Color.lerp(
+            const Color(0xFF05070A),
+            materialColor,
+            0.30 + 0.70 * math.pow(face.illumination, 1.6),
+          )!;
+        } else if (isBody && meshKey == 'pista') {
+          // 红色车漆整体更亮，避免后立面被压成暗红。
+          color = Color.lerp(
+            Colors.black,
+            materialColor,
+            0.30 + 0.70 * face.illumination,
+          )!;
+        } else {
+          color = Color.lerp(
+            Colors.black,
+            materialColor,
+            shade.clamp(0.0, 1.0),
+          )!;
+        }
+      } else {
+        color = Color.lerp(
+          Colors.black,
+          materialColor,
+          0.42 + face.illumination * 0.58,
+        )!;
+      }
       final path = Path()..moveTo(face.points.first.dx, face.points.first.dy);
       for (final point in face.points.skip(1)) {
         path.lineTo(point.dx, point.dy);
@@ -800,7 +918,10 @@ class VehicleMarkerPainter extends CustomPainter {
       old.bodyColor != bodyColor ||
       old.headingDeg != headingDeg ||
       old.pitchDeg != pitchDeg ||
-      old.zoom != zoom;
+      old.zoom != zoom ||
+      old.viewFromRear != viewFromRear ||
+      old.viewYawDeg != viewYawDeg ||
+      old.highContrast != highContrast;
 }
 
 /// 按模式与选择返回车标 Widget（地图层直接用这个，不用自己拼画笔）。
@@ -849,7 +970,7 @@ CustomPainter markerPainterFor(
 );
 
 // ------------------------------------------------------------------
-// 共用浅底预览格（v1.3.8）
+// 共用浅底预览格
 // ------------------------------------------------------------------
 
 /// 车标预览格：64×64 深色圆角格 + 居中 56px 车标。
@@ -934,7 +1055,9 @@ class _VehicleMarkerPickerPageState extends State<VehicleMarkerPickerPage> {
 
   /// 该行自己的预览用选择（每行画自己风格，不是都画已选风格）。
   VehicleMarkerSelection _selectionForRow(String key) => switch (_tab) {
-    TripMode.car => _sel.copyWith(car: CarMarkerStyleLabel.fromKey(key)),
+    TripMode.car => _sel.copyWith(
+      streetCar: CarMarkerStyleLabel.fromStreetKey(key),
+    ),
     TripMode.moto => _sel.copyWith(moto: MotoMarkerStyleLabel.fromKey(key)),
     TripMode.kart => _sel.copyWith(car: CarMarkerStyleLabel.fromKey(key)),
     TripMode.bike => _sel.copyWith(bike: BikeMarkerStyleLabel.fromKey(key)),
@@ -943,7 +1066,9 @@ class _VehicleMarkerPickerPageState extends State<VehicleMarkerPickerPage> {
   void _pick(TripMode mode, String key) {
     setState(() {
       _sel = switch (mode) {
-        TripMode.car => _sel.copyWith(car: CarMarkerStyleLabel.fromKey(key)),
+        TripMode.car => _sel.copyWith(
+          streetCar: CarMarkerStyleLabel.fromStreetKey(key),
+        ),
         TripMode.moto => _sel.copyWith(moto: MotoMarkerStyleLabel.fromKey(key)),
         TripMode.kart => _sel.copyWith(car: CarMarkerStyleLabel.fromKey(key)),
         TripMode.bike => _sel.copyWith(bike: BikeMarkerStyleLabel.fromKey(key)),
@@ -964,15 +1089,15 @@ class _VehicleMarkerPickerPageState extends State<VehicleMarkerPickerPage> {
   Widget build(BuildContext context) {
     final options = switch (_tab) {
       TripMode.car =>
-        CarMarkerStyle.values
-            .map((e) => (key: e.key, label: e.label, sel: _sel.car.key))
+        streetCarMarkerStyles
+            .map((e) => (key: e.key, label: e.label, sel: _sel.streetCar.key))
             .toList(),
       TripMode.moto =>
         MotoMarkerStyle.values
             .map((e) => (key: e.key, label: e.label, sel: _sel.moto.key))
             .toList(),
       TripMode.kart =>
-        CarMarkerStyle.values
+        legacyCarMarkerStyles
             .map((e) => (key: e.key, label: e.label, sel: _sel.car.key))
             .toList(),
       TripMode.bike =>
@@ -981,7 +1106,7 @@ class _VehicleMarkerPickerPageState extends State<VehicleMarkerPickerPage> {
             .toList(),
     };
     final (currentLabel, currentKey) = switch (_tab) {
-      TripMode.car => (_sel.car.label, _sel.car.key),
+      TripMode.car => (_sel.streetCar.label, _sel.streetCar.key),
       TripMode.moto => (_sel.moto.label, _sel.moto.key),
       TripMode.kart => (_sel.car.label, _sel.car.key),
       TripMode.bike => (_sel.bike.label, _sel.bike.key),
@@ -990,7 +1115,7 @@ class _VehicleMarkerPickerPageState extends State<VehicleMarkerPickerPage> {
       backgroundColor: const Color(0xFF000000),
       extendBodyBehindAppBar: true,
       appBar: DtAppBar(
-        title: const Text('地图车标'),
+        title: Text(S.of(context).t('地图车标', 'Map markers')),
         foregroundColor: Colors.white,
       ),
       body: Column(
@@ -1011,10 +1136,10 @@ class _VehicleMarkerPickerPageState extends State<VehicleMarkerPickerPage> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              segments: const [
-                ButtonSegment(value: TripMode.car, label: Text('汽车')),
-                ButtonSegment(value: TripMode.moto, label: Text('摩托')),
-                ButtonSegment(value: TripMode.kart, label: Text('卡丁车')),
+              segments: [
+                ButtonSegment(value: TripMode.car, label: Text(S.of(context).t('汽车', 'Car'))),
+                ButtonSegment(value: TripMode.moto, label: Text(S.of(context).t('摩托', 'Moto'))),
+                ButtonSegment(value: TripMode.kart, label: Text(S.of(context).t('卡丁车', 'Kart'))),
               ],
               selected: {_tab},
               onSelectionChanged: (v) => setState(() => _tab = v.first),
@@ -1049,8 +1174,7 @@ class _VehicleMarkerPickerPageState extends State<VehicleMarkerPickerPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          '当前选择',
+                        Text('当前选择',
                           style: TextStyle(color: Colors.white54, fontSize: 11),
                         ),
                         const SizedBox(height: 4),
@@ -1071,8 +1195,7 @@ class _VehicleMarkerPickerPageState extends State<VehicleMarkerPickerPage> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          '倾斜预览 · 街道 3D 视角效果',
+                        Text('倾斜预览 · 街道 3D 视角效果',
                           style: TextStyle(
                             color: widget.accentColor,
                             fontSize: 11,
@@ -1099,8 +1222,7 @@ class _VehicleMarkerPickerPageState extends State<VehicleMarkerPickerPage> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: Colors.white12),
                 ),
-                child: const Text(
-                  '品牌名仅作风格区分；车标为自绘轮廓，不使用官方 Logo。',
+                child: Text('品牌名仅作风格区分；车标为自绘轮廓，不使用官方 Logo。',
                   style: TextStyle(color: Colors.white54, fontSize: 12),
                 ),
               ),
@@ -1152,8 +1274,7 @@ class _VehicleMarkerPickerPageState extends State<VehicleMarkerPickerPage> {
                     ),
                   ),
                 const SizedBox(height: 8),
-                const Text(
-                  '选择只存本机，不上传。',
+                Text('选择只存本机，不上传。',
                   style: TextStyle(color: Colors.white54, fontSize: 12),
                 ),
               ],

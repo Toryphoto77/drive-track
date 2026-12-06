@@ -301,6 +301,36 @@ void main() {
   });
 
   group('几何工具', () {
+    test('赛道卡片缩略图：新包中心线可投影成闭合真实轮廓', () {
+      // 对应赛道库卡片 _packageThumb 的数据来源：每条包用自己的 centerline
+      // 画轮廓，而不是靠内置目录按名字匹配（在线新增包在目录里没有条目）。
+      final loop = const [
+        GeoPoint(31.10, 121.20),
+        GeoPoint(31.10, 121.21),
+        GeoPoint(31.11, 121.21),
+        GeoPoint(31.11, 121.20),
+        GeoPoint(31.10, 121.20),
+      ];
+      final norm = normalizeLatLon(loop);
+      expect(norm.length, loop.length);
+      expect(norm.first.x, closeTo(norm.last.x, 1e-9));
+      expect(norm.first.y, closeTo(norm.last.y, 1e-9));
+      // 归一化后落在 0~1 方框内，且横纵都铺开（不是退化成点/线）。
+      for (final p in norm) {
+        expect(p.x, inInclusiveRange(0, 1));
+        expect(p.y, inInclusiveRange(0, 1));
+      }
+      // 保长宽比居中进正方形：较长的一轴铺满 0~1，较短一轴居中略窄。
+      final maxX = norm.map((p) => p.x).reduce((a, b) => a > b ? a : b);
+      final minX = norm.map((p) => p.x).reduce((a, b) => a < b ? a : b);
+      final maxY = norm.map((p) => p.y).reduce((a, b) => a > b ? a : b);
+      final minY = norm.map((p) => p.y).reduce((a, b) => a < b ? a : b);
+      final spanX = maxX - minX;
+      final spanY = maxY - minY;
+      expect(math.max(spanX, spanY), closeTo(1, 1e-9));
+      expect(math.min(spanX, spanY), greaterThan(0.5));
+    });
+
     test('归一化保长宽比、居中（东西向线 y=0.5，x 拉满 0~1）', () {
       final norm = normalizeLatLon(const [GeoPoint(0, 0), GeoPoint(0, 1)]);
       expect(norm.length, 2);
@@ -585,7 +615,7 @@ void main() {
       );
     });
 
-    test('主用 jsDelivr：清单与包地址都走 cdn，raw 源不被请求', () async {
+    test('主用国内镜像：清单与包地址都走镜像，后续源不被请求', () async {
       final requested = <String>[];
       Future<String> fake(Uri uri) async {
         requested.add(uri.toString());
@@ -595,22 +625,46 @@ void main() {
       final r = await TrackLibraryService.instance.checkForUpdates(
         fetcher: fake,
       );
-      expect(requested, [kTrackLibraryManifestUrlCdn]);
+      expect(requested, [kTrackLibraryManifestUrlMirror]);
       expect(r.status, UpdateCheckStatus.available);
       expect(r.updates.length, 1);
       expect(r.updates.first.isNew, isTrue);
       expect(
         r.updates.first.url,
-        'https://cdn.jsdelivr.net/gh/Toryphoto77/drive-track@main/data/packages/test_new_track.json',
+        'https://cdn.jsdmirror.com/gh/Toryphoto77/drive-track@main/data/packages/test_new_track.json',
       );
       expect(r.remoteDataVersion, 'V1.0.1');
     });
 
-    test('jsDelivr 失败 → 回落 raw：包地址用清单原地址', () async {
+    test('镜像失败 → 回落 jsDelivr：包地址用 cdn 前缀', () async {
       final requested = <String>[];
       Future<String> fake(Uri uri) async {
         requested.add(uri.toString());
-        if (uri.toString() == kTrackLibraryManifestUrlCdn) {
+        if (uri.toString() == kTrackLibraryManifestUrlMirror) {
+          throw Exception('mirror unreachable');
+        }
+        return manifestJson([newTrackEntry(version: 1)]);
+      }
+
+      final r = await TrackLibraryService.instance.checkForUpdates(
+        fetcher: fake,
+      );
+      expect(requested, [
+        kTrackLibraryManifestUrlMirror,
+        kTrackLibraryManifestUrlCdn,
+      ]);
+      expect(r.status, UpdateCheckStatus.available);
+      expect(
+        r.updates.first.url,
+        'https://cdn.jsdelivr.net/gh/Toryphoto77/drive-track@main/data/packages/test_new_track.json',
+      );
+    });
+
+    test('镜像与 jsDelivr 都失败 → 回落 raw：包地址用清单原地址', () async {
+      final requested = <String>[];
+      Future<String> fake(Uri uri) async {
+        requested.add(uri.toString());
+        if (uri.toString() != kTrackLibraryManifestUrl) {
           throw Exception('CDN unreachable');
         }
         return manifestJson([newTrackEntry(version: 1)]);
@@ -620,6 +674,7 @@ void main() {
         fetcher: fake,
       );
       expect(requested, [
+        kTrackLibraryManifestUrlMirror,
         kTrackLibraryManifestUrlCdn,
         kTrackLibraryManifestUrl,
       ]);
@@ -630,9 +685,9 @@ void main() {
       );
     });
 
-    test('jsDelivr 返回空清单 → 回落 raw，不直接报空', () async {
+    test('镜像返回空清单 → 继续下一源，不直接报空', () async {
       Future<String> fake(Uri uri) async {
-        if (uri.toString() == kTrackLibraryManifestUrlCdn) return '{}';
+        if (uri.toString() == kTrackLibraryManifestUrlMirror) return '{}';
         return manifestJson([newTrackEntry(version: 1)]);
       }
 
@@ -640,7 +695,47 @@ void main() {
         fetcher: fake,
       );
       expect(r.status, UpdateCheckStatus.available);
-      expect(r.updates.first.url, contains('raw.githubusercontent.com'));
+      expect(r.updates.first.url, contains('jsdelivr.net'));
+    });
+
+    test('镜像缓存旧清单（已是最新）→ 继续下一源拿到更新', () async {
+      // 复现 CDN 缓存场景：第一个源只回了本地已有的包（比对=已是最新），
+      // 不能就此停住，必须继续试 jsDelivr。
+      final requested = <String>[];
+      final snap = await TrackLibraryService.instance.loadAll();
+      final local = snap.official.firstWhere((p) => p.id == 'shanghai');
+      Future<String> fake(Uri uri) async {
+        requested.add(uri.toString());
+        if (uri.toString() == kTrackLibraryManifestUrlMirror) {
+          // 旧缓存：只有本地已有包，版本一致 → diffUpdates 为空
+          return manifestJson([shanghaiEntry(version: local.version)]);
+        }
+        // 新源：有本地不存在的新包
+        return manifestJson([newTrackEntry(version: 1)]);
+      }
+
+      final r = await TrackLibraryService.instance.checkForUpdates(
+        fetcher: fake,
+      );
+      expect(requested, [
+        kTrackLibraryManifestUrlMirror,
+        kTrackLibraryManifestUrlCdn,
+      ]);
+      expect(r.status, UpdateCheckStatus.available);
+      expect(r.updates.first.id, 'test_new_track');
+      expect(r.updates.first.url, contains('jsdelivr.net'));
+    });
+
+    test('三源都已是最新 → 返回 upToDate（不误报网络错误）', () async {
+      final snap = await TrackLibraryService.instance.loadAll();
+      final local = snap.official.firstWhere((p) => p.id == 'shanghai');
+      Future<String> fake(Uri uri) async =>
+          manifestJson([shanghaiEntry(version: local.version)]);
+      final r = await TrackLibraryService.instance.checkForUpdates(
+        fetcher: fake,
+      );
+      expect(r.status, UpdateCheckStatus.upToDate);
+      expect(r.updates, isEmpty);
     });
 
     test('两源都失败 → 网络不通文案（不带异常原文）', () async {
@@ -693,6 +788,39 @@ void main() {
       expect(r.status, UpdateCheckStatus.available);
       expect(r.remoteDataVersion, 'V9.9.9');
       expect(r.updates.first.remoteVersion, 1);
+    });
+  });
+
+  group('展示版本对齐（TEST77：升级 APK 后包数涨、版本号却停在旧值）', () {
+    test('内置 manifest 比本地缓存新 → 显示内置版本', () {
+      // 复现现场：包数从 211 涨到 454（bundle 已是 V1.4.1），
+      // 但本地 track_library.json 还缓存 V1.4.0。
+      expect(pickDisplayVersion('V1.4.0', 'V1.4.1'), 'V1.4.1');
+    });
+
+    test('在线更新到更高版本 → 显示本地更高版本', () {
+      expect(pickDisplayVersion('V1.5.0', 'V1.4.1'), 'V1.5.0');
+    });
+
+    test('两边相等 → 原样返回', () {
+      expect(pickDisplayVersion('V1.4.1', 'V1.4.1'), 'V1.4.1');
+    });
+
+    test('空值回落：本地空用内置，内置空用本地', () {
+      expect(pickDisplayVersion('', 'V1.4.1'), 'V1.4.1');
+      expect(pickDisplayVersion('V1.3.0', ''), 'V1.3.0');
+    });
+
+    test('版本号按数字段比较而非字典序', () {
+      expect(compareDataVersion('V1.4.10', 'V1.4.9'), 1);
+      expect(compareDataVersion('V1.10.0', 'V1.9.9'), 1);
+      expect(compareDataVersion('V1.4.0', 'V1.4.1'), -1);
+      expect(compareDataVersion('V2.0.0', 'V1.99.99'), 1);
+    });
+
+    test('不可解析的示意版本不与正式版本比较时回落字典序', () {
+      expect(compareDataVersion('0.1（本地示意）', 'V1.4.1'), isNotNull);
+      expect(pickDisplayVersion('0.1（本地示意）', 'V1.4.1'), isNotEmpty);
     });
   });
 }

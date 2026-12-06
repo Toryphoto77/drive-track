@@ -9,7 +9,7 @@ import 'cloud_service.dart';
 import 'dt_page_route.dart';
 import 'glass_button.dart';
 
-/// 账号管理页（v1.7.0）：从设置页进入，展示当前云端账号、同步状态，
+/// 账号管理页：从设置页进入，展示当前云端账号、同步状态，
 /// 提供登录 / 绑定升级 / 退出登录。
 ///
 /// 只读 CloudService 的公开状态，不另建账号体系；退出登录复用
@@ -109,6 +109,51 @@ class _AccountPageState extends State<AccountPage> {
     showAppNotice(context, s.t('已退出登录', 'Signed out'), AppNoticeKind.success);
   }
 
+  Future<void> _deleteAccount() async {
+    final s = S.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1A1A1A),
+        title: Text(s.t('注销账号', 'Delete account')),
+        content: Text(
+          s.t(
+            '注销后，云端的行程、视频与个人资料将被永久删除，无法恢复；本机行程不受影响。确定继续吗？',
+            'This permanently deletes your cloud trips, videos and profile. It cannot be undone. Local trips are not affected. Continue?',
+          ),
+          style: const TextStyle(
+            color: Colors.white70,
+            fontSize: 13,
+            height: 1.5,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(s.t('取消', 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              s.t('注销', 'Delete'),
+              style: const TextStyle(color: Colors.redAccent),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || _busy) return;
+    setState(() => _busy = true);
+    final result = await _svc.deleteAccountAndCloudData();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    showAppNotice(
+      context,
+      result.message,
+      result.ok ? AppNoticeKind.success : AppNoticeKind.error,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
@@ -200,6 +245,17 @@ class _AccountPageState extends State<AccountPage> {
                         side: const BorderSide(color: Colors.white24),
                       ),
                     ),
+                  if (signedIn) ...[
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: _busy ? null : _deleteAccount,
+                      icon: const Icon(Icons.delete_forever, size: 18),
+                      label: Text(s.t('注销账号', 'Delete account')),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.redAccent,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Text(
                     s.t(

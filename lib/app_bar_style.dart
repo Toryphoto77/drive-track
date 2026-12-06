@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-/// 全 App 深色半透磨砂顶栏（v1.4.2，用户定：顶栏由不透明改深色半透）。
+/// 全 App 深色半透磨砂顶栏（用户定：顶栏由不透明改深色半透）。
 ///
 /// 核实结论（改前）：全部 40 处 AppBar 都是不透明的——全局
 /// [DriveTrackTheme.appBarTheme] 背景为 `0xFF121212`（alpha 1.0），
@@ -18,7 +18,7 @@ import 'package:flutter/material.dart';
 ///   的不透明度一致；静止时盖在同为 #121212 的脚手架底色上，与改前
 ///   不透明观感无缝衔接，滚动时内容从栏下透出；
 /// - 模糊 sigma 28，与磨砂导航栏的 BackdropFilter（28）一致；
-/// - 底部细线已删（v1.5.1，用户反馈：半透栏下的白 8% 细线在真机上
+/// - 底部不加细线（半透栏下的白 8% 细线在真机上
 ///   看着像一条白色边框线）；标题与正文的区分靠磨砂模糊本身。
 ///
 /// 实现要点：
@@ -31,7 +31,7 @@ import 'package:flutter/material.dart';
 ///   注意：`extendBodyBehindAppBar: true` 时 Scaffold 会把 body 的
 ///   MediaQuery 顶垫去掉（body 从 y=0 开始），滚动视图不会自动
 ///   获得顶垫——不要以为“无显式 padding 的滚动视图静止时首项仍在
-///   栏下”，那是错的（v1.4.2 复核：视频回顾页因此漏了顶垫，首屏
+///   栏下”，那是错的（复核：视频回顾页因此漏了顶垫，首屏
 ///   控件被栏盖住点不到）。每个配 DtAppBar 的页都必须显式加顶垫，
 ///   见 [withAppBarTopInset]；
 /// - 带显式 padding 的滚动视图不吃 MediaQuery 顶垫，须用
@@ -56,13 +56,14 @@ class DtAppBar extends AppBar {
     super.toolbarHeight,
     super.titleSpacing,
     super.leadingWidth,
+    super.bottom,
   }) : super(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          surfaceTintColor: Colors.transparent,
-          flexibleSpace: const _AppBarFrost(),
-        );
+         backgroundColor: Colors.transparent,
+         elevation: 0,
+         scrolledUnderElevation: 0,
+         surfaceTintColor: Colors.transparent,
+         flexibleSpace: const _AppBarFrost(),
+       );
 }
 
 /// 顶栏磨砂层：BackdropFilter 模糊 + 65% 黑（无底部细线）。
@@ -77,9 +78,7 @@ class _AppBarFrost extends StatelessWidget {
           sigmaX: kAppBarBlurSigma,
           sigmaY: kAppBarBlurSigma,
         ),
-        child: Container(
-          color: kAppBarBackground,
-        ),
+        child: Container(color: kAppBarBackground),
       ),
     );
   }

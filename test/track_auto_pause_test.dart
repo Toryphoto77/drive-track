@@ -23,21 +23,21 @@ TimedPoint _pt(int t, double eastM, [double northM = 0, double speed = 30]) =>
 
 /// 东向直道中心线：从 eastM = -200 到 +200（行车方向向东）。
 List<GeoPoint> _straightCenterline() => [
-      const GeoPoint(0, -200 / 111320),
-      const GeoPoint(0, -100 / 111320),
-      const GeoPoint(0, 0),
-      const GeoPoint(0, 100 / 111320),
-      const GeoPoint(0, 200 / 111320),
-    ];
+  const GeoPoint(0, -200 / 111320),
+  const GeoPoint(0, -100 / 111320),
+  const GeoPoint(0, 0),
+  const GeoPoint(0, 100 / 111320),
+  const GeoPoint(0, 200 / 111320),
+];
 
 /// 赛道自动暂停计时器：停车 < 2 km/h 满 3 秒暂停，> 5 km/h 恢复。
 LapTimer _autoPauseTimer() => LapTimer(
-      startFinish: const GeoPoint(0, 0),
-      centerline: _straightCenterline(),
-      autoPauseThresholdMs: 3000,
-      autoPauseSpeedMs: 2 / 3.6,
-      autoResumeSpeedMs: 5 / 3.6,
-    );
+  startFinish: const GeoPoint(0, 0),
+  centerline: _straightCenterline(),
+  autoPauseThresholdMs: 3000,
+  autoPauseSpeedMs: 2 / 3.6,
+  autoResumeSpeedMs: 5 / 3.6,
+);
 
 /// 开圈：t=500 过起终点线（与既有 dwell 测试同一走法）。
 void _openLap(LapTimer timer) {
@@ -143,6 +143,61 @@ void main() {
       expect(timer.isPaused, isFalse);
       timer.addPoint(_pt(40000, 300, 0, 0));
       expect(timer.isPaused, isTrue);
+    });
+  });
+
+  group('自动记录地理围栏防误触', () {
+    TrackGeofenceSample sample(
+      int t,
+      double eastM,
+      double northM, {
+      double speed = 10,
+      double? hAcc = 5,
+      int receivedOffset = 50,
+    }) => TrackGeofenceSample(
+      point: GeoPoint(northM / 110540, eastM / 111320),
+      timeMs: t,
+      receivedMs: t + receivedOffset,
+      speedMs: speed,
+      hAccM: hAcc,
+    );
+
+    test('自动开始拒绝缓存 / 低精度 / 停车，确认连续移动', () {
+      final monitor = TrackGeofenceMonitor();
+      const start = GeoPoint(0, 0);
+      expect(
+        monitor.updateStart(sample(0, 0, 0, receivedOffset: 5000), start, 30),
+        isFalse,
+      );
+      expect(
+        monitor.updateStart(sample(1000, 0, 0, hAcc: 80), start, 30),
+        isFalse,
+      );
+      expect(
+        monitor.updateStart(sample(2000, 0, 0, speed: 0), start, 30),
+        isFalse,
+      );
+      expect(monitor.updateStart(sample(3000, 1, 0), start, 30), isFalse);
+      expect(monitor.updateStart(sample(3999, 10, 0), start, 30), isFalse);
+      expect(monitor.updateStart(sample(4000, 10, 0), start, 30), isTrue);
+      // 触发后状态清零，相同样本不能反复触发。
+      expect(monitor.updateStart(sample(5000, 20, 0), start, 30), isFalse);
+    });
+
+    test('离场须满 20 秒和 50 米位移，回到赛道立即重置', () {
+      final monitor = TrackGeofenceMonitor();
+      final line = _straightCenterline();
+      expect(monitor.updateStop(sample(0, 0, 250), const []), isFalse);
+      expect(monitor.updateStop(sample(0, 0, 250), line), isFalse);
+      expect(monitor.updateStop(sample(10000, 30, 250), line), isFalse);
+      expect(monitor.updateStop(sample(15000, 40, 100), line), isFalse);
+      expect(monitor.updateStop(sample(20000, 50, 250), line), isFalse);
+      expect(monitor.updateStop(sample(30000, 80, 250), line), isFalse);
+
+      monitor.resetStop();
+      expect(monitor.updateStop(sample(40000, 0, 250), line), isFalse);
+      expect(monitor.updateStop(sample(50000, 30, 250), line), isFalse);
+      expect(monitor.updateStop(sample(60000, 60, 250), line), isTrue);
     });
   });
 }

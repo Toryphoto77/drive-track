@@ -1,6 +1,6 @@
 /// 赛道目录（赛道模式专用）。
 ///
-/// 数据与版权说明（v0.1.7 赛道重绘版）：
+/// 数据与版权说明（赛道重绘版）：
 /// - 长度一律按“约”理解：数值取自公开资料（见各条目的 [source]，仅写网站名），
 ///   不同年份、不同布局的公布值会有出入，界面必须显示“约 X km”，不得当成
 ///   官方精确测绘值使用。本次重绘未改动任何一条赛道的长度数值（逐条核对见回执）。
@@ -131,8 +131,7 @@ class TrackInfo {
   });
 
   /// 界面用长度文案：有值显示“约 X km”，无值显示“约？/待核”。
-  String get lengthLabel =>
-      lengthKm == null ? '约？/待核' : '约 ${lengthKm} km';
+  String get lengthLabel => lengthKm == null ? '约？/待核' : '约 ${lengthKm} km';
 
   /// 是否国内赛道（按 region 判断，供选择器分组用）。
   bool get isDomestic => region == '中国';
@@ -179,10 +178,7 @@ const List<TrackInfo> domesticTracks = [
     sectorNote: 'S1 止于 T5 附近（T6 发夹弯前），S2 止于 T10 附近（T11 大回环前）',
     redrawn: true,
     startFinishPoint: OutlinePoint(0.60, 0.88),
-    sectorPoints: [
-      OutlinePoint(0.48, 0.50),
-      OutlinePoint(0.84, 0.60),
-    ],
+    sectorPoints: [OutlinePoint(0.48, 0.50), OutlinePoint(0.84, 0.60)],
     corners: [
       CornerMark(1, OutlinePoint(0.12, 0.80), '蜗牛弯'),
       CornerMark(2, OutlinePoint(0.10, 0.62), '蜗牛弯'),
@@ -551,10 +547,7 @@ const List<TrackInfo> overseasTracks = [
     sectorNote: 'S1 止于 Les Combes 出口附近，S2 止于 Stavelot 附近（分段点为示意位置）',
     redrawn: true,
     startFinishPoint: OutlinePoint(0.58, 0.86),
-    sectorPoints: [
-      OutlinePoint(0.70, 0.28),
-      OutlinePoint(0.44, 0.56),
-    ],
+    sectorPoints: [OutlinePoint(0.70, 0.28), OutlinePoint(0.44, 0.56)],
     corners: [
       CornerMark(1, OutlinePoint(0.28, 0.80), 'La Source'),
       CornerMark(2, OutlinePoint(0.22, 0.68), 'Eau Rouge'),
@@ -608,10 +601,7 @@ const List<TrackInfo> overseasTracks = [
     sectorNote: 'S1 止于 Chapel 出口附近，S2 止于 Club 附近（分段点为示意位置）',
     redrawn: true,
     startFinishPoint: OutlinePoint(0.52, 0.86),
-    sectorPoints: [
-      OutlinePoint(0.84, 0.48),
-      OutlinePoint(0.50, 0.74),
-    ],
+    sectorPoints: [OutlinePoint(0.84, 0.48), OutlinePoint(0.50, 0.74)],
     corners: [
       CornerMark(1, OutlinePoint(0.30, 0.86), 'Abbey'),
       CornerMark(3, OutlinePoint(0.20, 0.52), 'Village'),
@@ -665,10 +655,7 @@ const List<TrackInfo> overseasTracks = [
     sectorNote: 'S1 止于 Lesmo 2 出口附近，S2 止于 Ascari 出口附近（分段点为示意位置）',
     redrawn: true,
     startFinishPoint: OutlinePoint(0.50, 0.88),
-    sectorPoints: [
-      OutlinePoint(0.80, 0.36),
-      OutlinePoint(0.58, 0.62),
-    ],
+    sectorPoints: [OutlinePoint(0.80, 0.36), OutlinePoint(0.58, 0.62)],
     corners: [
       CornerMark(1, OutlinePoint(0.12, 0.78), 'Rettifilo'),
       CornerMark(3, OutlinePoint(0.26, 0.54), 'Curva Grande'),
@@ -722,10 +709,7 @@ const List<TrackInfo> overseasTracks = [
     sectorNote: 'S1 止于 Degner 出口（立交下穿）附近，S2 止于 130R 出口附近（分段点为示意位置）',
     redrawn: true,
     startFinishPoint: OutlinePoint(0.52, 0.88),
-    sectorPoints: [
-      OutlinePoint(0.38, 0.40),
-      OutlinePoint(0.84, 0.60),
-    ],
+    sectorPoints: [OutlinePoint(0.38, 0.40), OutlinePoint(0.84, 0.60)],
     corners: [
       CornerMark(1, OutlinePoint(0.30, 0.86), 'T1'),
       CornerMark(3, OutlinePoint(0.20, 0.58), 'S Curves'),
@@ -829,15 +813,13 @@ const List<TrackInfo> overseasTracks = [
     layoutSource: 'formula1.com',
     totalCorners: 20,
     direction: '逆时针',
-    shapeNote: '逆时针：T1 陡坡盲顶左弯 → Esses 高速换向 → 长后直道 → T11 发夹弯 → 体育场技术段 → T19–T20 回主直道',
+    shapeNote:
+        '逆时针：T1 陡坡盲顶左弯 → Esses 高速换向 → 长后直道 → T11 发夹弯 → 体育场技术段 → T19–T20 回主直道',
     startFinishNote: '主直道中段，逆时针发车；出线爬坡接 T1 盲顶左弯',
     sectorNote: 'S1 止于 Esses 出口附近，S2 止于体育场段出口附近（分段点为示意位置）',
     redrawn: true,
     startFinishPoint: OutlinePoint(0.54, 0.88),
-    sectorPoints: [
-      OutlinePoint(0.46, 0.44),
-      OutlinePoint(0.70, 0.66),
-    ],
+    sectorPoints: [OutlinePoint(0.46, 0.44), OutlinePoint(0.70, 0.66)],
     corners: [
       CornerMark(1, OutlinePoint(0.20, 0.82), '陡坡盲顶'),
       CornerMark(3, OutlinePoint(0.22, 0.54), 'Esses'),

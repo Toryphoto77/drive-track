@@ -1,4 +1,4 @@
-/// v1.2.0 第 5 项：行程分析页（新增文件）。
+/// 行程分析页。
 ///
 /// 口径（写死在这里，不编数据）：
 /// - 演示行程一律排除；街道组与赛道组按 TripMeta.isTrackMode 分组
@@ -71,6 +71,10 @@ class AnalyticsTripInput {
   final bool demo;
   final double maxSpeedKmh;
   final double maxG;
+
+  /// 行驶时长（毫秒）：用于“行驶均速”，与详情页同口径。
+  /// 旧调用方不传时为 0，汇总时按缺失处理，不编数。
+  final int movingDurationMs;
   final List<int> countedLapDurationsMs;
   const AnalyticsTripInput({
     required this.id,
@@ -86,6 +90,7 @@ class AnalyticsTripInput {
     required this.maxSpeedKmh,
     required this.maxG,
     required this.countedLapDurationsMs,
+    this.movingDurationMs = 0,
   });
 
   int get durationMs => endMs - startMs;
@@ -97,6 +102,9 @@ class AnalyticsStreetSummary {
   final double totalDistanceKm;
   final int totalDurationMs;
   final double? avgSpeedKmh;
+
+  /// 行驶均速：实测里程 ÷ 行驶时长（停车不计），与详情页同口径。
+  final double? movingAvgSpeedKmh;
   final double maxSpeedKmh;
   final double maxG;
   final Map<String, int> gBuckets;
@@ -106,6 +114,7 @@ class AnalyticsStreetSummary {
     required this.totalDistanceKm,
     required this.totalDurationMs,
     required this.avgSpeedKmh,
+    this.movingAvgSpeedKmh,
     required this.maxSpeedKmh,
     required this.maxG,
     required this.gBuckets,
@@ -149,30 +158,44 @@ String _scoreBucket(double score) {
 /// 分组汇总（纯函数，可单测）：演示行程排除；街道组只含非赛道
 /// 行程，赛道组只含赛道行程。空输入时两组均为 0 / null，不编数。
 ({AnalyticsStreetSummary street, AnalyticsTrackSummary track})
-    summarizeAnalyticsTrips(List<AnalyticsTripInput> trips) {
+summarizeAnalyticsTrips(List<AnalyticsTripInput> trips) {
   final real = trips.where((t) => !t.demo).toList();
   final streetTrips = real.where((t) => !t.isTrackMode).toList();
   final trackTrips = real.where((t) => t.isTrackMode).toList();
 
   var distKm = 0.0;
   var durMs = 0;
+  var movingMs = 0;
   var maxSpeed = 0.0;
   var maxG = 0.0;
-  final gBuckets = <String, int>{'<0.3g': 0, '0.3–0.5g': 0, '0.5–0.8g': 0, '≥0.8g': 0};
-  final scoreBuckets = <String, int>{'90+': 0, '75–89': 0, '60–74': 0, '<60': 0};
+  final gBuckets = <String, int>{
+    '<0.3g': 0,
+    '0.3–0.5g': 0,
+    '0.5–0.8g': 0,
+    '≥0.8g': 0,
+  };
+  final scoreBuckets = <String, int>{
+    '90+': 0,
+    '75–89': 0,
+    '60–74': 0,
+    '<60': 0,
+  };
   for (final t in streetTrips) {
     distKm += t.distanceM / 1000;
     durMs += t.durationMs;
+    movingMs += t.movingDurationMs;
     if (t.maxSpeedKmh > maxSpeed) maxSpeed = t.maxSpeedKmh;
     if (t.maxG > maxG) maxG = t.maxG;
     gBuckets[_gBucket(t.maxG)] = (gBuckets[_gBucket(t.maxG)] ?? 0) + 1;
-    scoreBuckets[_scoreBucket(t.score)] = (scoreBuckets[_scoreBucket(t.score)] ?? 0) + 1;
+    scoreBuckets[_scoreBucket(t.score)] =
+        (scoreBuckets[_scoreBucket(t.score)] ?? 0) + 1;
   }
   final street = AnalyticsStreetSummary(
     tripCount: streetTrips.length,
     totalDistanceKm: distKm,
     totalDurationMs: durMs,
     avgSpeedKmh: durMs > 0 ? distKm / (durMs / 3600000) : null,
+    movingAvgSpeedKmh: movingMs > 0 ? distKm / (movingMs / 3600000) : null,
     maxSpeedKmh: maxSpeed,
     maxG: maxG,
     gBuckets: gBuckets,
@@ -215,7 +238,11 @@ String _scoreBucket(double score) {
 class TripAnalyticsPage extends StatefulWidget {
   final List<TripMeta> metas;
   final Future<Trip?> Function(String id) loadTrip;
-  const TripAnalyticsPage({super.key, required this.metas, required this.loadTrip});
+  const TripAnalyticsPage({
+    super.key,
+    required this.metas,
+    required this.loadTrip,
+  });
 
   @override
   State<TripAnalyticsPage> createState() => _TripAnalyticsPageState();
@@ -242,22 +269,29 @@ class _TripAnalyticsPageState extends State<TripAnalyticsPage> {
         failed++;
         continue;
       }
-      final laps = t.lapsJson.map((j) => Lap.fromJson(j)).where((l) => l.counted).map((l) => l.durationMs).toList();
-      inputs.add(AnalyticsTripInput(
-        id: m.id,
-        mode: m.mode,
-        isTrackMode: m.isTrackMode,
-        trackId: m.trackId,
-        trackName: m.trackName,
-        startMs: m.startMs,
-        endMs: m.endMs,
-        distanceM: m.distanceM,
-        score: m.score,
-        demo: m.demo,
-        maxSpeedKmh: t.maxSpeed * 3.6,
-        maxG: t.maxG,
-        countedLapDurationsMs: laps,
-      ));
+      final laps = t.lapsJson
+          .map((j) => Lap.fromJson(j))
+          .where((l) => l.counted)
+          .map((l) => l.durationMs)
+          .toList();
+      inputs.add(
+        AnalyticsTripInput(
+          id: m.id,
+          mode: m.mode,
+          isTrackMode: m.isTrackMode,
+          trackId: m.trackId,
+          trackName: m.trackName,
+          startMs: m.startMs,
+          endMs: m.endMs,
+          distanceM: m.distanceM,
+          score: m.score,
+          demo: m.demo,
+          maxSpeedKmh: t.maxSpeed * 3.6,
+          maxG: t.maxG,
+          movingDurationMs: t.movingDurationMs,
+          countedLapDurationsMs: laps,
+        ),
+      );
     }
     if (!mounted) return;
     setState(() {
@@ -274,11 +308,20 @@ class _TripAnalyticsPageState extends State<TripAnalyticsPage> {
     if (_customRange != null) {
       cs = _customRange!.start.millisecondsSinceEpoch;
       // 自定义区间按整天计：结束日 +1 天，左闭右开。
-      ce = _customRange!.end.add(const Duration(days: 1)).millisecondsSinceEpoch;
+      ce = _customRange!.end
+          .add(const Duration(days: 1))
+          .millisecondsSinceEpoch;
     }
     return inputs
-        .where((t) => analyticsTripInRange(
-            startMs: t.startMs, range: _range, nowMs: now, customStartMs: cs, customEndMs: ce))
+        .where(
+          (t) => analyticsTripInRange(
+            startMs: t.startMs,
+            range: _range,
+            nowMs: now,
+            customStartMs: cs,
+            customEndMs: ce,
+          ),
+        )
         .toList();
   }
 
@@ -305,53 +348,72 @@ class _TripAnalyticsPageState extends State<TripAnalyticsPage> {
             )
           : ListView(
               padding: withAppBarTopInset(
-                  context, EdgeInsets.fromLTRB(16, 12, 16, bottom)),
+                context,
+                EdgeInsets.fromLTRB(16, 12, 16, bottom),
+              ),
               children: [
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  _rangeChip(s, AnalyticsRange.all, s.t('全部', 'All')),
-                  _rangeChip(s, AnalyticsRange.last30, s.t('近 30 天', '30 days')),
-                  _rangeChip(s, AnalyticsRange.last90, s.t('近 90 天', '90 days')),
-                  _pill(
-                    label: _customRange == null
-                        ? s.t('自定义区间', 'Custom')
-                        : '${_customRange!.start.month}/${_customRange!.start.day}–${_customRange!.end.month}/${_customRange!.end.day}',
-                    selected: _range == AnalyticsRange.custom,
-                    onTap: () async {
-                      final picked = await showDateRangePicker(
-                        context: context,
-                        firstDate: DateTime(2020),
-                        lastDate: DateTime.now(),
-                        initialDateRange: _customRange,
-                        helpText: s.t('选择区间', 'Select range'),
-                        cancelText: s.t('取消', 'Cancel'),
-                        confirmText: s.t('确定', 'OK'),
-                        saveText: s.t('保存', 'Save'),
-                      );
-                      if (picked == null || !mounted) return;
-                      setState(() {
-                        _customRange = picked;
-                        _range = AnalyticsRange.custom;
-                      });
-                    },
-                  ),
-                ]),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _rangeChip(s, AnalyticsRange.all, s.t('全部', 'All')),
+                    _rangeChip(
+                      s,
+                      AnalyticsRange.last30,
+                      s.t('近 30 天', '30 days'),
+                    ),
+                    _rangeChip(
+                      s,
+                      AnalyticsRange.last90,
+                      s.t('近 90 天', '90 days'),
+                    ),
+                    _pill(
+                      label: _customRange == null
+                          ? s.t('自定义区间', 'Custom')
+                          : '${_customRange!.start.month}/${_customRange!.start.day}–${_customRange!.end.month}/${_customRange!.end.day}',
+                      selected: _range == AnalyticsRange.custom,
+                      onTap: () async {
+                        final picked = await showDateRangePicker(
+                          context: context,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime.now(),
+                          initialDateRange: _customRange,
+                          helpText: s.t('选择区间', 'Select range'),
+                          cancelText: s.t('取消', 'Cancel'),
+                          confirmText: s.t('确定', 'OK'),
+                          saveText: s.t('保存', 'Save'),
+                        );
+                        if (picked == null || !mounted) return;
+                        setState(() {
+                          _customRange = picked;
+                          _range = AnalyticsRange.custom;
+                        });
+                      },
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 4),
                 Text(
-                  s.t('演示行程不计入；赛道行程只统计圈速。',
-                      'Demo trips excluded. Track trips count laps only.'),
+                  s.t(
+                    '演示行程不计入；赛道行程只统计圈速。',
+                    'Demo trips excluded. Track trips count laps only.',
+                  ),
                   style: const TextStyle(color: Colors.white54, fontSize: 12),
                 ),
                 if (_failedLoads > 0) ...[
                   const SizedBox(height: 8),
                   Text(
-                    s.t('$_failedLoads 趟行程文件未能加载，已跳过',
-                        '$_failedLoads trip file(s) failed to load and were skipped'),
+                    s.t(
+                      '$_failedLoads 趟行程文件未能加载，已跳过',
+                      '$_failedLoads trip file(s) failed to load and were skipped',
+                    ),
                     style: const TextStyle(color: Colors.orange, fontSize: 12),
                   ),
                 ],
                 const SizedBox(height: 16),
                 if (summary == null ||
-                    (summary.street.tripCount == 0 && summary.track.tripCount == 0))
+                    (summary.street.tripCount == 0 &&
+                        summary.track.tripCount == 0))
                   EmptyHud(
                     icon: Icons.insights,
                     status: s.t('暂无数据', 'No data yet'),
@@ -365,21 +427,61 @@ class _TripAnalyticsPageState extends State<TripAnalyticsPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _row(s.t('行程数', 'Trips'), s.t('${summary.street.tripCount} 趟', '${summary.street.tripCount}')),
-                        _row(s.t('总里程', 'Distance'), '${summary.street.totalDistanceKm.toStringAsFixed(1)} km'),
-                        _row(s.t('总时长', 'Time'), _fmtDur(s, summary.street.totalDurationMs)),
-                        _row(s.t('平均速度', 'Avg speed'),
-                            summary.street.avgSpeedKmh == null ? s.t('暂无', '—') : '${summary.street.avgSpeedKmh!.toStringAsFixed(1)} km/h'),
-                        _row(s.t('极速', 'Top speed'), '${summary.street.maxSpeedKmh.toStringAsFixed(0)} km/h'),
-                        _row(s.t('最大合成 G', 'Peak G'), '${summary.street.maxG.toStringAsFixed(2)}g'),
+                        _row(
+                          s.t('行程数', 'Trips'),
+                          s.t(
+                            '${summary.street.tripCount} 趟',
+                            '${summary.street.tripCount}',
+                          ),
+                        ),
+                        _row(
+                          s.t('总里程', 'Distance'),
+                          '${summary.street.totalDistanceKm.toStringAsFixed(1)} km',
+                        ),
+                        _row(
+                          s.t('总时长', 'Time'),
+                          _fmtDur(s, summary.street.totalDurationMs),
+                        ),
+                        _row(
+                          s.t('行驶均速', 'Moving avg'),
+                          summary.street.movingAvgSpeedKmh == null
+                              ? s.t('暂无', '—')
+                              : '${summary.street.movingAvgSpeedKmh!.toStringAsFixed(1)} km/h',
+                        ),
+                        _row(
+                          s.t('总均速', 'Overall avg'),
+                          summary.street.avgSpeedKmh == null
+                              ? s.t('暂无', '—')
+                              : '${summary.street.avgSpeedKmh!.toStringAsFixed(1)} km/h',
+                        ),
+                        _row(
+                          s.t('极速', 'Top speed'),
+                          '${summary.street.maxSpeedKmh.toStringAsFixed(0)} km/h',
+                        ),
+                        _row(
+                          s.t('最大合成 G', 'Peak G'),
+                          '${summary.street.maxG.toStringAsFixed(2)}g',
+                        ),
                         const SizedBox(height: 8),
-                        Text(s.t('G 值分布（单位：趟）', 'G spread (trips)'),
-                            style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                        for (final e in summary.street.gBuckets.entries) _row(e.key, '${e.value}'),
+                        Text(
+                          s.t('G 值分布（单位：趟）', 'G spread (trips)'),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                        for (final e in summary.street.gBuckets.entries)
+                          _row(e.key, '${e.value}'),
                         const SizedBox(height: 6),
-                        Text(s.t('评分分布（单位：趟）', 'Score spread (trips)'),
-                            style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                        for (final e in summary.street.scoreBuckets.entries) _row(e.key, '${e.value}'),
+                        Text(
+                          s.t('评分分布（单位：趟）', 'Score spread (trips)'),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                        for (final e in summary.street.scoreBuckets.entries)
+                          _row(e.key, '${e.value}'),
                       ],
                     ),
                   ),
@@ -390,22 +492,56 @@ class _TripAnalyticsPageState extends State<TripAnalyticsPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _row(s.t('赛道行程数', 'Track trips'), s.t('${summary.track.tripCount} 趟', '${summary.track.tripCount}')),
-                        _row(s.t('总圈数（计入圈）', 'Counted laps'), s.t('${summary.track.totalLaps} 圈', '${summary.track.totalLaps}')),
-                        _row(s.t('最佳圈', 'Best lap'),
-                            summary.track.bestLapMs == null ? s.t('暂无圈速', 'No lap') : LapTimer.formatLapTime(summary.track.bestLapMs)),
-                        _row(s.t('平均圈速', 'Avg lap'),
-                            summary.track.meanLapMs == null ? s.t('暂无圈速', 'No lap') : LapTimer.formatLapTime(summary.track.meanLapMs!.round())),
-                        _row(s.t('圈速稳定性（标准差）', 'Lap consistency (SD)'),
-                            summary.track.hasStability
-                                ? s.t('${(summary.track.stdDevLapMs! / 1000).toStringAsFixed(3)} 秒',
-                                    '${(summary.track.stdDevLapMs! / 1000).toStringAsFixed(3)} s')
-                                : s.t('圈数不足，暂无稳定性', 'Need more laps')),
+                        _row(
+                          s.t('赛道行程数', 'Track trips'),
+                          s.t(
+                            '${summary.track.tripCount} 趟',
+                            '${summary.track.tripCount}',
+                          ),
+                        ),
+                        _row(
+                          s.t('总圈数（计入圈）', 'Counted laps'),
+                          s.t(
+                            '${summary.track.totalLaps} 圈',
+                            '${summary.track.totalLaps}',
+                          ),
+                        ),
+                        _row(
+                          s.t('最佳圈', 'Best lap'),
+                          summary.track.bestLapMs == null
+                              ? s.t('暂无圈速', 'No lap')
+                              : LapTimer.formatLapTime(summary.track.bestLapMs),
+                        ),
+                        _row(
+                          s.t('平均圈速', 'Avg lap'),
+                          summary.track.meanLapMs == null
+                              ? s.t('暂无圈速', 'No lap')
+                              : LapTimer.formatLapTime(
+                                  summary.track.meanLapMs!.round(),
+                                ),
+                        ),
+                        _row(
+                          s.t('圈速稳定性（标准差）', 'Lap consistency (SD)'),
+                          summary.track.hasStability
+                              ? s.t(
+                                  '${(summary.track.stdDevLapMs! / 1000).toStringAsFixed(3)} 秒',
+                                  '${(summary.track.stdDevLapMs! / 1000).toStringAsFixed(3)} s',
+                                )
+                              : s.t('圈数不足，暂无稳定性', 'Need more laps'),
+                        ),
                         if (summary.track.hasStability)
-                          _row(s.t('圈速极差', 'Lap spread'), LapTimer.formatLapTime(summary.track.lapRangeMs)),
+                          _row(
+                            s.t('圈速极差', 'Lap spread'),
+                            LapTimer.formatLapTime(summary.track.lapRangeMs),
+                          ),
                         const SizedBox(height: 6),
-                        Text(s.t('无效圈不进统计。', 'Invalid laps are excluded.'),
-                            style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                        Text(
+                          s.t('无效圈不进统计。', 'Invalid laps are excluded.'),
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -416,10 +552,10 @@ class _TripAnalyticsPageState extends State<TripAnalyticsPage> {
   }
 
   Widget _rangeChip(S s, AnalyticsRange r, String label) => _pill(
-        label: label,
-        selected: _range == r,
-        onTap: () => setState(() => _range = r),
-      );
+    label: label,
+    selected: _range == r,
+    onTap: () => setState(() => _range = r),
+  );
 
   Widget _pill({
     required String label,
@@ -439,32 +575,54 @@ class _TripAnalyticsPageState extends State<TripAnalyticsPage> {
           decoration: BoxDecoration(
             color: selected ? accent : Colors.black54,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: selected ? accent : CardStyle.borderColor),
+            border: Border.all(
+              color: selected ? accent : CardStyle.borderColor,
+            ),
           ),
-          child: Text(label,
-              style: const TextStyle(
-                  color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
       ),
     );
   }
 
   Widget _sectionTitle(String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(t,
-            style: const TextStyle(
-                fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
-      );
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      t,
+      style: const TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
+    ),
+  );
 
   Widget _row(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(children: [
-          Expanded(
-              child: Text(label,
-                  style: const TextStyle(color: Colors.white54, fontSize: 13))),
-          Text(value,
-              style: const TextStyle(
-                  color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(color: Colors.white54, fontSize: 13),
+          ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    ),
+  );
 }

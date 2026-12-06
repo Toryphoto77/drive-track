@@ -12,6 +12,7 @@
 import 'dart:io';
 
 import 'package:drive_track/amap_service.dart';
+import 'package:drive_track/cached_map_tile.dart';
 import 'package:drive_track/recording_map_page.dart';
 import 'package:drive_track/track_analysis_geo.dart';
 import 'package:drive_track/track_timing.dart';
@@ -45,9 +46,11 @@ RecordingMapPainter _overlayPainter(WidgetTester tester) {
   return paint.painter as RecordingMapPainter;
 }
 
+// v1.8.6 起记录页与行程详情页共用 MapTileCache，瓦片不再直接是
+// Image.network；从 CachedMapTile 组件读取实际请求的 URL 即可。
 List<String> _tileUrls(WidgetTester tester) => tester
-    .widgetList<Image>(find.byType(Image))
-    .map((image) => (image.image as NetworkImage).url)
+    .widgetList<CachedMapTile>(find.byType(CachedMapTile))
+    .map((tile) => tile.url)
     .toList();
 
 void main() {
@@ -255,10 +258,7 @@ void main() {
       expect(tileUrls, isNotEmpty);
       for (final url in tileUrls) {
         // v1.8.3：默认地图源为高德，赛道卫星走 webst 影像瓦片（GCJ-02）。
-        expect(
-          url,
-          startsWith('https://webst0'),
-        );
+        expect(url, startsWith('https://webst0'));
         expect(url, contains('is.autonavi.com'));
         expect(url, contains('style=6'));
       }
@@ -359,11 +359,9 @@ void main() {
       final tileUrls = _tileUrls(tester);
       expect(tileUrls, isNotEmpty);
       for (final url in tileUrls) {
-        // v1.8.1：高德深色影像路网，四台主机轮转。
-        expect(url, startsWith('https://webrd0'));
-        expect(url, contains('style=8'));
+        expect(url, startsWith('https://tile.openstreetmap.org/'));
       }
-      expect(find.text(amapTileAttribution), findsOneWidget);
+      expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
       await tester.pumpAndSettle();
       final painter = _overlayPainter(tester);
       expect(painter.centerline, isEmpty);

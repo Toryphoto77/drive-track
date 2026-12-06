@@ -14,7 +14,11 @@ import 'package:flutter/material.dart';
 class RollingNumberText extends StatelessWidget {
   final String value;
   final TextStyle style;
-  const RollingNumberText({super.key, required this.value, required this.style});
+  const RollingNumberText({
+    super.key,
+    required this.value,
+    required this.style,
+  });
 
   static bool _isDigit(String c) =>
       c.codeUnitAt(0) >= 0x30 && c.codeUnitAt(0) <= 0x39;

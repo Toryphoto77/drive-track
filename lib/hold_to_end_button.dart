@@ -31,10 +31,8 @@ class _HoldToEndButtonState extends State<HoldToEndButton>
   @override
   void initState() {
     super.initState();
-    _hold = AnimationController(
-      vsync: this,
-      duration: widget.holdDuration,
-    )..addListener(_finishIfFull)
+    _hold = AnimationController(vsync: this, duration: widget.holdDuration)
+      ..addListener(_finishIfFull)
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed) _finishIfFull();
       });

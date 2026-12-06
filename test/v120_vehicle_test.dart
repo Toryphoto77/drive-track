@@ -10,15 +10,14 @@ FuelLog log(
   double liters, {
   double? odometerKm,
   bool full = false,
-}) =>
-    FuelLog(
-      id: id,
-      vehicleId: vehicleId,
-      dateMs: dateMs,
-      liters: liters,
-      odometerKm: odometerKm,
-      isFullTank: full,
-    );
+}) => FuelLog(
+  id: id,
+  vehicleId: vehicleId,
+  dateMs: dateMs,
+  liters: liters,
+  odometerKm: odometerKm,
+  isFullTank: full,
+);
 
 void main() {
   test('VehicleProfile round-trip keeps all fields, drops invalid numbers', () {
@@ -35,6 +34,11 @@ void main() {
       gearbox: '手动',
       drivetrain: '后驱',
       fuelGrade: '95',
+      catalogTrimId: 'ducati-panigale-v4-2024',
+      trimName: 'V4',
+      modelYear: '2024',
+      powerKw: 158.5,
+      torqueNm: 123.6,
     );
     final back = VehicleProfile.fromJson(v.toJson());
     expect(back.id, 'v1');
@@ -49,6 +53,11 @@ void main() {
     expect(back.gearbox, '手动');
     expect(back.drivetrain, '后驱');
     expect(back.fuelGrade, '95');
+    expect(back.catalogTrimId, 'ducati-panigale-v4-2024');
+    expect(back.trimName, 'V4');
+    expect(back.modelYear, '2024');
+    expect(back.powerKw, 158.5);
+    expect(back.torqueNm, 123.6);
     // 全部可空：只填名称也能往返；<=0 / 空串视作未填写。
     final sparse = VehicleProfile.fromJson({
       'id': 'v2',
@@ -81,13 +90,19 @@ void main() {
     expect(back.isFullTank, isTrue);
     // 未填金额时为升数×单价；两项缺一时为 null，不是 0。
     expect(
-        FuelLog(id: 'f2', vehicleId: 'v1', dateMs: 1, liters: 10, pricePerLiter: 8)
-            .effectiveAmount,
-        80);
+      FuelLog(
+        id: 'f2',
+        vehicleId: 'v1',
+        dateMs: 1,
+        liters: 10,
+        pricePerLiter: 8,
+      ).effectiveAmount,
+      80,
+    );
     expect(
-        FuelLog(id: 'f3', vehicleId: 'v1', dateMs: 1, liters: 10)
-            .effectiveAmount,
-        isNull);
+      FuelLog(id: 'f3', vehicleId: 'v1', dateMs: 1, liters: 10).effectiveAmount,
+      isNull,
+    );
   });
 
   test('full-to-full interval counts, opening fill itself excluded', () {
@@ -115,45 +130,62 @@ void main() {
     expect(measuredIntervals(logs).length, 1);
   });
 
-  test('partial-only, single full, and missing odometer never yield measured', () {
-    expect(
+  test(
+    'partial-only, single full, and missing odometer never yield measured',
+    () {
+      expect(
         measuredConsumption([
           log('a', 'v1', 1000, 10, odometerKm: 10000),
           log('b', 'v1', 2000, 10, odometerKm: 10500),
         ]),
-        isNull);
-    expect(
+        isNull,
+      );
+      expect(
         measuredConsumption([
           log('a', 'v1', 1000, 10, odometerKm: 10000, full: true),
         ]),
-        isNull);
-    expect(
+        isNull,
+      );
+      expect(
         measuredConsumption([
           log('a', 'v1', 1000, 10, full: true),
           log('b', 'v1', 2000, 40, full: true),
         ]),
-        isNull);
-    // 里程倒退 / 相等也不算。
-    expect(
+        isNull,
+      );
+      // 里程倒退 / 相等也不算。
+      expect(
         measuredConsumption([
           log('a', 'v1', 1000, 10, odometerKm: 10500, full: true),
           log('b', 'v1', 2000, 40, odometerKm: 10500, full: true),
         ]),
-        isNull);
-  });
+        isNull,
+      );
+    },
+  );
 
-  test('measured is distance-weighted, not a plain mean; other vehicles excluded', () {
-    final logs = [
-      log('a', 'v1', 1000, 10, odometerKm: 10000, full: true),
-      log('b', 'v1', 2000, 10, odometerKm: 10100, full: true), // 10L/100km
-      log('c', 'v1', 3000, 40, odometerKm: 10500, full: true), // 40L/400km = 10L/100km
-      log('x', 'v2', 1500, 99, odometerKm: 0, full: true),
-      log('y', 'v2', 2500, 99, odometerKm: 100, full: true),
-    ];
-    // v1 两区间：10/100 与 40/400，加权 = 50/500*100 = 10。
-    expect(measuredConsumptionForVehicle(logs, 'v1'), closeTo(10.0, 1e-9));
-    expect(measuredIntervalsForVehicle(logs, 'v1').length, 2);
-  });
+  test(
+    'measured is distance-weighted, not a plain mean; other vehicles excluded',
+    () {
+      final logs = [
+        log('a', 'v1', 1000, 10, odometerKm: 10000, full: true),
+        log('b', 'v1', 2000, 10, odometerKm: 10100, full: true), // 10L/100km
+        log(
+          'c',
+          'v1',
+          3000,
+          40,
+          odometerKm: 10500,
+          full: true,
+        ), // 40L/400km = 10L/100km
+        log('x', 'v2', 1500, 99, odometerKm: 0, full: true),
+        log('y', 'v2', 2500, 99, odometerKm: 100, full: true),
+      ];
+      // v1 两区间：10/100 与 40/400，加权 = 50/500*100 = 10。
+      expect(measuredConsumptionForVehicle(logs, 'v1'), closeTo(10.0, 1e-9));
+      expect(measuredIntervalsForVehicle(logs, 'v1').length, 2);
+    },
+  );
 
   test('empty fields do not participate: specEntries skips them, no derived consumption', () {
     const v = VehicleProfile(id: 'v1', name: '只填名称');
@@ -164,7 +196,11 @@ void main() {
     // 排量 / 车重齐全也不产生油耗：模型根本没有此类函数，
     // 这里只断言档案本身不携带任何油耗值。
     const heavy = VehicleProfile(
-        id: 'v2', name: '重车', displacementCc: 5000, weightKg: 2500);
+      id: 'v2',
+      name: '重车',
+      displacementCc: 5000,
+      weightKg: 2500,
+    );
     expect(heavy.consumptionLPer100Km, isNull);
     expect(heavy.hasConsumption, isFalse);
   });
@@ -195,8 +231,9 @@ void main() {
     expect(VehicleLibrary.fromJson(after.toJson()).defaultVehicleId, isNull);
   });
 
-  testWidgets('VehicleProfilePage shows filled fields only, hides empty ones',
-      (tester) async {
+  testWidgets('VehicleProfilePage shows filled fields only, hides empty ones', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: VehicleProfilePage(
@@ -218,11 +255,9 @@ void main() {
   });
 
   testWidgets('VehicleProfilePage empty state', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: VehicleProfilePage()),
-    );
+    await tester.pumpWidget(const MaterialApp(home: VehicleProfilePage()));
     await tester.pumpAndSettle();
-    expect(find.text('车辆档案'), findsOneWidget);
+    expect(find.text('我的车库'), findsOneWidget);
     expect(find.textContaining('还没有车辆档案'), findsOneWidget);
   });
 }

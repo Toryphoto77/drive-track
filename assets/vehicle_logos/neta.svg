@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<!-- Neta/Nezha Automotive logo - simplified vector representation -->
+<g fill="none" stroke="#1a1a1a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Main dynamic Neta mark: abstract human/flight silhouette -->
+  <path d="M256 80 C200 80 170 110 170 150 C170 180 185 200 205 210 L205 260 C205 280 195 290 180 300 L165 320 C155 335 155 355 170 370 C180 380 200 385 215 375 L240 355 L260 340 L275 355 L300 375 C315 385 335 380 345 370 C360 355 360 335 350 320 L335 300 C320 290 310 280 310 260 L310 210 C330 200 345 180 345 150 C345 110 315 80 256 80 Z"/>
+  <!-- Streamline tail -->
+  <path d="M170 230 L100 260 C85 265 80 280 90 295 L130 340"/>
+  <path d="M345 230 L415 260 C430 265 435 280 425 295 L385 340"/>
+  <!-- Center accent line -->
+  <path d="M256 120 L256 220"/>
+</g>
+<g font-family="'Helvetica Neue', Arial, sans-serif" font-weight="700" fill="#1a1a1a">
+  <text x="256" y="430" text-anchor="middle" font-size="42" letter-spacing="8">NETA</text>
+</g>
+</svg>

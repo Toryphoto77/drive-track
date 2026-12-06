@@ -1,4 +1,4 @@
-/// 行程详情模块化卡片（v0.1.4 新文件，不改动已有文件）。
+/// 行程详情模块化卡片。
 ///
 /// 全部数据来自调用方传入的 Trip / TrackPoint / TripEvent，不自己读 store、
 /// 不读全局状态、不编造数据。点数不足时显示“暂无”，不画假曲线。
@@ -38,9 +38,9 @@ String _tr(BuildContext context, String zh, String en) =>
     S.of(context).t(zh, en);
 
 Widget _none(BuildContext context) => Text(
-      _tr(context, '暂无', 'None'),
-      style: const TextStyle(color: Colors.white54, fontSize: 13),
-    );
+  _tr(context, '暂无', 'None'),
+  style: const TextStyle(color: Colors.white54, fontSize: 13),
+);
 
 String _reasonLine(BuildContext context, String reason) {
   final s = S.of(context);
@@ -98,7 +98,10 @@ String _fmtClock(int ms) {
       '${d.second.toString().padLeft(2, '0')}';
 }
 
-Widget _card({required Widget child, EdgeInsets padding = const EdgeInsets.all(14)}) {
+Widget _card({
+  required Widget child,
+  EdgeInsets padding = const EdgeInsets.all(14),
+}) {
   return Container(
     padding: padding,
     decoration: BoxDecoration(
@@ -111,12 +114,17 @@ Widget _card({required Widget child, EdgeInsets padding = const EdgeInsets.all(1
 }
 
 Widget _cardTitle(String title) {
-  return Text(title,
-      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold));
+  return Text(
+    title,
+    style: const TextStyle(
+      color: Colors.white,
+      fontSize: 16,
+      fontWeight: FontWeight.bold,
+    ),
+  );
 }
 
-
-/// v1.0.7 遥测关键数据条：里程 / 时长 / 最高时速 / 平均时速 /
+/// 遥测关键数据条：里程 / 时长 / 最高时速 / 平均时速 /
 /// 最大 G / 评分，大字一行（小屏自动换行），全部来自实测 trip。
 class TelemetryKpiStrip extends StatelessWidget {
   final Trip trip;
@@ -125,16 +133,28 @@ class TelemetryKpiStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final durH = (trip.endMs - trip.startMs) / 3600000.0;
-    final avg = durH > 0 ? (trip.distanceM / 1000) / durH : 0.0;
+    final moving = trip.movingAverageSpeedKmh;
+    final overall = trip.overallAverageSpeedKmh;
     Widget kpi(String label, String value) => Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-            const SizedBox(height: 2),
-            Text(value,
-                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-          ]),
-        );
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white54, fontSize: 12),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
     final accent = Theme.of(context).colorScheme.primary;
     return Container(
       padding: const EdgeInsets.all(14),
@@ -143,19 +163,49 @@ class TelemetryKpiStrip extends StatelessWidget {
         borderRadius: CardStyle.cardBorderRadius,
         border: Border.all(color: accent.withValues(alpha: 0.55)),
       ),
-      child: Column(children: [
-        Row(children: [
-          kpi(s.t('里程', 'Distance'), '${(trip.distanceM / 1000).toStringAsFixed(2)} km'),
-          kpi(s.t('时长', 'Time'), _fmtDur(trip.endMs - trip.startMs)),
-          kpi(s.t('最高时速', 'Top speed'), '${(trip.maxSpeed * 3.6).toStringAsFixed(0)} km/h'),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          kpi(s.t('平均时速', 'Average'), '${avg.toStringAsFixed(0)} km/h'),
-          kpi(s.t('最大 G', 'Max G'), trip.points.isEmpty ? s.t('暂无', 'None') : '${trip.maxG.toStringAsFixed(2)}g'),
-          kpi(s.t('评分', 'Score'), trip.score.toStringAsFixed(0)),
-        ]),
-      ]),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              kpi(
+                s.t('里程', 'Distance'),
+                '${(trip.distanceM / 1000).toStringAsFixed(2)} km',
+              ),
+              kpi(s.t('时长', 'Time'), _fmtDur(trip.endMs - trip.startMs)),
+              kpi(
+                s.t('最高时速', 'Top speed'),
+                '${(trip.maxSpeed * 3.6).toStringAsFixed(0)} km/h',
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              kpi(
+                s.t('行驶均速', 'Moving avg'),
+                moving == null ? '—' : '${moving.toStringAsFixed(0)} km/h',
+              ),
+              kpi(
+                s.t('总均速', 'Overall avg'),
+                overall == null ? '—' : '${overall.toStringAsFixed(0)} km/h',
+              ),
+              kpi(
+                s.t('最大 G', 'Max G'),
+                trip.points.isEmpty
+                    ? s.t('暂无', 'None')
+                    : '${trip.maxG.toStringAsFixed(2)}g',
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              kpi(s.t('评分', 'Score'), trip.score.toStringAsFixed(0)),
+              const Spacer(flex: 2),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -170,55 +220,108 @@ class TripOverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: _cardTitle(_modeTripTitle(context, trip.mode))),
-          Text(_fmtDate(trip.startMs, context),
-              style: const TextStyle(color: Colors.white70, fontSize: 13)),
-        ]),
-        const SizedBox(height: 10),
-        Wrap(spacing: 16, runSpacing: 8, children: [
-          _stat(_tr(context, '里程', 'Distance'), '${(trip.distanceM / 1000).toStringAsFixed(2)} km'),
-          _stat(_tr(context, '时长', 'Time'), _fmtDur(trip.endMs - trip.startMs)),
-          _stat(_tr(context, '最高速度', 'Top speed'), '${(trip.maxSpeed * 3.6).toStringAsFixed(0)} km/h'),
-          _stat(_tr(context, '最大 G', 'Max G'), trip.points.isEmpty ? _tr(context, '暂无', 'None') : trip.maxG.toStringAsFixed(2)),
-          _stat(_tr(context, '爬升', 'Climb'), '${trip.climbM.toStringAsFixed(0)} m'),
-          if (trip.isTrackMode && trip.trackName.isNotEmpty)
-            _stat(_tr(context, '赛道', 'Track'), trip.trackName),
-        ]),
-        // 含推算路段时诚实分开列：推算里程不混进实测里程。
-        if (trip.estimatedDistanceM > 0) ...[
-          const SizedBox(height: 8),
-          Text(
-            _tr(
-              context,
-              '含推算路段 ${(trip.estimatedDistanceM / 1000).toStringAsFixed(1)} km'
-              '（实测 ${(trip.measuredDistanceM / 1000).toStringAsFixed(2)} km，'
-              '推算段地图为虚线）',
-              'Includes ${(trip.estimatedDistanceM / 1000).toStringAsFixed(1)} km estimated'
-              ' (measured ${(trip.measuredDistanceM / 1000).toStringAsFixed(2)} km;'
-              ' estimated parts are dashed)',
-            ),
-            style: const TextStyle(color: Color(0xFFFFB300), fontSize: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: _cardTitle(_modeTripTitle(context, trip.mode))),
+              Text(
+                _fmtDate(trip.startMs, context),
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
+              ),
+            ],
           ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            children: [
+              _stat(
+                _tr(context, '里程', 'Distance'),
+                '${(trip.distanceM / 1000).toStringAsFixed(2)} km',
+              ),
+              _stat(
+                _tr(context, '时长', 'Time'),
+                _fmtDur(trip.endMs - trip.startMs),
+              ),
+              _stat(
+                _tr(context, '最高速度', 'Top speed'),
+                '${(trip.maxSpeed * 3.6).toStringAsFixed(0)} km/h',
+              ),
+              _stat(
+                _tr(context, '行驶均速', 'Moving avg'),
+                trip.movingAverageSpeedKmh == null
+                    ? '—'
+                    : '${trip.movingAverageSpeedKmh!.toStringAsFixed(0)} km/h',
+              ),
+              _stat(
+                _tr(context, '总均速', 'Overall avg'),
+                trip.overallAverageSpeedKmh == null
+                    ? '—'
+                    : '${trip.overallAverageSpeedKmh!.toStringAsFixed(0)} km/h',
+              ),
+              _stat(
+                _tr(context, '最大 G', 'Max G'),
+                trip.points.isEmpty
+                    ? _tr(context, '暂无', 'None')
+                    : trip.maxG.toStringAsFixed(2),
+              ),
+              _stat(
+                _tr(context, '爬升', 'Climb'),
+                '${trip.climbM.toStringAsFixed(0)} m',
+              ),
+              if (trip.isTrackMode && trip.trackName.isNotEmpty)
+                _stat(_tr(context, '赛道', 'Track'), trip.trackName),
+            ],
+          ),
+          // 含推算路段时诚实分开列：推算里程不混进实测里程。
+          if (trip.estimatedDistanceM > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              _tr(
+                context,
+                '含推算路段 ${(trip.estimatedDistanceM / 1000).toStringAsFixed(1)} km'
+                    '（实测 ${(trip.measuredDistanceM / 1000).toStringAsFixed(2)} km，'
+                    '推算段地图为虚线）',
+                'Includes ${(trip.estimatedDistanceM / 1000).toStringAsFixed(1)} km estimated'
+                    ' (measured ${(trip.measuredDistanceM / 1000).toStringAsFixed(2)} km;'
+                    ' estimated parts are dashed)',
+              ),
+              style: const TextStyle(color: Color(0xFFFFB300), fontSize: 12),
+            ),
+          ],
+          if (trip.weatherSummary.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              '${_tr(context, '天气', 'Weather')}：${trip.weatherSummary}',
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
+            ),
+          ],
         ],
-        if (trip.weatherSummary.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text('${_tr(context, '天气', 'Weather')}：${trip.weatherSummary}',
-              style: const TextStyle(color: Colors.white70, fontSize: 13)),
-        ],
-      ]),
+      ),
     );
   }
 
   Widget _stat(String label, String value) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-      const SizedBox(height: 2),
-      Text(value,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white54, fontSize: 12),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
           style: const TextStyle(
-              color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-    ]);
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -235,7 +338,8 @@ class _InspectableChart extends StatefulWidget {
   final String Function(TrackPoint point, int index) tooltip;
   final ValueChanged<int>? onPointSelected;
   final int? selectedIndex;
-  /// v1.0.7：曲线上的事件标记（点下标 + 颜色），画在曲线顶部。
+
+  /// 曲线上的事件标记（点下标 + 颜色），画在曲线顶部。
   final List<(int, Color)>? markers;
 
   const _InspectableChart({
@@ -272,37 +376,57 @@ class _InspectableChartState extends State<_InspectableChart> {
   @override
   Widget build(BuildContext context) {
     final sel = _selected;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(
-        height: 240,
-        width: double.infinity,
-        child: LayoutBuilder(builder: (_, constraints) {
-          final size = Size(constraints.maxWidth, 240);
-          return GestureDetector(
-            onTapDown: (d) => _pick(d.localPosition, size),
-            onPanUpdate: (d) => _pick(d.localPosition, size),
-            child: CustomPaint(
-              size: size,
-              painter: _LineChartPainter(
-                values: widget.values,
-                secondValues: widget.secondValues,
-                color: widget.color,
-                secondColor: widget.secondColor,
-                selected: sel,
-                markers: widget.markers,
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 240,
+          width: double.infinity,
+          child: LayoutBuilder(
+            builder: (_, constraints) {
+              final size = Size(constraints.maxWidth, 240);
+              return GestureDetector(
+                onTapDown: (d) => _pick(d.localPosition, size),
+                onPanUpdate: (d) => _pick(d.localPosition, size),
+                child: CustomPaint(
+                  size: size,
+                  painter: _LineChartPainter(
+                    values: widget.values,
+                    secondValues: widget.secondValues,
+                    color: widget.color,
+                    secondColor: widget.secondColor,
+                    selected: sel,
+                    markers: widget.markers,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 6),
+        // TEST79：拖动进度条查看逐点数值时，tooltip 文案会因数值位数
+        // 变化（如 0.55g / -0.55g、多语言字段）在 1 行与 2 行之间切换，
+        // 导致卡片高度反复跳动、数据查看体验很差。这里固定最小高度为
+        // 两行（13px 字 × 1.4 行高 ≈ 36），文字仍自然换行、不丢字段，
+        // 但无论 1 行还是 2 行，卡片高度恒定。
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: Text(
+              sel != null && sel >= 0 && sel < widget.points.length
+                  ? widget.tooltip(widget.points[sel], sel)
+                  : _tr(
+                      context,
+                      '点击或拖动曲线查看该点数值',
+                      'Tap or drag the line to read a point',
+                    ),
+              style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
             ),
-          );
-        }),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        sel != null && sel >= 0 && sel < widget.points.length
-            ? widget.tooltip(widget.points[sel], sel)
-            : _tr(context, '点击或拖动曲线查看该点数值', 'Tap or drag the line to read a point'),
-        style: const TextStyle(color: Colors.white70, fontSize: 13),
-      ),
-    ]);
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -353,9 +477,9 @@ class _LineChartPainter extends CustomPainter {
       final yy = y(v);
       canvas.drawLine(Offset(padL, yy), Offset(padL + w, yy), grid);
       final tp = TextPainter(
-          text: TextSpan(text: v.toStringAsFixed(1), style: textStyle),
-          textDirection: TextDirection.ltr)
-        ..layout();
+        text: TextSpan(text: v.toStringAsFixed(1), style: textStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
       tp.paint(canvas, Offset(2, yy - 6));
     }
     Path line(List<double> vs) {
@@ -367,27 +491,34 @@ class _LineChartPainter extends CustomPainter {
     }
 
     canvas.drawPath(
-        line(values),
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..strokeJoin = StrokeJoin.round);
+      line(values),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..strokeJoin = StrokeJoin.round,
+    );
     if (secondValues != null && secondValues!.length == values.length) {
       canvas.drawPath(
-          line(secondValues!),
-          Paint()
-            ..color = secondColor ?? Colors.white54
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..strokeJoin = StrokeJoin.round);
+        line(secondValues!),
+        Paint()
+          ..color = secondColor ?? Colors.white54
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeJoin = StrokeJoin.round,
+      );
     }
     if (markers != null) {
       for (final m in markers!) {
         if (m.$1 < 0 || m.$1 >= values.length) continue;
         final mx = x(m.$1);
-        canvas.drawLine(Offset(mx, padT), Offset(mx, padT + h),
-            Paint()..color = m.$2.withValues(alpha: 0.45)..strokeWidth = 1.5);
+        canvas.drawLine(
+          Offset(mx, padT),
+          Offset(mx, padT + h),
+          Paint()
+            ..color = m.$2.withValues(alpha: 0.45)
+            ..strokeWidth = 1.5,
+        );
         final tri = Path()
           ..moveTo(mx - 5, padT)
           ..lineTo(mx + 5, padT)
@@ -398,12 +529,21 @@ class _LineChartPainter extends CustomPainter {
     }
     if (selected != null && selected! >= 0 && selected! < values.length) {
       final sx = x(selected!);
-      canvas.drawLine(Offset(sx, padT), Offset(sx, padT + h),
-          Paint()..color = Colors.white.withValues(alpha: 0.35));
-      canvas.drawCircle(Offset(sx, y(values[selected!])),
-          5, Paint()..color = Colors.white);
-      canvas.drawCircle(Offset(sx, y(values[selected!])),
-          3, Paint()..color = color);
+      canvas.drawLine(
+        Offset(sx, padT),
+        Offset(sx, padT + h),
+        Paint()..color = Colors.white.withValues(alpha: 0.35),
+      );
+      canvas.drawCircle(
+        Offset(sx, y(values[selected!])),
+        5,
+        Paint()..color = Colors.white,
+      );
+      canvas.drawCircle(
+        Offset(sx, y(values[selected!])),
+        3,
+        Paint()..color = color,
+      );
     }
   }
 
@@ -421,7 +561,8 @@ class TripSpeedChartCard extends StatelessWidget {
   final List<TrackPoint> points;
   final ValueChanged<int>? onPointSelected;
   final int? selectedIndex;
-  /// v1.0.7：标在速度曲线上的事件（急加速绿 / 急刹红 / 弯道黄）。
+
+  /// 标在速度曲线上的事件（急加速绿 / 急刹红 / 弯道黄）。
   final List<TripEvent>? events;
 
   const TripSpeedChartCard({
@@ -435,33 +576,40 @@ class TripSpeedChartCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _cardTitle(_tr(context, '速度', 'Speed')),
-        const SizedBox(height: 8),
-        if (points.length < 2)
-          _none(context)
-        else
-          _InspectableChart(
-            points: points,
-            values: points.map((p) => p.speed * 3.6).toList(),
-            unit: 'km/h',
-            color: _kRed,
-            onPointSelected: onPointSelected,
-            selectedIndex: selectedIndex,
-            markers: events
-                ?.map((e) => (e.startIndex,
-                    e.kind == 'harshAccel'
-                        ? Colors.greenAccent
-                        : e.kind == 'harshBrake'
-                            ? Colors.redAccent
-                            : e.kind == 'corner'
-                                ? Colors.amber
-                                : Colors.white54))
-                .toList(),
-            tooltip: (p, _) =>
-                '${_fmtClock(p.timeMs)} · ${(p.speed * 3.6).toStringAsFixed(0)} km/h',
-          ),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardTitle(_tr(context, '速度', 'Speed')),
+          const SizedBox(height: 8),
+          if (points.length < 2)
+            _none(context)
+          else
+            _InspectableChart(
+              points: points,
+              values: points.map((p) => p.speed * 3.6).toList(),
+              unit: 'km/h',
+              color: _kRed,
+              onPointSelected: onPointSelected,
+              selectedIndex: selectedIndex,
+              markers: events
+                  ?.map(
+                    (e) => (
+                      e.startIndex,
+                      e.kind == 'harshAccel'
+                          ? Colors.greenAccent
+                          : e.kind == 'harshBrake'
+                          ? Colors.redAccent
+                          : e.kind == 'corner'
+                          ? Colors.amber
+                          : Colors.white54,
+                    ),
+                  )
+                  .toList(),
+              tooltip: (p, _) =>
+                  '${_fmtClock(p.timeMs)} · ${(p.speed * 3.6).toStringAsFixed(0)} km/h',
+            ),
+        ],
+      ),
     );
   }
 }
@@ -470,7 +618,7 @@ class TripSpeedChartCard extends StatelessWidget {
 /// 点击 / 拖动显示该点时刻、纵向 / 横向 / 合成 G。点数 < 2 显示“暂无”。
 /// 注意：未标定点的 longG / latG 为设备坐标而非车身坐标，调用方
 /// 若需门控，应先过滤 calibrated 点再传入。
-/// G 值数据分析页（v1.0.4 重做：专业赛车队数据分析风格，仅呈现，
+/// G 值数据分析页（专业赛车队数据分析风格，仅呈现，
 /// 不冒充任何车队官方分析页；全部数据来自行程实测 G 值，不编造）。
 ///
 /// 深色底 + 网格 + 红白配色，包含：
@@ -493,15 +641,18 @@ class TripGChartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxCombined =
-        points.isEmpty ? 0.0 : points.map((p) => p.combinedG).reduce(math.max);
-    final maxAccel =
-        points.isEmpty ? 0.0 : points.map((p) => p.longG).reduce(math.max);
+    final maxCombined = points.isEmpty
+        ? 0.0
+        : points.map((p) => p.combinedG).reduce(math.max);
+    final maxAccel = points.isEmpty
+        ? 0.0
+        : points.map((p) => p.longG).reduce(math.max);
     final maxBrake = points.isEmpty
         ? 0.0
         : -points.map((p) => p.longG).reduce(math.min);
-    final maxLat =
-        points.isEmpty ? 0.0 : points.map((p) => p.latG.abs()).reduce(math.max);
+    final maxLat = points.isEmpty
+        ? 0.0
+        : points.map((p) => p.latG.abs()).reduce(math.max);
     // 区段：连续同类点算一段；刹车 longG<=-0.3，加速 longG>=0.3，
     // 弯道 |latG|>=0.3（刹车/加速优先于弯道，避免一段被重复计数）。
     var brakeSegs = 0, accelSegs = 0, cornerSegs = 0;
@@ -537,105 +688,181 @@ class TripGChartCard extends StatelessWidget {
     }
     final maxCount = counts.isEmpty ? 0 : counts.reduce(math.max);
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _cardTitle(_tr(context, 'G 值', 'G')),
-        const SizedBox(height: 10),
-        Wrap(spacing: 16, runSpacing: 8, children: [
-          _stat(_tr(context, '最大合成 G', 'Max combined'), '${maxCombined.toStringAsFixed(2)}g'),
-          _stat(_tr(context, '最大加速 G', 'Max accel'), '${maxAccel.toStringAsFixed(2)}g'),
-          _stat(_tr(context, '最大刹车 G', 'Max brake'), '${maxBrake.toStringAsFixed(2)}g'),
-          _stat(_tr(context, '最大横向 G', 'Max lateral'), '${maxLat.toStringAsFixed(2)}g'),
-          _stat(_tr(context, '样本点', 'Samples'), '${points.length}'),
-        ]),
-        const SizedBox(height: 12),
-        Text(_tr(context, 'G-G 散点图（红圈为 1g）', 'G-G plot (red ring is 1g)'),
-            style: const TextStyle(color: Colors.white70, fontSize: 12)),
-        const SizedBox(height: 6),
-        if (points.length < 2)
-          _none(context)
-        else
-          SizedBox(
-            height: 200,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: _GGScatterPainter(points: points),
-            ),
-          ),
-        const SizedBox(height: 12),
-        Row(children: [
-          _LegendDot(Colors.white, _tr(context, '纵向', 'Long')),
-          const SizedBox(width: 12),
-          _LegendDot(const Color(0xFFE10600), _tr(context, '横向', 'Lat')),
-        ]),
-        const SizedBox(height: 8),
-        if (points.length < 2)
-          _none(context)
-        else
-          _InspectableChart(
-            points: points,
-            values: points.map((p) => p.longG).toList(),
-            secondValues: points.map((p) => p.latG).toList(),
-            unit: 'g',
-            color: Colors.white,
-            secondColor: const Color(0xFFE10600),
-            onPointSelected: onPointSelected,
-            selectedIndex: selectedIndex,
-            tooltip: (p, _) => '${_fmtClock(p.timeMs)} · ${_tr(context, '纵向', 'Long')} '
-                '${p.longG.toStringAsFixed(2)}g · ${_tr(context, '横向', 'Lat')} '
-                '${p.latG.toStringAsFixed(2)}g · ${_tr(context, '合成', 'Combined')} '
-                '${p.combinedG.toStringAsFixed(2)}g',
-          ),
-        const SizedBox(height: 12),
-        Text(_tr(context, '区段标注', 'Segments'),
-            style: const TextStyle(color: Colors.white70, fontSize: 12)),
-        const SizedBox(height: 4),
-        Wrap(spacing: 16, runSpacing: 8, children: [
-          _stat(_tr(context, '刹车区段', 'Braking'), _tr(context, '$brakeSegs 段 · 峰值 ${maxBrake.toStringAsFixed(2)}g', '$brakeSegs · peak ${maxBrake.toStringAsFixed(2)}g')),
-          _stat(_tr(context, '加速区段', 'Accel'), _tr(context, '$accelSegs 段 · 峰值 ${maxAccel.toStringAsFixed(2)}g', '$accelSegs · peak ${maxAccel.toStringAsFixed(2)}g')),
-          _stat(_tr(context, '弯道区段', 'Corners'), _tr(context, '$cornerSegs 段 · 峰值 ${maxLat.toStringAsFixed(2)}g', '$cornerSegs · peak ${maxLat.toStringAsFixed(2)}g')),
-        ]),
-        const SizedBox(height: 12),
-        Text(_tr(context, 'G 值直方图', 'G histogram'),
-            style: const TextStyle(color: Colors.white70, fontSize: 12)),
-        const SizedBox(height: 6),
-        if (points.isEmpty)
-          _none(context)
-        else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardTitle(_tr(context, 'G 值', 'G')),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
             children: [
-              for (var i = 0; i < bins.length; i++)
-                Expanded(
-                  child: Column(children: [
-                    Text('${counts[i]}',
-                        style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                    const SizedBox(height: 2),
-                    Container(
-                      height: maxCount == 0
-                          ? 4
-                          : 8 + 72 * counts[i] / maxCount,
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      color: i >= 4 ? const Color(0xFFE10600) : Colors.white70,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(bins[i].$3,
-                        style: const TextStyle(color: Colors.white54, fontSize: 9)),
-                  ]),
-                ),
+              _stat(
+                _tr(context, '最大合成 G', 'Max combined'),
+                '${maxCombined.toStringAsFixed(2)}g',
+              ),
+              _stat(
+                _tr(context, '最大加速 G', 'Max accel'),
+                '${maxAccel.toStringAsFixed(2)}g',
+              ),
+              _stat(
+                _tr(context, '最大刹车 G', 'Max brake'),
+                '${maxBrake.toStringAsFixed(2)}g',
+              ),
+              _stat(
+                _tr(context, '最大横向 G', 'Max lateral'),
+                '${maxLat.toStringAsFixed(2)}g',
+              ),
+              _stat(_tr(context, '样本点', 'Samples'), '${points.length}'),
             ],
           ),
-      ]),
+          const SizedBox(height: 12),
+          Text(
+            _tr(context, 'G-G 散点图（红圈为 1g）', 'G-G plot (red ring is 1g)'),
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+          const SizedBox(height: 6),
+          if (points.length < 2)
+            _none(context)
+          else
+            SizedBox(
+              height: 200,
+              width: double.infinity,
+              child: CustomPaint(painter: _GGScatterPainter(points: points)),
+            ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _LegendDot(Colors.white, _tr(context, '纵向', 'Long')),
+              const SizedBox(width: 12),
+              _LegendDot(const Color(0xFFE10600), _tr(context, '横向', 'Lat')),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (points.length < 2)
+            _none(context)
+          else
+            _InspectableChart(
+              points: points,
+              values: points.map((p) => p.longG).toList(),
+              secondValues: points.map((p) => p.latG).toList(),
+              unit: 'g',
+              color: Colors.white,
+              secondColor: const Color(0xFFE10600),
+              onPointSelected: onPointSelected,
+              selectedIndex: selectedIndex,
+              tooltip: (p, _) =>
+                  '${_fmtClock(p.timeMs)} · ${_tr(context, '纵向', 'Long')} '
+                  '${p.longG.toStringAsFixed(2)}g · ${_tr(context, '横向', 'Lat')} '
+                  '${p.latG.toStringAsFixed(2)}g · ${_tr(context, '合成', 'Combined')} '
+                  '${p.combinedG.toStringAsFixed(2)}g',
+            ),
+          const SizedBox(height: 12),
+          Text(
+            _tr(context, '区段标注', 'Segments'),
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            children: [
+              _stat(
+                _tr(context, '刹车区段', 'Braking'),
+                _tr(
+                  context,
+                  '$brakeSegs 段 · 峰值 ${maxBrake.toStringAsFixed(2)}g',
+                  '$brakeSegs · peak ${maxBrake.toStringAsFixed(2)}g',
+                ),
+              ),
+              _stat(
+                _tr(context, '加速区段', 'Accel'),
+                _tr(
+                  context,
+                  '$accelSegs 段 · 峰值 ${maxAccel.toStringAsFixed(2)}g',
+                  '$accelSegs · peak ${maxAccel.toStringAsFixed(2)}g',
+                ),
+              ),
+              _stat(
+                _tr(context, '弯道区段', 'Corners'),
+                _tr(
+                  context,
+                  '$cornerSegs 段 · 峰值 ${maxLat.toStringAsFixed(2)}g',
+                  '$cornerSegs · peak ${maxLat.toStringAsFixed(2)}g',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            _tr(context, 'G 值直方图', 'G histogram'),
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+          const SizedBox(height: 6),
+          if (points.isEmpty)
+            _none(context)
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < bins.length; i++)
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                          '${counts[i]}',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 11,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Container(
+                          height: maxCount == 0
+                              ? 4
+                              : 8 + 72 * counts[i] / maxCount,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          color: i >= 4
+                              ? const Color(0xFFE10600)
+                              : Colors.white70,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          bins[i].$3,
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 9,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 
   Widget _stat(String label, String value) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-      const SizedBox(height: 2),
-      Text(value,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white54, fontSize: 12),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
           style: const TextStyle(
-              color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
-    ]);
+            color: Colors.white,
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -647,7 +874,10 @@ class _GGScatterPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF101010));
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF101010),
+    );
     var range = 0.5;
     for (final p in points) {
       range = math.max(range, p.longG.abs());
@@ -660,8 +890,16 @@ class _GGScatterPainter extends CustomPainter {
       ..color = Colors.white.withValues(alpha: 0.12)
       ..strokeWidth = 1;
     for (final f in [-1.0, -0.5, 0.5, 1.0]) {
-      canvas.drawLine(Offset(cx + f * range * s, 0), Offset(cx + f * range * s, size.height), grid);
-      canvas.drawLine(Offset(0, cy - f * range * s), Offset(size.width, cy - f * range * s), grid);
+      canvas.drawLine(
+        Offset(cx + f * range * s, 0),
+        Offset(cx + f * range * s, size.height),
+        grid,
+      );
+      canvas.drawLine(
+        Offset(0, cy - f * range * s),
+        Offset(size.width, cy - f * range * s),
+        grid,
+      );
     }
     final axis = Paint()
       ..color = Colors.white.withValues(alpha: 0.45)
@@ -669,8 +907,14 @@ class _GGScatterPainter extends CustomPainter {
     canvas.drawLine(Offset(cx, 0), Offset(cx, size.height), axis);
     canvas.drawLine(Offset(0, cy), Offset(size.width, cy), axis);
     if (range >= 1) {
-      canvas.drawCircle(Offset(cx, cy), s,
-          Paint()..color = const Color(0xFFE10600).withValues(alpha: 0.6)..style = PaintingStyle.stroke..strokeWidth = 1.5);
+      canvas.drawCircle(
+        Offset(cx, cy),
+        s,
+        Paint()
+          ..color = const Color(0xFFE10600).withValues(alpha: 0.6)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
     }
     final dot = Paint()..color = Colors.white.withValues(alpha: 0.85);
     for (final p in points) {
@@ -689,12 +933,21 @@ class _LegendDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(width: 10, height: 10,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-      const SizedBox(width: 4),
-      Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-    ]);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white70, fontSize: 12),
+        ),
+      ],
+    );
   }
 }
 
@@ -720,15 +973,19 @@ class TripEventListCard extends StatelessWidget {
     final sorted = List<TripEvent>.from(events)
       ..sort((a, b) => a.startMs.compareTo(b.startMs));
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _cardTitle(_tr(context, '事件（${sorted.length}）', 'Events (${sorted.length})')),
-        const SizedBox(height: 8),
-        if (sorted.isEmpty)
-          _none(context)
-        else
-          for (final e in sorted)
-            _eventTile(context, e, e == selectedEvent),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardTitle(
+            _tr(context, '事件（${sorted.length}）', 'Events (${sorted.length})'),
+          ),
+          const SizedBox(height: 8),
+          if (sorted.isEmpty)
+            _none(context)
+          else
+            for (final e in sorted) _eventTile(context, e, e == selectedEvent),
+        ],
+      ),
     );
   }
 
@@ -738,9 +995,9 @@ class TripEventListCard extends StatelessWidget {
     final lean = mode == TripMode.moto
         ? s.t(
             ' · 左倾 ${e.maxLeanLeft.toStringAsFixed(0)}° '
-            '右倾 ${e.maxLeanRight.toStringAsFixed(0)}°',
+                '右倾 ${e.maxLeanRight.toStringAsFixed(0)}°',
             ' · lean L ${e.maxLeanLeft.toStringAsFixed(0)}° '
-            'R ${e.maxLeanRight.toStringAsFixed(0)}°',
+                'R ${e.maxLeanRight.toStringAsFixed(0)}°',
           )
         : '';
     return Material(
@@ -751,31 +1008,50 @@ class TripEventListCard extends StatelessWidget {
         onTap: onEventTap == null ? null : () => onEventTap!(e),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          child: Row(children: [
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(
-                    '${e.label} · ${_fmtClock(e.startMs)} · ${s.t('$secs 秒', '${secs}s')}',
-                    style: const TextStyle(
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${e.label} · ${_fmtClock(e.startMs)} · ${s.t('$secs 秒', '${secs}s')}',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 14,
-                        fontWeight: FontWeight.bold)),
-                const SizedBox(height: 2),
-                Text(
-                    '${s.t('纵向', 'Long')} ${e.peakLongG.toStringAsFixed(2)}g · '
-                    '${s.t('横向', 'Lat')} ${e.peakLatG.toStringAsFixed(2)}g · '
-                    '${s.t('速度', 'Speed')} ${(e.entrySpeed * 3.6).toStringAsFixed(0)} → '
-                    '${(e.exitSpeed * 3.6).toStringAsFixed(0)} km/h$lean',
-                    style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                if (e.note.isNotEmpty)
-                  Text(e.note,
-                      style: const TextStyle(color: Colors.white54, fontSize: 12)),
-              ]),
-            ),
-            if (onEventTap != null)
-              const Icon(Icons.chevron_right, color: Colors.white38, size: 20),
-          ]),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${s.t('纵向', 'Long')} ${e.peakLongG.toStringAsFixed(2)}g · '
+                      '${s.t('横向', 'Lat')} ${e.peakLatG.toStringAsFixed(2)}g · '
+                      '${s.t('速度', 'Speed')} ${(e.entrySpeed * 3.6).toStringAsFixed(0)} → '
+                      '${(e.exitSpeed * 3.6).toStringAsFixed(0)} km/h$lean',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                      ),
+                    ),
+                    if (e.note.isNotEmpty)
+                      Text(
+                        e.note,
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 12,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (onEventTap != null)
+                const Icon(
+                  Icons.chevron_right,
+                  color: Colors.white38,
+                  size: 20,
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -793,47 +1069,78 @@ class TripScoreSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _cardTitle(trip.isTrackMode
-            ? _tr(context, '赛道模式不评分', 'Track mode is not scored')
-            : _tr(context, '驾驶习惯评分 ${trip.score.toStringAsFixed(0)} 分', 'Driving score ${trip.score.toStringAsFixed(0)}')),
-        const SizedBox(height: 8),
-        if (!trip.isTrackMode) ...[
-          if (trip.subScores.isEmpty)
-            _none(context)
-          else
-            for (final e in trip.subScores.entries)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(children: [
-                  Text(_scoreKeyLabel(context, e.key),
-                      style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                  const Spacer(),
-                  Text(_tr(context, '${e.value.toStringAsFixed(0)} 分', e.value.toStringAsFixed(0)),
-                      style: const TextStyle(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardTitle(
+            trip.isTrackMode
+                ? _tr(context, '赛道模式不评分', 'Track mode is not scored')
+                : _tr(
+                    context,
+                    '驾驶习惯评分 ${trip.score.toStringAsFixed(0)} 分',
+                    'Driving score ${trip.score.toStringAsFixed(0)}',
+                  ),
+          ),
+          const SizedBox(height: 8),
+          if (!trip.isTrackMode) ...[
+            if (trip.subScores.isEmpty)
+              _none(context)
+            else
+              for (final e in trip.subScores.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      Text(
+                        _scoreKeyLabel(context, e.key),
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        _tr(
+                          context,
+                          '${e.value.toStringAsFixed(0)} 分',
+                          e.value.toStringAsFixed(0),
+                        ),
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 13,
-                          fontWeight: FontWeight.bold)),
-                ]),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            for (final r in trip.scoreReasons)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  '· ${_reasonLine(context, r)}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
               ),
-          for (final r in trip.scoreReasons)
             Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text('· ${_reasonLine(context, r)}',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _tr(
+                  context,
+                  '注：无可靠限速源时不算超速分',
+                  'Note: speeding is not scored without a reliable limit.',
+                ),
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
             ),
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(_tr(context, '注：无可靠限速源时不算超速分', 'Note: speeding is not scored without a reliable limit.'),
-                style: const TextStyle(color: Colors.white54, fontSize: 12)),
-          ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
 
-/// 油耗模块（v0.1.7 追加项 4）：仅汽车 / 摩托显示，骑行模式
+/// 油耗模块（追加项 4）：仅汽车 / 摩托显示，骑行模式
 /// 本 widget 直接返回空占位（调用方也可再用 if 门控，双保险）。
 /// 里程复用 [trip.distanceM]（轨迹点 haversine 累加），不另算；
 /// 计算复用 fuel_page.dart 的 estimateFuel；未填两项时显示
@@ -843,7 +1150,7 @@ class TripFuelCard extends StatelessWidget {
   final Trip trip;
   final double? consumptionLPer100Km;
   final double? fuelPricePerLiter;
-  // v1.2.0：每车油耗与实测（均可空）。有效油耗 = 每车油耗（有值
+  // 每车油耗与实测（均可空）。有效油耗 = 每车油耗（有值
   // 时）否则全局值；实测有值时与估算并列显示并标注“实测（满油区间）”，
   // 无实测时不显示实测行。油价一律用全局油价（车辆档案无油价字段）。
   final double? vehicleConsumptionLPer100Km;
@@ -864,77 +1171,162 @@ class TripFuelCard extends StatelessWidget {
     if (trip.mode == TripMode.bike) return const SizedBox.shrink();
     final distanceKm = trip.distanceM / 1000;
     final effectiveConsumption =
-        (vehicleConsumptionLPer100Km != null && vehicleConsumptionLPer100Km! > 0)
-            ? vehicleConsumptionLPer100Km
-            : consumptionLPer100Km;
+        (vehicleConsumptionLPer100Km != null &&
+            vehicleConsumptionLPer100Km! > 0)
+        ? vehicleConsumptionLPer100Km
+        : consumptionLPer100Km;
     final est = estimateFuel(
       distanceKm: distanceKm,
       consumptionLPer100Km: effectiveConsumption,
       fuelPricePerLiter: fuelPricePerLiter,
     );
     // 实测油量 = 里程 × 实测油耗 / 100；实测油钱按全局油价折算。
-    final measuredLiters = (measuredConsumptionLPer100Km != null && measuredConsumptionLPer100Km! > 0)
+    final measuredLiters =
+        (measuredConsumptionLPer100Km != null &&
+            measuredConsumptionLPer100Km! > 0)
         ? distanceKm * measuredConsumptionLPer100Km! / 100
         : null;
-    final measuredCost = (measuredLiters != null && fuelPricePerLiter != null && fuelPricePerLiter! > 0)
+    final measuredCost =
+        (measuredLiters != null &&
+            fuelPricePerLiter != null &&
+            fuelPricePerLiter! > 0)
         ? measuredLiters * fuelPricePerLiter!
         : null;
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _cardTitle(_tr(context, '油耗费用', 'Fuel cost')),
-        const SizedBox(height: 8),
-        if (vehicleName != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text('${_tr(context, '车辆', 'Vehicle')}：$vehicleName', style: const TextStyle(color: Colors.white70, fontSize: 13)),
-          ),
-        if (est == null) ...[
-          Text(_tr(context, '未填写油耗/油价', 'Consumption and price are not set'),
-              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          Text(_tr(context, '去设置 > 油耗费用填写百公里油耗与油价。', 'Set consumption and price in Settings > Fuel cost.'),
-              style: const TextStyle(color: Colors.white70, fontSize: 13)),
-        ] else ...[
-          Wrap(spacing: 16, runSpacing: 8, children: [
-            _stat(_tr(context, '油耗量', 'Fuel used'), '${est.liters.toStringAsFixed(2)} L'),
-            _stat(_tr(context, '油钱', 'Cost'), '${est.cost.toStringAsFixed(2)}'),
-            _stat(_tr(context, '里程', 'Distance'), '${distanceKm.toStringAsFixed(2)} km'),
-            _stat(_tr(context, '百公里油耗', 'L/100km'), '${effectiveConsumption!.toStringAsFixed(2)} L/100km'),
-            _stat(_tr(context, '油价', 'Price'), '${fuelPricePerLiter!.toStringAsFixed(2)} /L'),
-          ]),
-          const SizedBox(height: 6),
-          Text(
-            vehicleConsumptionLPer100Km != null && vehicleConsumptionLPer100Km! > 0
-                ? _tr(context, '按每车油耗估算，非加油实测。', 'Estimated from this vehicle’s consumption, not a fill-up.')
-                : _tr(context, '按填写油耗估算，非加油实测。', 'Estimated from the saved consumption, not a fill-up.'),
-              style: const TextStyle(color: Colors.white54, fontSize: 12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardTitle(_tr(context, '油耗费用', 'Fuel cost')),
+          const SizedBox(height: 8),
+          if (vehicleName != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                '${_tr(context, '车辆', 'Vehicle')}：$vehicleName',
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
+              ),
+            ),
+          if (est == null) ...[
+            Text(
+              _tr(context, '未填写油耗/油价', 'Consumption and price are not set'),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _tr(
+                context,
+                '去设置 > 油耗费用填写百公里油耗与油价。',
+                'Set consumption and price in Settings > Fuel cost.',
+              ),
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
+            ),
+          ] else ...[
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                _stat(
+                  _tr(context, '油耗量', 'Fuel used'),
+                  '${est.liters.toStringAsFixed(2)} L',
+                ),
+                _stat(
+                  _tr(context, '油钱', 'Cost'),
+                  '${est.cost.toStringAsFixed(2)}',
+                ),
+                _stat(
+                  _tr(context, '里程', 'Distance'),
+                  '${distanceKm.toStringAsFixed(2)} km',
+                ),
+                _stat(
+                  _tr(context, '百公里油耗', 'L/100km'),
+                  '${effectiveConsumption!.toStringAsFixed(2)} L/100km',
+                ),
+                _stat(
+                  _tr(context, '油价', 'Price'),
+                  '${fuelPricePerLiter!.toStringAsFixed(2)} /L',
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              vehicleConsumptionLPer100Km != null &&
+                      vehicleConsumptionLPer100Km! > 0
+                  ? _tr(
+                      context,
+                      '按每车油耗估算，非加油实测。',
+                      'Estimated from this vehicle’s consumption, not a fill-up.',
+                    )
+                  : _tr(
+                      context,
+                      '按填写油耗估算，非加油实测。',
+                      'Estimated from the saved consumption, not a fill-up.',
+                    ),
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
+            ),
+          ],
+          if (measuredLiters != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _tr(context, '实测（满油区间）', 'Measured (full-tank interval)'),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                _stat(
+                  _tr(context, '实测油量', 'Measured fuel'),
+                  '${measuredLiters.toStringAsFixed(2)} L',
+                ),
+                if (measuredCost != null)
+                  _stat(
+                    _tr(context, '实测油钱', 'Measured cost'),
+                    '${measuredCost.toStringAsFixed(2)}',
+                  ),
+                _stat(
+                  _tr(context, '实测油耗', 'Measured use'),
+                  '${measuredConsumptionLPer100Km!.toStringAsFixed(2)} L/100km',
+                ),
+              ],
+            ),
+          ],
         ],
-        if (measuredLiters != null) ...[
-          const SizedBox(height: 10),
-          Text(_tr(context, '实测（满油区间）', 'Measured (full-tank interval)'),
-              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          Wrap(spacing: 16, runSpacing: 8, children: [
-            _stat(_tr(context, '实测油量', 'Measured fuel'), '${measuredLiters.toStringAsFixed(2)} L'),
-            if (measuredCost != null) _stat(_tr(context, '实测油钱', 'Measured cost'), '${measuredCost.toStringAsFixed(2)}'),
-            _stat(_tr(context, '实测油耗', 'Measured use'), '${measuredConsumptionLPer100Km!.toStringAsFixed(2)} L/100km'),
-          ]),
-        ],
-      ]),
+      ),
     );
   }
 
   Widget _stat(String label, String value) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-      const SizedBox(height: 2),
-      Text(value,
-          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white54, fontSize: 12),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
   }
 }
 
-/// 行程相册卡（v0.1.7 追加项 2）：详情页内的相册入口，不另起一级导航。
+/// 行程相册卡（追加项 2）：详情页内的相册入口，不另起一级导航。
 /// 只展示调用方传入的 [trip] 数据，不读 store、不编造点；
 /// 附照片 / 打开相册 / 点某张缩略图的动作全部由调用方回调注入，
 /// 落盘由详情页经 Store.updateTripPhotoPoints 完成。
@@ -945,7 +1337,7 @@ class TripPhotoAlbumCard extends StatelessWidget {
   final VoidCallback? onOpenAlbum;
   final ValueChanged<PhotoPoint>? onPhotoTap;
   final VoidCallback? onAttachToLatestUnphotographed;
-  // v1.2.0：上次落盘被 50 条上限截断时为 true，卡片须明示，
+  // 上次落盘被 50 条上限截断时为 true，卡片须明示，
   // 不得当作全部保存成功。
   final bool photoPointsTruncated;
 
@@ -958,110 +1350,152 @@ class TripPhotoAlbumCard extends StatelessWidget {
     this.photoPointsTruncated = false,
   });
 
-  bool get _hasUnphotographed =>
-      trip.photoPoints.any((p) => !p.hasPhoto);
+  bool get _hasUnphotographed => trip.photoPoints.any((p) => !p.hasPhoto);
 
   @override
   Widget build(BuildContext context) {
     final photos = trip.photoPoints;
     final withPhoto = photos.where((p) => p.hasPhoto).toList();
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-              child: _cardTitle(
-                  _tr(context, '事件标记（${photos.length} 个标记 · ${withPhoto.length} 张照片）', 'Marks (${photos.length} · ${withPhoto.length} photos)'))),
-          if (onOpenAlbum != null)
-            TextButton(
-                onPressed: onOpenAlbum, child: Text(_tr(context, '打开时间线', 'Open timeline'))),
-        ]),
-        if (photoPointsTruncated)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text(_tr(context, '一趟最多保留前 50 条标记。', 'A trip keeps the first 50 marks.'),
-                style: const TextStyle(color: Colors.orange, fontSize: 12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _cardTitle(
+                  _tr(
+                    context,
+                    '事件标记（${photos.length} 个标记 · ${withPhoto.length} 张照片）',
+                    'Marks (${photos.length} · ${withPhoto.length} photos)',
+                  ),
+                ),
+              ),
+              if (onOpenAlbum != null)
+                TextButton(
+                  onPressed: onOpenAlbum,
+                  child: Text(_tr(context, '打开时间线', 'Open timeline')),
+                ),
+            ],
           ),
-        const SizedBox(height: 8),
-        if (photos.isEmpty)
-          Text(_tr(context, '暂无标记：记录中点“标记事件”添加。', 'No marks. Use Mark while recording.'),
-              style: const TextStyle(color: Colors.white70, fontSize: 13))
-        else ...[
-          SizedBox(
-            height: 140,
-            child: CustomPaint(
-              size: const Size(double.infinity, 140),
-              painter: PhotoPointsMapPainter(
-                track: trip.points
-                    .map((p) => (lat: p.lat, lon: p.lon))
-                    .toList(),
-                photos: photos,
+          if (photoPointsTruncated)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                _tr(
+                  context,
+                  '一趟最多保留前 50 条标记。',
+                  'A trip keeps the first 50 marks.',
+                ),
+                style: const TextStyle(color: Colors.orange, fontSize: 12),
               ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(_tr(context, '示意地图：白线为轨迹，彩点为事件', 'Sketch map: white line is the track, colored dots are events'),
-              style: const TextStyle(color: Colors.white54, fontSize: 12)),
           const SizedBox(height: 8),
-          SizedBox(
-            height: 72,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: photos.length,
-              itemBuilder: (_, i) {
-                final p = photos[i];
-                final f =
-                    p.photoPath == null ? null : File(p.photoPath!);
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap:
-                        onPhotoTap == null ? null : () => onPhotoTap!(p),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: f != null && f.existsSync()
-                          ? Image.file(f,
-                              width: 72,
-                              height: 72,
-                              fit: BoxFit.cover,
-                              cacheWidth: 144,
-                              errorBuilder: (_, __, ___) =>
-                                  _thumbPlaceholder(i))
-                          : _thumbPlaceholder(i),
-                    ),
-                  ),
-                );
-              },
+          if (photos.isEmpty)
+            Text(
+              _tr(
+                context,
+                '暂无标记：记录中点“标记事件”添加。',
+                'No marks. Use Mark while recording.',
+              ),
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
+            )
+          else ...[
+            SizedBox(
+              height: 140,
+              child: CustomPaint(
+                size: const Size(double.infinity, 140),
+                painter: PhotoPointsMapPainter(
+                  track: trip.points
+                      .map((p) => (lat: p.lat, lon: p.lon))
+                      .toList(),
+                  photos: photos,
+                ),
+              ),
             ),
+            const SizedBox(height: 4),
+            Text(
+              _tr(
+                context,
+                '示意地图：白线为轨迹，彩点为事件',
+                'Sketch map: white line is the track, colored dots are events',
+              ),
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 72,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: photos.length,
+                itemBuilder: (_, i) {
+                  final p = photos[i];
+                  final f = p.photoPath == null ? null : File(p.photoPath!);
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: onPhotoTap == null ? null : () => onPhotoTap!(p),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: f != null && f.existsSync()
+                            ? Image.file(
+                                f,
+                                width: 72,
+                                height: 72,
+                                fit: BoxFit.cover,
+                                cacheWidth: 144,
+                                errorBuilder: (_, __, ___) =>
+                                    _thumbPlaceholder(i),
+                              )
+                            : _thumbPlaceholder(i),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+          if (_hasUnphotographed && onAttachToLatestUnphotographed != null) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.photo_camera, size: 18),
+              label: Text(_tr(context, '给未附照片的标记附照片', 'Add a photo to a mark')),
+              onPressed: onAttachToLatestUnphotographed,
+            ),
+          ],
+          Text(
+            _tr(
+              context,
+              '照片只存本机，不上传；删行程时副本随之删除，不删相册原图。',
+              'Photos stay on this phone and are not uploaded. Deleting the trip deletes the copy, not the original in your gallery.',
+            ),
+            style: const TextStyle(color: Colors.white54, fontSize: 12),
           ),
         ],
-        if (_hasUnphotographed && onAttachToLatestUnphotographed != null) ...[
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.photo_camera, size: 18),
-            label: Text(_tr(context, '给未附照片的标记附照片', 'Add a photo to a mark')),
-            onPressed: onAttachToLatestUnphotographed,
-          ),
-        ],
-        Text(_tr(context, '照片只存本机，不上传；删行程时副本随之删除，不删相册原图。', 'Photos stay on this phone and are not uploaded. Deleting the trip deletes the copy, not the original in your gallery.'),
-            style: const TextStyle(color: Colors.white54, fontSize: 12)),
-      ]),
+      ),
     );
   }
 
   Widget _thumbPlaceholder(int i) => Container(
-        width: 72,
-        height: 72,
-        color: Colors.white.withValues(alpha: 0.08),
-        alignment: Alignment.center,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.photo_camera, color: Colors.white54, size: 20),
-          Text('${i + 1}', style: const TextStyle(color: Colors.white54, fontSize: 11)),
-        ]),
-      );
+    width: 72,
+    height: 72,
+    color: Colors.white.withValues(alpha: 0.08),
+    alignment: Alignment.center,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.photo_camera, color: Colors.white54, size: 20),
+        Text(
+          '${i + 1}',
+          style: const TextStyle(color: Colors.white54, fontSize: 11),
+        ),
+      ],
+    ),
+  );
 }
 
-/// 海拔模块（v0.1.7 追加项 5）：剖面图 + 累计爬升 + 最高 / 最低点。
+/// 海拔模块（追加项 5）：剖面图 + 累计爬升 + 最高 / 最低点。
 /// 只用 altValid 的点；无海拔点排除并在页面注明数量，0 米占位
 /// 绝不画进图、绝不计入爬升。累计爬升口径：5 点平滑 + 3.0 米阈值
 /// 分段累计（见 altitude_profile.dart），是保守下限，不是精确值。
@@ -1074,54 +1508,83 @@ class TripAltitudeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = computeAltitudeProfile(points);
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _cardTitle(_tr(context, '海拔', 'Altitude')),
-        const SizedBox(height: 8),
-        if (!data.hasCurve) ...[
-          _none(context),
-          const SizedBox(height: 4),
-          Text(
-            points.isEmpty
-                ? _tr(context, '本行程无轨迹点。', 'This trip has no track points.')
-                : _tr(
-                    context,
-                    '有效海拔点不足（有效 ${data.validCount} 点，已排除 ${data.excludedCount} 点）。',
-                    'Not enough altitude points (${data.validCount} kept, ${data.excludedCount} excluded).',
-                  ),
-            style: const TextStyle(color: Colors.white54, fontSize: 12)),
-        ] else ...[
-          Wrap(spacing: 16, runSpacing: 8, children: [
-            _stat(_tr(context, '累计爬升', 'Climb'), '${data.climbM.toStringAsFixed(0)} m'),
-            _stat(_tr(context, '最高点', 'Highest'), '${data.maxAltM!.toStringAsFixed(0)} m'),
-            _stat(_tr(context, '最低点', 'Lowest'), '${data.minAltM!.toStringAsFixed(0)} m'),
-          ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardTitle(_tr(context, '海拔', 'Altitude')),
           const SizedBox(height: 8),
-          AltitudeProfileChart(data: data),
-          const SizedBox(height: 6),
-          Text(
-            _tr(
-              context,
-              '累计爬升只计上升 ≥ 3 米的段，为保守下限。${data.excludedCount > 0 ? '已排除无海拔点 ${data.excludedCount} 点。' : ''}',
-              'Climb counts only rises of 3 m or more, a conservative floor.${data.excludedCount > 0 ? ' ${data.excludedCount} points had no altitude.' : ''}',
+          if (!data.hasCurve) ...[
+            _none(context),
+            const SizedBox(height: 4),
+            Text(
+              points.isEmpty
+                  ? _tr(context, '本行程无轨迹点。', 'This trip has no track points.')
+                  : _tr(
+                      context,
+                      '有效海拔点不足（有效 ${data.validCount} 点，已排除 ${data.excludedCount} 点）。',
+                      'Not enough altitude points (${data.validCount} kept, ${data.excludedCount} excluded).',
+                    ),
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
             ),
-            style: const TextStyle(color: Colors.white54, fontSize: 12)),
+          ] else ...[
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                _stat(
+                  _tr(context, '累计爬升', 'Climb'),
+                  '${data.climbM.toStringAsFixed(0)} m',
+                ),
+                _stat(
+                  _tr(context, '最高点', 'Highest'),
+                  '${data.maxAltM!.toStringAsFixed(0)} m',
+                ),
+                _stat(
+                  _tr(context, '最低点', 'Lowest'),
+                  '${data.minAltM!.toStringAsFixed(0)} m',
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            AltitudeProfileChart(data: data),
+            const SizedBox(height: 6),
+            Text(
+              _tr(
+                context,
+                '累计爬升只计上升 ≥ 3 米的段，为保守下限。${data.excludedCount > 0 ? '已排除无海拔点 ${data.excludedCount} 点。' : ''}',
+                'Climb counts only rises of 3 m or more, a conservative floor.${data.excludedCount > 0 ? ' ${data.excludedCount} points had no altitude.' : ''}',
+              ),
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
+            ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 
   Widget _stat(String label, String value) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-      const SizedBox(height: 2),
-      Text(value,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white54, fontSize: 12),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
           style: const TextStyle(
-              color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-    ]);
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
   }
 }
 
-/// 道路类型模块（v0.1.7 追加项 5）——结论只能是“估算”，不是实测。
+/// 道路类型模块（追加项 5）——结论只能是“估算”，不是实测。
 /// 本 App 底图（高德 / OSM / CARTO）只是栅格瓦片，不提供结构化
 /// 道路等级或路名，离线导入也不含道路属性，因此无法给出真实道路
 /// 类型；本卡按速度区间统计里程占比，每行均标“（估算）”。
@@ -1137,46 +1600,69 @@ class TripRoadTypeCard extends StatelessWidget {
     final buckets = estimateRoadMix(points);
     final totalM = buckets.fold(0.0, (a, b) => a + b.distanceM);
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _cardTitle(_tr(context, '道路类型（估算，非实测）', 'Road type (estimate, not measured)')),
-        const SizedBox(height: 8),
-        if (points.length < 2 || totalM <= 0)
-          _none(context)
-        else
-          for (final b in buckets)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(
-                      child: Text(_roadLabel(context, b.label),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardTitle(
+            _tr(context, '道路类型（估算，非实测）', 'Road type (estimate, not measured)'),
+          ),
+          const SizedBox(height: 8),
+          if (points.length < 2 || totalM <= 0)
+            _none(context)
+          else
+            for (final b in buckets)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _roadLabel(context, b.label),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${(b.distanceM / 1000).toStringAsFixed(2)} km · '
+                          '${(b.share * 100).toStringAsFixed(0)}%',
                           style: const TextStyle(
-                              color: Colors.white, fontSize: 13))),
-                  Text(
-                      '${(b.distanceM / 1000).toStringAsFixed(2)} km · '
-                      '${(b.share * 100).toStringAsFixed(0)}%',
-                      style: const TextStyle(
-                          color: Colors.white70, fontSize: 13)),
-                ]),
-                const SizedBox(height: 4),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: b.share,
-                    minHeight: 6,
-                    backgroundColor: Colors.white.withValues(alpha: 0.12),
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                        b.isRoadType ? _kRed : Colors.white38),
-                  ),
+                            color: Colors.white70,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: b.share,
+                        minHeight: 6,
+                        backgroundColor: Colors.white.withValues(alpha: 0.12),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          b.isRoadType ? _kRed : Colors.white38,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ]),
+              ),
+          const SizedBox(height: 6),
+          Text(
+            _tr(
+              context,
+              '仅按速度区间估算，非真实道路等级；高速拥堵、低速行驶时可能误判。',
+              'Estimated from speed only, not a real road class. Traffic or slow driving can be misread.',
             ),
-        const SizedBox(height: 6),
-        Text(
-          _tr(context, '仅按速度区间估算，非真实道路等级；高速拥堵、低速行驶时可能误判。', 'Estimated from speed only, not a real road class. Traffic or slow driving can be misread.'),
-          style: const TextStyle(color: Colors.white54, fontSize: 12)),
-      ]),
+            style: const TextStyle(color: Colors.white54, fontSize: 12),
+          ),
+        ],
+      ),
     );
   }
 }

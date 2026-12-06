@@ -1,3 +1,4 @@
+import 'crash_log.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -38,10 +39,11 @@ class _VideoGalleryPageState extends State<VideoGalleryPage> {
   bool _loading = true;
   bool _denied = false;
   bool _importing = false;
+  double? _importProgress; // 0..1；null = 未知进度（仅转圈）
+  bool _importCancelled = false;
   List<Map<String, dynamic>> _items = const [];
 
-  Color get _accent =>
-      widget.accent ?? Theme.of(context).colorScheme.primary;
+  Color get _accent => widget.accent ?? Theme.of(context).colorScheme.primary;
 
   @override
   void initState() {
@@ -65,7 +67,7 @@ class _VideoGalleryPageState extends State<VideoGalleryPage> {
       if (perm['media'] != true) {
         try {
           await Native.requestStep('media');
-        } catch (_) {}
+        } catch (e, st) { CrashLog.ignore(e, st); }
         list = await Native.listVideos();
       }
     }
@@ -93,11 +95,11 @@ class _VideoGalleryPageState extends State<VideoGalleryPage> {
         setState(() => _importing = false);
         return;
       }
-      final createdMs = (r['createdMs'] as num?)?.toInt() ??
+      final createdMs =
+          (r['createdMs'] as num?)?.toInt() ??
           DateTime.now().millisecondsSinceEpoch;
-      Navigator.of(context).pop(
-        VideoPickResult(path: path, createdMs: createdMs),
-      );
+      Navigator.of(context)
+          .pop(VideoPickResult(path: path, createdMs: createdMs));
     } catch (e) {
       if (mounted) {
         setState(() => _importing = false);
@@ -110,28 +112,71 @@ class _VideoGalleryPageState extends State<VideoGalleryPage> {
     if (_importing) return;
     final uri = (item['uri'] ?? '').toString();
     if (uri.isEmpty) return;
-    setState(() => _importing = true);
-    final r = await Native.importVideoUri(uri);
-    if (!mounted) return;
-    if (r == null) {
-      setState(() => _importing = false);
-      showAppNotice(context, '读取这段视频失败，可改用系统相册选择。',
-          AppNoticeKind.error);
-      return;
+    setState(() {
+      _importing = true;
+      _importProgress = null;
+    });
+    // v1.8.6：导入期间监听原生拷贝进度，大文件（运动相机 4K 素材）
+    // 实时显示百分比 + 可取消，不再只有一个转圈让人以为卡死。
+    final progressSub = Native.videoImportProgress.listen((p) {
+      if (!mounted) return;
+      setState(() => _importProgress = p);
+    });
+    try {
+      final r = await Native.importVideoUri(uri);
+      if (!mounted) return;
+      if (r == null) {
+        // 原生返回 null 可能是用户取消：取消时不弹“读取失败”的报错，
+        // 只静默收起遮罩，避免误导。
+        final cancelled = _importCancelled;
+        setState(() {
+          _importing = false;
+          _importProgress = null;
+          _importCancelled = false;
+        });
+        if (!cancelled) {
+          showAppNotice(context, '读取这段视频失败，可改用系统相册选择。', AppNoticeKind.error);
+        }
+        return;
+      }
+      final path = r['path'] as String?;
+      if (path == null) {
+        setState(() {
+          _importing = false;
+          _importProgress = null;
+        });
+        showAppNotice(context, '读取这段视频失败，可改用系统相册选择。', AppNoticeKind.error);
+        return;
+      }
+      final createdMs =
+          (r['createdMs'] as num?)?.toInt() ??
+          (item['dateTakenMs'] as num?)?.toInt() ??
+          DateTime.now().millisecondsSinceEpoch;
+      Navigator.of(context)
+          .pop(VideoPickResult(path: path, createdMs: createdMs));
+    } catch (e) {
+      // 关键兜底：任何异常（类型转换 / Navigator / 原生穿透）都必须复位
+      // _importing，否则全屏黑色半透明遮罩永不消失 = 灰屏死锁。
+      if (mounted) {
+        setState(() {
+          _importing = false;
+          _importProgress = null;
+          _importCancelled = false;
+        });
+        if (!_importCancelled) {
+          showAppNotice(context, '导入失败：$e', AppNoticeKind.error);
+        }
+      }
+    } finally {
+      await progressSub.cancel();
     }
-    final path = r['path'] as String?;
-    if (path == null) {
-      setState(() => _importing = false);
-      showAppNotice(context, '读取这段视频失败，可改用系统相册选择。',
-          AppNoticeKind.error);
-      return;
-    }
-    final createdMs = (r['createdMs'] as num?)?.toInt() ??
-        (item['dateTakenMs'] as num?)?.toInt() ??
-        DateTime.now().millisecondsSinceEpoch;
-    Navigator.of(context).pop(
-      VideoPickResult(path: path, createdMs: createdMs),
-    );
+  }
+
+  Future<void> _cancelImport() async {
+    setState(() => _importCancelled = true);
+    try {
+      await Native.cancelVideoImport();
+    } catch (e, st) { CrashLog.ignore(e, st); }
   }
 
   @override
@@ -168,16 +213,82 @@ class _VideoGalleryPageState extends State<VideoGalleryPage> {
               child: ColoredBox(
                 color: Colors.black54,
                 child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CircularProgressIndicator(),
-                      const SizedBox(height: 12),
-                      Text(
-                        S.of(context).t('正在读取视频…', 'Importing…'),
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ],
+                  child: Container(
+                    width: 260,
+                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1E1E1E),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(
+                          width: 36,
+                          height: 36,
+                          child: CircularProgressIndicator(strokeWidth: 3),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          _importCancelled
+                              ? '正在取消…'
+                              : '正在导入视频…',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _importProgress == null
+                              ? S
+                                    .of(context)
+                                    .t(
+                                      '大文件需要一点时间，请稍候',
+                                      'Large files take a moment',
+                                    )
+                              : '${(_importProgress! * 100).toStringAsFixed(0)}%',
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
+                        ),
+                        if (_importProgress != null) ...[
+                          const SizedBox(height: 12),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: _importProgress!.clamp(0.0, 1.0),
+                              minHeight: 6,
+                              backgroundColor: Colors.white12,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                _accent,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 38,
+                          child: OutlinedButton(
+                            onPressed: _importCancelled ? null : _cancelImport,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white70,
+                              side: const BorderSide(color: Colors.white24),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: Text(
+                              '取消',
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -201,15 +312,16 @@ class _VideoGalleryPageState extends State<VideoGalleryPage> {
             decoration: BoxDecoration(
               color: const Color(0xFF1E1E1E),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.14),
-              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.video_library_outlined,
-                    size: 32, color: Colors.white70),
+                const Icon(
+                  Icons.video_library_outlined,
+                  size: 32,
+                  color: Colors.white70,
+                ),
                 const SizedBox(height: 10),
                 Text(
                   _denied
@@ -400,11 +512,7 @@ class _ThumbFallback extends StatelessWidget {
     return const ColoredBox(
       color: Color(0xFF232323),
       child: Center(
-        child: Icon(
-          Icons.videocam_outlined,
-          size: 26,
-          color: Colors.white24,
-        ),
+        child: Icon(Icons.videocam_outlined, size: 26, color: Colors.white24),
       ),
     );
   }

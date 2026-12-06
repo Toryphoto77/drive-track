@@ -57,10 +57,14 @@ if [ "$OFFLINE_BUILD" = 1 ]; then
   printf 'gradle.startParameter.offline = true\n' > "$GUH/init.d/offline.gradle"
 fi
 trap cleanup EXIT
-# 版本号从 pubspec.yaml 读（形如 version: 1.4.1+54，取 + 前的部分）；
+# 版本号从 pubspec.yaml 读（兼容 -test 后缀，取 + 前的部分；CODE 取 + 后数字）；
 # 读不到即停，不编出文件名带空版本号的包。
-VERSION="$(sed -n 's/^version: \([0-9][0-9.]*\)+.*/\1/p' pubspec.yaml)"
-if [ -z "$VERSION" ]; then echo "读不到 pubspec.yaml 的 version"; exit 1; fi
+VERSION="$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\)+.*/\1/p' pubspec.yaml)"
+CODE="$(sed -n 's/^version:[[:space:]]*[^+[:space:]]*+\([0-9][0-9]*\).*/\1/p' pubspec.yaml)"
+if [ -z "$VERSION" ] || [ -z "$CODE" ]; then echo "读不到 pubspec.yaml 的 version/versionCode"; exit 1; fi
+# 流水线门禁：版本一致性 + analyze + test（DRIVETRACK_SKIP_GATE=1 可跳过）。
+bash tools/sync_version.sh
+bash tools/release_gate.sh
 # 可选：高德底图 Key，从本机文件读取后以 --dart-define 注入；
 # 无文件则不传，代码侧空值即关闭该数据源；内容不打印。
 AMAP_DEFINE=()
@@ -82,7 +86,7 @@ CLOUDBASE_DEFINE=()
 if [ -f $HOME/.local/share/drive-track/secrets/.cloudbase-env ]; then
   CLOUDBASE_DEFINE=(--dart-define="CLOUDBASE_ENV_ID=$(cat $HOME/.local/share/drive-track/secrets/.cloudbase-env)")
 fi
-flutter build apk --release --target-platform android-x64 --split-per-abi -Pforce-version-code-ignoring-abi=true --no-android-gradle-daemon "${AMAP_DEFINE[@]}" "${AMAPJS_DEFINE[@]}" "${CLOUDBASE_DEFINE[@]}"
+flutter build apk --release --target-platform android-x64 --split-per-abi -Pforce-version-code-ignoring-abi=true --no-android-gradle-daemon --dart-define=APP_VERSION="$VERSION" --dart-define=APP_VERSION_CODE="$CODE" "${AMAP_DEFINE[@]}" "${AMAPJS_DEFINE[@]}" "${CLOUDBASE_DEFINE[@]}"
 cp build/app/outputs/flutter-apk/app-x86_64-release.apk "./DriveTrack-v${VERSION}-release-x86_64.apk"
 ls -la "./DriveTrack-v${VERSION}-release-x86_64.apk"
 echo BUILD_DONE

@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 
-/// 子页统一转场：约 320ms 淡入 + 轻微上滑，和底栏 AnimatedSwitcher 同节奏。
-const Duration kDtPageTransition = Duration(milliseconds: 320);
+/// 子页统一转场：淡入 + 轻微上滑。
+/// 320 → 240ms：转场本身不该成为“点开要等半天”的一部分，
+/// 页面数据仍按各自异步加载，缩短的只是过渡时间。
+const Duration kDtPageTransition = Duration(milliseconds: 240);
 
 Widget dtFadeSlideTransition(
   Animation<double> animation,
-  Widget child,
-) {
+  Widget child, {
+  bool reduceMotion = false,
+}) {
+  // 系统「减少动态效果」：子页直接出现，不做淡入 + 上滑。
+  if (reduceMotion) return child;
   final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
   return FadeTransition(
     opacity: curved,
@@ -31,15 +36,16 @@ class DtFadeSlideTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    return dtFadeSlideTransition(animation, child);
+    return dtFadeSlideTransition(
+      animation,
+      child,
+      reduceMotion: MediaQuery.disableAnimationsOf(context),
+    );
   }
 }
 
 class DtPageRoute<T> extends PageRoute<T> {
-  DtPageRoute({
-    required this.builder,
-    super.settings,
-  });
+  DtPageRoute({required this.builder, super.settings});
 
   final WidgetBuilder builder;
 
@@ -47,7 +53,7 @@ class DtPageRoute<T> extends PageRoute<T> {
   Duration get transitionDuration => kDtPageTransition;
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 280);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 200);
 
   @override
   bool get opaque => true;
@@ -80,6 +86,10 @@ class DtPageRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    return dtFadeSlideTransition(animation, child);
+    return dtFadeSlideTransition(
+      animation,
+      child,
+      reduceMotion: MediaQuery.disableAnimationsOf(context),
+    );
   }
 }

@@ -1,4 +1,4 @@
-/// 驾驶评分模块（v0.1.4 新文件，不改动已有文件）。
+/// 驾驶评分模块。
 ///
 /// 真联动说明（不是静态图）：
 /// - 点分项行 → 通过 [onFilterChanged] 回传该分项的原始 key
@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 
 import 'app_locale.dart';
 import 'card_style.dart';
+import 'trip_metrics.dart';
 
 const Color _kRed = Color(0xFFE10600);
 
@@ -55,8 +56,9 @@ class DrivingScoreRing extends StatefulWidget {
 class _DrivingScoreRingState extends State<DrivingScoreRing>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl = AnimationController(
-      vsync: this, duration: widget.duration)
-    ..forward();
+    vsync: this,
+    duration: widget.duration,
+  )..forward();
 
   @override
   void didUpdateWidget(DrivingScoreRing old) {
@@ -84,21 +86,32 @@ class _DrivingScoreRingState extends State<DrivingScoreRing>
         return SizedBox(
           width: widget.size,
           height: widget.size,
-          child: Stack(alignment: Alignment.center, children: [
-            CustomPaint(
-              size: Size(widget.size, widget.size),
-              painter: _RingPainter(progress: shown / 100),
-            ),
-            Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(shown.toStringAsFixed(0),
-                  style: const TextStyle(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CustomPaint(
+                size: Size(widget.size, widget.size),
+                painter: _RingPainter(progress: shown / 100),
+              ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    shown.toStringAsFixed(0),
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 44,
-                      fontWeight: FontWeight.bold)),
-              Text(S.of(context).t('分', 'pts'),
-                  style: TextStyle(color: Colors.white70, fontSize: 14)),
-            ]),
-          ]),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    '分',
+                    style: TextStyle(color: Colors.white70, fontSize: 14),
+                  ),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );
@@ -114,23 +127,25 @@ class _RingPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = math.min(size.width, size.height) / 2 - 10;
     canvas.drawCircle(
-        center,
-        radius,
-        Paint()
-          ..color = Colors.white.withValues(alpha: 0.12)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 12);
+      center,
+      radius,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.12)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 12,
+    );
     if (progress <= 0) return;
     canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        -math.pi / 2,
-        math.pi * 2 * progress.clamp(0, 1),
-        false,
-        Paint()
-          ..color = _kRed
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 12
-          ..strokeCap = StrokeCap.round);
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      math.pi * 2 * progress.clamp(0, 1),
+      false,
+      Paint()
+        ..color = _kRed
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 12
+        ..strokeCap = StrokeCap.round,
+    );
   }
 
   @override
@@ -169,40 +184,87 @@ class DrivingScoreCard extends StatelessWidget {
         borderRadius: CardStyle.cardBorderRadius,
         border: Border.all(color: CardStyle.borderColor),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(s.t('驾驶习惯评分', 'Driving score'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.t('驾驶习惯评分', 'Driving score'),
             style: const TextStyle(
-                color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 12),
-        if (isTrackMode)
-          Text(s.t('赛道模式不评分 · 看圈速与稳定性', 'Track mode is not scored. Use laps and consistency.'),
-              style: const TextStyle(color: Colors.white70, fontSize: 14))
-        else ...[
-          Center(child: DrivingScoreRing(total: total)),
-          const SizedBox(height: 12),
-          _filterRow('', s.t('全部', 'All'), null),
-          if (subScores.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(s.t('暂无', 'None'),
-                  style: const TextStyle(color: Colors.white54, fontSize: 13)),
-            )
-          else
-            for (final e in subScores.entries)
-              _filterRow(e.key, _scoreLabel(s, e.key), e.value),
-          for (final r in reasons)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text('· ${_reasonText(s, r)}',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
             ),
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(s.t('注：无可靠限速源时不算超速分', 'Note: speeding is not scored without a reliable limit.'),
-                style: const TextStyle(color: Colors.white54, fontSize: 12)),
           ),
+          const SizedBox(height: 12),
+          if (isTrackMode)
+            Text(
+              s.t(
+                '赛道模式不评分 · 看圈速与稳定性',
+                'Track mode is not scored. Use laps and consistency.',
+              ),
+              style: const TextStyle(color: Colors.white70, fontSize: 14),
+            )
+          else ...[
+            Center(child: DrivingScoreRing(total: total)),
+            const SizedBox(height: 12),
+            _filterRow('', s.t('全部', 'All'), null),
+            if (subScores.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  s.t('暂无', 'None'),
+                  style: const TextStyle(color: Colors.white54, fontSize: 13),
+                ),
+              )
+            else
+              for (final e in subScores.entries)
+                _filterRow(e.key, _scoreLabel(s, e.key), e.value),
+            for (final r in reasons)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  '· ${_reasonText(s, r)}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ),
+            // 改进建议：直接由最弱分项生成，可执行、不编造扣分。
+            for (final advice in scoreSuggestions(subScores).take(2))
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.lightbulb_outline,
+                      size: 13,
+                      color: Colors.amber,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        advice,
+                        style: const TextStyle(
+                          color: Colors.white60,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                s.t(
+                  '注：无可靠限速源时不算超速分',
+                  'Note: speeding is not scored without a reliable limit.',
+                ),
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+            ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 
@@ -222,13 +284,13 @@ class DrivingScoreCard extends StatelessWidget {
   }
 
   String _scoreLabel(S s, String key) => switch (key) {
-        '平顺' => s.t('平顺', 'Smoothness'),
-        '过弯' => s.t('过弯', 'Cornering'),
-        '速度稳定' => s.t('速度稳定', 'Speed stability'),
-        '配速稳定' => s.t('配速稳定', 'Pace'),
-        '功率稳定' => s.t('功率稳定', 'Power'),
-        _ => key,
-      };
+    '平顺' => s.t('平顺', 'Smoothness'),
+    '过弯' => s.t('过弯', 'Cornering'),
+    '速度稳定' => s.t('速度稳定', 'Speed stability'),
+    '配速稳定' => s.t('配速稳定', 'Pace'),
+    '功率稳定' => s.t('功率稳定', 'Power'),
+    _ => key,
+  };
 
   Widget _filterRow(String key, String label, double? value) {
     final selected = (selectedKey ?? '') == key;
@@ -240,39 +302,50 @@ class DrivingScoreCard extends StatelessWidget {
         onTap: onFilterChanged == null ? null : () => onFilterChanged!(key),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          child: Row(children: [
-            Expanded(
-              child: Text(label,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
                   style: TextStyle(
-                      color: selected ? Colors.white : Colors.white70,
-                      fontSize: 14,
-                      fontWeight:
-                          selected ? FontWeight.bold : FontWeight.normal)),
-            ),
-            if (value != null) ...[
-              SizedBox(
-                width: 110,
-                child: LinearProgressIndicator(
-                  value: (value.clamp(0, 100) / 100).toDouble(),
-                  backgroundColor: Colors.white.withValues(alpha: 0.12),
-                  color: _kRed,
-                  minHeight: 8,
-                  borderRadius: BorderRadius.circular(4),
+                    color: selected ? Colors.white : Colors.white70,
+                    fontSize: 14,
+                    fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 40,
-                child: Text(value.toStringAsFixed(0),
+              if (value != null) ...[
+                SizedBox(
+                  width: 110,
+                  child: LinearProgressIndicator(
+                    value: (value.clamp(0, 100) / 100).toDouble(),
+                    backgroundColor: Colors.white.withValues(alpha: 0.12),
+                    color: _kRed,
+                    minHeight: 8,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 40,
+                  child: Text(
+                    value.toStringAsFixed(0),
                     textAlign: TextAlign.right,
                     style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold)),
-              ),
-            ] else
-              const Icon(Icons.chevron_right, color: Colors.white38, size: 20),
-          ]),
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ] else
+                const Icon(
+                  Icons.chevron_right,
+                  color: Colors.white38,
+                  size: 20,
+                ),
+            ],
+          ),
         ),
       ),
     );

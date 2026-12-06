@@ -15,6 +15,9 @@ enum Vehicle3DMaterial {
   metal,
   dark,
   seat,
+  stripe,
+  plate,
+  engineGlass,
 }
 
 class Vehicle3DPoint {
@@ -190,18 +193,21 @@ class _MeshBuilder {
     required double rearZ,
     required double roofFrontZ,
     required double roofRearZ,
+    double roofFrontWidthScale = 1.0,
+    double roofRearWidthScale = 1.0,
   }) {
     final lowerWidth = halfWidth * 0.91;
-    final upperWidth = halfWidth * 0.75;
+    final upperFrontWidth = halfWidth * 0.75 * roofFrontWidthScale;
+    final upperRearWidth = halfWidth * 0.75 * roofRearWidthScale;
     final v = [
       vertex(-lowerWidth, baseY, rearZ),
       vertex(lowerWidth, baseY, rearZ),
       vertex(lowerWidth, baseY, frontZ),
       vertex(-lowerWidth, baseY, frontZ),
-      vertex(-upperWidth, topY, roofRearZ),
-      vertex(upperWidth, topY, roofRearZ),
-      vertex(upperWidth, topY, roofFrontZ),
-      vertex(-upperWidth, topY, roofFrontZ),
+      vertex(-upperRearWidth, topY, roofRearZ),
+      vertex(upperRearWidth, topY, roofRearZ),
+      vertex(upperFrontWidth, topY, roofFrontZ),
+      vertex(-upperFrontWidth, topY, roofFrontZ),
     ];
     face([v[0], v[1], v[2], v[3]], Vehicle3DPart.cabin, Vehicle3DMaterial.body);
     face([v[4], v[7], v[6], v[5]], Vehicle3DPart.cabin, Vehicle3DMaterial.body);
@@ -254,8 +260,72 @@ class _MeshBuilder {
     face(right, part, capMaterial);
   }
 
-  void wheel(double x, double z, double radius, double width) {
-    final y = radius + 0.08;
+  /// 垂直轴的圆柱（顶面是正圆）：俯视车标的圆形大灯、圆形细节用。
+  void cylinderY({
+    required double cx,
+    required double cy,
+    required double cz,
+    required double radius,
+    required double height,
+    required Vehicle3DMaterial sideMaterial,
+    required Vehicle3DMaterial capMaterial,
+    required Vehicle3DPart part,
+    int segments = 12,
+  }) {
+    final bottom = <int>[], top = <int>[];
+    for (var i = 0; i < segments; i++) {
+      final angle = i * math.pi * 2 / segments;
+      final x = cx + radius * math.cos(angle);
+      final z = cz + radius * math.sin(angle);
+      bottom.add(vertex(x, cy - height / 2, z));
+      top.add(vertex(x, cy + height / 2, z));
+    }
+    for (var i = 0; i < segments; i++) {
+      final next = (i + 1) % segments;
+      face([bottom[i], bottom[next], top[next], top[i]], part, sideMaterial);
+    }
+    face(bottom.reversed.toList(), part, capMaterial);
+    face(top, part, capMaterial);
+  }
+
+  /// 车头/车尾方向的圆柱（端面朝前后）：尾灯、排气等用。
+  /// [yScale] 可把正圆压成椭圆（911 的椭圆排气口）。
+  void cylinderZ({
+    required double cx,
+    required double cy,
+    required double cz,
+    required double radius,
+    required double length,
+    required Vehicle3DMaterial sideMaterial,
+    required Vehicle3DMaterial capMaterial,
+    required Vehicle3DPart part,
+    int segments = 14,
+    double yScale = 1.0,
+  }) {
+    final rear = <int>[], front = <int>[];
+    for (var i = 0; i < segments; i++) {
+      final angle = i * math.pi * 2 / segments;
+      final x = cx + radius * math.cos(angle);
+      final y = cy + radius * yScale * math.sin(angle);
+      rear.add(vertex(x, y, cz - length / 2));
+      front.add(vertex(x, y, cz + length / 2));
+    }
+    for (var i = 0; i < segments; i++) {
+      final next = (i + 1) % segments;
+      face([rear[i], rear[next], front[next], front[i]], part, sideMaterial);
+    }
+    face(rear.reversed.toList(), part, capMaterial);
+    face(front, part, capMaterial);
+  }
+
+  void wheel(
+    double x,
+    double z,
+    double radius,
+    double width, {
+    double groundClearance = 0.08,
+  }) {
+    final y = radius + groundClearance;
     cylinderX(
       cx: x,
       cy: y,
@@ -289,8 +359,663 @@ class _MeshBuilder {
   );
 }
 
+/// 街道记录页专用 911 风格车体（styleKey = '911'）。
+///
+/// 只做可辨识的 911 比例，不复制品牌 Logo，也不声称官方授权：
+/// - 宽后轮拱：后段车身比前翼子板更宽，后轮胎更宽、更靠外；
+/// - 后置引擎比例：座舱前移，后风挡从车顶一路溜到发动机盖；
+/// - 圆形大灯：顶面两个正圆灯盘（俯视可见）；
+/// - 贯穿式尾灯：横贯车尾的红色灯带 + 两端灯块；
+/// - 发动机盖散热百叶、侧进气口、后扰流唇。
+Vehicle3DMesh _buildCar911(_MeshBuilder b) {
+  const length = 4.50;
+  const width = 1.92;
+  const bodyTop = 0.62;
+  const horizon = length / 2;
+
+  // 多截面车身：后轮拱最宽（1.02），腰部收窄（0.90），
+  // 前翼子板再外扩（0.94），车头/车尾收口。
+  b.loft([
+    _BodySection(-horizon, 0.80, 0.28, 0.50),
+    _BodySection(-1.95, 0.94, 0.24, 0.58),
+    _BodySection(-1.55, 1.02, 0.22, bodyTop),
+    _BodySection(-1.05, 0.96, 0.22, bodyTop),
+    _BodySection(-0.30, 0.90, 0.22, bodyTop - 0.01),
+    _BodySection(0.55, 0.91, 0.22, bodyTop - 0.01),
+    _BodySection(1.35, 0.94, 0.22, bodyTop - 0.01),
+    _BodySection(1.95, 0.88, 0.25, 0.54),
+    _BodySection(horizon, 0.72, 0.28, 0.47),
+  ]);
+
+  // 座舱前移 + 长溜背：车顶后沿只轻微收窄，后风挡保持宽大。
+  b.cabin(
+    halfWidth: 0.88,
+    baseY: bodyTop - 0.03,
+    topY: 1.02,
+    frontZ: 0.90,
+    rearZ: -1.10,
+    roofFrontZ: 0.38,
+    roofRearZ: -0.50,
+    roofFrontWidthScale: 0.96,
+    roofRearWidthScale: 0.90,
+  );
+  // 车顶玻璃：做成前宽后窄的梯形，避免整块矩形盖住车顶。
+  b.face(
+    [
+      b.vertex(-0.24, 1.028, -0.46),
+      b.vertex(0.24, 1.028, -0.46),
+      b.vertex(0.30, 1.028, 0.34),
+      b.vertex(-0.30, 1.028, 0.34),
+    ],
+    Vehicle3DPart.cabin,
+    Vehicle3DMaterial.glass,
+  );
+
+  // 后轮更宽、更靠外；前轮窄一些。轮胎外沿不超过翼子板。
+  for (final side in [-1.0, 1.0]) {
+    b.wheel(
+      side * width * 0.44,
+      1.42,
+      0.30,
+      0.24,
+      groundClearance: 0.02,
+    );
+    b.wheel(
+      side * width * 0.46,
+      -1.42,
+      0.31,
+      0.30,
+      groundClearance: 0.02,
+    );
+  }
+
+  // 前大灯改到车头立面：车尾视角被车身挡住，不会像车顶灯一样冒出来。
+  for (final side in [-1.0, 1.0]) {
+    b.box(
+      side * 0.45,
+      0.40,
+      horizon + 0.02,
+      0.30,
+      0.09,
+      0.035,
+      Vehicle3DMaterial.headlight,
+      part: Vehicle3DPart.body,
+    );
+  }
+
+  // 贯穿式尾灯：后立面深色灯腔 + 细长红色灯带 + 两端竖条收口。
+  b.box(
+    0,
+    0.45,
+    -horizon - 0.015,
+    width * 0.88,
+    0.12,
+    0.05,
+    Vehicle3DMaterial.dark,
+    part: Vehicle3DPart.body,
+  );
+  b.box(
+    0,
+    0.45,
+    -horizon - 0.045,
+    width * 0.84,
+    0.052,
+    0.02,
+    Vehicle3DMaterial.tailLight,
+    part: Vehicle3DPart.body,
+  );
+  for (final side in [-1.0, 1.0]) {
+    b.box(
+      side * width * 0.42,
+      0.45,
+      -horizon - 0.052,
+      width * 0.045,
+      0.085,
+      0.025,
+      Vehicle3DMaterial.tailLight,
+      part: Vehicle3DPart.body,
+    );
+  }
+
+  // 后置引擎盖：黑色盖板 + 横向散热格栅（参考实拍图的深色百叶）。
+  b.box(
+    0,
+    bodyTop + 0.002,
+    -1.56,
+    width * 0.56,
+    0.012,
+    0.80,
+    Vehicle3DMaterial.dark,
+    part: Vehicle3DPart.body,
+  );
+  for (var i = 0; i < 7; i++) {
+    final z = -1.24 - i * 0.105;
+    b.box(
+      0,
+      bodyTop + 0.012,
+      z,
+      width * 0.46,
+      0.016,
+      0.035,
+      Vehicle3DMaterial.metal,
+      part: Vehicle3DPart.body,
+    );
+  }
+
+  // 中间竖条第三刹车灯：立在发动机盖靠近尾灯一侧，避免被盖板遮挡。
+  b.box(
+    0,
+    bodyTop + 0.12,
+    -1.78,
+    0.05,
+    0.24,
+    0.04,
+    Vehicle3DMaterial.tailLight,
+    part: Vehicle3DPart.body,
+  );
+
+  // 后轮拱侧进气口（俯视落在后翼子板外沿）。
+  for (final side in [-1.0, 1.0]) {
+    b.box(
+      side * width * 0.48,
+      0.60,
+      -0.60,
+      0.16,
+      0.06,
+      0.34,
+      Vehicle3DMaterial.dark,
+      part: Vehicle3DPart.body,
+    );
+  }
+
+  // 后视镜 + 短支杆。
+  for (final side in [-1.0, 1.0]) {
+    b.box(
+      side * width * 0.52,
+      0.72,
+      0.82,
+      0.20,
+      0.09,
+      0.20,
+      Vehicle3DMaterial.body,
+      part: Vehicle3DPart.body,
+    );
+    b.box(
+      side * width * 0.49,
+      0.66,
+      0.82,
+      0.10,
+      0.04,
+      0.08,
+      Vehicle3DMaterial.dark,
+      part: Vehicle3DPart.body,
+    );
+  }
+
+  // 前唇 / 后扩散器 / 双边椭圆排气 + 白色牌照。
+  b.box(
+    0,
+    0.30,
+    horizon + 0.04,
+    width * 0.76,
+    0.10,
+    0.08,
+    Vehicle3DMaterial.dark,
+    part: Vehicle3DPart.body,
+  );
+  b.box(
+    0,
+    0.26,
+    -horizon - 0.04,
+    width * 0.80,
+    0.16,
+    0.08,
+    Vehicle3DMaterial.dark,
+    part: Vehicle3DPart.body,
+  );
+  b.box(
+    0,
+    0.345,
+    -horizon - 0.085,
+    0.46,
+    0.105,
+    0.02,
+    Vehicle3DMaterial.plate,
+    part: Vehicle3DPart.body,
+  );
+  for (final side in [-1.0, 1.0]) {
+    b.cylinderZ(
+      cx: side * 0.52,
+      cy: 0.27,
+      cz: -horizon - 0.10,
+      radius: 0.095,
+      yScale: 0.66,
+      length: 0.07,
+      sideMaterial: Vehicle3DMaterial.metal,
+      capMaterial: Vehicle3DMaterial.metal,
+      part: Vehicle3DPart.body,
+      segments: 14,
+    );
+  }
+
+  // 机盖两道折线 + 前盖横缝（贴合前盖顶面）。
+  for (final side in [-1.0, 1.0]) {
+    b.box(
+      side * 0.35,
+      0.606,
+      1.45,
+      0.025,
+      0.012,
+      0.90,
+      Vehicle3DMaterial.dark,
+      part: Vehicle3DPart.body,
+    );
+  }
+  b.box(
+    0,
+    0.608,
+    1.08,
+    width * 0.62,
+    0.012,
+    0.025,
+    Vehicle3DMaterial.dark,
+    part: Vehicle3DPart.body,
+  );
+
+  // 后扰流唇（贴合发动机盖尾部，不画 GT 大尾翼）。
+  b.box(
+    0,
+    0.57,
+    -2.02,
+    width * 0.78,
+    0.03,
+    0.14,
+    Vehicle3DMaterial.dark,
+    part: Vehicle3DPart.body,
+  );
+  return b.build('911', false);
+}
+
+/// 法拉利 488 Pista 风格车体（styleKey = 'pista'，仅用比例与结构，
+/// 不使用品牌 Logo）。中置引擎比例：低鼻、座舱前移、长后甲板、
+/// 宽后轮拱、侧进气口、四点式圆尾灯、扩散器与中置双排气。
+Vehicle3DMesh _buildCarPista(_MeshBuilder b) {
+  const length = 4.60;
+  const width = 1.98;
+  const bodyTop = 0.55;
+  const cabinTop = 0.96;
+  const horizon = length / 2;
+
+  // 低鼻 + 宽后轮拱 + 收腰。
+  b.loft([
+    _BodySection(-horizon, 0.86, 0.26, 0.48),
+    _BodySection(-2.05, 0.98, 0.22, 0.54),
+    _BodySection(-1.65, 1.04, 0.20, bodyTop),
+    _BodySection(-1.15, 0.98, 0.20, bodyTop),
+    _BodySection(-0.35, 0.90, 0.20, bodyTop - 0.01),
+    _BodySection(0.55, 0.91, 0.20, 0.51),
+    _BodySection(1.35, 0.95, 0.21, 0.47),
+    _BodySection(1.95, 0.86, 0.24, 0.41),
+    _BodySection(horizon, 0.66, 0.28, 0.33),
+  ]);
+
+  // 座舱前移，后甲板留长；车顶后沿收窄，侧窗/后窗更立体。
+  b.cabin(
+    halfWidth: 0.84,
+    baseY: 0.52,
+    topY: cabinTop,
+    frontZ: 1.00,
+    rearZ: -0.95,
+    roofFrontZ: 0.34,
+    roofRearZ: -0.62,
+    roofFrontWidthScale: 0.90,
+    roofRearWidthScale: 0.76,
+  );
+  // 488 的车顶是车身色（实拍图里白条纹直接压在红色车顶上），
+  // 不额外加玻璃车顶。
+
+  // 后轮更宽、更靠外；轮胎外沿控制在翼子板内。
+  for (final side in [-1.0, 1.0]) {
+    b.wheel(
+      side * width * 0.42,
+      1.45,
+      0.32,
+      0.26,
+      groundClearance: 0.02,
+    );
+    b.wheel(
+      side * width * 0.46,
+      -1.50,
+      0.34,
+      0.32,
+      groundClearance: 0.02,
+    );
+  }
+
+  // 前大灯放在低鼻立面，车尾视角不会冒出车顶。
+  for (final side in [-1.0, 1.0]) {
+    b.box(
+      side * 0.42,
+      0.30,
+      horizon + 0.02,
+      0.30,
+      0.08,
+      0.04,
+      Vehicle3DMaterial.headlight,
+      part: Vehicle3DPart.body,
+    );
+  }
+  b.box(
+    0,
+    0.455,
+    1.55,
+    0.70,
+    0.014,
+    0.26,
+    Vehicle3DMaterial.dark,
+    part: Vehicle3DPart.body,
+  );
+  for (final side in [-1.0, 1.0]) {
+    b.box(
+      side * 0.43,
+      0.455,
+      1.55,
+      0.18,
+      0.014,
+      0.30,
+      Vehicle3DMaterial.dark,
+      part: Vehicle3DPart.body,
+    );
+  }
+  b.box(
+    0,
+    0.455,
+    1.55,
+    0.025,
+    0.012,
+    0.90,
+    Vehicle3DMaterial.dark,
+    part: Vehicle3DPart.body,
+  );
+
+  // 前唇 / 前进气口。
+  b.box(
+    0,
+    0.20,
+    horizon + 0.03,
+    width * 0.78,
+    0.08,
+    0.10,
+    Vehicle3DMaterial.dark,
+    part: Vehicle3DPart.body,
+  );
+  b.box(
+    0,
+    0.30,
+    horizon - 0.08,
+    width * 0.34,
+    0.10,
+    0.10,
+    Vehicle3DMaterial.dark,
+    part: Vehicle3DPart.body,
+  );
+
+  // 后视镜 + 支杆。
+  for (final side in [-1.0, 1.0]) {
+    b.box(
+      side * width * 0.53,
+      0.66,
+      0.82,
+      0.20,
+      0.08,
+      0.20,
+      Vehicle3DMaterial.body,
+      part: Vehicle3DPart.body,
+    );
+    b.box(
+      side * width * 0.50,
+      0.57,
+      0.82,
+      0.08,
+      0.14,
+      0.06,
+      Vehicle3DMaterial.dark,
+      part: Vehicle3DPart.body,
+    );
+  }
+
+  // 侧面大进气口 / 侧裙 / 门缝。
+  for (final side in [-1.0, 1.0]) {
+    b.box(
+      side * width * 0.49,
+      0.40,
+      -0.55,
+      0.16,
+      0.14,
+      0.60,
+      Vehicle3DMaterial.dark,
+      part: Vehicle3DPart.body,
+    );
+    b.box(
+      side * width * 0.47,
+      0.22,
+      0.10,
+      0.06,
+      0.08,
+      2.30,
+      Vehicle3DMaterial.dark,
+      part: Vehicle3DPart.body,
+    );
+    b.box(
+      side * 0.905,
+      0.41,
+      0.10,
+      0.02,
+      0.18,
+      1.00,
+      Vehicle3DMaterial.dark,
+      part: Vehicle3DPart.body,
+    );
+  }
+
+  // 中央白色双条纹：车顶一段 + 后风挡斜面一段 + 发动机盖一段。
+  for (final side in [-1.0, 1.0]) {
+    b.box(
+      side * 0.085,
+      cabinTop + 0.012,
+      -0.14,
+      0.07,
+      0.012,
+      0.90,
+      Vehicle3DMaterial.stripe,
+      part: Vehicle3DPart.cabin,
+    );
+    // 后风挡斜面：贴着玻璃平面再向车尾偏一点，避免与玻璃重合闪烁。
+    final x0 = side * 0.085 - 0.035;
+    final x1 = side * 0.085 + 0.035;
+    b.face(
+      [
+        b.vertex(x0, 0.56, -0.965),
+        b.vertex(x1, 0.56, -0.965),
+        b.vertex(x1, 0.93, -0.635),
+        b.vertex(x0, 0.93, -0.635),
+      ],
+      Vehicle3DPart.cabin,
+      Vehicle3DMaterial.stripe,
+    );
+    b.box(
+      side * 0.085,
+      bodyTop + 0.02,
+      -1.40,
+      0.07,
+      0.012,
+      0.86,
+      Vehicle3DMaterial.stripe,
+      part: Vehicle3DPart.body,
+    );
+  }
+
+  // 后甲板：深色框架 + 大面积玻璃引擎盖 + 机舱内格栅 + 两侧红色隆起。
+  b.box(
+    0,
+    bodyTop + 0.002,
+    -1.45,
+    width * 0.62,
+    0.012,
+    0.95,
+    Vehicle3DMaterial.dark,
+    part: Vehicle3DPart.body,
+  );
+  b.box(
+    0,
+    bodyTop + 0.010,
+    -1.45,
+    width * 0.50,
+    0.010,
+    0.76,
+    Vehicle3DMaterial.engineGlass,
+    part: Vehicle3DPart.body,
+  );
+  for (var i = 0; i < 4; i++) {
+    final z = -1.64 - i * 0.065;
+    b.box(
+      0,
+      bodyTop + 0.020,
+      z,
+      width * 0.38,
+      0.012,
+      0.028,
+      Vehicle3DMaterial.metal,
+      part: Vehicle3DPart.body,
+    );
+  }
+  for (final side in [-1.0, 1.0]) {
+    b.box(
+      side * width * 0.30,
+      bodyTop + 0.03,
+      -1.15,
+      0.18,
+      0.04,
+      0.90,
+      Vehicle3DMaterial.body,
+      part: Vehicle3DPart.body,
+    );
+  }
+
+  // 尾部：鸭尾扰流板、深色灯腔、每边两个圆尾灯。
+  b.box(
+    0,
+    0.55,
+    -2.05,
+    width * 0.86,
+    0.04,
+    0.26,
+    Vehicle3DMaterial.body,
+    part: Vehicle3DPart.body,
+  );
+  b.box(
+    0,
+    0.40,
+    -horizon - 0.02,
+    width * 0.94,
+    0.18,
+    0.05,
+    Vehicle3DMaterial.dark,
+    part: Vehicle3DPart.body,
+  );
+  for (final x in [-0.88, -0.66, 0.66, 0.88]) {
+    b.cylinderZ(
+      cx: x,
+      cy: 0.40,
+      cz: -horizon - 0.05,
+      radius: 0.10,
+      length: 0.04,
+      sideMaterial: Vehicle3DMaterial.dark,
+      capMaterial: Vehicle3DMaterial.dark,
+      part: Vehicle3DPart.body,
+      segments: 14,
+    );
+    b.cylinderZ(
+      cx: x,
+      cy: 0.40,
+      cz: -horizon - 0.078,
+      radius: 0.075,
+      length: 0.03,
+      sideMaterial: Vehicle3DMaterial.dark,
+      capMaterial: Vehicle3DMaterial.tailLight,
+      part: Vehicle3DPart.body,
+      segments: 14,
+    );
+  }
+  // 灯组之间的黑色格栅 + 白色牌照。
+  b.box(
+    0,
+    0.265,
+    -horizon - 0.07,
+    width * 0.56,
+    0.09,
+    0.03,
+    Vehicle3DMaterial.dark,
+    part: Vehicle3DPart.body,
+  );
+  b.box(
+    0,
+    0.345,
+    -horizon - 0.085,
+    0.42,
+    0.10,
+    0.02,
+    Vehicle3DMaterial.plate,
+    part: Vehicle3DPart.body,
+  );
+
+  // 扩散器 + 垂直鳍片 + 中置双排气。
+  b.box(
+    0,
+    0.18,
+    -horizon - 0.04,
+    width * 0.82,
+    0.24,
+    0.10,
+    Vehicle3DMaterial.dark,
+    part: Vehicle3DPart.body,
+  );
+  for (final x in [-0.54, -0.36, -0.18, 0.0, 0.18, 0.36, 0.54]) {
+    b.box(
+      x,
+      0.20,
+      -horizon - 0.10,
+      0.025,
+      0.18,
+      0.14,
+      Vehicle3DMaterial.dark,
+      part: Vehicle3DPart.body,
+    );
+  }
+  for (final side in [-1.0, 1.0]) {
+    b.cylinderZ(
+      cx: side * 0.14,
+      cy: 0.27,
+      cz: -horizon - 0.12,
+      radius: 0.062,
+      length: 0.05,
+      sideMaterial: Vehicle3DMaterial.dark,
+      capMaterial: Vehicle3DMaterial.metal,
+      part: Vehicle3DPart.body,
+      segments: 12,
+    );
+  }
+  return b.build('pista', false);
+}
+
 Vehicle3DMesh _buildCar(String styleKey) {
   final b = _MeshBuilder();
+  if (styleKey == '911' || styleKey == 'porsche911') {
+    return _buildCar911(b);
+  }
+  if (styleKey == 'pista' || styleKey == 'ferrari488Pista') {
+    return _buildCarPista(b);
+  }
   final sport = styleKey == 'sport';
   final suv = styleKey == 'suv';
   final pickup = styleKey == 'pickup';
@@ -724,6 +1449,7 @@ List<Vehicle3DProjectedFace> projectVehicle3DMesh(
   double yawDeg = 0,
   double pitchDeg = 0,
   double zoom = 1,
+  bool viewFromRear = false,
 }) {
   if (mesh.vertices.isEmpty ||
       mesh.faces.isEmpty ||
@@ -746,7 +1472,9 @@ List<Vehicle3DProjectedFace> projectVehicle3DMesh(
     final x = cy * vertex.x + sy * vertex.z;
     final z = -sy * vertex.x + cy * vertex.z;
     final vertical = vertex.y * sp + z * cp;
-    final closeness = vertex.y * cp + z * sp;
+    // 默认相机在车头前上方（看到车头）；viewFromRear 时把相机放到
+    // 车尾后上方——仍保持车头朝上的屏幕方向，但车尾面朝向相机。
+    final closeness = vertex.y * cp + (viewFromRear ? -z : z) * sp;
     final depth = math.max(0.35, cameraDistance - closeness);
     projected.add(
       _ProjectedVertex(Offset(x / depth, -vertical / depth), depth),

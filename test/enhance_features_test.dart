@@ -14,28 +14,28 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 List<TrackPoint> line(int n, {int t0 = 1_000_000}) => List.generate(
-      n,
-      (i) => TrackPoint(
-        timeMs: t0 + 1000 * i,
-        lat: 31.2 + i * 0.0005,
-        lon: 121.4,
-        alt: 10,
-        speed: 15,
-        bearing: 0,
-        hAcc: 3,
-        vAcc: 3,
-        speedAcc: 1,
-        provider: 'gps',
-        longG: 0,
-        latG: 0,
-        vertG: 0,
-        pitch: 0,
-        roll: 0,
-        heading: 0,
-        pressureHpa: 0,
-        calibrated: true,
-      ),
-    );
+  n,
+  (i) => TrackPoint(
+    timeMs: t0 + 1000 * i,
+    lat: 31.2 + i * 0.0005,
+    lon: 121.4,
+    alt: 10,
+    speed: 15,
+    bearing: 0,
+    hAcc: 3,
+    vAcc: 3,
+    speedAcc: 1,
+    provider: 'gps',
+    longG: 0,
+    latG: 0,
+    vertG: 0,
+    pitch: 0,
+    roll: 0,
+    heading: 0,
+    pressureHpa: 0,
+    calibrated: true,
+  ),
+);
 
 void main() {
   late Directory tmp;
@@ -45,13 +45,14 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     tmp = await Directory.systemTemp.createTemp('enhance_');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('drivetrack/native'),
-            (c) async {
-      if (c.method == 'getFilesDir' || c.method == 'getCacheDir') {
-        return tmp.path;
-      }
-      return null;
-    });
+        .setMockMethodCallHandler(const MethodChannel('drivetrack/native'), (
+          c,
+        ) async {
+          if (c.method == 'getFilesDir' || c.method == 'getCacheDir') {
+            return tmp.path;
+          }
+          return null;
+        });
     store = Store();
     await store.init();
   });
@@ -63,46 +64,50 @@ void main() {
   });
 
   group('incremental recording draft', () {
-    test('saveIncremental appends points without rewriting prior lines',
-        () async {
-      final drafts = RecordingDraftStore(tmp.path);
-      final d1 = RecordingDraft(
-        mode: TripMode.car,
-        startMs: 1000,
-        savedAtMs: 2000,
-        points: line(5),
-      );
-      await drafts.saveIncremental(d1);
-      final before = await File(drafts.pointsPath).readAsString();
-      expect(before.trim().split('\n'), hasLength(5));
+    test(
+      'saveIncremental appends points without rewriting prior lines',
+      () async {
+        final drafts = RecordingDraftStore(tmp.path);
+        final d1 = RecordingDraft(
+          mode: TripMode.car,
+          startMs: 1000,
+          savedAtMs: 2000,
+          points: line(5),
+        );
+        await drafts.saveIncremental(d1);
+        final before = await File(drafts.pointsPath).readAsString();
+        expect(before.trim().split('\n'), hasLength(5));
 
-      final d2 = RecordingDraft(
-        mode: TripMode.car,
-        startMs: 1000,
-        savedAtMs: 3000,
-        points: line(8),
-      );
-      await drafts.saveIncremental(d2);
-      final after = await File(drafts.pointsPath).readAsString();
-      final lines = after.trim().split('\n');
-      expect(lines, hasLength(8));
-      // 前 5 行字节应原样保留（追加，不是整文件重写打乱）。
-      expect(after.startsWith(before.trimRight()), isTrue);
+        final d2 = RecordingDraft(
+          mode: TripMode.car,
+          startMs: 1000,
+          savedAtMs: 3000,
+          points: line(8),
+        );
+        await drafts.saveIncremental(d2);
+        final after = await File(drafts.pointsPath).readAsString();
+        final lines = after.trim().split('\n');
+        expect(lines, hasLength(8));
+        // 前 5 行字节应原样保留（追加，不是整文件重写打乱）。
+        expect(after.startsWith(before.trimRight()), isTrue);
 
-      final loaded = await drafts.load();
-      expect(loaded, isNotNull);
-      expect(loaded!.points, hasLength(8));
-      expect(loaded.points.last.timeMs, line(8).last.timeMs);
-    });
+        final loaded = await drafts.load();
+        expect(loaded, isNotNull);
+        expect(loaded!.points, hasLength(8));
+        expect(loaded.points.last.timeMs, line(8).last.timeMs);
+      },
+    );
 
     test('load merges native sidecar points by timeMs', () async {
       final drafts = RecordingDraftStore(tmp.path);
-      await drafts.save(RecordingDraft(
-        mode: TripMode.moto,
-        startMs: 1000,
-        savedAtMs: 2000,
-        points: line(3),
-      ));
+      await drafts.save(
+        RecordingDraft(
+          mode: TripMode.moto,
+          startMs: 1000,
+          savedAtMs: 2000,
+          points: line(3),
+        ),
+      );
       // 原生侧车：重叠 1 点 + 2 个新点
       final native = File(drafts.nativePointsPath);
       final extra = [
@@ -110,7 +115,8 @@ void main() {
         ...line(2, t0: 2_000_000),
       ];
       await native.writeAsString(
-          extra.map((p) => jsonEncode(p.toJson())).join('\n') + '\n');
+        extra.map((p) => jsonEncode(p.toJson())).join('\n') + '\n',
+      );
       final loaded = await drafts.load();
       expect(loaded!.points.length, 5); // 3 + 2 new
       expect(loaded.mode, TripMode.moto);
@@ -124,8 +130,7 @@ void main() {
         savedAtMs: 99,
         points: line(12),
       );
-      await File(drafts.legacyPath)
-          .writeAsString(jsonEncode(legacy.toJson()));
+      await File(drafts.legacyPath).writeAsString(jsonEncode(legacy.toJson()));
       final loaded = await drafts.load();
       expect(loaded, isNotNull);
       expect(loaded!.points, hasLength(12));
@@ -136,10 +141,9 @@ void main() {
   group('trip points sidecar', () {
     test('small trip stays inline; large trip uses ndjson sidecar', () async {
       final smallPts = line(10);
-      final small = await store.saveTrip(
-          TripMode.car, 1, 2, smallPts);
-      final smallBody =
-          await File('${tmp.path}/trip_${small.id}.json').readAsString();
+      final small = await store.saveTrip(TripMode.car, 1, 2, smallPts);
+      final smallBody = await File('${tmp.path}/trip_${small.id}.json')
+          .readAsString();
       final smallJson = jsonDecode(smallBody) as Map<String, dynamic>;
       expect(smallJson['pointsFile'], isNull);
       expect((smallJson['points'] as List).length, 10);
@@ -160,9 +164,9 @@ void main() {
         scoreReasons: const [],
       );
       await encodeTripForDisk(tmp.path, big);
-      final body =
-          jsonDecode(await File(tripJsonPath(tmp.path, big.id)).readAsString())
-              as Map<String, dynamic>;
+      final body = jsonDecode(
+        await File(tripJsonPath(tmp.path, big.id)).readAsString(),
+      ) as Map<String, dynamic>;
       expect(body['pointsFile'], 'trip_big-side.points.ndjson');
       expect(body['points'], isEmpty);
       expect(body['pointCount'], kTripPointsSidecarThreshold);
@@ -189,17 +193,19 @@ void main() {
       );
       await encodeTripForDisk(tmp.path, big);
       // 写入索引以便 deleteTrip 正常跑
-      await File('${tmp.path}/trips_index.json').writeAsString(jsonEncode([
-        {
-          'id': big.id,
-          'mode': 'car',
-          'start': 1,
-          'end': 2,
-          'dist': 0,
-          'score': 0,
-          'demo': false
-        }
-      ]));
+      await File('${tmp.path}/trips_index.json').writeAsString(
+        jsonEncode([
+          {
+            'id': big.id,
+            'mode': 'car',
+            'start': 1,
+            'end': 2,
+            'dist': 0,
+            'score': 0,
+            'demo': false,
+          },
+        ]),
+      );
       await store.deleteTrip(big.id);
       expect(await File(tripJsonPath(tmp.path, big.id)).exists(), isFalse);
       expect(await File(tripPointsPath(tmp.path, big.id)).exists(), isFalse);
@@ -209,7 +215,9 @@ void main() {
   group('cloud compare', () {
     test('fromIds reports only-local / only-cloud / both', () {
       final c = CloudLocalCompare.fromIds(
-          ['a', 'b', 'c'], ['b', 'c', 'd', 'e']);
+        ['a', 'b', 'c'],
+        ['b', 'c', 'd', 'e'],
+      );
       expect(c.localCount, 3);
       expect(c.cloudCount, 4);
       expect(c.onlyLocalIds, ['a']);
@@ -220,11 +228,15 @@ void main() {
 
     test('localIdFromStoragePath parses public and private paths', () {
       expect(
-          CloudLocalCompare.localIdFromStoragePath(
-              'public-files/uid/trip123.json'),
-          'trip123');
-      expect(CloudLocalCompare.localIdFromStoragePath('uid/trip456.json'),
-          'trip456');
+        CloudLocalCompare.localIdFromStoragePath(
+          'public-files/uid/trip123.json',
+        ),
+        'trip123',
+      );
+      expect(
+        CloudLocalCompare.localIdFromStoragePath('uid/trip456.json'),
+        'trip456',
+      );
       expect(CloudLocalCompare.localIdFromStoragePath(''), isNull);
     });
   });
@@ -239,8 +251,7 @@ void main() {
     });
 
     test('tracks-manifest.json package urls use Toryphoto77', () {
-      final raw =
-          File('data/tracks-manifest.json').readAsStringSync();
+      final raw = File('data/tracks-manifest.json').readAsStringSync();
       expect(raw.contains('wangtao969'), isFalse);
       expect(raw.contains('Toryphoto77/drive-track'), isTrue);
     });
@@ -252,46 +263,57 @@ void main() {
       expect(phone.label, contains('手机 GPS'));
       expect(phone.label, contains('8 m'));
       const ext = GpsSourceBadge(
-          externalActive: true, deviceName: 'BX280', accuracyM: 2, hz: 10);
-      expect(ext.label, contains('外接 GPS'));
+        externalActive: true,
+        deviceName: 'BX280',
+        accuracyM: 2,
+        hz: 10,
+      );
+      expect(ext.label, contains('GPS模块'));
       expect(ext.label, contains('BX280'));
-      expect(ext.label, contains('2 m'));
+      expect(ext.label, contains('2.0 m'));
     });
   });
 
   group('device center as bottom tab', () {
-    test('main shell uses 4-way tab including embedded DeviceCenterPage', () {
+    test('main shell uses 5-way tab including embedded DeviceCenterPage', () {
       final main = File('lib/main.dart').readAsStringSync();
-      // v1.7.4：四页改成 PageView（可左右滑动），外壳 key 变为 tabs。
+      // v1.7.4：五页改成 PageView（可左右滑动），外壳 key 变为 tabs。
       expect(main, contains("ValueKey('tabs')"));
       expect(main, contains('PageView('));
       expect(main, contains('dragProgress: _tabDrag'));
       // v1.7.x：嵌入页需要拿到行程库以支持“视频同步”入口。
       expect(main, contains('DeviceCenterPage(embedded: true, store: store)'));
       expect(main, contains('void _goTab(int i)'));
-      expect(main, contains('底部导航四页同壳'));
+      expect(main, contains('底部导航五页同壳'));
       expect(main, isNot(contains('直接打开设备中心')));
-      expect(main, contains('selectedIndex: tab.clamp(0, 3)'));
+      expect(main, contains('selectedIndex: tab.clamp(0, 4)'));
     });
   });
 
   group('cold start splash pins', () {
-    test('system splash icon bg black; Flutter splash icon opacity 1', () {
+    test('brand splash kept; system splash icon transparent on Android 12+', () {
       final v31 = File('android/app/src/main/res/values-v31/styles.xml')
           .readAsStringSync();
+      expect(v31, contains('@drawable/splash_transparent'));
       expect(v31, contains('windowSplashScreenIconBackgroundColor'));
-      expect(v31, contains('@android:color/black'));
+      expect(v31, contains('@android:color/transparent'));
+      final v33 = File('android/app/src/main/res/values-v33/styles.xml')
+          .readAsStringSync();
+      expect(v33, contains('@drawable/splash_transparent'));
+      expect(v33, contains('@android:color/transparent'));
+      expect(v33, isNot(contains('iconless')));
+      final main = File('lib/main.dart').readAsStringSync();
+      expect(main, contains('home: SplashPage('));
       final splash = File('lib/splash_page.dart').readAsStringSync();
-      expect(splash, contains('AlwaysStoppedAnimation(1.0)'));
-      expect(splash, contains('Color(0xFF000000)'));
+      expect(splash, contains('Duration(milliseconds: 1500)'));
     });
   });
 
   group('native recording strategy pins', () {
     test('TrackService uses START_STICKY and keeps service when recording', () {
       final kt = File(
-              'android/app/src/main/kotlin/com/chixi/drive_track/MainActivity.kt')
-          .readAsStringSync();
+        'android/app/src/main/kotlin/com/chixi/drive_track/MainActivity.kt',
+      ).readAsStringSync();
       // v1.6.1：正常录制时仍然 START_STICKY（系统回收后继续采点）；
       // 但系统重建时若录制标志已清掉、启动前台服务失败、无定位权限，
       // 一律 START_NOT_STICKY + stopSelf，避免「通知栏记录中却没数据」。
@@ -300,11 +322,8 @@ void main() {
       expect(kt.contains('isRecordingFlag()'), isTrue);
       expect(kt.contains('recordingActive'), isTrue);
       expect(kt.contains('recording_native_points.ndjson'), isTrue);
-      expect(kt.contains('Force-stop may interrupt'), isTrue);
-      expect(
-          kt.contains(
-              'if (!TrackService.recordingActive)'),
-          isTrue);
+      expect(kt.contains('强停可能中断'), isTrue);
+      expect(kt.contains('if (!TrackService.recordingActive)'), isTrue);
       // 前台服务启动失败必须回传错误给 Dart，而不是 FATAL 掉主线程。
       expect(kt.contains('FOREGROUND_FAILED'), isTrue);
       expect(kt.contains('CrashLogger'), isTrue);

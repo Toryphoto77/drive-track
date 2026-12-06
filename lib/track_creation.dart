@@ -34,12 +34,17 @@ String? kartTrackProblem(TrackPackage? package) {
 List<GeoPoint> _geoPoints(List<TrackPoint> points) =>
     points.map((p) => GeoPoint(p.lat, p.lon)).toList();
 
-/// 实测草稿需至少 30 点、100 米，并回到起点 100 米范围内。
-String? measuredTrackProblem(List<TrackPoint> points) {
+/// 实测草稿需至少 30 点、100 米；[requireClosed] 为 true 时还要求
+/// 起点与终点相距 100 米以内（闭合）。开放赛道（不回到起点）允许
+/// 传 false 跳过闭合校验，避免用户采集后无法结束。
+String? measuredTrackProblem(
+  List<TrackPoint> points, {
+  bool requireClosed = true,
+}) {
   if (points.length < 30) return '实测点不足 30 个，请继续沿赛道行驶';
   final geo = _geoPoints(points);
   if (polylineLengthM(geo) < 100) return '实测轨迹不足 100 米，请完成整圈';
-  if (polylineLengthM([geo.first, geo.last]) > 100) {
+  if (requireClosed && polylineLengthM([geo.first, geo.last]) > 100) {
     return '起点与终点相距超过 100 米，请回到起点附近再完成';
   }
   return null;
@@ -50,8 +55,9 @@ TrackPackage measuredTrackPackage({
   required String id,
   required String name,
   required List<TrackPoint> points,
+  bool allowOpen = false,
 }) {
-  final problem = measuredTrackProblem(points);
+  final problem = measuredTrackProblem(points, requireClosed: !allowOpen);
   if (problem != null) throw ArgumentError(problem);
   final startMs = points.first.timeMs;
   final trip = Trip(

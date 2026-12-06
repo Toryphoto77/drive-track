@@ -1,4 +1,4 @@
-/// 摩托压弯图表模块（v0.1.4 新文件，不改动已有文件）。
+/// 摩托压弯图表模块。
 ///
 /// 可信门控（硬规则）：
 /// - 只有 [isCalibratedAndMounted] 为真才画曲线 / 散点 / 分布 / 榜单。
@@ -42,13 +42,19 @@ Widget _card({required Widget child}) {
 }
 
 Widget _title(String t) {
-  return Text(t,
-      style: const TextStyle(
-          color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold));
+  return Text(
+    t,
+    style: const TextStyle(
+      color: Colors.white,
+      fontSize: 16,
+      fontWeight: FontWeight.bold,
+    ),
+  );
 }
 
-const Widget _emptyNote =
-    Text('暂无', style: TextStyle(color: Colors.white54, fontSize: 13));
+const Widget _emptyNote = Text('暂无',
+  style: TextStyle(color: Colors.white54, fontSize: 13),
+);
 
 /// 门控占位：未固定 + 标定时只显示这一行短标签。
 class LeanNotTrustedNote extends StatelessWidget {
@@ -57,12 +63,16 @@ class LeanNotTrustedNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _card(
-      child: const Row(children: [
-        Icon(Icons.info_outline, color: Colors.orange, size: 18),
-        SizedBox(width: 8),
-        Text(leanNotTrustedLabel,
-            style: TextStyle(color: Colors.white70, fontSize: 14)),
-      ]),
+      child: const Row(
+        children: [
+          Icon(Icons.info_outline, color: Colors.orange, size: 18),
+          SizedBox(width: 8),
+          Text(
+            leanNotTrustedLabel,
+            style: TextStyle(color: Colors.white70, fontSize: 14),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -85,9 +95,10 @@ class _LeanTimeChartState extends State<LeanTimeChart> {
   void _pick(Offset local, double width) {
     final n = widget.points.length;
     if (n < 2 || width <= 0) return;
-    final idx = ((local.dx / width).clamp(0.0, 1.0) * (n - 1))
-        .round()
-        .clamp(0, n - 1);
+    final idx = ((local.dx / width).clamp(0.0, 1.0) * (n - 1)).round().clamp(
+      0,
+      n - 1,
+    );
     setState(() => _sel = idx);
     widget.onPointSelected?.call(idx);
   }
@@ -97,37 +108,56 @@ class _LeanTimeChartState extends State<LeanTimeChart> {
     final pts = widget.points;
     if (pts.length < 2) return _emptyNote;
     final sel = _sel;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Row(children: [
-        _LegendDot(_kLeft, '左倾'),
-        SizedBox(width: 12),
-        _LegendDot(_kRight, '右倾'),
-      ]),
-      const SizedBox(height: 8),
-      SizedBox(
-        height: 240,
-        width: double.infinity,
-        child: LayoutBuilder(builder: (_, c) {
-          final size = Size(c.maxWidth, 240);
-          return GestureDetector(
-            onTapDown: (d) => _pick(d.localPosition, size.width),
-            onPanUpdate: (d) => _pick(d.localPosition, size.width),
-            child: CustomPaint(
-                size: size,
-                painter: _LeanTimePainter(points: pts, selected: sel)),
-          );
-        }),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        sel != null
-            ? '${_fmtClock(pts[sel].timeMs)} · '
-                '${pts[sel].roll < 0 ? '左倾' : pts[sel].roll > 0 ? '右倾' : '直立'} '
-                '${pts[sel].roll.abs().toStringAsFixed(0)}°'
-            : '点击或拖动曲线查看该点倾角',
-        style: const TextStyle(color: Colors.white70, fontSize: 13),
-      ),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            _LegendDot(_kLeft, '左倾'),
+            SizedBox(width: 12),
+            _LegendDot(_kRight, '右倾'),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 240,
+          width: double.infinity,
+          child: LayoutBuilder(
+            builder: (_, c) {
+              final size = Size(c.maxWidth, 240);
+              return GestureDetector(
+                onTapDown: (d) => _pick(d.localPosition, size.width),
+                onPanUpdate: (d) => _pick(d.localPosition, size.width),
+                child: CustomPaint(
+                  size: size,
+                  painter: _LeanTimePainter(points: pts, selected: sel),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 6),
+        // TEST79：固定两行高度，避免逐点数值位数变化导致卡片高度跳动。
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: Text(
+              sel != null
+                  ? '${_fmtClock(pts[sel].timeMs)} · '
+                        '${pts[sel].roll < 0
+                            ? '左倾'
+                            : pts[sel].roll > 0
+                            ? '右倾'
+                            : '直立'} '
+                        '${pts[sel].roll.abs().toStringAsFixed(0)}°'
+                  : '点击或拖动曲线查看该点倾角',
+              style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -162,32 +192,42 @@ class _LeanTimePainter extends CustomPainter {
       final yy = y(v);
       canvas.drawLine(Offset(padL, yy), Offset(padL + w, yy), grid);
       final tp = TextPainter(
-          text: TextSpan(text: '${v.toStringAsFixed(0)}°', style: textStyle),
-          textDirection: TextDirection.ltr)
-        ..layout();
+        text: TextSpan(text: '${v.toStringAsFixed(0)}°', style: textStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
       tp.paint(canvas, Offset(2, yy - 6));
     }
     // 零线（直立）加粗。
-    canvas.drawLine(Offset(padL, y(0)), Offset(padL + w, y(0)),
-        Paint()..color = Colors.white.withValues(alpha: 0.35));
+    canvas.drawLine(
+      Offset(padL, y(0)),
+      Offset(padL + w, y(0)),
+      Paint()..color = Colors.white.withValues(alpha: 0.35),
+    );
     for (var i = 1; i < points.length; i++) {
       final a = points[i - 1], b = points[i];
       // 段颜色按段中点符号定：跨零段按终点符号，避免一段两种色不断裂。
       final color = b.roll < 0 ? _kLeft : _kRight;
       canvas.drawLine(
-          Offset(x(i - 1), y(a.roll)),
-          Offset(x(i), y(b.roll)),
-          Paint()
-            ..color = color
-            ..strokeWidth = 2.5
-            ..strokeCap = StrokeCap.round);
+        Offset(x(i - 1), y(a.roll)),
+        Offset(x(i), y(b.roll)),
+        Paint()
+          ..color = color
+          ..strokeWidth = 2.5
+          ..strokeCap = StrokeCap.round,
+      );
     }
     if (selected != null) {
       final sx = x(selected!);
-      canvas.drawLine(Offset(sx, padT), Offset(sx, padT + h),
-          Paint()..color = Colors.white.withValues(alpha: 0.35));
-      canvas.drawCircle(Offset(sx, y(points[selected!].roll)), 5,
-          Paint()..color = Colors.white);
+      canvas.drawLine(
+        Offset(sx, padT),
+        Offset(sx, padT + h),
+        Paint()..color = Colors.white.withValues(alpha: 0.35),
+      );
+      canvas.drawCircle(
+        Offset(sx, y(points[selected!].roll)),
+        5,
+        Paint()..color = Colors.white,
+      );
     }
   }
 
@@ -238,20 +278,40 @@ class _LeanScatterPainter extends CustomPainter {
       final yy = padT + h * k / 4;
       canvas.drawLine(Offset(padL, yy), Offset(padL + w, yy), grid);
     }
-    canvas.drawLine(Offset(padL, y(_zeroRollPoint(lo, hi))), Offset(padL + w, y(_zeroRollPoint(lo, hi))),
-        Paint()..color = Colors.white.withValues(alpha: 0.35));
+    canvas.drawLine(
+      Offset(padL, y(_zeroRollPoint(lo, hi))),
+      Offset(padL + w, y(_zeroRollPoint(lo, hi))),
+      Paint()..color = Colors.white.withValues(alpha: 0.35),
+    );
     for (final p in points) {
-      final color = p.roll < 0 ? _kLeft : (p.roll > 0 ? _kRight : Colors.white38);
+      final color = p.roll < 0
+          ? _kLeft
+          : (p.roll > 0 ? _kRight : Colors.white38);
       canvas.drawCircle(Offset(x(p), y(p)), 3.5, Paint()..color = color);
     }
   }
 
   // 仅为画零线构造一个 roll=0 的点（不参与数据统计）。
   TrackPoint _zeroRollPoint(double lo, double hi) => TrackPoint(
-        timeMs: 0, lat: 0, lon: 0, alt: 0, speed: 0, bearing: 0, hAcc: 0,
-        vAcc: 0, speedAcc: 0, provider: '', longG: 0, latG: 0, vertG: 0,
-        pitch: 0, roll: 0, heading: 0, pressureHpa: 0, calibrated: false,
-      );
+    timeMs: 0,
+    lat: 0,
+    lon: 0,
+    alt: 0,
+    speed: 0,
+    bearing: 0,
+    hAcc: 0,
+    vAcc: 0,
+    speedAcc: 0,
+    provider: '',
+    longG: 0,
+    latG: 0,
+    vertG: 0,
+    pitch: 0,
+    roll: 0,
+    heading: 0,
+    pressureHpa: 0,
+    calibrated: false,
+  );
 
   @override
   bool shouldRepaint(_LeanScatterPainter old) => old.points != points;
@@ -278,33 +338,42 @@ class LeanDistributionBar extends StatelessWidget {
     }
     final total = left + right + rest;
     if (total == 0 || (left == 0 && right == 0)) return _emptyNote;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(6),
-        child: Row(children: [
-          if (left > 0)
-            Expanded(
-                flex: left,
-                child: Container(height: 18, color: _kLeft)),
-          if (rest > 0)
-            Expanded(
-                flex: rest,
-                child: Container(height: 18, color: Colors.white24)),
-          if (right > 0)
-            Expanded(
-                flex: right,
-                child: Container(height: 18, color: _kRight)),
-        ]),
-      ),
-      const SizedBox(height: 6),
-      Text(
-          '左倾 $left 秒（${(left / total * 100).toStringAsFixed(0)}%） · '
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: Row(
+            children: [
+              if (left > 0)
+                Expanded(
+                  flex: left,
+                  child: Container(height: 18, color: _kLeft),
+                ),
+              if (rest > 0)
+                Expanded(
+                  flex: rest,
+                  child: Container(height: 18, color: Colors.white24),
+                ),
+              if (right > 0)
+                Expanded(
+                  flex: right,
+                  child: Container(height: 18, color: _kRight),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text('左倾 $left 秒（${(left / total * 100).toStringAsFixed(0)}%） · '
           '直立 / 小倾角 $rest 秒 · '
           '右倾 $right 秒（${(right / total * 100).toStringAsFixed(0)}%）',
-          style: const TextStyle(color: Colors.white70, fontSize: 12)),
-      const Text('仅 |倾角| ≥ 10° 计入左右倾',
-          style: TextStyle(color: Colors.white54, fontSize: 11)),
-    ]);
+          style: const TextStyle(color: Colors.white70, fontSize: 12),
+        ),
+        Text('仅 |倾角| ≥ 10° 计入左右倾',
+          style: TextStyle(color: Colors.white54, fontSize: 11),
+        ),
+      ],
+    );
   }
 }
 
@@ -319,14 +388,17 @@ class CornerLeanRanking extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final corners = events.where((e) => e.kind == 'corner').toList()
-      ..sort((a, b) => math
-          .max(b.maxLeanLeft, b.maxLeanRight)
-          .compareTo(math.max(a.maxLeanLeft, a.maxLeanRight)));
+      ..sort(
+        (a, b) => math
+            .max(b.maxLeanLeft, b.maxLeanRight)
+            .compareTo(math.max(a.maxLeanLeft, a.maxLeanRight)),
+      );
     if (corners.isEmpty) return _emptyNote;
-    return Column(children: [
-      for (var i = 0; i < corners.length; i++)
-        _row(i + 1, corners[i]),
-    ]);
+    return Column(
+      children: [
+        for (var i = 0; i < corners.length; i++) _row(i + 1, corners[i]),
+      ],
+    );
   }
 
   Widget _row(int rank, TripEvent e) {
@@ -338,28 +410,34 @@ class CornerLeanRanking extends StatelessWidget {
         onTap: onEventTap == null ? null : () => onEventTap!(e),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-          child: Row(children: [
-            SizedBox(
-              width: 28,
-              child: Text('$rank',
+          child: Row(
+            children: [
+              SizedBox(
+                width: 28,
+                child: Text(
+                  '$rank',
                   style: TextStyle(
-                      color: rank == 1 ? _kRight : Colors.white70,
-                      fontSize: 14,
-                      fontWeight:
-                          rank == 1 ? FontWeight.bold : FontWeight.normal)),
-            ),
-            Expanded(
-              child: Text(
+                    color: rank == 1 ? _kRight : Colors.white70,
+                    fontSize: 14,
+                    fontWeight: rank == 1 ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
                   '${_fmtClock(e.startMs)} · $side倾 ${maxLean.toStringAsFixed(0)}° '
-                  '（左 ${e.maxLeanLeft.toStringAsFixed(0)}° / '
-                  '右 ${e.maxLeanRight.toStringAsFixed(0)}°）',
-                  style: const TextStyle(color: Colors.white, fontSize: 13)),
-            ),
-            Text(
+                    '（左 ${e.maxLeanLeft.toStringAsFixed(0)}° / '
+                    '右 ${e.maxLeanRight.toStringAsFixed(0)}°）',
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                ),
+              ),
+              Text(
                 '${(e.entrySpeed * 3.6).toStringAsFixed(0)} → '
                 '${(e.exitSpeed * 3.6).toStringAsFixed(0)} km/h',
-                style: const TextStyle(color: Colors.white70, fontSize: 12)),
-          ]),
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -386,23 +464,26 @@ class LeanChartSection extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!isCalibratedAndMounted) return const LeanNotTrustedNote();
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _title('压弯'),
-        const SizedBox(height: 8),
-        LeanTimeChart(points: trip.points, onPointSelected: onPointSelected),
-        const SizedBox(height: 16),
-        _title('倾角 - 速度'),
-        const SizedBox(height: 8),
-        LeanSpeedScatter(points: trip.points),
-        const SizedBox(height: 16),
-        _title('左右倾角分布'),
-        const SizedBox(height: 8),
-        LeanDistributionBar(points: trip.points),
-        const SizedBox(height: 16),
-        _title('每弯最大倾角榜'),
-        const SizedBox(height: 8),
-        CornerLeanRanking(events: trip.events, onEventTap: onEventTap),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _title('压弯'),
+          const SizedBox(height: 8),
+          LeanTimeChart(points: trip.points, onPointSelected: onPointSelected),
+          const SizedBox(height: 16),
+          _title('倾角 - 速度'),
+          const SizedBox(height: 8),
+          LeanSpeedScatter(points: trip.points),
+          const SizedBox(height: 16),
+          _title('左右倾角分布'),
+          const SizedBox(height: 8),
+          LeanDistributionBar(points: trip.points),
+          const SizedBox(height: 16),
+          _title('每弯最大倾角榜'),
+          const SizedBox(height: 8),
+          CornerLeanRanking(events: trip.events, onEventTap: onEventTap),
+        ],
+      ),
     );
   }
 }
@@ -414,13 +495,20 @@ class _LegendDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
           width: 10,
           height: 10,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-      const SizedBox(width: 4),
-      Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-    ]);
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white70, fontSize: 12),
+        ),
+      ],
+    );
   }
 }

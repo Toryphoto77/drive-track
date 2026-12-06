@@ -20,9 +20,9 @@ TimedPoint _pt(int t, double lon) =>
     TimedPoint(timeMs: t, lat: 0, lon: lon, speed: 10);
 
 LapTimer _timerWithSectors() => LapTimer(
-      startFinish: const GeoPoint(0, 0),
-      sectorPoints: const [GeoPoint(0, 0.001), GeoPoint(0, 0.002)],
-    );
+  startFinish: const GeoPoint(0, 0),
+  sectorPoints: const [GeoPoint(0, 0.001), GeoPoint(0, 0.002)],
+);
 
 void main() {
   group('进行中分段只读 API（有分段点）', () {
@@ -64,7 +64,9 @@ void main() {
       timer.addPoint(_pt(41000, 0.002));
       // 完圈走绕行闭合（北侧迂回回起终点），不用原路返回：
       // 原路返回的线段会穿过扇区点，给新圈误记 0 时刻分段。
-      timer.addPoint(TimedPoint(timeMs: 46000, lat: 0.002, lon: 0.002, speed: 10));
+      timer.addPoint(
+        TimedPoint(timeMs: 46000, lat: 0.002, lon: 0.002, speed: 10),
+      );
       timer.addPoint(TimedPoint(timeMs: 51000, lat: 0.002, lon: 0, speed: 10));
       timer.addPoint(_pt(61000, 0)); // 完圈，第 2 圈开始
       expect(timer.bestLap!.durationMs, 60000);
@@ -94,8 +96,7 @@ void main() {
       expect(timer.predictedLapMsVsBest, 60000); // 40000 + 20000
     });
 
-    test('参照圈分段数 <= 已完成分段数时预测圈为 null（口径不一致不硬拼）',
-        () {
+    test('参照圈分段数 <= 已完成分段数时预测圈为 null（口径不一致不硬拼）', () {
       final timer = _timerWithSectors();
       // 第 1 圈只触发 S1 就完圈：分段为 [20000, 40000]（2 段），
       // 圈速 60000，成为最佳圈。
@@ -103,7 +104,9 @@ void main() {
       timer.addPoint(_pt(1000, 0));
       timer.addPoint(_pt(21000, 0.001));
       // 同上：绕行闭合回起终点，不原路返回穿扇区点。
-      timer.addPoint(TimedPoint(timeMs: 31000, lat: 0.002, lon: 0.001, speed: 10));
+      timer.addPoint(
+        TimedPoint(timeMs: 31000, lat: 0.002, lon: 0.001, speed: 10),
+      );
       timer.addPoint(TimedPoint(timeMs: 41000, lat: 0.002, lon: 0, speed: 10));
       timer.addPoint(_pt(61000, 0));
       expect(timer.bestLap!.sectorsMs, [20000, 40000]);
@@ -114,6 +117,30 @@ void main() {
       expect(timer.currentCompletedSectorsMs, [15000, 20000]);
       expect(timer.currentSectorDeltasVsBest, [-5000, -20000]);
       expect(timer.predictedLapMsVsBest, isNull);
+    });
+    test('任意参照圈驱动分段 Delta 与预测圈，不强制使用本节最佳', () {
+      final timer = _timerWithSectors();
+      timer.addPoint(_pt(0, -0.001));
+      timer.addPoint(_pt(1000, 0));
+      timer.addPoint(_pt(21000, 0.001));
+      timer.addPoint(
+        TimedPoint(timeMs: 31000, lat: 0.002, lon: 0.001, speed: 10),
+      );
+      timer.addPoint(TimedPoint(timeMs: 41000, lat: 0.002, lon: 0, speed: 10));
+      timer.addPoint(_pt(61000, 0));
+      timer.addPoint(_pt(76000, 0.001));
+      const reference = Lap(
+        number: 7,
+        startMs: 0,
+        endMs: 58000,
+        durationMs: 58000,
+        pausedMs: 0,
+        dwellNotCounted: false,
+        sectorsMs: [18000, 20000, 20000],
+      );
+      expect(timer.currentSectorDeltasVs(reference), [-3000]);
+      expect(timer.predictedLapMsVs(reference), 55000);
+      expect(timer.currentSectorDeltasVsBest, [-5000]);
     });
   });
 

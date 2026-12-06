@@ -1,3 +1,4 @@
+import 'app_locale.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -39,15 +40,15 @@ enum ChallengeType { accel0100, accel0400, brake1000 }
 
 extension ChallengeTypeLabel on ChallengeType {
   String get label => switch (this) {
-        ChallengeType.accel0100 => '0-100 加速',
-        ChallengeType.accel0400 => '0-400 加速',
-        ChallengeType.brake1000 => '100-0 刹停',
-      };
+    ChallengeType.accel0100 => '0-100 加速',
+    ChallengeType.accel0400 => '0-400 加速',
+    ChallengeType.brake1000 => '100-0 刹停',
+  };
   String get shortLabel => switch (this) {
-        ChallengeType.accel0100 => '0-100',
-        ChallengeType.accel0400 => '0-400',
-        ChallengeType.brake1000 => '100-0',
-      };
+    ChallengeType.accel0100 => '0-100',
+    ChallengeType.accel0400 => '0-400',
+    ChallengeType.brake1000 => '100-0',
+  };
 
   /// 目标速度（km/h）：0-100 与 100-0 用 100，0-400 用 400。
   double get targetKmh => this == ChallengeType.accel0400 ? 400 : 100;
@@ -67,8 +68,7 @@ int? normalizeAccelerationDurationMs({
   required double airDensityKgM3,
 }) {
   if (durationMs <= 0 || airDensityKgM3 <= 0) return null;
-  return (durationMs *
-          math.sqrt(standardAirDensityKgM3 / airDensityKgM3))
+  return (durationMs * math.sqrt(standardAirDensityKgM3 / airDensityKgM3))
       .round();
 }
 
@@ -103,6 +103,65 @@ class SpeedSample {
 
 enum ChallengePhase { idle, armed, running, finished, invalid }
 
+/// 一个真实速度阈值分段的耗时；不使用插值或估算距离。
+class PerformanceSplit {
+  const PerformanceSplit({
+    required this.label,
+    required this.targetKmh,
+    required this.durationMs,
+  });
+
+  final String label;
+  final double targetKmh;
+  final int durationMs;
+
+  Map<String, dynamic> toJson() => {
+    'label': label,
+    'targetKmh': targetKmh,
+    'durationMs': durationMs,
+  };
+
+  static PerformanceSplit? fromJson(Map<String, dynamic> json) {
+    final label = json['label']?.toString();
+    final targetKmh = (json['targetKmh'] as num?)?.toDouble();
+    final durationMs = (json['durationMs'] as num?)?.toInt();
+    if (label == null ||
+        label.isEmpty ||
+        targetKmh == null ||
+        durationMs == null) {
+      return null;
+    }
+    return PerformanceSplit(
+      label: label,
+      targetKmh: targetKmh,
+      durationMs: durationMs,
+    );
+  }
+}
+
+/// 曲线上的一点，时间从本次起表样本起算。
+class PerformanceCurvePoint {
+  const PerformanceCurvePoint({
+    required this.elapsedMs,
+    required this.speedKmh,
+  });
+
+  final int elapsedMs;
+  final double speedKmh;
+
+  Map<String, dynamic> toJson() => {
+    'elapsedMs': elapsedMs,
+    'speedKmh': speedKmh,
+  };
+
+  static PerformanceCurvePoint? fromJson(Map<String, dynamic> json) {
+    final elapsedMs = (json['elapsedMs'] as num?)?.toInt();
+    final speedKmh = (json['speedKmh'] as num?)?.toDouble();
+    if (elapsedMs == null || speedKmh == null) return null;
+    return PerformanceCurvePoint(elapsedMs: elapsedMs, speedKmh: speedKmh);
+  }
+}
+
 /// 一次已完结的计时结果。valid=false 时 durationMs 为 null，
 /// 且调用方（页面）必须不把它写入历史与最好成绩。
 class ChallengeOutcome {
@@ -116,6 +175,8 @@ class ChallengeOutcome {
     this.airDensityKgM3,
     this.densityAltitudeM,
     this.normalizedDurationMs,
+    this.splits = const [],
+    this.curve = const [],
   });
 
   final ChallengeType type;
@@ -127,11 +188,12 @@ class ChallengeOutcome {
   final double? airDensityKgM3;
   final double? densityAltitudeM;
   final int? normalizedDurationMs;
+  final List<PerformanceSplit> splits;
+  final List<PerformanceCurvePoint> curve;
 
   bool get valid => phase == ChallengePhase.finished && durationMs != null;
 
-  double? get durationSeconds =>
-      durationMs == null ? null : durationMs! / 1000;
+  double? get durationSeconds => durationMs == null ? null : durationMs! / 1000;
 }
 
 /// 性能挑战计时引擎：纯 Dart，可单元测试，不依赖 Flutter widget
@@ -184,6 +246,10 @@ class PerformanceChallengeEngine {
   double _airDensitySum = 0;
   double _densityAltitudeSum = 0;
   int _environmentCount = 0;
+  final List<PerformanceSplit> _splits = [];
+  final List<PerformanceCurvePoint> _curve = [];
+  int _nextSplitIndex = 0;
+  int? _lastSplitMs;
 
   void arm() {
     phase = ChallengePhase.armed;
@@ -198,6 +264,10 @@ class PerformanceChallengeEngine {
     _airDensitySum = 0;
     _densityAltitudeSum = 0;
     _environmentCount = 0;
+    _splits.clear();
+    _curve.clear();
+    _nextSplitIndex = 0;
+    _lastSplitMs = null;
   }
 
   void cancel() {
@@ -243,13 +313,16 @@ class PerformanceChallengeEngine {
         return phase;
       }
     }
-    final accuracyBad = (s.hAccM != null && s.hAccM! > maxHAccM) ||
+    final accuracyBad =
+        (s.hAccM != null && s.hAccM! > maxHAccM) ||
         (s.speedAccMps != null && s.speedAccMps! > maxSpeedAccMps);
     if (accuracyBad) {
       badSampleCount++;
       if (phase == ChallengePhase.running) {
-        _invalidate('GPS 精度不足（水平精度 > 20 m 或速度精度 > 2.0 m/s），'
-            '成绩无效，未记入历史。');
+        _invalidate(
+          'GPS 精度不足（水平精度 > 20 m 或速度精度 > 2.0 m/s），'
+          '成绩无效，未记入历史。',
+        );
         return phase;
       }
       // 待命期超门槛样本：不触发起表，只计数；本次样本不更新 _last
@@ -268,12 +341,10 @@ class PerformanceChallengeEngine {
       // 0-400 的硬件门槛在页面层拦截，引擎只看速度。
       case ChallengeType.accel0100:
       case ChallengeType.accel0400:
-        if (phase == ChallengePhase.armed &&
-            s.speedKmh >= startThresholdKmh) {
+        if (phase == ChallengePhase.armed && s.speedKmh >= startThresholdKmh) {
           phase = ChallengePhase.running;
           startMs = s.timeMs;
-        } else if (phase == ChallengePhase.running &&
-            s.speedKmh >= targetKmh) {
+        } else if (phase == ChallengePhase.running && s.speedKmh >= targetKmh) {
           _finish(s.timeMs);
         }
       case ChallengeType.brake1000:
@@ -291,6 +362,38 @@ class PerformanceChallengeEngine {
     }
     if (startMs != null &&
         (phase == ChallengePhase.running || phase == ChallengePhase.finished)) {
+      _curve.add(
+        PerformanceCurvePoint(
+          elapsedMs: s.timeMs - startMs!,
+          speedKmh: s.speedKmh,
+        ),
+      );
+      final splitPlan = switch (type) {
+        ChallengeType.accel0100 => const [('0–50', 50.0), ('50–100', 100.0)],
+        ChallengeType.accel0400 => const [
+          ('0–100', 100.0),
+          ('100–200', 200.0),
+          ('200–300', 300.0),
+          ('300–400', 400.0),
+        ],
+        ChallengeType.brake1000 => const [('100–50', 50.0), ('50–0', 2.0)],
+      };
+      while (_nextSplitIndex < splitPlan.length) {
+        final (label, target) = splitPlan[_nextSplitIndex];
+        final reached = type == ChallengeType.brake1000
+            ? s.speedKmh <= target
+            : s.speedKmh >= target;
+        if (!reached) break;
+        _splits.add(
+          PerformanceSplit(
+            label: label,
+            targetKmh: target,
+            durationMs: s.timeMs - (_lastSplitMs ?? startMs!),
+          ),
+        );
+        _lastSplitMs = s.timeMs;
+        _nextSplitIndex++;
+      }
       final pressure = s.pressurePa;
       final temperature = s.temperatureC;
       if (pressure != null && temperature != null) {
@@ -321,9 +424,8 @@ class PerformanceChallengeEngine {
   }
 
   ChallengeOutcome get outcome {
-    final duration = phase == ChallengePhase.finished &&
-            startMs != null &&
-            finishMs != null
+    final duration =
+        phase == ChallengePhase.finished && startMs != null && finishMs != null
         ? finishMs! - startMs!
         : null;
     final density = _environmentCount == 0
@@ -343,11 +445,13 @@ class PerformanceChallengeEngine {
       densityAltitudeM: altitude,
       normalizedDurationMs:
           duration != null && density != null && type != ChallengeType.brake1000
-              ? normalizeAccelerationDurationMs(
-                  durationMs: duration,
-                  airDensityKgM3: density,
-                )
-              : null,
+          ? normalizeAccelerationDurationMs(
+              durationMs: duration,
+              airDensityKgM3: density,
+            )
+          : null,
+      splits: List.unmodifiable(_splits),
+      curve: List.unmodifiable(_curve),
     );
   }
 
@@ -366,6 +470,8 @@ class ChallengeRunRecord {
     this.airDensityKgM3,
     this.densityAltitudeM,
     this.normalizedDurationMs,
+    this.splits = const [],
+    this.curve = const [],
   });
 
   final ChallengeType type;
@@ -375,6 +481,8 @@ class ChallengeRunRecord {
   final double? airDensityKgM3;
   final double? densityAltitudeM;
   final int? normalizedDurationMs;
+  final List<PerformanceSplit> splits;
+  final List<PerformanceCurvePoint> curve;
 
   /// 'phone' / 'external' / 'unknown'：调用方传入的来源标注，
   /// 本页不推断（Recorder 路径无法区分时写 unknown，不冒充）。
@@ -382,17 +490,24 @@ class ChallengeRunRecord {
 
   double get durationSeconds => durationMs / 1000;
 
+  /// 与另一条同项目成绩比较：负数表示本次更快，正数表示本次更慢。
+  int deltaMsAgainst(ChallengeRunRecord other) => durationMs - other.durationMs;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'type': type.name,
-        'durationMs': durationMs,
-        'createdMs': createdMs,
-        if (maxSpeedKmh != null) 'maxSpeedKmh': maxSpeedKmh,
-        if (airDensityKgM3 != null) 'airDensityKgM3': airDensityKgM3,
-        if (densityAltitudeM != null) 'densityAltitudeM': densityAltitudeM,
-        if (normalizedDurationMs != null)
-          'normalizedDurationMs': normalizedDurationMs,
-        'source': source,
-      };
+    'type': type.name,
+    'durationMs': durationMs,
+    'createdMs': createdMs,
+    if (maxSpeedKmh != null) 'maxSpeedKmh': maxSpeedKmh,
+    if (airDensityKgM3 != null) 'airDensityKgM3': airDensityKgM3,
+    if (densityAltitudeM != null) 'densityAltitudeM': densityAltitudeM,
+    if (normalizedDurationMs != null)
+      'normalizedDurationMs': normalizedDurationMs,
+    if (splits.isNotEmpty)
+      'splits': splits.map((split) => split.toJson()).toList(),
+    if (curve.isNotEmpty)
+      'curve': curve.map((point) => point.toJson()).toList(),
+    'source': source,
+  };
 
   static ChallengeRunRecord? fromJson(Map<String, dynamic> json) {
     final typeName = (json['type'] ?? '').toString();
@@ -401,6 +516,8 @@ class ChallengeRunRecord {
         .firstOrNull;
     final durationMs = (json['durationMs'] as num?)?.toInt();
     final createdMs = (json['createdMs'] as num?)?.toInt();
+    final rawSplits = json['splits'];
+    final rawCurve = json['curve'];
     if (type == null || durationMs == null || createdMs == null) {
       return null;
     }
@@ -412,6 +529,27 @@ class ChallengeRunRecord {
       airDensityKgM3: (json['airDensityKgM3'] as num?)?.toDouble(),
       densityAltitudeM: (json['densityAltitudeM'] as num?)?.toDouble(),
       normalizedDurationMs: (json['normalizedDurationMs'] as num?)?.toInt(),
+      splits: rawSplits is List
+          ? rawSplits
+                .whereType<Map>()
+                .map(
+                  (e) =>
+                      PerformanceSplit.fromJson(Map<String, dynamic>.from(e)),
+                )
+                .whereType<PerformanceSplit>()
+                .toList()
+          : const <PerformanceSplit>[],
+      curve: rawCurve is List
+          ? rawCurve
+                .whereType<Map>()
+                .map(
+                  (e) => PerformanceCurvePoint.fromJson(
+                    Map<String, dynamic>.from(e),
+                  ),
+                )
+                .whereType<PerformanceCurvePoint>()
+                .toList()
+          : const <PerformanceCurvePoint>[],
       source: (json['source'] ?? 'unknown').toString(),
     );
   }
@@ -431,8 +569,7 @@ class PerformanceChallengeStore {
       if (raw is! List) return const [];
       return raw
           .whereType<Map>()
-          .map((e) =>
-              ChallengeRunRecord.fromJson(Map<String, dynamic>.from(e)))
+          .map((e) => ChallengeRunRecord.fromJson(Map<String, dynamic>.from(e)))
           .whereType<ChallengeRunRecord>()
           .toList();
     } catch (_) {
@@ -445,7 +582,8 @@ class PerformanceChallengeStore {
       final dir = await Native.getFilesDir();
       final file = File('$dir/$fileName');
       await file.writeAsString(
-          jsonEncode(records.map((r) => r.toJson()).toList()));
+        jsonEncode(records.map((r) => r.toJson()).toList()),
+      );
       return true;
     } catch (_) {
       return false;
@@ -453,7 +591,9 @@ class PerformanceChallengeStore {
   }
 
   static ChallengeRunRecord? bestFor(
-      List<ChallengeRunRecord> records, ChallengeType type) {
+    List<ChallengeRunRecord> records,
+    ChallengeType type,
+  ) {
     final mine = records.where((r) => r.type == type).toList();
     if (mine.isEmpty) return null;
     mine.sort((a, b) => a.durationMs.compareTo(b.durationMs));
@@ -509,11 +649,14 @@ class PerformanceChallengePage extends StatefulWidget {
 
 class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
   ChallengeType _type = ChallengeType.accel0100;
-  PerformanceChallengeEngine _engine =
-      PerformanceChallengeEngine(ChallengeType.accel0100);
+  PerformanceChallengeEngine _engine = PerformanceChallengeEngine(
+    ChallengeType.accel0100,
+  );
   bool _safetyConfirmed = false;
   List<ChallengeRunRecord> _history = [];
   ChallengeOutcome? _lastOutcome;
+  ChallengeRunRecord? _lastRecord;
+  ChallengeRunRecord? _comparisonRecord;
   double? _curSpeedKmh;
   double? _curHAccM;
   double? _curSpeedAccMps;
@@ -522,6 +665,7 @@ class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
   int _badSamples = 0;
   String? _notice;
   StreamSubscription<SpeedSample>? _streamSub;
+  late final Future<void> _historyLoading;
 
   bool get _hasSource =>
       widget.recorder != null || widget.speedSampleStream != null;
@@ -533,10 +677,9 @@ class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
   @override
   void initState() {
     super.initState();
-    _loadHistory();
+    _historyLoading = _loadHistory();
     if (widget.speedSampleStream != null) {
-      _streamSub =
-          widget.speedSampleStream!.listen(_onSample, onError: (_) {});
+      _streamSub = widget.speedSampleStream!.listen(_onSample, onError: (_) {});
     } else {
       widget.recorder?.addListener(_onRecorderTick);
     }
@@ -563,16 +706,18 @@ class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
     // 精度或当成有效精度用。
     final hAcc = rec.curHAcc == 999 ? null : rec.curHAcc;
     final environment = widget.environmentReader?.call();
-    _onSample(SpeedSample(
-      timeMs: DateTime.now().millisecondsSinceEpoch,
-      speedKmh: rec.curSpeed * 3.6,
-      hAccM: hAcc,
-      // Recorder 未保留 sAcc：此处恒为 null，精度门槛只看 hAcc；
-      // 若 hAcc 亦为 null，本次成绩将判未验证（见引擎注释）。
-      speedAccMps: null,
-      pressurePa: environment?.pressurePa,
-      temperatureC: environment?.temperatureC,
-    ));
+    _onSample(
+      SpeedSample(
+        timeMs: DateTime.now().millisecondsSinceEpoch,
+        speedKmh: rec.curSpeed * 3.6,
+        hAccM: hAcc,
+        // Recorder 未保留 sAcc：此处恒为 null，精度门槛只看 hAcc；
+        // 若 hAcc 亦为 null，本次成绩将判未验证（见引擎注释）。
+        speedAccMps: null,
+        pressurePa: environment?.pressurePa,
+        temperatureC: environment?.temperatureC,
+      ),
+    );
   }
 
   void _onSample(SpeedSample s) {
@@ -595,8 +740,7 @@ class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
       _badSamples = _engine.badSampleCount;
     });
     if (before != after &&
-        (after == ChallengePhase.finished ||
-            after == ChallengePhase.invalid)) {
+        (after == ChallengePhase.finished || after == ChallengePhase.invalid)) {
       _onFinished();
     }
   }
@@ -604,11 +748,17 @@ class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
   Future<void> _onFinished() async {
     final outcome = _engine.outcome;
     if (!mounted) return;
-    setState(() => _lastOutcome = outcome);
     if (!outcome.valid || outcome.durationMs == null) {
-      setState(() => _notice = outcome.invalidReason ?? '本次成绩无效，未记入历史。');
+      setState(() {
+        _lastOutcome = outcome;
+        _lastRecord = null;
+        _comparisonRecord = null;
+        _notice = outcome.invalidReason ?? '本次成绩无效，未记入历史。';
+      });
       return;
     }
+    await _historyLoading;
+    if (!mounted) return;
     final record = ChallengeRunRecord(
       type: outcome.type,
       durationMs: outcome.durationMs!,
@@ -617,10 +767,22 @@ class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
       airDensityKgM3: outcome.airDensityKgM3,
       densityAltitudeM: outcome.densityAltitudeM,
       normalizedDurationMs: outcome.normalizedDurationMs,
+      splits: outcome.splits,
+      curve: outcome.curve,
       // Recorder 路径无法可靠区分手机 / 外接来源时写 unknown，
       // 不冒充来源；调用方若能确定来源，可在后续版本经参数传入。
       source: 'unknown',
     );
+    // 必须在把本次写入历史前取最佳，否则新纪录会错误地与自己比较。
+    final previousBest = PerformanceChallengeStore.bestFor(
+      _history,
+      record.type,
+    );
+    setState(() {
+      _lastOutcome = outcome;
+      _lastRecord = record;
+      _comparisonRecord = previousBest;
+    });
     final next = [record, ..._history];
     final ok = await PerformanceChallengeStore.save(next);
     if (!mounted) return;
@@ -638,14 +800,19 @@ class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
     }
     // v1.6.0 硬性限制：0-400 只允许用驰迹自研硬件测。
     if (t.requiresOwnHardware && !_hardwareReady) {
-      setState(() => _notice = '0-400 加速必须接入驰迹自研硬件（BLE 外接 GNSS）后测试：'
-          '手机 GPS 在 300 km/h 以上的速度误差会让成绩不可信。');
+      setState(
+        () => _notice =
+            '0-400 加速必须接入驰迹自研硬件（BLE 外接 GNSS）后测试：'
+            '手机 GPS 在 300 km/h 以上的速度误差会让成绩不可信。',
+      );
       return;
     }
     setState(() {
       _type = t;
       _engine = PerformanceChallengeEngine(t);
       _lastOutcome = null;
+      _lastRecord = null;
+      _comparisonRecord = null;
       _badSamples = 0;
       _notice = null;
     });
@@ -667,10 +834,11 @@ class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
     setState(() {
       _engine.arm();
       _lastOutcome = null;
+      _lastRecord = null;
+      _comparisonRecord = null;
       _badSamples = 0;
       _notice = switch (_type) {
-        ChallengeType.accel0100 =>
-          '已待命：起步 ≥ 3 km/h 起表，到 100 km/h 停表。',
+        ChallengeType.accel0100 => '已待命：起步 ≥ 3 km/h 起表，到 100 km/h 停表。',
         ChallengeType.accel0400 =>
           '已待命：起步 ≥ 3 km/h 起表，到 400 km/h 停表（需自研硬件持续供数）。',
         ChallengeType.brake1000 =>
@@ -688,33 +856,45 @@ class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
 
   Future<void> _deleteRecord(ChallengeRunRecord record) async {
     final next = _history.where((r) => r != record).toList();
+    setState(() {
+      _history = next;
+      if (_lastRecord != null) {
+        // 回退到仍存在的历史最佳，绝不能把本次成绩拿来与自己比较。
+        _comparisonRecord = PerformanceChallengeStore.bestFor(
+          next.where((item) => !identical(item, _lastRecord)).toList(),
+          _lastRecord!.type,
+        );
+      }
+    });
     final ok = await PerformanceChallengeStore.save(next);
     if (!mounted) return;
     setState(() {
-      _history = next;
       _notice = ok ? '已删除该条成绩。' : '删除失败：本机文件写入失败。';
     });
   }
 
   Future<void> _clearHistory() async {
+    setState(() {
+      _history = const [];
+      _comparisonRecord = null;
+    });
     final ok = await PerformanceChallengeStore.save(const []);
     if (!mounted) return;
     setState(() {
-      _history = const [];
       _notice = ok ? '历史已清空。' : '清空失败：本机文件写入失败。';
     });
   }
 
   String get _phaseLabel => switch (_engine.phase) {
-        ChallengePhase.idle => '未开始',
-        ChallengePhase.armed => _type == ChallengeType.brake1000 &&
-                _engine.hasReachedTarget
-            ? '待命：已达 100 km/h，刹车跌破 100 即起表'
-            : '待命：等待触发',
-        ChallengePhase.running => '计时中…',
-        ChallengePhase.finished => '已完成',
-        ChallengePhase.invalid => '无效',
-      };
+    ChallengePhase.idle => '未开始',
+    ChallengePhase.armed =>
+      _type == ChallengeType.brake1000 && _engine.hasReachedTarget
+          ? '待命：已达 100 km/h，刹车跌破 100 即起表'
+          : '待命：等待触发',
+    ChallengePhase.running => '计时中…',
+    ChallengePhase.finished => '已完成',
+    ChallengePhase.invalid => '无效',
+  };
 
   String _formatDate(int ms) {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
@@ -725,13 +905,20 @@ class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
-    final bestAccel =
-        PerformanceChallengeStore.bestFor(_history, ChallengeType.accel0100);
-    final bestBrake =
-        PerformanceChallengeStore.bestFor(_history, ChallengeType.brake1000);
-    final bestAccel400 =
-        PerformanceChallengeStore.bestFor(_history, ChallengeType.accel0400);
-    final busy = _engine.phase == ChallengePhase.armed ||
+    final bestAccel = PerformanceChallengeStore.bestFor(
+      _history,
+      ChallengeType.accel0100,
+    );
+    final bestBrake = PerformanceChallengeStore.bestFor(
+      _history,
+      ChallengeType.brake1000,
+    );
+    final bestAccel400 = PerformanceChallengeStore.bestFor(
+      _history,
+      ChallengeType.accel0400,
+    );
+    final busy =
+        _engine.phase == ChallengePhase.armed ||
         _engine.phase == ChallengePhase.running;
     return Scaffold(
       backgroundColor: Colors.black,
@@ -741,7 +928,7 @@ class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
         ),
-        title: const Text('性能测试', style: TextStyle(color: Colors.white)),
+        title: Text('性能测试', style: TextStyle(color: Colors.white)),
       ),
       body: ListView(
         padding: withAppBarTopInset(context, const EdgeInsets.all(16)),
@@ -757,34 +944,44 @@ class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(children: [
-                  Icon(Icons.warning_amber, color: Colors.orangeAccent),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text('安全提示',
+                const Row(
+                  children: [
+                    Icon(Icons.warning_amber, color: Colors.orangeAccent),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text('安全提示',
                         style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15)),
-                  ),
-                ]),
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 6),
-                Text(performanceChallengeSafetyNotice,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold)),
+                Text(
+                  performanceChallengeSafetyNotice,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                const Text(performanceChallengeSafetyDetail,
-                    style: TextStyle(color: Colors.white70, fontSize: 12)),
+                const Text(
+                  performanceChallengeSafetyDetail,
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
                 Material(
                   type: MaterialType.transparency,
                   child: CheckboxListTile(
                     value: _safetyConfirmed,
                     onChanged: (v) =>
                         setState(() => _safetyConfirmed = v ?? false),
-                    title: const Text('我已阅读并确认仅在封闭场地测试',
-                        style: TextStyle(color: Colors.white, fontSize: 13)),
+                    title: Text('我已阅读并确认仅在封闭场地测试',
+                      style: TextStyle(color: Colors.white, fontSize: 13),
+                    ),
                     controlAffinity: ListTileControlAffinity.leading,
                     contentPadding: EdgeInsets.zero,
                     activeColor: accent,
@@ -802,8 +999,7 @@ class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
                 color: Colors.red.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Text(
-                '未接入定位源，无法计时。',
+              child: Text('未接入定位源，无法计时。',
                 style: TextStyle(color: Colors.white, fontSize: 13),
               ),
             ),
@@ -815,272 +1011,1110 @@ class _PerformanceChallengePageState extends State<PerformanceChallengePage> {
                 color: accent.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Text(_notice!,
-                  style: const TextStyle(color: Colors.white, fontSize: 13)),
-            ),
-          // 项目选择。
-          Row(children: [
-            for (final t in ChallengeType.values)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilledButton(
-                    onPressed: () => _selectType(t),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _type == t ? accent : Colors.white12,
-                      foregroundColor: Colors.white,
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-                      textStyle: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        // 没有自研硬件时 0-400 带锁标识（点按仍会给出原因）。
-                        if (t.requiresOwnHardware && !_hardwareReady) ...[
-                          const Icon(Icons.lock_outline,
-                              size: 12, color: Colors.white54),
-                          const SizedBox(width: 3),
-                        ],
-                        Flexible(
-                          child: Text(
-                            t.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ]),
-          if (_type.requiresOwnHardware) ...[
-            const SizedBox(height: 6),
-            Text(
-              _hardwareReady
-                  ? '0-400：自研硬件已就绪，可以测试。'
-                  : '0-400：必须接入驰迹自研硬件（BLE 外接 GNSS）。手机 GPS 在 300 km/h 以上'
-                      '误差过大，不提供手机 GPS 计时。',
-              style: TextStyle(
-                color: _hardwareReady ? Colors.greenAccent : Colors.orangeAccent,
-                fontSize: 12,
+              child: Text(
+                _notice!,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
               ),
             ),
-          ],
-          const SizedBox(height: 12),
-          // 实时速度与状态。
+          // 项目选择：统一的深色分段控件，当前项目用主题红明确反馈。
           Container(
+            key: const Key('performance-project-selector'),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFF0B0E13),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white12),
+              color: const Color(0xFF0D0F14),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
             ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  _curSpeedKmh == null
-                      ? '— km/h'
-                      : '${_curSpeedKmh!.toStringAsFixed(1)} km/h',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 40,
-                      fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 4),
-                Text('状态：$_phaseLabel',
-                    style: const TextStyle(color: Colors.white70)),
-                const SizedBox(height: 4),
-                Text(
-                  'GPS 精度：${_curHAccM == null ? '无 hAcc 信息' : 'hAcc ${_curHAccM!.toStringAsFixed(1)} m'}'
-                  ' · ${_curSpeedAccMps == null ? '无速度精度信息' : '速度精度 ${_curSpeedAccMps!.toStringAsFixed(2)} m/s'}'
-                  '${_badSamples > 0 ? ' · 超门槛样本 $_badSamples 条' : ''}',
-                  style: const TextStyle(color: Colors.white54, fontSize: 12),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _curAirDensityKgM3 == null
-                      ? '空气密度 / 密度高度：等待气压与温度'
-                      : '空气密度 ${_curAirDensityKgM3!.toStringAsFixed(3)} kg/m³ · '
-                          '密度高度 ${_curDensityAltitudeM!.round()} m',
-                  style: const TextStyle(color: Colors.white54, fontSize: 12),
-                ),
-                const SizedBox(height: 12),
-                Row(children: [
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: busy || !_safetyConfirmed || !_hasSource
-                          ? null
-                          : _arm,
-                      child: Text('开始待命：${_type.shortLabel}'),
+                Row(
+                  children: [
+                    Icon(Icons.tune_rounded, color: accent, size: 18),
+                    const SizedBox(width: 8),
+                    Text('选择测试项目',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: busy ? _cancel : null,
-                      child: const Text('取消计时'),
-                    ),
-                  ),
-                ]),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (_lastOutcome != null) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0B0E13),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('上次结果：${_lastOutcome!.type.label}',
-                      style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text(
-                    _lastOutcome!.valid
-                        ? '成绩：${_lastOutcome!.durationSeconds!.toStringAsFixed(2)} 秒'
-                            '（最高 ${_lastOutcome!.maxSpeedKmh?.toStringAsFixed(1) ?? '—'} km/h）'
-                        : '无效：${_lastOutcome!.invalidReason ?? '未知原因'}',
-                    style: TextStyle(
-                        color: _lastOutcome!.valid
-                            ? Colors.greenAccent
-                            : Colors.orangeAccent,
-                        fontSize: 13),
-                  ),
-                  if (_lastOutcome!.normalizedDurationMs != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      '标准天气估算：${(_lastOutcome!.normalizedDurationMs! / 1000).toStringAsFixed(2)} 秒 · '
-                      '平均空气密度 ${_lastOutcome!.airDensityKgM3!.toStringAsFixed(3)} kg/m³ · '
-                      '密度高度 ${_lastOutcome!.densityAltitudeM!.round()} m（实测成绩不变）',
-                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    const Spacer(),
+                    Text('GPS 实测 · 无插值',
+                      style: TextStyle(color: Colors.white38, fontSize: 11),
                     ),
                   ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          const Text('最好成绩（仅有效成绩）',
-              style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          _bestRow('0-100 加速', bestAccel),
-          _bestRow('0-400 加速（自研硬件）', bestAccel400),
-          _bestRow('100-0 刹停', bestBrake),
-          const SizedBox(height: 12),
-          Row(children: [
-            const Expanded(
-              child: Text('历史列表（仅有效成绩）',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold)),
-            ),
-            if (_history.isNotEmpty)
-              TextButton(onPressed: _clearHistory, child: const Text('清空')),
-          ]),
-          const SizedBox(height: 8),
-          if (_history.isEmpty)
-            const Text('暂无有效成绩。',
-                style: TextStyle(color: Colors.white54, fontSize: 12)),
-          for (final r in _history)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0B0E13),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white12),
-              ),
-              child: Row(children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.045),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Row(
                     children: [
-                      Text('${r.type.label} · ${r.durationSeconds.toStringAsFixed(2)} 秒',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 2),
-                      Text('${_formatDate(r.createdMs)} · 来源 ${r.source}',
-                          style: const TextStyle(
-                              color: Colors.white54, fontSize: 12)),
-                      if (r.normalizedDurationMs != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            '标准天气估算 ${(r.normalizedDurationMs! / 1000).toStringAsFixed(2)} 秒 · '
-                            '空气密度 ${r.airDensityKgM3!.toStringAsFixed(3)} kg/m³ · '
-                            '密度高度 ${r.densityAltitudeM!.round()} m',
-                            style: const TextStyle(
-                                color: Colors.white54, fontSize: 12),
+                      for (final t in ChallengeType.values)
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              right: t == ChallengeType.values.last ? 0 : 4,
+                            ),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOut,
+                              height: 60,
+                              decoration: BoxDecoration(
+                                color: _type == t ? accent : Colors.transparent,
+                                borderRadius: BorderRadius.circular(11),
+                                boxShadow: _type == t
+                                    ? [
+                                        BoxShadow(
+                                          color: accent.withValues(alpha: 0.22),
+                                          blurRadius: 16,
+                                          offset: const Offset(0, 6),
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () => _selectType(t),
+                                  borderRadius: BorderRadius.circular(11),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          if (t.requiresOwnHardware &&
+                                              !_hardwareReady) ...[
+                                            Icon(
+                                              Icons.lock_outline,
+                                              size: 12,
+                                              color: _type == t
+                                                  ? Colors.white70
+                                                  : Colors.white38,
+                                            ),
+                                            const SizedBox(width: 3),
+                                          ],
+                                          Flexible(
+                                            child: Text(
+                                              t.shortLabel,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: _type == t
+                                                    ? Colors.white
+                                                    : Colors.white70,
+                                                fontFamily: 'Orbitron',
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        t == ChallengeType.brake1000
+                                            ? '制动'
+                                            : '加速',
+                                        style: TextStyle(
+                                          color: _type == t
+                                              ? Colors.white70
+                                              : Colors.white38,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                     ],
                   ),
                 ),
-                TextButton(
-                    onPressed: () => _deleteRecord(r),
-                    child: const Text('删除')),
-              ]),
+                if (_type.requiresOwnHardware) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        _hardwareReady
+                            ? Icons.check_circle_outline
+                            : Icons.info_outline,
+                        size: 16,
+                        color: _hardwareReady
+                            ? Colors.greenAccent
+                            : Colors.orangeAccent,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          _hardwareReady
+                              ? '0-400：自研硬件已就绪，可以测试。'
+                              : '0-400：必须接入驰迹自研硬件（BLE 外接 GNSS）。手机 GPS 在 300 km/h 以上'
+                                    '误差过大，不提供手机 GPS 计时。',
+                          style: TextStyle(
+                            color: _hardwareReady
+                                ? Colors.greenAccent
+                                : Colors.orangeAccent,
+                            fontSize: 11,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
             ),
-          const SizedBox(height: 12),
-          const Text(
-            '计时规则：0-100 / 0-400 自 ≥ 3 km/h 起表，分别到 100 / 400 km/h 停表；'
-            '100-0 先达 100 km/h，跌破 100 km/h 起表，到 ≤ 2 km/h 停表。'
-            '0-400 必须使用驰迹自研硬件（BLE 外接 GNSS）计时，手机 GPS 不出成绩。'
-            '无效判定：计时中精度超门槛（hAcc > 20 m 或速度精度 > 2.0 m/s）、'
-            '采样中断超 2 秒、单步跳变 > 50 km/h、全程无精度信息。',
-            style: TextStyle(color: Colors.white60, fontSize: 12),
+          ),
+          const SizedBox(height: 16),
+          // 实时速度与状态：速度为视觉中心，精度和环境作为次级信息。
+          Container(
+            key: const Key('performance-live-panel'),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF171920), Color(0xFF090B0F)],
+              ),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: accent.withValues(alpha: 0.55),
+                            blurRadius: 8,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('实时速度',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              (_engine.phase == ChallengePhase.invalid
+                                      ? Colors.orangeAccent
+                                      : accent)
+                                  .withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          _phaseLabel,
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            color: _engine.phase == ChallengePhase.invalid
+                                ? Colors.orangeAccent
+                                : Colors.white70,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      _curSpeedKmh?.toStringAsFixed(1) ?? '—',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontFamily: 'Orbitron',
+                        fontSize: 64,
+                        height: 1,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Text(
+                      'km/h',
+                      style: TextStyle(color: Colors.white38, fontSize: 14),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _type.label,
+                  style: const TextStyle(color: Colors.white38, fontSize: 12),
+                ),
+                const SizedBox(height: 22),
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.035),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      _liveMetric(
+                        '水平精度',
+                        _curHAccM == null
+                            ? '无数据'
+                            : '${_curHAccM!.toStringAsFixed(1)} m',
+                      ),
+                      _metricDivider(),
+                      _liveMetric(
+                        '速度精度',
+                        _curSpeedAccMps == null
+                            ? '无数据'
+                            : '${_curSpeedAccMps!.toStringAsFixed(2)} m/s',
+                      ),
+                      _metricDivider(),
+                      _liveMetric(
+                        '异常样本',
+                        '$_badSamples 条',
+                        valueColor: _badSamples > 0
+                            ? Colors.orangeAccent
+                            : Colors.white,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.air_rounded,
+                      color: Colors.white38,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        _curAirDensityKgM3 == null
+                            ? '空气密度 / 密度高度：等待气压与温度'
+                            : '空气密度 ${_curAirDensityKgM3!.toStringAsFixed(3)} kg/m³ · '
+                                  '密度高度 ${_curDensityAltitudeM!.round()} m',
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 11,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: SizedBox(
+                        height: 50,
+                        child: FilledButton(
+                          onPressed: busy || !_safetyConfirmed || !_hasSource
+                              ? null
+                              : _arm,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: accent,
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor: Colors.white.withValues(
+                              alpha: 0.07,
+                            ),
+                            disabledForegroundColor: Colors.white38,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            textStyle: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          child: Text(S.current.t('开始待命：${_type.shortLabel}', 'Standby: ${_type.shortLabel}')),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: SizedBox(
+                        height: 50,
+                        child: OutlinedButton(
+                          onPressed: busy ? _cancel : null,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white70,
+                            side: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.12),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: Text(S.current.t('取消计时', 'Cancel timer')),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (_lastOutcome != null) ...[
+            _buildResultCard(accent),
+            const SizedBox(height: 16),
+          ],
+          Container(
+            key: const Key('performance-best-panel'),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0D0F14),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.emoji_events_outlined, color: accent, size: 19),
+                    const SizedBox(width: 8),
+                    Text('最好成绩（仅有效成绩）',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _bestRow('0-100 加速', bestAccel),
+                _bestRow('0-400 加速（自研硬件）', bestAccel400),
+                _bestRow('100-0 刹停', bestBrake),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            key: const Key('performance-history-panel'),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0D0F14),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.history_rounded, color: accent, size: 19),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text('历史列表（仅有效成绩）',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (_history.isNotEmpty)
+                      TextButton(
+                        onPressed: _clearHistory,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white54,
+                          minimumSize: const Size(52, 36),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(S.current.t('清空', 'Clear')),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_history.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.timer_outlined,
+                            color: Colors.white24,
+                            size: 34,
+                          ),
+                          SizedBox(height: 10),
+                          Text('暂无有效成绩',
+                            style: TextStyle(
+                              color: Colors.white54,
+                              fontSize: 13,
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text('完成一次有效测试后会显示在这里',
+                            style: TextStyle(
+                              color: Colors.white30,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                for (final r in _history)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.03),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.055),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            r.type.shortLabel,
+                            style: TextStyle(
+                              color: accent,
+                              fontFamily: 'Orbitron',
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${r.type.label} · ${r.durationSeconds.toStringAsFixed(2)} 秒',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text('${_formatDate(r.createdMs)} · 来源 ${r.source}',
+                                style: const TextStyle(
+                                  color: Colors.white38,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              if (r.normalizedDurationMs != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text('标准天气估算 ${(r.normalizedDurationMs! / 1000).toStringAsFixed(2)} 秒 · '
+                                    '空气密度 ${r.airDensityKgM3!.toStringAsFixed(3)} kg/m³ · '
+                                    '密度高度 ${r.densityAltitudeM!.round()} m',
+                                    style: const TextStyle(
+                                      color: Colors.white54,
+                                      fontSize: 11,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => _deleteRecord(r),
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white38,
+                            minimumSize: const Size(48, 36),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(S.current.t('删除', 'Delete')),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Material(
+            color: Colors.white.withValues(alpha: 0.025),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.055)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Theme(
+              data: Theme.of(context)
+                  .copyWith(dividerColor: Colors.transparent),
+              child: const ExpansionTile(
+                initiallyExpanded: false,
+                iconColor: Colors.white54,
+                collapsedIconColor: Colors.white38,
+                leading: Icon(
+                  Icons.rule_rounded,
+                  color: Colors.white54,
+                  size: 20,
+                ),
+                title: Text('计时与无效判定规则',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                children: [
+                  Text('计时规则：0-100 / 0-400 自 ≥ 3 km/h 起表，分别到 100 / 400 km/h 停表；'
+                    '100-0 先达 100 km/h，跌破 100 km/h 起表，到 ≤ 2 km/h 停表。'
+                    '0-400 必须使用驰迹自研硬件（BLE 外接 GNSS）计时，手机 GPS 不出成绩。'
+                    '无效判定：计时中精度超门槛（hAcc > 20 m 或速度精度 > 2.0 m/s）、'
+                    '采样中断超 2 秒、单步跳变 > 50 km/h、全程无精度信息。',
+                    style: TextStyle(
+                      color: Colors.white54,
+                      fontSize: 12,
+                      height: 1.6,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _bestRow(String label, ChallengeRunRecord? best) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0B0E13),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Row(children: [
-        Expanded(
-          child: Text(label,
-              style: const TextStyle(color: Colors.white)),
+  Widget _buildResultCard(Color accent) {
+    final outcome = _lastOutcome!;
+    if (!outcome.valid) {
+      return Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: const Color(0xFF17120B),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.orange.withValues(alpha: 0.35)),
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              best == null
-                  ? '—'
-                  : '${best.durationSeconds.toStringAsFixed(2)} 秒',
-              style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.bold),
-            ),
-            if (best?.normalizedDurationMs != null)
-              Text(
-                '标准天气估算 ${(best!.normalizedDurationMs! / 1000).toStringAsFixed(2)} 秒',
-                style: const TextStyle(color: Colors.white54, fontSize: 11),
+            const Icon(Icons.error_outline, color: Colors.orangeAccent),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text('本次成绩无效\n${outcome.invalidReason ?? '未知原因'}',
+                style: const TextStyle(color: Colors.white70, height: 1.5),
               ),
+            ),
           ],
         ),
-      ]),
+      );
+    }
+
+    final record = _lastRecord!;
+    final comparison = _comparisonRecord;
+    final delta = comparison == null ? null : record.deltaMsAgainst(comparison);
+    final deltaLabel = delta == null
+        ? ''
+        : delta == 0
+        ? '持平'
+        : '${delta < 0 ? '快' : '慢'} ${(delta.abs() / 1000).toStringAsFixed(2)} 秒';
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF191B22), Color(0xFF0B0C10)],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: accent.withValues(alpha: 0.32)),
+        boxShadow: [
+          BoxShadow(
+            color: accent.withValues(alpha: 0.08),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.flag_rounded, color: accent, size: 20),
+              const SizedBox(width: 8),
+              Text('本次结果 · ${record.type.label}',
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                record.durationSeconds.toStringAsFixed(2),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontFamily: 'Orbitron',
+                  fontSize: 54,
+                  height: 1,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 8, bottom: 4),
+                child: Text('秒', style: TextStyle(color: Colors.white54)),
+              ),
+              const Spacer(),
+              Text('最高 ${record.maxSpeedKmh?.toStringAsFixed(1) ?? '—'} km/h',
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+            ],
+          ),
+          if (record.normalizedDurationMs != null) ...[
+            const SizedBox(height: 12),
+            Text('标准天气估算：${(record.normalizedDurationMs! / 1000).toStringAsFixed(2)} 秒 · '
+              '平均空气密度 ${record.airDensityKgM3!.toStringAsFixed(3)} kg/m³ · '
+              '密度高度 ${record.densityAltitudeM!.round()} m（实测成绩不变）',
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
+            ),
+          ],
+          const SizedBox(height: 20),
+          Text('本次 vs 历史最佳',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (comparison == null)
+            Text('暂无历史最佳对比。',
+              style: TextStyle(color: Colors.white54, fontSize: 12),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.045),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('本次 / 历史最佳',
+                          style: TextStyle(color: Colors.white38, fontSize: 11),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          '${record.durationSeconds.toStringAsFixed(2)} / '
+                          '${comparison.durationSeconds.toStringAsFixed(2)} 秒',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color:
+                          (delta! <= 0
+                                  ? Colors.greenAccent
+                                  : Colors.orangeAccent)
+                              .withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      deltaLabel,
+                      style: TextStyle(
+                        color: delta <= 0
+                            ? Colors.greenAccent
+                            : Colors.orangeAccent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 22),
+          Text('分段成绩',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (final split in record.splits)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Text(
+                          split.label,
+                          style: const TextStyle(color: Colors.white70),
+                        ),
+                        const SizedBox(width: 5),
+                        const Text(
+                          'km/h',
+                          style: TextStyle(color: Colors.white38, fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text('${(split.durationMs / 1000).toStringAsFixed(2)} 秒',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontFamily: 'Orbitron',
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 14),
+          Text('速度曲线',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 16,
+            runSpacing: 6,
+            children: [
+              _chartLegend('本次', accent),
+              if (comparison != null && comparison.curve.isNotEmpty)
+                _chartLegend('历史最佳', Colors.white54),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 220,
+            width: double.infinity,
+            child: PerformanceSpeedChart(
+              key: const Key('performance-speed-chart'),
+              current: record.curve,
+              comparison: comparison?.curve ?? const [],
+            ),
+          ),
+          if (comparison != null && comparison.curve.isEmpty)
+            Text('历史成绩没有速度曲线，仅显示成绩差值。',
+              style: TextStyle(color: Colors.white38, fontSize: 11),
+            ),
+          const SizedBox(height: 6),
+          Text('分段与曲线均来自真实 GPS 样本，不做插值或补点。',
+            style: TextStyle(color: Colors.white38, fontSize: 11),
+          ),
+        ],
+      ),
     );
   }
+
+  Widget _chartLegend(String label, Color color) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 14,
+          height: 3,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white54, fontSize: 11),
+        ),
+      ],
+    );
+  }
+
+  Widget _liveMetric(
+    String label,
+    String value, {
+    Color valueColor = Colors.white,
+  }) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white38, fontSize: 10),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: valueColor,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _metricDivider() {
+    return Container(
+      width: 1,
+      height: 30,
+      color: Colors.white.withValues(alpha: 0.07),
+    );
+  }
+
+  Widget _bestRow(String label, ChallengeRunRecord? best) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.09),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.speed_rounded, color: accent, size: 17),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                best == null
+                    ? '—'
+                    : '${best.durationSeconds.toStringAsFixed(2)} 秒',
+                style: TextStyle(
+                  color: best == null ? Colors.white30 : Colors.white,
+                  fontFamily: 'Orbitron',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (best?.normalizedDurationMs != null)
+                Text('标准天气估算 ${(best!.normalizedDurationMs! / 1000).toStringAsFixed(2)} 秒',
+                  style: const TextStyle(color: Colors.white38, fontSize: 10),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class PerformanceSpeedChart extends StatelessWidget {
+  const PerformanceSpeedChart({
+    super.key,
+    required this.current,
+    this.comparison = const [],
+  });
+
+  final List<PerformanceCurvePoint> current;
+  final List<PerformanceCurvePoint> comparison;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _PerformanceSpeedChartPainter(
+        current: current,
+        comparison: comparison,
+        accent: Theme.of(context).colorScheme.primary,
+      ),
+      child: const SizedBox.expand(),
+    );
+  }
+}
+
+class _PerformanceSpeedChartPainter extends CustomPainter {
+  const _PerformanceSpeedChartPainter({
+    required this.current,
+    required this.comparison,
+    required this.accent,
+  });
+
+  final List<PerformanceCurvePoint> current;
+  final List<PerformanceCurvePoint> comparison;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final points = [...current, ...comparison];
+    if (points.isEmpty || size.width < 80 || size.height < 60) return;
+    final maxTimeMs = points.fold<int>(
+      1000,
+      (value, point) => math.max(value, point.elapsedMs),
+    );
+    final maxSpeed = points.fold<double>(
+      0,
+      (value, point) => math.max(value, point.speedKmh),
+    );
+    final yMax = math.max(50, ((maxSpeed * 1.1) / 50).ceil() * 50).toDouble();
+    final rect = Rect.fromLTRB(42, 12, size.width - 12, size.height - 28);
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    final gridPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.08)
+      ..strokeWidth = 1;
+    void drawLabel(String text, Offset offset) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: const TextStyle(color: Colors.white38, fontSize: 10),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      painter.paint(canvas, offset);
+    }
+
+    for (var i = 0; i <= 4; i++) {
+      final y = rect.top + rect.height * i / 4;
+      canvas.drawLine(Offset(rect.left, y), Offset(rect.right, y), gridPaint);
+      drawLabel((yMax * (4 - i) / 4).round().toString(), Offset(0, y - 6));
+    }
+    for (var i = 0; i <= 4; i++) {
+      final x = rect.left + rect.width * i / 4;
+      canvas.drawLine(Offset(x, rect.top), Offset(x, rect.bottom), gridPaint);
+      final label = '${(maxTimeMs * i / 4000).toStringAsFixed(1)}s';
+      final width = label.length * 6.0;
+      drawLabel(label, Offset(x - width / 2, rect.bottom + 8));
+    }
+
+    Offset pointOffset(PerformanceCurvePoint point) => Offset(
+      rect.left + rect.width * point.elapsedMs / maxTimeMs,
+      rect.bottom - rect.height * point.speedKmh / yMax,
+    );
+    void drawSeries(
+      List<PerformanceCurvePoint> series,
+      Color color,
+      double strokeWidth,
+      bool showEndPoint,
+    ) {
+      if (series.isEmpty) return;
+      final path = Path();
+      for (var i = 0; i < series.length; i++) {
+        final offset = pointOffset(series[i]);
+        if (i == 0) {
+          path.moveTo(offset.dx, offset.dy);
+        } else {
+          path.lineTo(offset.dx, offset.dy);
+        }
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round,
+      );
+      if (showEndPoint) {
+        canvas.drawCircle(pointOffset(series.last), 4, Paint()..color = color);
+        canvas.drawCircle(
+          pointOffset(series.last),
+          4,
+          Paint()
+            ..color = Colors.white70
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1,
+        );
+      }
+    }
+
+    drawSeries(comparison, Colors.white54, 2, false);
+    drawSeries(current, accent, 3, true);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PerformanceSpeedChartPainter oldDelegate) =>
+      oldDelegate.current != current ||
+      oldDelegate.comparison != comparison ||
+      oldDelegate.accent != accent;
 }

@@ -1,4 +1,4 @@
-/// 赛道包地图编辑器（v1.2.12 重做：准星落点 + 缩放平移 + 拖动微调 +
+/// 赛道包地图编辑器（准星落点 + 缩放平移 + 拖动微调 +
 /// 吸附 + 撤销 + 点列表）。
 ///
 /// 交互：
@@ -28,6 +28,7 @@
 /// [pointAtCenterlineDistance]、[EditorViewTransform]、
 /// [EditorUndoStack]）均可单测，见 test/track_package_editor_test.dart。
 
+import 'app_locale.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -401,7 +402,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
   final _lonCtrl = TextEditingController();
   _EditTool _manualTarget = _EditTool.start;
 
-  // v1.2.12：视图 / 准星 / 选中 / 吸附 / 撤销。
+  // 视图 / 准星 / 选中 / 吸附 / 撤销。
   double _zoom = editorMinZoom;
   Offset _pan = Offset.zero;
   Size _canvasSize = Size.zero;
@@ -826,16 +827,16 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('清空轮廓？'),
-        content: const Text('轮廓点将全部删除（起点、终点、维修区出入口、分段点不受影响）。'),
+        title: Text(S.current.t('清空轮廓？', 'Clear outline?')),
+        content: Text(S.current.t('轮廓点将全部删除（起点、终点、维修区出入口、分段点不受影响）。', 'Deletes all outline points (start/finish, pit and sectors unaffected).')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(S.current.t('取消', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('清空'),
+            child: Text(S.current.t('清空', 'Clear')),
           ),
         ],
       ),
@@ -936,7 +937,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
       backgroundColor: const Color(0xFF121212),
       extendBodyBehindAppBar: true,
       appBar: DtAppBar(
-        title: Text('编辑：${widget.package.nameCn}'),
+        title: Text(S.current.t('编辑：${widget.package.nameCn}', 'Edit: ${widget.package.nameCn}')),
         actions: [
           IconButton(
             icon: const Icon(Icons.undo),
@@ -945,7 +946,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
           ),
           TextButton(
             onPressed: _save,
-            child: const Text('保存', style: TextStyle(color: Colors.white)),
+            child: Text('保存', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -960,8 +961,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '按住画布拖动准星，松手落点；按住已有落点可拖动微调；捏合缩放、双指平移。保存后核对状态回落为待核。',
+                Text('按住画布拖动准星，松手落点；按住已有落点可拖动微调；捏合缩放、双指平移。保存后核对状态回落为待核。',
                   style: TextStyle(color: Colors.white54, fontSize: 12),
                 ),
                 const SizedBox(height: 10),
@@ -1061,12 +1061,11 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                             (_zoom == editorMinZoom && _pan == Offset.zero)
                             ? null
                             : _resetView,
-                        child: const Text('回到全景'),
+                        child: Text(S.current.t('回到全景', 'Back to overview')),
                       ),
                     ),
                     const Spacer(),
-                    const Text(
-                      '吸附',
+                    Text('吸附',
                       style: TextStyle(color: Colors.white70, fontSize: 13),
                     ),
                     Switch(
@@ -1104,8 +1103,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                               : Colors.white70,
                         ),
                         const SizedBox(width: 8),
-                        const Text(
-                          '卫星底图',
+                        Text('卫星底图',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 13,
@@ -1156,8 +1154,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                       ),
                       child: const Padding(
                         padding: EdgeInsets.all(16),
-                        child: Text(
-                          '暂无坐标：请先在库页从行程导入轮廓，或在下方手动输入坐标落点。',
+                        child: Text('暂无坐标：请先在库页从行程导入轮廓，或在下方手动输入坐标落点。',
                           style: TextStyle(color: Colors.white54, fontSize: 14),
                           textAlign: TextAlign.center,
                         ),
@@ -1216,8 +1213,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              '轮廓 ${_centerline.length} 点 · 分段 ${_sectors.length} 点 · 当前长度 $lengthLabel'
+            child: Text('轮廓 ${_centerline.length} 点 · 分段 ${_sectors.length} 点 · 当前长度 $lengthLabel'
               '${precisionLabel.isEmpty ? '' : ' · $precisionLabel'}',
               style: const TextStyle(color: Colors.white70, fontSize: 13),
             ),
@@ -1225,16 +1221,14 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
           if (_satelliteEnabled && _satelliteFailed)
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 2, 16, 0),
-              child: Text(
-                '卫星图未加载，已显示示意图',
+              child: Text('卫星图未加载，已显示示意图',
                 style: TextStyle(color: Colors.amber, fontSize: 12),
               ),
             ),
           if (_lastTap != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-              child: Text(
-                '上次落点：${_lastTap!.lat.toStringAsFixed(5)}, ${_lastTap!.lon.toStringAsFixed(5)}',
+              child: Text('上次落点：${_lastTap!.lat.toStringAsFixed(5)}, ${_lastTap!.lon.toStringAsFixed(5)}',
                 style: const TextStyle(color: Colors.white54, fontSize: 12),
               ),
             ),
@@ -1247,8 +1241,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    '落点列表（点某行选中该点，再用方向键或滑块微调）',
+                  Text('落点列表（点某行选中该点，再用方向键或滑块微调）',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -1344,13 +1337,11 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        const Text(
-                          '沿中心线微调',
+                        Text('沿中心线微调',
                           style: TextStyle(color: Colors.white70, fontSize: 13),
                         ),
                         const Spacer(),
-                        Text(
-                          '距起点 ${sectorDistM.round()} / ${totalLenM.round()} 米',
+                        Text('距起点 ${sectorDistM.round()} / ${totalLenM.round()} 米',
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 13,
@@ -1418,8 +1409,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              '微调步长',
+                            Text('微调步长',
                               style: TextStyle(
                                 color: Colors.white70,
                                 fontSize: 13,
@@ -1431,7 +1421,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                               children: [1.0, 5.0].map((s) {
                                 final selected = _nudgeStepM == s;
                                 return ChoiceChip(
-                                  label: Text('${s.toStringAsFixed(0)} 米'),
+                                  label: Text(S.current.t('${s.toStringAsFixed(0)} 米', '${s.toStringAsFixed(0)} m')),
                                   selected: selected,
                                   selectedColor: const Color(0xFFE10600),
                                   labelStyle: TextStyle(
@@ -1468,23 +1458,22 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                         onPressed: _centerline.isEmpty
                             ? null
                             : _removeLastOutlinePoint,
-                        child: const Text('删除轮廓末点'),
+                        child: Text(S.current.t('删除轮廓末点', 'Delete last outline point')),
                       ),
                       OutlinedButton(
                         onPressed: _sectors.isEmpty
                             ? null
                             : _removeLastSectorPoint,
-                        child: const Text('删除末分段点'),
+                        child: Text(S.current.t('删除末分段点', 'Delete last sector point')),
                       ),
                       OutlinedButton(
                         onPressed: _centerline.isEmpty ? null : _clearOutline,
-                        child: const Text('清空轮廓'),
+                        child: Text(S.current.t('清空轮廓', 'Clear outline')),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    '手动输入坐标落点',
+                  Text('手动输入坐标落点',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -1545,7 +1534,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                         height: 48,
                         child: FilledButton(
                           onPressed: _manualDrop,
-                          child: const Text('落点'),
+                          child: Text(S.current.t('落点', 'Drop point')),
                         ),
                       ),
                     ],
@@ -1558,7 +1547,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                           height: 48,
                           child: OutlinedButton(
                             onPressed: () => Navigator.of(context).pop(),
-                            child: const Text('取消'),
+                            child: Text(S.current.t('取消', 'Cancel')),
                           ),
                         ),
                       ),
@@ -1568,10 +1557,11 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                           height: 48,
                           child: FilledButton(
                             style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFFE10600),
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
                             ),
                             onPressed: _save,
-                            child: const Text('保存'),
+                            child: Text(S.current.t('保存', 'Save')),
                           ),
                         ),
                       ),

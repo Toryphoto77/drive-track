@@ -1,4 +1,4 @@
-/// DriveTrack v1.2.0 第 4 项：统一非模态提示（替代全部 SnackBar）。
+/// DriveTrack 第 4 项：统一非模态提示（替代全部 SnackBar）。
 ///
 /// 设计要点（不改任何业务逻辑与提示文案原意）：
 /// - 顶部位置：`MediaQuery.viewPadding.top + 12`，避开刘海；只占一条
@@ -25,18 +25,18 @@ import 'package:flutter/material.dart';
 enum AppNoticeKind { success, error, warning, info }
 
 Color appNoticeColor(AppNoticeKind kind) => switch (kind) {
-      AppNoticeKind.success => Colors.greenAccent,
-      AppNoticeKind.error => Colors.redAccent,
-      AppNoticeKind.warning => Colors.amberAccent,
-      AppNoticeKind.info => Colors.white70,
-    };
+  AppNoticeKind.success => Colors.greenAccent,
+  AppNoticeKind.error => Colors.redAccent,
+  AppNoticeKind.warning => Colors.amberAccent,
+  AppNoticeKind.info => Colors.white70,
+};
 
 IconData appNoticeIcon(AppNoticeKind kind) => switch (kind) {
-      AppNoticeKind.success => Icons.check_circle_outline,
-      AppNoticeKind.error => Icons.error_outline,
-      AppNoticeKind.warning => Icons.warning_amber_outlined,
-      AppNoticeKind.info => Icons.info_outline,
-    };
+  AppNoticeKind.success => Icons.check_circle_outline,
+  AppNoticeKind.error => Icons.error_outline,
+  AppNoticeKind.warning => Icons.warning_amber_outlined,
+  AppNoticeKind.info => Icons.info_outline,
+};
 
 /// 按文案自动归类（与 ImportNotice.kindFromMessage 同口径，另加
 /// warning 档）：含失败/未授予/未保存/打不开/无法判 error，含已

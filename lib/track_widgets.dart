@@ -12,6 +12,9 @@
 ///   文案：轮廓是按公开布局重绘的矢量示意图，不是官网原图，
 ///   不用于导航、计时判定或任何精确测量。
 
+import 'dart:math' as math;
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
 
 import 'track_catalog.dart';
@@ -74,8 +77,7 @@ class TrackSchematicDiagram extends StatelessWidget {
         if (showCaption)
           const Padding(
             padding: EdgeInsets.only(top: 4),
-            child: Text(
-              '轮廓为按公开布局重绘的示意图，非官网原图',
+            child: Text('轮廓为按公开布局重绘的示意图，非官网原图',
               style: TextStyle(color: TrackTheme.textDim, fontSize: 11),
               textAlign: TextAlign.center,
             ),
@@ -128,8 +130,7 @@ class _TrackOutlinePainter extends CustomPainter {
           ..lineTo(c.dx, c.dy + 6)
           ..lineTo(c.dx - 6, c.dy)
           ..close();
-        canvas.drawPath(
-            diamond, Paint()..color = const Color(0xFFEAB308));
+        canvas.drawPath(diamond, Paint()..color = const Color(0xFFEAB308));
         _drawLabel(canvas, labels[i], Offset(c.dx + 8, c.dy - 14));
       }
     }
@@ -145,16 +146,8 @@ class _TrackOutlinePainter extends CustomPainter {
     final start = track.startFinishPoint == null
         ? pts.first
         : toOffset(track.startFinishPoint!);
-    canvas.drawCircle(
-      start,
-      5,
-      Paint()..color = TrackTheme.red,
-    );
-    canvas.drawCircle(
-      start,
-      2.5,
-      Paint()..color = Colors.white,
-    );
+    canvas.drawCircle(start, 5, Paint()..color = TrackTheme.red);
+    canvas.drawCircle(start, 2.5, Paint()..color = Colors.white);
   }
 
   void _drawLabel(Canvas canvas, String text, Offset at) {
@@ -227,8 +220,7 @@ class TrackDetailCard extends StatelessWidget {
           if (track.sectorNote.isNotEmpty) _row('分段', track.sectorNote),
           _row('布局参考', track.layoutSourceLabel),
           const SizedBox(height: 8),
-          const Text(
-            '轮廓为按公开布局重绘的示意图，非官网原图；'
+          Text('轮廓为按公开布局重绘的示意图，非官网原图；'
             '弯道与分段点为示意位置，不用于导航与计时判定。',
             style: TextStyle(color: TrackTheme.textDim, fontSize: 11),
           ),
@@ -245,14 +237,22 @@ class TrackDetailCard extends StatelessWidget {
         children: [
           SizedBox(
             width: 64,
-            child: Text(label,
-                style: const TextStyle(
-                    color: TrackTheme.textSecondary, fontSize: 13)),
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: TrackTheme.textSecondary,
+                fontSize: 13,
+              ),
+            ),
           ),
           Expanded(
-            child: Text(value,
-                style: const TextStyle(
-                    color: TrackTheme.textPrimary, fontSize: 13)),
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: TrackTheme.textPrimary,
+                fontSize: 13,
+              ),
+            ),
           ),
         ],
       ),
@@ -284,8 +284,7 @@ class TrackSelector extends StatelessWidget {
       children: [
         const Padding(
           padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
-          child: Text(
-            '轮廓为按公开布局重绘的示意图，非官网原图；不用于导航与计时判定',
+          child: Text('轮廓为按公开布局重绘的示意图，非官网原图；不用于导航与计时判定',
             style: TextStyle(color: TrackTheme.textDim, fontSize: 11),
           ),
         ),
@@ -378,8 +377,11 @@ class TrackSelector extends StatelessWidget {
                   ),
                 ),
                 if (selected)
-                  const Icon(Icons.check_circle,
-                      color: TrackTheme.red, size: 22),
+                  const Icon(
+                    Icons.check_circle,
+                    color: TrackTheme.red,
+                    size: 22,
+                  ),
               ],
             ),
           ),
@@ -431,8 +433,7 @@ class LapTable extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            '圈速',
+          Text('圈速',
             style: TextStyle(
               color: TrackTheme.textPrimary,
               fontSize: 16,
@@ -442,17 +443,24 @@ class LapTable extends StatelessWidget {
           if (isPaused)
             const Padding(
               padding: EdgeInsets.only(top: 8),
-              child: Text(
-                '已自动暂停，暂停时长不计入圈速',
+              child: Text('已自动暂停，暂停时长不计入圈速',
                 style: TextStyle(color: TrackTheme.red, fontSize: 12),
               ),
             ),
           const SizedBox(height: 10),
           _row('当前圈', LapTimer.formatLapTime(currentLapMs)),
-          _row('上一圈',
-              lastLap == null ? '--:--.---' : LapTimer.formatLapTime(lastLap!.durationMs)),
-          _row('最快圈',
-              bestLap == null ? '--:--.---' : LapTimer.formatLapTime(bestLap!.durationMs)),
+          _row(
+            '上一圈',
+            lastLap == null
+                ? '--:--.---'
+                : LapTimer.formatLapTime(lastLap!.durationMs),
+          ),
+          _row(
+            '最快圈',
+            bestLap == null
+                ? '--:--.---'
+                : LapTimer.formatLapTime(bestLap!.durationMs),
+          ),
           _deltaRow(),
           if (lastLap != null && lastLap!.sectorsMs.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -460,21 +468,25 @@ class LapTable extends StatelessWidget {
               hasSectorPoints
                   ? '上一圈分段：${lastLap!.sectorsMs.map(LapTimer.formatLapTime).join(' / ')}'
                   : '上一圈分段（无分段点，前后半圈示意）：${lastLap!.sectorsMs.map(LapTimer.formatLapTime).join(' / ')}',
-              style: const TextStyle(color: TrackTheme.textSecondary, fontSize: 12),
+              style: const TextStyle(
+                color: TrackTheme.textSecondary,
+                fontSize: 12,
+              ),
             ),
           ],
           if (dwellLapCount > 0)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                '停留不计圈：$dwellLapCount 圈',
-                style: const TextStyle(color: TrackTheme.textSecondary, fontSize: 12),
+              child: Text('停留不计圈：$dwellLapCount 圈',
+                style: const TextStyle(
+                  color: TrackTheme.textSecondary,
+                  fontSize: 12,
+                ),
               ),
             ),
           if (stability != null) ...[
             const Divider(color: TrackTheme.cardBorder, height: 24),
-            const Text(
-              '圈速稳定性（仅计入圈）',
+            Text('圈速稳定性（仅计入圈）',
               style: TextStyle(
                 color: TrackTheme.textPrimary,
                 fontSize: 14,
@@ -489,8 +501,7 @@ class LapTable extends StatelessWidget {
           ],
           if (laps.isNotEmpty) ...[
             const Divider(color: TrackTheme.cardBorder, height: 24),
-            const Text(
-              '圈速榜',
+            Text('圈速榜',
               style: TextStyle(
                 color: TrackTheme.textPrimary,
                 fontSize: 14,
@@ -512,20 +523,29 @@ class LapTable extends StatelessWidget {
                         child: Text(
                           '$rank',
                           style: TextStyle(
-                            color: rank == 1 ? TrackTheme.red : TrackTheme.textSecondary,
+                            color: rank == 1
+                                ? TrackTheme.red
+                                : TrackTheme.textSecondary,
                             fontSize: 13,
-                            fontWeight: rank == 1 ? FontWeight.bold : FontWeight.normal,
+                            fontWeight: rank == 1
+                                ? FontWeight.bold
+                                : FontWeight.normal,
                           ),
                         ),
                       ),
-                      Text(
-                        '第 ${lap.number} 圈',
-                        style: const TextStyle(color: TrackTheme.textPrimary, fontSize: 13),
+                      Text('第 ${lap.number} 圈',
+                        style: const TextStyle(
+                          color: TrackTheme.textPrimary,
+                          fontSize: 13,
+                        ),
                       ),
                       const Spacer(),
                       Text(
                         LapTimer.formatLapTime(lap.durationMs),
-                        style: const TextStyle(color: TrackTheme.textPrimary, fontSize: 13),
+                        style: const TextStyle(
+                          color: TrackTheme.textPrimary,
+                          fontSize: 13,
+                        ),
                       ),
                     ],
                   ),
@@ -543,13 +563,22 @@ class LapTable extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Text(label, style: const TextStyle(color: TrackTheme.textSecondary, fontSize: 13)),
+          Text(
+            label,
+            style: const TextStyle(
+              color: TrackTheme.textSecondary,
+              fontSize: 13,
+            ),
+          ),
           const Spacer(),
-          Text(value,
-              style: const TextStyle(
-                  color: TrackTheme.textPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold)),
+          Text(
+            value,
+            style: const TextStyle(
+              color: TrackTheme.textPrimary,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ],
       ),
     );
@@ -564,13 +593,265 @@ class LapTable extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          const Text('Delta（当前圈 - 最快圈，负为更快）',
-              style: TextStyle(color: TrackTheme.textSecondary, fontSize: 13)),
+          Text('Delta（当前圈 - 最快圈，负为更快）',
+            style: TextStyle(color: TrackTheme.textSecondary, fontSize: 13),
+          ),
           const Spacer(),
-          Text(LapTimer.formatDelta(d),
-              style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.bold)),
+          Text(
+            LapTimer.formatDelta(d),
+            style: TextStyle(
+              color: color,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ],
       ),
     );
   }
+}
+
+/// 赛道分段配色（S1 青 / S2 黄 / S3 粉）。
+/// 与录制页赛道叠加层使用同一组颜色，避免同一分段在两张图里换色。
+const List<Color> kTrackSectorColors = <Color>[
+  Color(0xFF22D3EE),
+  Color(0xFFFACC15),
+  Color(0xFFF472B6),
+];
+
+/// 最佳圈成绩用的完整赛道图。
+///
+/// - 轮廓与分段点都来自归一化（0..1）的 [OutlinePoint] 数据，不编造；
+/// - 有分段点时按分段给轮廓上色，并在下方列出各分段最佳时间
+///   （时间未知显示 `--:--.---`，不虚构成绩）；
+/// - 轮廓不足 3 个点或没有分段数据时显示占位说明。
+class BestLapSectorMap extends StatelessWidget {
+  final List<Offset> outline;
+  final List<Offset> sectorPoints;
+
+  /// 与 [sectorPoints] 一一对应的分段最佳时间（毫秒）；不足补 null。
+  final List<int?> sectorBestMs;
+  final double height;
+  final bool showCaption;
+
+  const BestLapSectorMap({
+    super.key,
+    required this.outline,
+    this.sectorPoints = const <Offset>[],
+    this.sectorBestMs = const <int?>[],
+    this.height = 150,
+    this.showCaption = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (outline.length < 3) {
+      return SizedBox(
+        height: height,
+        child: const Center(
+          child: Text('暂无赛道轮廓',
+            style: TextStyle(color: TrackTheme.textDim, fontSize: 12),
+          ),
+        ),
+      );
+    }
+    final n = sectorPoints.isNotEmpty ? sectorPoints.length + 1 : 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: height,
+          child: CustomPaint(
+            painter: _BestLapSectorPainter(
+              outline: outline,
+              sectorPoints: sectorPoints,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (sectorPoints.isNotEmpty)
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              for (var i = 0; i < n; i++)
+                _legend(
+                  color: kTrackSectorColors[i % kTrackSectorColors.length],
+                  label: 'S${i + 1}',
+                  ms: i < sectorBestMs.length ? sectorBestMs[i] : null,
+                ),
+            ],
+          ),
+        if (sectorPoints.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text('该赛道暂无分段数据',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: TrackTheme.textDim, fontSize: 11),
+            ),
+          ),
+        if (showCaption)
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text('轮廓为按公开布局重绘的示意图，非官网原图',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: TrackTheme.textDim, fontSize: 11),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _legend({
+    required Color color,
+    required String label,
+    required int? ms,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: const TextStyle(
+            color: TrackTheme.textSecondary,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          LapTimer.formatLapTime(ms),
+          style: TextStyle(
+            color: ms == null ? TrackTheme.textDim : Colors.white,
+            fontSize: 11.5,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BestLapSectorPainter extends CustomPainter {
+  final List<Offset> outline;
+  final List<Offset> sectorPoints;
+
+  const _BestLapSectorPainter({
+    required this.outline,
+    required this.sectorPoints,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (outline.length < 3) return;
+    var minX = outline.first.dx, maxX = outline.first.dx;
+    var minY = outline.first.dy, maxY = outline.first.dy;
+    for (final p in outline) {
+      if (p.dx < minX) minX = p.dx;
+      if (p.dx > maxX) maxX = p.dx;
+      if (p.dy < minY) minY = p.dy;
+      if (p.dy > maxY) maxY = p.dy;
+    }
+    const pad = 10.0;
+    final bw = (maxX - minX).abs() < 0.0001 ? 1.0 : (maxX - minX);
+    final bh = (maxY - minY).abs() < 0.0001 ? 1.0 : (maxY - minY);
+    final scale = math.min(
+      (size.width - pad * 2) / bw,
+      (size.height - pad * 2) / bh,
+    );
+    final ox = (size.width - bw * scale) / 2;
+    final oy = (size.height - bh * scale) / 2;
+    Offset map(Offset p) =>
+        Offset(ox + (p.dx - minX) * scale, oy + (p.dy - minY) * scale);
+
+    final pts = outline.map(map).toList();
+
+    // 底色：完整轮廓一圈，用暗白做底，便于看见未着色部分。
+    final base = Path()..moveTo(pts.first.dx, pts.first.dy);
+    for (var i = 1; i < pts.length; i++) {
+      base.lineTo(pts[i].dx, pts[i].dy);
+    }
+    base.close();
+    canvas.drawPath(
+      base,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.16)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 8
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // 分段边界：把每个分段点吸附到最近的轮廓顶点。
+    final boundaries = <int>[];
+    for (final sp in sectorPoints) {
+      var best = 0;
+      var bestD = double.infinity;
+      for (var i = 0; i < pts.length; i++) {
+        final d = (pts[i] - map(sp)).distanceSquared;
+        if (d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      }
+      boundaries.add(best);
+    }
+    boundaries.sort();
+
+    final ranges = <(int, int)>[];
+    var from = 0;
+    for (final b in boundaries.take(2)) {
+      ranges.add((from, b));
+      from = b;
+    }
+    ranges.add((from, pts.length - 1));
+
+    for (var i = 0; i < ranges.length; i++) {
+      final (a, b) = ranges[i];
+      if (b <= a) continue;
+      final path = Path()..moveTo(pts[a].dx, pts[a].dy);
+      for (var k = a + 1; k <= b; k++) {
+        path.lineTo(pts[k].dx, pts[k].dy);
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = kTrackSectorColors[i % kTrackSectorColors.length]
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    // 分段点小圆点。
+    for (var i = 0; i < boundaries.length; i++) {
+      final c = pts[boundaries[i]];
+      canvas.drawCircle(
+        c,
+        4.5,
+        Paint()
+          ..color = kTrackSectorColors[(i + 1) % kTrackSectorColors.length],
+      );
+      canvas.drawCircle(c, 2, Paint()..color = TrackTheme.background);
+    }
+
+    // 起终点。
+    final start = pts.first;
+    canvas.drawCircle(start, 5.5, Paint()..color = TrackTheme.red);
+    canvas.drawCircle(start, 2.5, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BestLapSectorPainter oldDelegate) =>
+      oldDelegate.outline != outline ||
+      oldDelegate.sectorPoints != sectorPoints;
 }

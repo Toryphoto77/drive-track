@@ -1,10 +1,11 @@
+import 'crash_log.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'native.dart';
 
-/// 地图资源导入逻辑（v0.1.4 新增文件，纯 Dart，不新增 pub 插件）。
+/// 地图资源导入逻辑。
 ///
 /// 支持的格式（其余一律报 unsupported_format，不静默跳过）：
 /// - 离线瓦片包：.zip，内含 z/x/y.png 结构（见 [_validateTileEntry]）。
@@ -66,18 +67,18 @@ class ImportedMapResource {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'kind': kind,
-        'format': format,
-        'path': path,
-        'enabled': enabled,
-        if (minZoom != null) 'minZoom': minZoom,
-        if (maxZoom != null) 'maxZoom': maxZoom,
-        if (tileCount != null) 'tileCount': tileCount,
-        if (featureCount != null) 'featureCount': featureCount,
-        'importedAt': importedAtMs,
-      };
+    'id': id,
+    'name': name,
+    'kind': kind,
+    'format': format,
+    'path': path,
+    'enabled': enabled,
+    if (minZoom != null) 'minZoom': minZoom,
+    if (maxZoom != null) 'maxZoom': maxZoom,
+    if (tileCount != null) 'tileCount': tileCount,
+    if (featureCount != null) 'featureCount': featureCount,
+    'importedAt': importedAtMs,
+  };
 
   static ImportedMapResource fromJson(Map<String, dynamic> j) =>
       ImportedMapResource(
@@ -97,15 +98,15 @@ class ImportedMapResource {
   /// 交给底图/地图组件的源描述。tiles 由调用方按 [MapImportService.tilePathFor]
   /// 取文件；overlay/style 由调用方读 [path] 的文件内容。
   Map<String, dynamic> get sourceDescription => {
-        'id': id,
-        'name': name,
-        'kind': kind,
-        'format': format,
-        'path': path,
-        'enabled': enabled,
-        if (minZoom != null) 'minZoom': minZoom,
-        if (maxZoom != null) 'maxZoom': maxZoom,
-      };
+    'id': id,
+    'name': name,
+    'kind': kind,
+    'format': format,
+    'path': path,
+    'enabled': enabled,
+    if (minZoom != null) 'minZoom': minZoom,
+    if (maxZoom != null) 'maxZoom': maxZoom,
+  };
 }
 
 class MapImportService {
@@ -143,8 +144,9 @@ class MapImportService {
       if (raw is! List) return const [];
       return raw
           .whereType<Map>()
-          .map((e) => ImportedMapResource.fromJson(
-              Map<String, dynamic>.from(e)))
+          .map(
+            (e) => ImportedMapResource.fromJson(Map<String, dynamic>.from(e)),
+          )
           .toList();
     } catch (_) {
       return const [];
@@ -214,13 +216,14 @@ class MapImportService {
   /// 按后缀分发导入。displayName 为空时用文件名。
   /// .json 按内容嗅探：含 GeoJSON 标记走轨迹层，否则按样式校验
   /// （样式键都不含、又不是 GeoJSON 时报 invalid_style，不猜）。
-  Future<ImportedMapResource> importFile(File file,
-      {String? displayName}) async {
+  Future<ImportedMapResource> importFile(
+    File file, {
+    String? displayName,
+  }) async {
     if (!await file.exists()) {
       throw const MapImportException('io_error', '文件不存在');
     }
-    final name = displayName ??
-        file.path.split(Platform.pathSeparator).last;
+    final name = displayName ?? file.path.split(Platform.pathSeparator).last;
     final lower = file.path.toLowerCase();
     if (lower.endsWith('.zip')) {
       return _importTileZip(file, name);
@@ -240,9 +243,11 @@ class MapImportService {
       // 其余 .json 一律按样式校验：非法键/非法值报 invalid_style。
       return _importStyleText(text, name);
     }
-    throw MapImportException('unsupported_format',
-        '不支持的格式：仅支持离线瓦片包 .zip、轨迹 .geojson / .kml、底图样式 .json；'
-        '不支持 .mbtiles、.shp、.kmz、.gdb 等专有地图格式');
+    throw MapImportException(
+      'unsupported_format',
+      '不支持的格式：仅支持离线瓦片包 .zip、轨迹 .geojson / .kml、底图样式 .json；'
+          '不支持 .mbtiles、.shp、.kmz、.gdb 等专有地图格式',
+    );
   }
 
   // ---------------- 离线瓦片包 ----------------
@@ -264,7 +269,7 @@ class MapImportService {
       // 写盘中途失败：清掉半成品目录，不留坏包。
       try {
         await outDir.delete(recursive: true);
-      } catch (_) {}
+      } catch (e, st) { CrashLog.ignore(e, st); }
       throw MapImportException('io_error', '写入瓦片失败：$e');
     }
     var minZ = 99, maxZ = -1;
@@ -272,38 +277,49 @@ class MapImportService {
       if (t.z < minZ) minZ = t.z;
       if (t.z > maxZ) maxZ = t.z;
     }
-    return _addToIndex(ImportedMapResource(
-      id: id,
-      name: name,
-      kind: 'tiles',
-      format: 'zip',
-      path: outDir.path,
-      enabled: true,
-      minZoom: minZ,
-      maxZoom: maxZ,
-      tileCount: tiles.length,
-      importedAtMs: DateTime.now().millisecondsSinceEpoch,
-    ));
+    return _addToIndex(
+      ImportedMapResource(
+        id: id,
+        name: name,
+        kind: 'tiles',
+        format: 'zip',
+        path: outDir.path,
+        enabled: true,
+        minZoom: minZ,
+        maxZoom: maxZ,
+        tileCount: tiles.length,
+        importedAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
   }
 
   // ---------------- GeoJSON / KML 轨迹层 ----------------
 
   Future<ImportedMapResource> _importGeoJsonText(
-      String text, String name, String format) async {
+    String text,
+    String name,
+    String format,
+  ) async {
     final decoded = _tryDecodeJson(text);
     if (decoded == null) {
       throw const MapImportException('invalid_geojson', '不是合法 JSON');
     }
     final lines = _extractGeoJsonLines(decoded);
     return _storeOverlay(
-        name: name, format: format, lines: lines, sourceText: text);
+      name: name,
+      format: format,
+      lines: lines,
+      sourceText: text,
+    );
   }
 
   Future<ImportedMapResource> _importKmlText(String text, String name) async {
     final lines = _extractKmlLines(text);
     if (lines.isEmpty) {
       throw const MapImportException(
-          'invalid_kml', '未找到 LineString 轨迹：KML 里没有可用的线坐标');
+        'invalid_kml',
+        '未找到 LineString 轨迹：KML 里没有可用的线坐标',
+      );
     }
     // 统一存为 GeoJSON 文本，叠加层渲染方只需读一种格式。
     final geo = {
@@ -315,15 +331,17 @@ class MapImportService {
             'properties': <String, dynamic>{},
             'geometry': {
               'type': 'LineString',
-              'coordinates': line
-                  .map((p) => [p.$1, p.$2])
-                  .toList(),
+              'coordinates': line.map((p) => [p.$1, p.$2]).toList(),
             },
           },
       ],
     };
     return _storeOverlay(
-        name: name, format: 'kml', lines: lines, sourceText: jsonEncode(geo));
+      name: name,
+      format: 'kml',
+      lines: lines,
+      sourceText: jsonEncode(geo),
+    );
   }
 
   Future<ImportedMapResource> _storeOverlay({
@@ -337,22 +355,23 @@ class MapImportService {
     final out = File('${root.path}/overlay_$id.geojson');
     await out.writeAsString(sourceText);
     final featureCount = lines.length;
-    return _addToIndex(ImportedMapResource(
-      id: id,
-      name: name,
-      kind: 'overlay',
-      format: format,
-      path: out.path,
-      enabled: true,
-      featureCount: featureCount,
-      importedAtMs: DateTime.now().millisecondsSinceEpoch,
-    ));
+    return _addToIndex(
+      ImportedMapResource(
+        id: id,
+        name: name,
+        kind: 'overlay',
+        format: format,
+        path: out.path,
+        enabled: true,
+        featureCount: featureCount,
+        importedAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
   }
 
   // ---------------- 底图样式 ----------------
 
-  Future<ImportedMapResource> _importStyleText(
-      String text, String name) async {
+  Future<ImportedMapResource> _importStyleText(String text, String name) async {
     final decoded = _tryDecodeJson(text);
     if (decoded is! Map<String, dynamic>) {
       throw const MapImportException('invalid_style', '样式文件必须是 JSON 对象');
@@ -362,15 +381,17 @@ class MapImportService {
     final id = 'imp_${DateTime.now().millisecondsSinceEpoch}';
     final out = File('${root.path}/style_$id.json');
     await out.writeAsString(text);
-    return _addToIndex(ImportedMapResource(
-      id: id,
-      name: name,
-      kind: 'style',
-      format: 'style',
-      path: out.path,
-      enabled: true,
-      importedAtMs: DateTime.now().millisecondsSinceEpoch,
-    ));
+    return _addToIndex(
+      ImportedMapResource(
+        id: id,
+        name: name,
+        kind: 'style',
+        format: 'style',
+        path: out.path,
+        enabled: true,
+        importedAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
   }
 
   // ---------------- 校验细节 ----------------
@@ -406,14 +427,18 @@ class MapImportService {
         final raw = geom['coordinates'];
         if (raw is! List) {
           throw const MapImportException(
-              'invalid_geojson', 'MultiLineString 的 coordinates 不是数组');
+            'invalid_geojson',
+            'MultiLineString 的 coordinates 不是数组',
+          );
         }
         for (final line in raw) {
           lines.add(_parsePositionList(line));
         }
       } else {
         throw MapImportException(
-            'invalid_geojson', '轨迹层只接受 LineString / MultiLineString，遇到 $type');
+          'invalid_geojson',
+          '轨迹层只接受 LineString / MultiLineString，遇到 $type',
+        );
       }
     }
 
@@ -423,17 +448,20 @@ class MapImportService {
         final features = decoded['features'];
         if (features is! List || features.isEmpty) {
           throw const MapImportException(
-              'invalid_geojson', 'FeatureCollection 为空或 features 不是数组');
+            'invalid_geojson',
+            'FeatureCollection 为空或 features 不是数组',
+          );
         }
         for (final f in features) {
           if (f is! Map) {
-            throw const MapImportException(
-                'invalid_geojson', 'Feature 不是对象');
+            throw const MapImportException('invalid_geojson', 'Feature 不是对象');
           }
           final geom = f['geometry'];
           if (geom is! Map) {
             throw const MapImportException(
-                'invalid_geojson', 'Feature 缺少 geometry');
+              'invalid_geojson',
+              'Feature 缺少 geometry',
+            );
           }
           addGeometry(Map<String, dynamic>.from(geom));
         }
@@ -441,14 +469,18 @@ class MapImportService {
         final geom = decoded['geometry'];
         if (geom is! Map) {
           throw const MapImportException(
-              'invalid_geojson', 'Feature 缺少 geometry');
+            'invalid_geojson',
+            'Feature 缺少 geometry',
+          );
         }
         addGeometry(Map<String, dynamic>.from(geom));
       } else if (type == 'LineString' || type == 'MultiLineString') {
         addGeometry(decoded);
       } else {
         throw const MapImportException(
-            'invalid_geojson', '不是 GeoJSON 轨迹（Feature / FeatureCollection / 线几何）');
+          'invalid_geojson',
+          '不是 GeoJSON 轨迹（Feature / FeatureCollection / 线几何）',
+        );
       }
     } else {
       throw const MapImportException('invalid_geojson', '顶层不是 JSON 对象');
@@ -463,14 +495,12 @@ class MapImportService {
   /// 一条线至少 2 个点。非法直接抛错，不截断、不补点。
   List<(double, double)> _parsePositionList(dynamic raw) {
     if (raw is! List || raw.length < 2) {
-      throw const MapImportException(
-          'invalid_geojson', '一条线至少需要 2 个坐标点');
+      throw const MapImportException('invalid_geojson', '一条线至少需要 2 个坐标点');
     }
     final out = <(double, double)>[];
     for (final p in raw) {
       if (p is! List || p.length < 2) {
-        throw const MapImportException(
-            'invalid_geojson', '坐标点必须是 [经度, 纬度]');
+        throw const MapImportException('invalid_geojson', '坐标点必须是 [经度, 纬度]');
       }
       final lon = (p[0] as num?)?.toDouble();
       final lat = (p[1] as num?)?.toDouble();
@@ -484,8 +514,7 @@ class MapImportService {
           lon > 180 ||
           lat < -90 ||
           lat > 90) {
-        throw MapImportException(
-            'invalid_geojson', '非法坐标：经度 $lon，纬度 $lat');
+        throw MapImportException('invalid_geojson', '非法坐标：经度 $lon，纬度 $lat');
       }
       out.add((lon, lat));
     }
@@ -494,14 +523,15 @@ class MapImportService {
 
   List<List<(double, double)>> _extractKmlLines(String text) {
     final lines = <List<(double, double)>>[];
-    final lineBlocks =
-        RegExp(r'<LineString[\s\S]*?</LineString>', caseSensitive: false)
-            .allMatches(text);
+    final lineBlocks = RegExp(
+      r'<LineString[\s\S]*?</LineString>',
+      caseSensitive: false,
+    ).allMatches(text);
     for (final block in lineBlocks) {
       final coordMatch = RegExp(
-              r'<coordinates>([\s\S]*?)</coordinates>',
-              caseSensitive: false)
-          .firstMatch(block.group(0)!);
+        r'<coordinates>([\s\S]*?)</coordinates>',
+        caseSensitive: false,
+      ).firstMatch(block.group(0)!);
       if (coordMatch == null) continue;
       final tokens = coordMatch
           .group(1)!
@@ -511,8 +541,7 @@ class MapImportService {
       for (final token in tokens) {
         final parts = token.split(',');
         if (parts.length < 2) {
-          throw MapImportException(
-              'invalid_kml', '非法 KML 坐标：$token');
+          throw MapImportException('invalid_kml', '非法 KML 坐标：$token');
         }
         final lon = double.tryParse(parts[0]);
         final lat = double.tryParse(parts[1]);
@@ -524,14 +553,12 @@ class MapImportService {
             lon > 180 ||
             lat < -90 ||
             lat > 90) {
-          throw MapImportException(
-              'invalid_kml', '非法 KML 坐标：$token');
+          throw MapImportException('invalid_kml', '非法 KML 坐标：$token');
         }
         pts.add((lon, lat));
       }
       if (pts.length < 2) {
-        throw const MapImportException(
-            'invalid_kml', '一条 KML 线至少需要 2 个坐标点');
+        throw const MapImportException('invalid_kml', '一条 KML 线至少需要 2 个坐标点');
       }
       lines.add(pts);
     }
@@ -562,20 +589,17 @@ class MapImportService {
       final v = entry.value;
       if (_styleColorKeys.contains(k)) {
         if (v is! String || !colorRe.hasMatch(v)) {
-          throw MapImportException(
-              'invalid_style', '样式颜色 $k 非法，应为 #RRGGBB 格式');
+          throw MapImportException('invalid_style', '样式颜色 $k 非法，应为 #RRGGBB 格式');
         }
       } else if (_styleNumberKeys.contains(k)) {
         final n = (v as num?)?.toDouble();
         if (n == null || n <= 0 || n > 50) {
-          throw MapImportException(
-              'invalid_style', '样式数值 $k 非法，应为 0~50 的正数');
+          throw MapImportException('invalid_style', '样式数值 $k 非法，应为 0~50 的正数');
         }
       } else if (_styleIntKeys.contains(k)) {
         final n = (v as num?)?.toInt();
         if (n == null || n < 0 || n > 22) {
-          throw MapImportException(
-              'invalid_style', '样式缩放 $k 非法，应为 0~22 的整数');
+          throw MapImportException('invalid_style', '样式缩放 $k 非法，应为 0~22 的整数');
         }
       } else {
         throw MapImportException('invalid_style', '未知样式键：$k');
@@ -598,8 +622,7 @@ class MapImportService {
       throw const MapImportException('empty_package', '瓦片包为空');
     }
     if (count > maxTileEntries) {
-      throw MapImportException(
-          'too_large', '瓦片包条目过多（上限 $maxTileEntries）');
+      throw MapImportException('too_large', '瓦片包条目过多（上限 $maxTileEntries）');
     }
     final tiles = <_TileEntry>[];
     final seen = <String>{};
@@ -608,8 +631,7 @@ class MapImportService {
     for (var i = 0; i < count; i++) {
       if (off + 46 > bytes.length ||
           bd.getUint32(off, Endian.little) != 0x02014b50) {
-        throw const MapImportException(
-            'invalid_zip', '中央目录损坏，无法解析瓦片包');
+        throw const MapImportException('invalid_zip', '中央目录损坏，无法解析瓦片包');
       }
       final method = bd.getUint16(off + 10, Endian.little);
       final compSize = bd.getUint32(off + 20, Endian.little);
@@ -618,46 +640,45 @@ class MapImportService {
       final extraLen = bd.getUint16(off + 30, Endian.little);
       final commentLen = bd.getUint16(off + 32, Endian.little);
       final localOff = bd.getUint32(off + 42, Endian.little);
-      final nameBytes =
-          bytes.sublist(off + 46, off + 46 + nameLen);
+      final nameBytes = bytes.sublist(off + 46, off + 46 + nameLen);
       late final String name;
       try {
         name = utf8.decode(nameBytes, allowMalformed: false);
       } catch (_) {
-        throw const MapImportException(
-            'invalid_zip', '瓦片包内有非 UTF-8 文件名');
+        throw const MapImportException('invalid_zip', '瓦片包内有非 UTF-8 文件名');
       }
       off += 46 + nameLen + extraLen + commentLen;
       if (name.endsWith('/')) continue; // 目录条目，跳过
       if (uncompSize > maxSingleFileBytes) {
-        throw MapImportException(
-            'too_large', '单个瓦片过大：$name');
+        throw MapImportException('too_large', '单个瓦片过大：$name');
       }
       totalUncompressed += uncompSize;
       if (totalUncompressed > maxTotalUncompressedBytes) {
-        throw const MapImportException(
-            'too_large', '瓦片包解压后过大（上限 512MB）');
+        throw const MapImportException('too_large', '瓦片包解压后过大（上限 512MB）');
       }
       final tile = _readTileEntry(bytes, bd, localOff, method, compSize, name);
       if (!seen.add(tile.path)) {
-        throw MapImportException(
-            'invalid_zip', '瓦片包内重复瓦片：${tile.path}');
+        throw MapImportException('invalid_zip', '瓦片包内重复瓦片：${tile.path}');
       }
       tiles.add(tile);
     }
     if (tiles.isEmpty) {
-      throw const MapImportException(
-          'empty_package', '瓦片包内没有 z/x/y.png 瓦片');
+      throw const MapImportException('empty_package', '瓦片包内没有 z/x/y.png 瓦片');
     }
     if (tiles.length > maxTileEntries) {
-      throw MapImportException(
-          'too_large', '瓦片数量超限（上限 $maxTileEntries）');
+      throw MapImportException('too_large', '瓦片数量超限（上限 $maxTileEntries）');
     }
     return tiles;
   }
 
-  _TileEntry _readTileEntry(Uint8List bytes, ByteData bd, int localOff,
-      int method, int compSize, String name) {
+  _TileEntry _readTileEntry(
+    Uint8List bytes,
+    ByteData bd,
+    int localOff,
+    int method,
+    int compSize,
+    String name,
+  ) {
     // 路径校验：拒绝绝对路径与 .. 穿越，z/x/y.png 结构，z 0~22，
     // x/y 必须落在该缩放级别的瓦片范围内。
     if (name.startsWith('/') || name.contains('..')) {
@@ -665,27 +686,23 @@ class MapImportService {
     }
     final m = RegExp(r'^(\d{1,2})/(\d+)/(\d+)\.png$').firstMatch(name);
     if (m == null) {
-      throw MapImportException(
-          'not_png', '瓦片包内含非 z/x/y.png 条目：$name');
+      throw MapImportException('not_png', '瓦片包内含非 z/x/y.png 条目：$name');
     }
     final z = int.parse(m.group(1)!);
     final x = int.parse(m.group(2)!);
     final y = int.parse(m.group(3)!);
     if (z > 22 || x >= (1 << z) || y >= (1 << z)) {
-      throw MapImportException(
-          'invalid_zip', '瓦片坐标超出缩放级别范围：$name');
+      throw MapImportException('invalid_zip', '瓦片坐标超出缩放级别范围：$name');
     }
     if (localOff + 30 > bytes.length ||
         bd.getUint32(localOff, Endian.little) != 0x04034b50) {
-      throw MapImportException(
-          'invalid_zip', '本地文件头损坏：$name');
+      throw MapImportException('invalid_zip', '本地文件头损坏：$name');
     }
     final nameLen = bd.getUint16(localOff + 26, Endian.little);
     final extraLen = bd.getUint16(localOff + 28, Endian.little);
     final dataStart = localOff + 30 + nameLen + extraLen;
     if (dataStart + compSize > bytes.length) {
-      throw MapImportException(
-          'invalid_zip', '瓦片数据截断：$name');
+      throw MapImportException('invalid_zip', '瓦片数据截断：$name');
     }
     final comp = bytes.sublist(dataStart, dataStart + compSize);
     late final List<int> raw;
@@ -695,12 +712,10 @@ class MapImportService {
       try {
         raw = ZLibCodec(raw: true).decode(comp);
       } catch (_) {
-        throw MapImportException(
-            'invalid_zip', '瓦片解压失败：$name');
+        throw MapImportException('invalid_zip', '瓦片解压失败：$name');
       }
     } else {
-      throw MapImportException(
-          'invalid_zip', '不支持的压缩方式（method=$method）：$name');
+      throw MapImportException('invalid_zip', '不支持的压缩方式（method=$method）：$name');
     }
     const pngMagic = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
     if (raw.length < 8) {

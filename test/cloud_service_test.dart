@@ -324,9 +324,17 @@ Future<Directory> _tempDir() =>
 
 void main() {
   group('CloudBase 配置与版本', () {
-    test('pubspec 版本仍是 1.8.4+5004，且不含 supabase / cloudbase_flutter', () {
+    test('pubspec 版本合法，且不含 supabase / cloudbase_flutter', () {
       final content = File('pubspec.yaml').readAsStringSync();
-      expect(content, contains('version: 1.8.4+5004'));
+      // 版本号唯一来源就是 pubspec；这里只校验格式，不锁死某个自用包序号。
+      // 正式版 x.y.z+code 与 TEST 版 x.y.z-testN+code 都合法。
+      expect(
+        RegExp(
+          r'^version: \d+\.\d+\.\d+(?:-test\d+)?\+\d+$',
+          multiLine: true,
+        ).hasMatch(content),
+        isTrue,
+      );
       expect(content.toLowerCase(), isNot(contains('supabase')));
       // HTTP API 路由：零新增 pub 依赖，SDK 不进 pubspec。
       expect(content, isNot(contains('cloudbase_flutter')));

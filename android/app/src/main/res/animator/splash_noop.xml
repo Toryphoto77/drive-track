@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 透明 AVD 用的空动画：把 path 的 alpha 从 0 变到 0，不做任何可见变化。
+     作用只是让 animated-vector 成为一个合法的 AVD（Android 13+ 会从
+     AVD 推断动画时长），没有任何外观效果。 -->
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:propertyName="fillAlpha"
+    android:valueType="floatType"
+    android:valueFrom="0.0"
+    android:valueTo="0.0"
+    android:duration="1" />

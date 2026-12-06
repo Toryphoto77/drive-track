@@ -1,4 +1,4 @@
-/// 赛道可视化组件（v0.1.4 新文件，不改动已有文件）。
+/// 赛道可视化组件。
 ///
 /// 分段着色规则（F1 惯例，组件内小字注明，绝不写反）：
 /// - 紫 = 全场最快分段：该段用时等于本次行程所有计入圈里该段的最快用时；
@@ -66,16 +66,16 @@ SectorPace sectorPaceOf(SectorTime s) {
 }
 
 Color sectorPaceColor(SectorPace p) => switch (p) {
-      SectorPace.overallFastest => _kPurple,
-      SectorPace.personalFastest => _kGreen,
-      SectorPace.slower => _kYellow,
-    };
+  SectorPace.overallFastest => _kPurple,
+  SectorPace.personalFastest => _kGreen,
+  SectorPace.slower => _kYellow,
+};
 
 String sectorPaceLabel(SectorPace p) => switch (p) {
-      SectorPace.overallFastest => '全场最快',
-      SectorPace.personalFastest => '个人最快',
-      SectorPace.slower => '慢于个人最快',
-    };
+  SectorPace.overallFastest => '全场最快',
+  SectorPace.personalFastest => '个人最快',
+  SectorPace.slower => '慢于个人最快',
+};
 
 /// 按赛道目录的分段点生成分段标签：与 TrackInfo.sectorLabels 同口径，
 /// 调用方应优先用它（而非手写段数），保证分段着色条与赛道详情页的
@@ -122,8 +122,9 @@ Widget _card({required Widget child}) {
   );
 }
 
-const Widget _emptyNote =
-    Text('暂无', style: TextStyle(color: Colors.white54, fontSize: 13));
+const Widget _emptyNote = Text('暂无',
+  style: TextStyle(color: Colors.white54, fontSize: 13),
+);
 
 /// 大号当前圈 / 最快圈显示 + Delta 正负读数。
 /// [currentLapMs] 为 null 时当前圈显示占位；[bestLap] 为 null 时最快圈
@@ -147,47 +148,68 @@ class CurrentAndBestLapCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(
-                  currentLapNumber <= 0
-                      ? '发车圈'
-                      : '当前圈 · 第 $currentLapNumber 圈',
-                  style: const TextStyle(color: Colors.white54, fontSize: 12)),
-              const SizedBox(height: 2),
-              Text(LapTimer.formatLapTime(currentLapMs),
-                  style: const TextStyle(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      currentLapNumber <= 0
+                          ? '发车圈'
+                          : '当前圈 · 第 $currentLapNumber 圈',
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      LapTimer.formatLapTime(currentLapMs),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('最快圈',
+                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    bestLap == null
+                        ? '--:--.---'
+                        : LapTimer.formatLapTime(bestLap!.durationMs),
+                    style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold)),
-            ]),
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  DeltaReadout(deltaMs: deltaMs),
+                ],
+              ),
+            ],
           ),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            const Text('最快圈',
-                style: TextStyle(color: Colors.white54, fontSize: 12)),
-            const SizedBox(height: 2),
-            Text(
-                bestLap == null
-                    ? '--:--.---'
-                    : LapTimer.formatLapTime(bestLap!.durationMs),
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold)),
-            const SizedBox(height: 2),
-            DeltaReadout(deltaMs: deltaMs),
-          ]),
-        ]),
-        if (isPaused)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text('已自动暂停，暂停时长不计入圈速',
-                style: TextStyle(color: _kRed, fontSize: 12)),
-          ),
-      ]),
+          if (isPaused)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('已自动暂停，暂停时长不计入圈速',
+                style: TextStyle(color: _kRed, fontSize: 12),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -224,54 +246,82 @@ class SectorColorBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final labels = sectorLabels(sectors.length, hasSectorPoints);
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('分段',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('分段',
             style: TextStyle(
-                color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        if (labels.isEmpty)
-          _emptyNote
-        else ...[
-          Row(children: [
-            for (var i = 0; i < sectors.length; i++)
-              Expanded(
-                child: Container(
-                  margin: EdgeInsets.only(
-                      right: i == sectors.length - 1 ? 0 : 6),
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: sectorPaceColor(sectorPaceOf(sectors[i]))
-                        .withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                        color: sectorPaceColor(sectorPaceOf(sectors[i]))),
-                  ),
-                  child: Column(children: [
-                    Text(labels[i],
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 2),
-                    Text(LapTimer.formatLapTime(sectors[i].durationMs),
-                        style: const TextStyle(
-                            color: Colors.white, fontSize: 12)),
-                    Text(sectorPaceLabel(sectorPaceOf(sectors[i])),
-                        style: const TextStyle(
-                            color: Colors.white70, fontSize: 11)),
-                  ]),
-                ),
-              ),
-          ]),
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 8),
-          const Text('紫=全场最快分段 · 绿=个人最快分段 · 黄=慢于个人最快',
-              style: TextStyle(color: Colors.white54, fontSize: 11)),
-          if (!hasSectorPoints && sectors.length == 2)
-            const Text('无分段点，前后半圈示意',
-                style: TextStyle(color: Colors.white54, fontSize: 11)),
+          if (labels.isEmpty)
+            _emptyNote
+          else ...[
+            Row(
+              children: [
+                for (var i = 0; i < sectors.length; i++)
+                  Expanded(
+                    child: Container(
+                      margin: EdgeInsets.only(
+                        right: i == sectors.length - 1 ? 0 : 6,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: sectorPaceColor(sectorPaceOf(sectors[i]))
+                            .withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: sectorPaceColor(sectorPaceOf(sectors[i])),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            labels[i],
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            LapTimer.formatLapTime(sectors[i].durationMs),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                            ),
+                          ),
+                          Text(
+                            sectorPaceLabel(sectorPaceOf(sectors[i])),
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text('紫=全场最快分段 · 绿=个人最快分段 · 黄=慢于个人最快',
+              style: TextStyle(color: Colors.white54, fontSize: 11),
+            ),
+            if (!hasSectorPoints && sectors.length == 2)
+              Text('无分段点，前后半圈示意',
+                style: TextStyle(color: Colors.white54, fontSize: 11),
+              ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -285,19 +335,27 @@ class SegmentSpeedTrend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('每段速度趋势',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('每段速度趋势',
             style: TextStyle(
-                color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        if (segments.isEmpty)
-          _emptyNote
-        else
-          for (final s in segments) _row(s),
-        const SizedBox(height: 6),
-        const Text('条为本圈段平均速度，竖线为该段个人最好平均速度',
-            style: TextStyle(color: Colors.white54, fontSize: 11)),
-      ]),
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (segments.isEmpty)
+            _emptyNote
+          else
+            for (final s in segments) _row(s),
+          const SizedBox(height: 6),
+          Text('条为本圈段平均速度，竖线为该段个人最好平均速度',
+            style: TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+        ],
+      ),
     );
   }
 
@@ -313,48 +371,61 @@ class SegmentSpeedTrend extends StatelessWidget {
         s.bestSpeedKmh != null && s.avgSpeedKmh >= s.bestSpeedKmh!;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(children: [
-        SizedBox(
-          width: 52,
-          child: Text(s.label,
-              style: const TextStyle(color: Colors.white70, fontSize: 12)),
-        ),
-        Expanded(
-          child: LayoutBuilder(builder: (_, c) {
-            return Stack(children: [
-              Container(
-                  height: 14,
-                  decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(7))),
-              FractionallySizedBox(
-                widthFactor: frac,
-                child: Container(
-                    height: 14,
-                    decoration: BoxDecoration(
-                        color: beatsBest ? _kGreen : Colors.white70,
-                        borderRadius: BorderRadius.circular(7))),
-              ),
-              if (bestFrac != null)
-                Positioned(
-                  left: bestFrac * c.maxWidth - 1,
-                  top: 0,
-                  bottom: 0,
-                  child: Container(width: 2, color: _kRed),
-                ),
-            ]);
-          }),
-        ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 118,
-          child: Text(
+      child: Row(
+        children: [
+          SizedBox(
+            width: 52,
+            child: Text(
+              s.label,
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (_, c) {
+                return Stack(
+                  children: [
+                    Container(
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                    ),
+                    FractionallySizedBox(
+                      widthFactor: frac,
+                      child: Container(
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: beatsBest ? _kGreen : Colors.white70,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                      ),
+                    ),
+                    if (bestFrac != null)
+                      Positioned(
+                        left: bestFrac * c.maxWidth - 1,
+                        top: 0,
+                        bottom: 0,
+                        child: Container(width: 2, color: _kRed),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 118,
+            child: Text(
               '${s.avgSpeedKmh.toStringAsFixed(0)} km/h'
               '${s.bestSpeedKmh == null ? '' : ' / 最好 ${s.bestSpeedKmh!.toStringAsFixed(0)}'}',
               textAlign: TextAlign.right,
-              style: const TextStyle(color: Colors.white, fontSize: 12)),
-        ),
-      ]),
+              style: const TextStyle(color: Colors.white, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -387,18 +458,20 @@ class TrackVizSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(children: [
-      CurrentAndBestLapCard(
-        currentLapNumber: currentLapNumber,
-        currentLapMs: currentLapMs,
-        bestLap: bestLap,
-        deltaMs: deltaMs,
-        isPaused: isPaused,
-      ),
-      const SizedBox(height: 12),
-      SectorColorBar(sectors: sectors, hasSectorPoints: hasSectorPoints),
-      const SizedBox(height: 12),
-      SegmentSpeedTrend(segments: segmentSpeeds),
-    ]);
+    return Column(
+      children: [
+        CurrentAndBestLapCard(
+          currentLapNumber: currentLapNumber,
+          currentLapMs: currentLapMs,
+          bestLap: bestLap,
+          deltaMs: deltaMs,
+          isPaused: isPaused,
+        ),
+        const SizedBox(height: 12),
+        SectorColorBar(sectors: sectors, hasSectorPoints: hasSectorPoints),
+        const SizedBox(height: 12),
+        SegmentSpeedTrend(segments: segmentSpeeds),
+      ],
+    );
   }
 }

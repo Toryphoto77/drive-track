@@ -1,11 +1,35 @@
+import 'dart:io';
+
 import 'package:drive_track/app_locale.dart';
 import 'package:drive_track/dt_page_route.dart';
+import 'package:drive_track/feed_page.dart';
 import 'package:drive_track/hold_to_end_button.dart';
 import 'package:drive_track/settings_home_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-void main() {
+Future<void> main() async {
+  // 只隔离测试环境：语言切换会写 app_language.txt，widget 测试里没有原生
+  // channels，真实 getFilesDir 会卡住；这里把目录指向临时目录即可。
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final tempDir = await Directory.systemTemp.createTemp('dt_locale_i18n_');
+  const nativeChannel = MethodChannel('drivetrack/native');
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(nativeChannel, (call) async {
+    if (call.method == 'getFilesDir' || call.method == 'getCacheDir') {
+      return tempDir.path;
+    }
+    return null;
+  });
+  tearDownAll(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(nativeChannel, null);
+    try {
+      await tempDir.delete(recursive: true);
+    } catch (_) {}
+  });
+
   tearDown(() async {
     await LocaleController.instance.setLang(AppLang.zh);
   });
@@ -17,7 +41,8 @@ void main() {
   });
 
   test('page transition is a short fade-slide', () {
-    expect(kDtPageTransition.inMilliseconds, inInclusiveRange(300, 350));
+    // 240ms：转场够短，点开页面不把等待感算进加载时间。
+    expect(kDtPageTransition.inMilliseconds, inInclusiveRange(220, 260));
     final route = DtPageRoute<void>(builder: (_) => const SizedBox());
     expect(route.transitionDuration, kDtPageTransition);
   });
@@ -126,6 +151,40 @@ void main() {
     expect(find.text('English'), findsOneWidget);
     expect(find.byIcon(Icons.check), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('feed page and shared UI texts follow language switch', (
+    tester,
+  ) async {
+    await LocaleController.instance.setLang(AppLang.zh);
+    tester.view.physicalSize = const Size(400, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    Widget app() => MaterialApp(
+      builder: (context, child) => LocaleScope(
+        controller: LocaleController.instance,
+        child: child ?? const SizedBox.shrink(),
+      ),
+      home: const Scaffold(body: FeedPage()),
+    );
+    await tester.pumpWidget(app());
+    await tester.pump();
+    // 新版动态页：顶部四个文字标签（推荐/赛道/关注/最近），无统计 hero 卡。
+    expect(find.text('推荐'), findsOneWidget);
+    expect(find.text('赛道'), findsOneWidget);
+    expect(find.text('关注'), findsOneWidget);
+    expect(find.text('最近'), findsOneWidget);
+    // 切英文后核心文案随语言更新（LocaleScope 监听 controller 重建子树）。
+    // setLang 会写 app_language.txt；widget 测试里文件 I/O 必须走 runAsync。
+    await tester.runAsync(() => LocaleController.instance.setLang(AppLang.en));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('For you'), findsOneWidget);
+    expect(find.text('Track'), findsOneWidget);
+    expect(find.text('Followed'), findsOneWidget);
+    expect(find.text('Recent'), findsOneWidget);
+    expect(find.text('推荐'), findsNothing);
   });
 
   testWidgets('hold to end fills only while held and cancels on release', (

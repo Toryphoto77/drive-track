@@ -1,4 +1,4 @@
-/// 驰迹天气扩展服务（v0.1.3 新文件，不改动 lib/store.dart 的旧 fetchWeather）。
+/// 驰迹天气扩展服务。
 ///
 /// 数据源：只有 Open-Meteo 预报接口（https://api.open-meteo.com/v1/forecast），
 /// 无需 key。请求参数是在旧请求基础上的扩展，旧请求只拉了
@@ -170,7 +170,8 @@ class WeatherData {
     }
     final r = (windDirection! - headingDeg) * math.pi / 180;
     final signed = windSpeed! * math.sin(r);
-    if (signed.abs() < 1) return Crosswind(signed.abs(), signed >= 0 ? '右侧' : '左侧');
+    if (signed.abs() < 1)
+      return Crosswind(signed.abs(), signed >= 0 ? '右侧' : '左侧');
     return Crosswind(signed.abs(), signed > 0 ? '右侧' : '左侧');
   }
 
@@ -178,16 +179,20 @@ class WeatherData {
   List<DrivingAlert> get drivingAlerts {
     final alerts = <DrivingAlert>[];
     if (visibility != null && visibility! < 1000) {
-      alerts.add(DrivingAlert(
-        visibility! < 200 ? '大雾：能见度极低' : '雾：能见度低',
-        '能见度 ${(visibility! / 1000).toStringAsFixed(1)} km，减速、开雾灯、拉大车距。',
-      ));
+      alerts.add(
+        DrivingAlert(
+          visibility! < 200 ? '大雾：能见度极低' : '雾：能见度低',
+          '能见度 ${(visibility! / 1000).toStringAsFixed(1)} km，减速、开雾灯、拉大车距。',
+        ),
+      );
     }
     final c = weatherCode;
     if (c != null && c >= 51 && c <= 67 || c != null && c >= 80 && c <= 82) {
       alerts.add(const DrivingAlert('雨天：路面湿滑', '刹车距离变长，避开急刹急转，留意积水。'));
     }
-    if (c != null && c >= 71 && c <= 77 || c != null && c == 85 || c != null && c == 86) {
+    if (c != null && c >= 71 && c <= 77 ||
+        c != null && c == 85 ||
+        c != null && c == 86) {
       alerts.add(const DrivingAlert('降雪：路面易滑', '减速慢行，避开急加速急刹，留意桥面结冰。'));
     }
     if (c != null && c >= 95) {
@@ -228,8 +233,22 @@ class WeatherData {
   static String compass(double? deg) {
     if (deg == null) return '暂无';
     const dirs = [
-      '北', '北东北', '东北', '东东北', '东', '东东南', '东南', '南东南',
-      '南', '南西南', '西南', '西西南', '西', '西西北', '西北', '北西北',
+      '北',
+      '北东北',
+      '东北',
+      '东东北',
+      '东',
+      '东东南',
+      '东南',
+      '南东南',
+      '南',
+      '南西南',
+      '西南',
+      '西西南',
+      '西',
+      '西西北',
+      '西北',
+      '北西北',
     ];
     final idx = ((deg % 360) / 22.5).round() % 16;
     return dirs[idx];
@@ -286,13 +305,15 @@ Future<WeatherData?> fetchExtendedWeather(double lat, double lon) async {
         return f(list[i]);
       }
 
-      hourlyParsed.add(HourlyForecast(
-        time: t,
-        temperature: at('temperature_2m', _num),
-        weatherCode: at('weather_code', _int),
-        precipitationProbability: at('precipitation_probability', _num),
-        precipitation: at('precipitation', _num),
-      ));
+      hourlyParsed.add(
+        HourlyForecast(
+          time: t,
+          temperature: at('temperature_2m', _num),
+          weatherCode: at('weather_code', _int),
+          precipitationProbability: at('precipitation_probability', _num),
+          precipitation: at('precipitation', _num),
+        ),
+      );
     }
     final anchor = _time(cur['time']) ?? DateTime.now();
     var start = hourlyParsed.indexWhere((h) => !h.time.isBefore(anchor));
@@ -310,13 +331,18 @@ Future<WeatherData?> fetchExtendedWeather(double lat, double lon) async {
         return f(list[i]);
       }
 
-      daily7.add(DailyForecast(
-        date: t,
-        tempMax: at('temperature_2m_max', _num),
-        tempMin: at('temperature_2m_min', _num),
-        weatherCode: at('weather_code', _int),
-        precipitationProbabilityMax: at('precipitation_probability_max', _num),
-      ));
+      daily7.add(
+        DailyForecast(
+          date: t,
+          tempMax: at('temperature_2m_max', _num),
+          tempMin: at('temperature_2m_min', _num),
+          weatherCode: at('weather_code', _int),
+          precipitationProbabilityMax: at(
+            'precipitation_probability_max',
+            _num,
+          ),
+        ),
+      );
     }
 
     // 未来 1 小时降水概率：沿用旧口径，取逐小时第一条的概率；无数据则为 null。
@@ -330,7 +356,8 @@ Future<WeatherData?> fetchExtendedWeather(double lat, double lon) async {
     DateTime? sunset;
     final sunrises = daily['sunrise'] as List?;
     final sunsets = daily['sunset'] as List?;
-    if (sunrises != null && sunrises.isNotEmpty) sunrise = _time(sunrises.first);
+    if (sunrises != null && sunrises.isNotEmpty)
+      sunrise = _time(sunrises.first);
     if (sunsets != null && sunsets.isNotEmpty) sunset = _time(sunsets.first);
 
     return WeatherData(

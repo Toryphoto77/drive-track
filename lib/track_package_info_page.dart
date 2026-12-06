@@ -4,6 +4,7 @@
 /// 内容：名称、长度、来源、核对状态、中心线示意图、弯角表、
 /// 分段、起终点 / 龙门架；无办赛历史与最快圈时明写待核，绝不编数。
 
+import 'app_locale.dart';
 import 'package:flutter/material.dart';
 
 import 'app_bar_style.dart';
@@ -24,11 +25,12 @@ class TrackPackageInfoPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFF121212),
       extendBodyBehindAppBar: true,
-      appBar: DtAppBar(
-        title: Text(pkg.nameCn),
-      ),
+      appBar: DtAppBar(title: Text(pkg.nameCn)),
       body: SingleChildScrollView(
-        padding: withAppBarTopInset(context, const EdgeInsets.fromLTRB(16, 12, 16, 24)),
+        padding: withAppBarTopInset(
+          context,
+          const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -41,10 +43,7 @@ class TrackPackageInfoPage extends StatelessWidget {
                 finish: pkg.finish,
                 height: 220,
                 showStatusLine: true,
-                fallback: OutlineDiagram(
-                  outline: info.outline,
-                  height: 220,
-                ),
+                fallback: OutlineDiagram(outline: info.outline, height: 220),
               )
             else if (info.outline.length >= 3)
               OutlineDiagram(
@@ -63,8 +62,7 @@ class TrackPackageInfoPage extends StatelessWidget {
                   ),
                 ),
                 child: const Center(
-                  child: Text(
-                    '轮廓待补',
+                  child: Text('轮廓待补',
                     style: TextStyle(color: Colors.white54, fontSize: 15),
                   ),
                 ),
@@ -115,16 +113,14 @@ class TrackPackageInfoPage extends StatelessWidget {
             _sectionTitle('弯角'),
             const SizedBox(height: 8),
             if (pkg.corners.isEmpty)
-              const Text(
-                '弯角表：待核',
+              Text('弯角表：待核',
                 style: TextStyle(color: Colors.white54, fontSize: 15),
               )
             else
               for (final c in pkg.corners)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(
-                    'T${c.number} ${c.directionLabel} · 半径约 ${c.radiusM}m · 转角 ${c.angleDeg}°',
+                  child: Text('T${c.number} ${c.directionLabel} · 半径约 ${c.radiusM}m · 转角 ${c.angleDeg}°',
                     style: const TextStyle(color: Colors.white, fontSize: 14),
                   ),
                 ),
@@ -175,21 +171,19 @@ class TrackPackageInfoPage extends StatelessWidget {
             const SizedBox(height: 16),
             _sectionTitle('办赛历史'),
             const SizedBox(height: 8),
-            const Text(
-              '办赛历史：待核',
+            Text('办赛历史：待核',
               style: TextStyle(color: Colors.white54, fontSize: 15),
             ),
             const SizedBox(height: 16),
             _sectionTitle('最快圈速'),
             const SizedBox(height: 8),
-            const Text(
-              '最快圈速：待核',
+            Text('最快圈速：待核',
               style: TextStyle(color: Colors.white54, fontSize: 15),
             ),
             const SizedBox(height: 20),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(pkg),
-              child: const Text('在赛道模式中使用该赛道'),
+              child: Text(S.current.t('在赛道模式中使用该赛道', 'Use in track mode')),
             ),
           ],
         ),

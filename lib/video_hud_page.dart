@@ -1,3 +1,5 @@
+import 'crash_log.dart';
+
 /// 视频处理 / HUD 合成（v1.6.0，第 3 项 + 第 7 项）。
 ///
 /// 场景：连接运动相机录完整场 → 完成赛道记录 → 回到行程详情，进本页。
@@ -13,6 +15,11 @@
 ///    - 三件套导出：`hud_<id>.ass` + `hud_<id>.json` + 合成说明，交给电脑
 ///      用 ffmpeg 处理（4K 素材想保留原画质时走这条）。
 ///
+/// 时间轴缩略帧条：按段抽帧铺在帧条上，可直接点按 / 拖动 scrub 与调裁切
+/// 入出点；分圈区间叠画在帧条上，最佳计入圈用主色标出并显示圈速。
+/// 一键出最佳圈：自动切到最佳圈所在视频段、把导出窗口裁到该圈起止，
+/// 确认后直接开始手机内烧录（进度与取消复用导出面板）。
+///
 /// 边界：手机烧录会重新编码，原视频不改、成片另存；4K 原画在手机上很慢，
 /// 默认建议 1080p。App 内不覆盖原文件，也不做联网上传。
 import 'dart:async';
@@ -21,34 +28,37 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit_config.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 import 'package:ffmpeg_kit_flutter_new_video/session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/statistics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart';
 
 import 'app_locale.dart';
 import 'app_notice.dart';
 import 'dt_page_route.dart';
 import 'models.dart';
 import 'native.dart';
+import 'pedal_trace.dart';
 import 'store.dart';
 import 'track_timing.dart';
+import 'highlight_detect.dart';
+import 'video_alignment.dart';
 import 'video_gallery_page.dart';
 import 'video_import_match.dart';
-
-const Color _kHudRed = Color(0xFFE10600);
+import 'widgets.dart';
 
 /// HUD 版式。三种都只改“显示什么”，坐标系与安全区一致。
 enum HudStyle { minimal, race, moto }
 
 extension HudStyleLabel on HudStyle {
   String get label => switch (this) {
-        HudStyle.minimal => '极简',
-        HudStyle.race => '赛道',
-        HudStyle.moto => '摩托',
-      };
+    HudStyle.minimal => '极简',
+    HudStyle.race => '赛道',
+    HudStyle.moto => '摩托',
+  };
 }
 
 class VideoHudPage extends StatefulWidget {
@@ -58,6 +68,9 @@ class VideoHudPage extends StatefulWidget {
     required this.store,
     this.initialVideoPath,
   });
+
+  /// fontconfig / 系统字体目录是否已注册（全局只需要一次）。
+  static bool _ffmpegFontsRegistered = false;
 
   final Trip trip;
   final Store store;
@@ -73,11 +86,42 @@ class VideoHudPage extends StatefulWidget {
 class _VideoHudPageState extends State<VideoHudPage> {
   /// 本地可变副本：导入运动相机视频后刷新关联列表（widget.trip 是 final）。
   late Trip _trip;
+  late PedalTrace _pedalTrace;
+  late final List<Lap> _lapCache;
+  List<Offset> _trackShape = const [];
+  double _trackMinLat = 0;
+  double _trackMaxLat = 0;
+  double _trackMinLon = 0;
+  double _trackMaxLon = 0;
+  String _curveKey = '';
+  List<Offset> _curveSamples = const [];
+  /// 自动高光检测结果（initState 里同步算出，不触发 rebuild）。
+  List<HighlightEvent> _highlights = const [];
 
   @override
   void initState() {
     super.initState();
+    // Android 没有默认 fontconfig，必须在首次使用 libass 之前注册系统字体目录，
+    // 否则 ass= 滤镜找不到字体，字幕要么静默不渲染要么直接报错。
+    if (!VideoHudPage._ffmpegFontsRegistered) {
+      VideoHudPage._ffmpegFontsRegistered = true;
+      try {
+        FFmpegKitConfig.setFontDirectoryList([
+          '/system/fonts',
+          '/system/product/fonts',
+          '/System/Library/Fonts',
+        ]);
+      } catch (_) {}
+    }
     _trip = widget.trip;
+    _pedalTrace = computePedalTrace(_trip.points);
+    _lapCache = _readLaps();
+    _prepareTrackShape();
+    _highlights = HighlightDetector.detect(
+      tripPoints: _trip.points,
+      laps: _lapCache,
+      topN: 6,
+    );
     final p = widget.initialVideoPath;
     if (p != null) {
       final i = _trip.videoPaths.indexOf(p);
@@ -90,16 +134,26 @@ class _VideoHudPageState extends State<VideoHudPage> {
         _segment = _trip.videoPaths.length - 1;
       }
     }
-    _poll = Timer.periodic(const Duration(milliseconds: 250), (_) => _pollOnce());
+    _poll = Timer.periodic(
+      const Duration(milliseconds: 250),
+      (_) => _pollOnce(),
+    );
     _loadFrames();
+    _prepareCurrent();
   }
 
   @override
   void dispose() {
     _poll?.cancel();
-    try {
-      _channel?.invokeMethod('pause');
-    } catch (_) {}
+    _videoController?.dispose();
+    final sessionId = _burnSessionId;
+    if (sessionId != null) {
+      try {
+        FFmpegKit.cancel(sessionId);
+      } catch (_) {
+        // dispose 阶段的取消不应该再抛。
+      }
+    }
     super.dispose();
   }
 
@@ -111,12 +165,18 @@ class _VideoHudPageState extends State<VideoHudPage> {
   final List<int> _offsetHistory = [];
   final List<int> _redoStack = [];
 
-  // ---- 原生视频预览（复用 drivetrack/video_view 平台视图）----
-  MethodChannel? _channel;
+  // ---- 视频预览：video_player（Android 端 ExoPlayer 后端）----
+  // v1.8.6 从原生 VideoView 平台视图迁至 video_player：ExoPlayer 对
+  // 运动相机编码/封装兼容性更好，seek 更稳；导出仍走 ffmpeg，二者解耦。
+  VideoPlayerController? _videoController;
   Timer? _poll;
   bool _prepared = false;
   bool _playing = false;
   bool _dragging = false;
+  bool _seekInFlight = false;
+  int? _pendingSeekMs;
+  int _lastScrubSeekMs = 0;
+  int? _dragTrimEdge;
   int _playerMs = 0;
   int _playerDurationMs = 0;
   String? _playerError;
@@ -129,6 +189,9 @@ class _VideoHudPageState extends State<VideoHudPage> {
   bool _showSpeed = true;
   bool _showLap = true;
   bool _showG = true;
+
+  /// 导出视频里是否叠加 G 值圆环（与数字 G 值独立）。
+  bool _showGCircle = false;
   bool _showLean = false;
   bool _showBrand = true;
   bool _exporting = false;
@@ -140,11 +203,14 @@ class _VideoHudPageState extends State<VideoHudPage> {
   String? _burnOutput;
   String? _burnError;
   int? _burnSessionId;
+
   /// 烧录输出高度档：null = 原画不缩放；1080 = 长边压到 1080p。
   int? _burnHeight = 1080;
 
-  /// 导出起点：null = 行程开始；否则 = 第几圈（1 起）的开始。
+  /// 兼容旧的按圈导出入口；自由裁切使用下面的视频时间（ms）。
   int? _trimLap;
+  int? _trimStartVideoMs;
+  int? _trimEndVideoMs;
 
   /// 当前时间轴选中的圈（null = 未选，时间轴显示全片）。
   int? _activeLap;
@@ -179,8 +245,13 @@ class _VideoHudPageState extends State<VideoHudPage> {
           _scrubMs = 0;
           _playerMs = 0;
           _frames = const [];
+          _trimStartVideoMs = null;
+          _trimEndVideoMs = null;
+          _trimLap = null;
+          _activeLap = null;
         });
         _loadFrames();
+        _prepareCurrent();
       }
     } catch (e) {
       if (mounted) showAppNotice(context, '$e', AppNoticeKind.error);
@@ -225,7 +296,9 @@ class _VideoHudPageState extends State<VideoHudPage> {
   /// 播放头对应的行程时间。
   int get _tripMs => trip.startMs + _offsetMs + _scrubMs;
 
-  List<Lap> get _laps {
+  List<Lap> get _laps => _lapCache;
+
+  List<Lap> _readLaps() {
     final list = <Lap>[];
     for (final j in trip.lapsJson) {
       try {
@@ -235,7 +308,7 @@ class _VideoHudPageState extends State<VideoHudPage> {
       }
     }
     list.sort((a, b) => a.startMs.compareTo(b.startMs));
-    return list;
+    return List.unmodifiable(list);
   }
 
   TrackPoint? _pointAt(int tripMs) {
@@ -250,20 +323,74 @@ class _VideoHudPageState extends State<VideoHudPage> {
         hi = mid - 1;
       }
     }
-    final i = lo < 0
-        ? 0
-        : (lo >= pts.length ? pts.length - 1 : lo);
+    final i = lo < 0 ? 0 : (lo >= pts.length ? pts.length - 1 : lo);
     return pts[i];
   }
 
+  void _prepareTrackShape() {
+    final pts = trip.points;
+    if (pts.length < 2) {
+      _trackShape = const [];
+      return;
+    }
+    _trackMinLat = pts.first.lat;
+    _trackMaxLat = pts.first.lat;
+    _trackMinLon = pts.first.lon;
+    _trackMaxLon = pts.first.lon;
+    for (final p in pts) {
+      _trackMinLat = math.min(_trackMinLat, p.lat);
+      _trackMaxLat = math.max(_trackMaxLat, p.lat);
+      _trackMinLon = math.min(_trackMinLon, p.lon);
+      _trackMaxLon = math.max(_trackMaxLon, p.lon);
+    }
+    final shape = <Offset>[];
+    final step = math.max(1, (pts.length / 140).ceil());
+    for (var i = 0; i < pts.length; i += step) {
+      shape.add(_normalizedTrackPoint(pts[i]));
+    }
+    final last = _normalizedTrackPoint(pts.last);
+    if (shape.isEmpty || shape.last != last) shape.add(last);
+    _trackShape = List.unmodifiable(shape);
+  }
+
+  Offset _normalizedTrackPoint(TrackPoint? p) {
+    if (p == null) return const Offset(0.5, 0.5);
+    final lonSpan = math.max(1e-8, _trackMaxLon - _trackMinLon);
+    final latSpan = math.max(1e-8, _trackMaxLat - _trackMinLat);
+    return Offset(
+      ((p.lon - _trackMinLon) / lonSpan).clamp(0.0, 1.0),
+      (1 - (p.lat - _trackMinLat) / latSpan).clamp(0.0, 1.0),
+    );
+  }
+
   int get _exportStartTripMs {
+    final custom = _trimStartVideoMs;
+    if (custom != null) return trip.startMs + _offsetMs + custom;
     final laps = _laps;
     final n = _trimLap;
-    if (n != null && n >= 1 && n <= laps.length) return laps[n - 1].startMs;
+    if (n != null) {
+      // 按圈号找（不按列表下标），兼容圈号与下标不一致的旧数据。
+      for (final l in laps) {
+        if (l.number == n) return l.startMs;
+      }
+    }
     return trip.startMs;
   }
 
-  int get _exportEndTripMs => trip.endMs;
+  int get _exportEndTripMs {
+    final custom = _trimEndVideoMs;
+    if (custom != null) return trip.startMs + _offsetMs + custom;
+    return trip.endMs;
+  }
+
+  /// 逐帧编辑步长。源帧率未由当前播放器接口暴露时按常见 30fps 吸附。
+  int get _frameDurationMs => 33;
+
+  int _snapFrame(int ms) {
+    final dur = _videoDurationMs;
+    final snapped = (ms / _frameDurationMs).round() * _frameDurationMs;
+    return dur > 0 ? snapped.clamp(0, dur) : math.max(0, snapped);
+  }
 
   String _fmtLap(int ms) {
     final total = ms.abs();
@@ -290,6 +417,43 @@ class _VideoHudPageState extends State<VideoHudPage> {
     final speedKmh = (p == null ? 0.0 : p.speed * 3.6);
     final g = p == null ? 0.0 : p.combinedG;
     final lean = p == null ? 0.0 : p.roll;
+    double? rpm;
+    double? throttle;
+    final obd = trip.obdSamples;
+    if (obd.isNotEmpty) {
+      var lo = 0, hi = obd.length - 1;
+      while (lo <= hi) {
+        final mid = (lo + hi) ~/ 2;
+        final ms = (obd[mid]['t'] as num?)?.toInt() ?? 0;
+        if (ms < tripMs) {
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      final i = lo.clamp(0, obd.length - 1);
+      rpm = (obd[i]['rpm'] as num?)?.toDouble();
+      throttle = (obd[i]['thr'] as num?)?.toDouble();
+      if (throttle != null) throttle = throttle / 100;
+    }
+    double? brake;
+    var pedalsEstimated = false;
+    final pedals = _pedalTrace.samples;
+    if (pedals.isNotEmpty) {
+      var lo = 0, hi = pedals.length - 1;
+      while (lo <= hi) {
+        final mid = (lo + hi) ~/ 2;
+        if (pedals[mid].timeMs < tripMs) {
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      final sample = pedals[lo.clamp(0, pedals.length - 1)];
+      brake = sample.brake;
+      throttle ??= sample.throttle;
+      pedalsEstimated = true;
+    }
     final laps = _laps;
     var lapNo = 0;
     var lapElapsed = 0;
@@ -302,10 +466,17 @@ class _VideoHudPageState extends State<VideoHudPage> {
     return _HudFrame(
       speedKmh: speedKmh,
       g: g,
+      longG: p?.longG ?? 0,
+      latG: p?.latG ?? 0,
       lean: lean,
       lapNo: lapNo,
       lapElapsedMs: lapElapsed,
       tripElapsedMs: tripMs - trip.startMs,
+      rpm: rpm,
+      brake: brake,
+      throttle: throttle,
+      pedalsEstimated: pedalsEstimated,
+      trackPosition: _normalizedTrackPoint(p),
     );
   }
 
@@ -323,22 +494,46 @@ class _VideoHudPageState extends State<VideoHudPage> {
     b.writeln('ScaledBorderAndShadow: yes');
     b.writeln();
     b.writeln('[V4+ Styles]');
-    b.writeln('Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, '
-        'OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, '
-        'ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, '
-        'Alignment, MarginL, MarginR, MarginV, Encoding');
-    b.writeln('Style: Big,Arial,52,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,'
-        '-1,0,0,0,100,100,0,0,3,2,1,7,0,0,0,1');
-    b.writeln('Style: Small,Arial,19,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,'
-        '0,0,0,0,100,100,0,0,3,1,0,7,0,0,0,1');
-    b.writeln('Style: Brand,Arial,13,&H00B4B4B4,&H000000FF,&H00000000,&H80000000,'
-        '-1,0,0,0,100,100,1,0,3,1,0,9,0,0,0,1');
+    b.writeln(
+      'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, '
+      'OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, '
+      'ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, '
+      'Alignment, MarginL, MarginR, MarginV, Encoding',
+    );
+    b.writeln(
+      'Style: Big,Arial,52,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,'
+      '-1,0,0,0,100,100,0,0,3,2,1,7,0,0,0,1',
+    );
+    b.writeln(
+      'Style: Small,Arial,19,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,'
+      '0,0,0,0,100,100,0,0,3,1,0,7,0,0,0,1',
+    );
+    b.writeln(
+      'Style: Brand,Arial,13,&H00B4B4B4,&H000000FF,&H00000000,&H80000000,'
+      '-1,0,0,0,100,100,1,0,3,1,0,9,0,0,0,1',
+    );
+    // 圆环只用矢量绘制（\p1），字号/描边不参与显示。
+    b.writeln(
+      'Style: Circle,Arial,10,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,'
+      '0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1',
+    );
     b.writeln();
     b.writeln('[Events]');
-    b.writeln('Format: Layer, Start, End, Style, Name, MarginL, MarginR, '
-        'MarginV, Effect, Text');
+    b.writeln(
+      'Format: Layer, Start, End, Style, Name, MarginL, MarginR, '
+      'MarginV, Effect, Text',
+    );
 
     const stepMs = 100;
+    final drawGCircle = _showGCircle && _style != HudStyle.minimal;
+    if (drawGCircle) {
+      // 圆环本体整段只画一次；点每帧单独画，避免整段重绘。
+      b.writeln(
+        'Dialogue: 0,${_assTime(0)},${_assTime(end - start)},Circle,,0,0,0,,'
+        r'{\an5\pos(60,110)\p1\bord0\1c&HFFFFFF&\alpha&H72&}'
+        '$_assCircleRing',
+      );
+    }
     var t = start;
     while (t < end) {
       final f = _frameAt(t);
@@ -348,42 +543,154 @@ class _VideoHudPageState extends State<VideoHudPage> {
       if (text.isNotEmpty) {
         b.writeln('Dialogue: 0,$s,$e,Small,,0,0,0,,$text');
       }
+      if (drawGCircle) {
+        final x = 60 + _assClampG(f.latG) * 20;
+        final y = 110 - _assClampG(f.longG) * 20;
+        b.writeln(
+          'Dialogue: 1,$s,$e,Circle,,0,0,0,,'
+          '{\\an5\\pos(${x.toStringAsFixed(1)},${y.toStringAsFixed(1)})'
+          '\\p1\\bord0\\1c&HFFFFFF&}$_assCircleDot',
+        );
+      }
       t += stepMs;
     }
     return b.toString();
   }
 
+  static const String _assCircleDot =
+      r'm 0 -3.5 b 1.93 -3.5 3.5 -1.93 3.5 0 b 3.5 1.93 1.93 3.5 0 3.5 '
+      r'b -1.93 3.5 -3.5 1.93 -3.5 0 b -3.5 -1.93 -1.93 -3.5 0 -3.5';
+
+  /// 外圈顺时针 + 内圈逆时针：nonzero 填充得到空心圆环，再带一组淡十字线。
+  static const String _assCircleRing =
+      r'm 0 -24 b 13.25 -24 24 -13.25 24 0 b 24 13.25 13.25 24 0 24 '
+      r'b -13.25 24 -24 13.25 -24 0 b -24 -13.25 -13.25 -24 0 -24 '
+      r'm 0 -22.5 b -12.4 -22.5 -22.5 -12.4 -22.5 0 b -22.5 12.4 -12.4 22.5 0 22.5 '
+      r'b 12.4 22.5 22.5 12.4 22.5 0 b 22.5 -12.4 12.4 -22.5 0 -22.5 '
+      r'm -24 -0.4 l 24 -0.4 24 0.4 -24 0.4 '
+      r'm -0.4 -24 l 0.4 -24 0.4 24 -0.4 24';
+
+  static double _assClampG(double v) => v.clamp(-1.0, 1.0);
+
   String _assLine(_HudFrame f) {
     final parts = <String>[];
+    final minimal = _style == HudStyle.minimal;
+    final estimated = f.pedalsEstimated ? '*' : '';
     if (_showBrand) {
-      parts.add(r'{\an9\pos(366,8)\fs13}驰迹 DriveTrack');
+      parts.add(r'{\an9\pos(376,8)\fs12}驰迹 DriveTrack');
+    }
+    if (!minimal && _trackShape.length > 1) {
+      parts.add(_assTrack(f));
+    }
+    if (_showLap) {
+      final lap = f.lapNo > 0
+          ? 'L${f.lapNo.toString().padLeft(2, '0')}  ${_fmtLap(f.lapElapsedMs)}'
+          : '发车圈';
+      parts.add(r'{\an1\pos(14,162)\fs12}' + lap);
     }
     if (_showSpeed) {
-      parts.add(r'{\an7\pos(16,132)\fs52\b1}'
-          '${f.speedKmh.toStringAsFixed(0)}'
-          r'{\fs20\b0} km/h');
+      parts.add(
+        r'{\an1\pos(12,207)\fs38\b1}'
+        '${f.speedKmh.toStringAsFixed(0)}'
+        r'{\fs11\b0} km/h',
+      );
     }
-    final sub = <String>[];
-    if (_showLap && f.lapNo > 0) {
-      sub.add('L${f.lapNo.toString().padLeft(2, '0')} ${_fmtLap(f.lapElapsedMs)}');
+    if (!minimal) {
+      parts.add(
+        r'{\an1\pos(91,207)\fs9}档位 '
+        r'{\fs20\b1}—',
+      );
+      parts.add(
+        r'{\an1\pos(130,207)\fs9}转速 '
+        '{\fs18\b1}${f.rpm == null ? '—' : f.rpm!.toStringAsFixed(0)}',
+      );
+      final brake = f.brake == null ? '—' : '${(f.brake! * 100).round()}%';
+      final throttle = f.throttle == null
+          ? '—'
+          : '${(f.throttle! * 100).round()}%';
+      parts.add(
+        r'{\an1\pos(221,207)\fs10}刹车'
+        '$estimated '
+        r'{\fs16\b1}'
+        '$brake',
+      );
+      parts.add(
+        r'{\an1\pos(288,207)\fs10}油门'
+        '$estimated '
+        r'{\fs16\b1}'
+        '$throttle',
+      );
+      if (_showG) {
+        parts.add(
+          r'{\an3\pos(370,158)\fs12}G '
+                  r'{\fs24\b1}' +
+              f.g.toStringAsFixed(2),
+        );
+      }
     }
-    if (_showG) sub.add('G ${f.g.toStringAsFixed(2)}');
-    if (_leanEnabled && _style != HudStyle.moto) {
-      sub.add('倾角 ${f.lean.toStringAsFixed(0)}°');
-    }
-    if (sub.isNotEmpty) {
-      parts.add(r'{\an7\pos(16,188)\fs18}' + sub.join('  ·  '));
-    }
-    // 摩托版式：倾角单独放右下角大字，和速度形成左右对称。
-    if (_leanEnabled && _style == HudStyle.moto) {
-      parts.add(r'{\an3\pos(368,190)\fs34\b1}'
-          '${f.lean.toStringAsFixed(0)}'
-          r'{\fs16\b0}°');
-    }
-    if (_showLap && f.lapNo == 0) {
-      parts.add(r'{\an7\pos(16,188)\fs18}发车圈');
+    if (_leanEnabled) {
+      parts.add(
+        r'{\an3\pos(370,181)\fs12}倾角 '
+        '{\fs18\b1}${f.lean.toStringAsFixed(0)}°',
+      );
     }
     return parts.join();
+  }
+
+  String _assTrack(_HudFrame f) {
+    const width = 62.0, height = 82.0;
+    final commands = <String>[];
+    for (var i = 0; i < _trackShape.length; i++) {
+      final p = _trackShape[i];
+      final x = (p.dx * width).toStringAsFixed(1);
+      final y = (p.dy * height).toStringAsFixed(1);
+      commands.add('${i == 0 ? 'm' : 'l'} $x $y');
+    }
+    var nearest = 0;
+    var nearestDistance = double.infinity;
+    for (var i = 0; i < _trackShape.length; i++) {
+      final d = (_trackShape[i] - f.trackPosition).distanceSquared;
+      if (d < nearestDistance) {
+        nearestDistance = d;
+        nearest = i;
+      }
+    }
+    final driven = <String>[];
+    for (var i = 0; i <= nearest; i++) {
+      final p = _trackShape[i];
+      final x = (p.dx * width).toStringAsFixed(1);
+      final y = (p.dy * height).toStringAsFixed(1);
+      driven.add('${i == 0 ? 'm' : 'l'} $x $y');
+    }
+    final cx = f.trackPosition.dx * width;
+    final cy = f.trackPosition.dy * height;
+    driven.add('l ${cx.toStringAsFixed(1)} ${cy.toStringAsFixed(1)}');
+    final dot =
+        'm ${(cx - 3).toStringAsFixed(1)} ${cy.toStringAsFixed(1)} '
+        'l ${cx.toStringAsFixed(1)} ${(cy - 3).toStringAsFixed(1)} '
+        '${(cx + 3).toStringAsFixed(1)} ${cy.toStringAsFixed(1)} '
+        '${cx.toStringAsFixed(1)} ${(cy + 3).toStringAsFixed(1)} '
+        '${(cx - 3).toStringAsFixed(1)} ${cy.toStringAsFixed(1)}';
+    final accent = _assColor(Theme.of(context).colorScheme.primary);
+    return r'{\an7\pos(308,40)\p1\1a&HFF\3c&H00A0A0A0\bord1\shad0}'
+        '${commands.join(' ')}'
+        r'{\p0}'
+        r'{\an7\pos(308,40)\p1\1a&HFF\3c'
+        '$accent'
+        r'\bord1.2\shad0}'
+        '${driven.join(' ')}'
+        r'{\p0}'
+        r'{\an7\pos(308,40)\p1\1c'
+        '$accent'
+        r'\3a&HFF\bord0\shad0}'
+        '$dot'
+        r'{\p0}';
+  }
+
+  String _assColor(Color color) {
+    final v = color.toARGB32();
+    String hex(int n) => n.toRadixString(16).padLeft(2, '0').toUpperCase();
+    return '&H00${hex(v & 0xFF)}${hex((v >> 8) & 0xFF)}${hex((v >> 16) & 0xFF)}';
   }
 
   String _buildJson() {
@@ -399,9 +706,20 @@ class _VideoHudPageState extends State<VideoHudPage> {
         'tripMs': t,
         'speedKmh': double.parse(f.speedKmh.toStringAsFixed(2)),
         'g': double.parse(f.g.toStringAsFixed(3)),
+        'longG': double.parse(f.longG.toStringAsFixed(3)),
+        'latG': double.parse(f.latG.toStringAsFixed(3)),
         'leanDeg': double.parse(f.lean.toStringAsFixed(2)),
         'lap': f.lapNo,
         'lapMs': f.lapElapsedMs,
+        'gear': null,
+        'rpm': f.rpm == null ? null : double.parse(f.rpm!.toStringAsFixed(0)),
+        'brake': f.brake == null
+            ? null
+            : double.parse(f.brake!.toStringAsFixed(3)),
+        'throttle': f.throttle == null
+            ? null
+            : double.parse(f.throttle!.toStringAsFixed(3)),
+        'pedalsEstimated': f.pedalsEstimated,
       });
       t += stepMs;
     }
@@ -493,28 +811,28 @@ class _VideoHudPageState extends State<VideoHudPage> {
     final bitrate = h >= 2000
         ? '24M'
         : h >= 1080
-            ? '12M'
-            : '6M';
+        ? '12M'
+        : '6M';
     return switch (enc) {
       'h264_mediacodec' => ['-c:v', 'h264_mediacodec', '-b:v', bitrate],
       'libx264' => [
-          '-c:v',
-          'libx264',
-          '-preset',
-          'veryfast',
-          '-crf',
-          '21',
-          '-pix_fmt',
-          'yuv420p',
-        ],
+        '-c:v',
+        'libx264',
+        '-preset',
+        'veryfast',
+        '-crf',
+        '21',
+        '-pix_fmt',
+        'yuv420p',
+      ],
       'libopenh264' => [
-          '-c:v',
-          'libopenh264',
-          '-b:v',
-          bitrate,
-          '-pix_fmt',
-          'yuv420p',
-        ],
+        '-c:v',
+        'libopenh264',
+        '-b:v',
+        bitrate,
+        '-pix_fmt',
+        'yuv420p',
+      ],
       _ => ['-c:v', 'mpeg4', '-q:v', '3', '-pix_fmt', 'yuv420p'],
     };
   }
@@ -539,8 +857,11 @@ class _VideoHudPageState extends State<VideoHudPage> {
   /// 取日志末尾几行做错误提示，避免把几千行 ffmpeg 输出甩给用户。
   String _tail(String? out) {
     if (out == null || out.trim().isEmpty) return '未知错误（编码器没有返回日志）';
-    final lines =
-        out.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    final lines = out
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
     final last = lines.length <= 4 ? lines : lines.sublist(lines.length - 4);
     final text = last.join(' / ');
     return text.length > 220 ? '${text.substring(0, 220)}…' : text;
@@ -550,8 +871,7 @@ class _VideoHudPageState extends State<VideoHudPage> {
     if (_burning) return;
     final src = _currentPath;
     if (src.isEmpty) {
-      showAppNotice(context, '这条行程没有关联视频，先连接运动相机再记录。',
-          AppNoticeKind.warning);
+      showAppNotice(context, '这条行程没有关联视频，先连接运动相机再记录。', AppNoticeKind.warning);
       return;
     }
     setState(() {
@@ -572,8 +892,9 @@ class _VideoHudPageState extends State<VideoHudPage> {
       final totalMs = await _probeDurationMs(src);
       final primary = await _pickEncoder();
       // 个别机型的硬件编码器不可用：主编码器失败时自动再试一次 mpeg4。
-      final attempts =
-          primary == 'mpeg4' ? <String>['mpeg4'] : <String>[primary, 'mpeg4'];
+      final attempts = primary == 'mpeg4'
+          ? <String>['mpeg4']
+          : <String>[primary, 'mpeg4'];
       for (final enc in attempts) {
         final r = await _runBurnSession(
           enc: enc,
@@ -597,6 +918,7 @@ class _VideoHudPageState extends State<VideoHudPage> {
           _burnError = '$e';
         });
         _sheetRefresh?.call();
+        showAppNotice(context, '烧录异常：$e', AppNoticeKind.error);
       }
     }
   }
@@ -610,12 +932,17 @@ class _VideoHudPageState extends State<VideoHudPage> {
     required int totalMs,
   }) async {
     final startMs = _burnStartVideoMs;
+    final endMs = _exportEndTripMs - (trip.startMs + _offsetMs);
     final args = <String>[
       '-y',
-      // 从指定圈开始导出时先跳转，ASS 的时间已从导出起点归零。
+      // 自由裁切与按圈导出共用同一视频时间轴。
       if (startMs > 0) ...['-ss', (startMs / 1000).toStringAsFixed(3)],
       '-i',
       src,
+      if (endMs > startMs) ...[
+        '-t',
+        ((endMs - startMs) / 1000).toStringAsFixed(3),
+      ],
       '-vf',
       _burnVideoFilter(assPath),
       ..._encoderArgs(enc),
@@ -662,12 +989,21 @@ class _VideoHudPageState extends State<VideoHudPage> {
           if (!done.isCompleted) done.complete(null);
         } else {
           final out = await s.getOutput();
+          // 把完整 ffmpeg 输出写入缓存文件，方便下次定位根因。
+          try {
+            final dir = await Native.getCacheDir();
+            await File('$dir/hud_burn_error.txt').writeAsString(
+              '=== FFmpeg command ===\n$cmd\n\n'
+              '=== Full output ===\n$out',
+            );
+          } catch (_) {}
           if (mounted) {
             setState(() {
               _burning = false;
               _burnError = _tail(out);
             });
             _sheetRefresh?.call();
+            showAppNotice(context, '烧录失败：${_tail(out)}', AppNoticeKind.error);
           }
           if (!done.isCompleted) done.complete(false);
         }
@@ -675,7 +1011,8 @@ class _VideoHudPageState extends State<VideoHudPage> {
       null,
       (Statistics st) {
         if (!mounted || totalMs <= 0) return;
-        final span = totalMs - math.max(0, startMs);
+        final outputEndMs = endMs > startMs ? endMs : totalMs;
+        final span = outputEndMs - math.max(0, startMs);
         if (span <= 0) return;
         final p = (st.getTime() / span).clamp(0.0, 0.99);
         setState(() => _burnProgress = p.toDouble());
@@ -703,11 +1040,30 @@ class _VideoHudPageState extends State<VideoHudPage> {
     }
   }
 
+  /// v1.8.7：发布到动态。只把本机行程标记为公开（动态页只展示公开行程），
+  /// 不走服务器、不编造社区数据；成片文件仍只在本机。
+  Future<void> _publishToFeed() async {
+    final updated = await widget.store.updateTripSocial(
+      _trip.id,
+      isPublic: true,
+    );
+    if (!mounted) return;
+    if (updated == null) {
+      showAppNotice(context, '发布失败：找不到这条行程。', AppNoticeKind.error);
+      return;
+    }
+    setState(() => _trip = updated);
+    showAppNotice(
+      context,
+      S.of(context).t('已发布到动态', 'Published to Feed'),
+      AppNoticeKind.success,
+    );
+  }
+
   Future<void> _export() async {
     if (_exporting) return;
     if (_videos.isEmpty) {
-      showAppNotice(context, '这条行程没有关联视频，先连接运动相机再记录。',
-          AppNoticeKind.warning);
+      showAppNotice(context, '这条行程没有关联视频，先连接运动相机再记录。', AppNoticeKind.warning);
       return;
     }
     setState(() => _exporting = true);
@@ -719,17 +1075,24 @@ class _VideoHudPageState extends State<VideoHudPage> {
       final readmePath = '$dir/${base}_说明.txt';
       await File(assPath).writeAsString(_buildAss());
       await File(jsonPath).writeAsString(_buildJson());
-      await File(readmePath).writeAsString(
-        _buildReadme(_currentPath.split('/').last),
-      );
+      await File(readmePath)
+          .writeAsString(_buildReadme(_currentPath.split('/').last));
       await Native.shareFiles(
-        [assPath, jsonPath, readmePath, if (_currentPath.isNotEmpty) _currentPath],
+        [
+          assPath,
+          jsonPath,
+          readmePath,
+          if (_currentPath.isNotEmpty) _currentPath,
+        ],
         'application/octet-stream',
         '驰迹 HUD 三件套：用说明里的 ffmpeg 命令烧进视频',
       );
       if (mounted) {
-        showAppNotice(context, '已生成 HUD 字幕轨与数据轨，可分享到电脑合成。',
-            AppNoticeKind.success);
+        showAppNotice(
+          context,
+          '已生成 HUD 字幕轨与数据轨，可分享到电脑合成。',
+          AppNoticeKind.success,
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -738,6 +1101,100 @@ class _VideoHudPageState extends State<VideoHudPage> {
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
+  }
+
+  /// 导出自动高光合集：取 Top N 高光段，逐段裁剪后 ffmpeg concat 拼接。
+  /// 每段自动加前 0.5s / 后 1.0s padding。
+  Future<void> _exportHighlights() async {
+    if (_highlights.isEmpty) {
+      if (mounted) showAppNotice(context, '暂无高光可导出', AppNoticeKind.info);
+      return;
+    }
+    if (_videos.isEmpty || !File(_currentPath).existsSync()) {
+      if (mounted) showAppNotice(context, '未选择视频，无法导出', AppNoticeKind.error);
+      return;
+    }
+    setState(() => _exporting = true);
+    try {
+      final dir = await Native.getCacheDir();
+      final src = _currentPath;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final paddedRanges = HighlightDetector.paddedRanges(_highlights);
+
+      // 每段先独立裁剪（stream copy 速度快）
+      final clipPaths = <String>[];
+      for (var i = 0; i < paddedRanges.length; i++) {
+        final r = paddedRanges[i];
+        // 转换到视频时间轴
+        final startVideoMs = r.$1 - _trip.startMs - _offsetMs;
+        final endVideoMs = r.$2 - _trip.startMs - _offsetMs;
+        if (endVideoMs <= 0 || startVideoMs >= _videoDurationMs) continue;
+        final s = startVideoMs.clamp(0, _videoDurationMs);
+        final e = endVideoMs.clamp(0, _videoDurationMs);
+        final outPath = '$dir/highlight_${now}_$i.mp4';
+        final args = <String>[
+          '-y',
+          '-ss', (s / 1000).toStringAsFixed(3),
+          '-i', src,
+          '-t', ((e - s) / 1000).toStringAsFixed(3),
+          '-c', 'copy',
+          outPath,
+        ];
+        await _runFfmpeg(args);
+        clipPaths.add(outPath);
+      }
+
+      if (clipPaths.isEmpty) {
+        if (mounted) showAppNotice(context, '高光段不在视频范围内', AppNoticeKind.info);
+        return;
+      }
+
+      // 用 concat demuxer 拼接
+      final listPath = '$dir/highlight_${now}_list.txt';
+      final listBuf = StringBuffer();
+      for (final p in clipPaths) {
+        listBuf.writeln("file '${p.replaceAll("'", "'\\''")}'");
+      }
+      await File(listPath).writeAsString(listBuf.toString());
+
+      final outDir = await Native.getFilesDir();
+      final finalPath = '$outDir/highlights_$now.mp4';
+      final concatArgs = <String>[
+        '-y',
+        '-f', 'concat',
+        '-safe', '0',
+        '-i', listPath,
+        '-c', 'copy',
+        finalPath,
+      ];
+      await _runFfmpeg(concatArgs);
+
+      if (mounted) {
+        showAppNotice(
+          context,
+          '高光合集已生成：${clipPaths.length} 段高光',
+          AppNoticeKind.success,
+        );
+        unawaited(Native.shareFiles([finalPath], 'video/mp4', 'DriveTrack 高光合集'));
+      }
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+      if (mounted) showAppNotice(context, '导出高光失败：$e', AppNoticeKind.error);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  /// 跑一次 ffmpeg 命令（封装，返回 stdout/stderr 文本）。
+  Future<String> _runFfmpeg(List<String> args) async {
+    final cmd = args.map(_quoteArg).join(' ');
+    final session = await FFmpegKit.execute(cmd);
+    final rc = await session.getReturnCode();
+    if (ReturnCode.isSuccess(rc)) {
+      return (await session.getOutput()) ?? '';
+    }
+    final fail = await session.getOutput();
+    throw Exception('ffmpeg exit=$rc\n${fail ?? ''}');
   }
 
   // ---------------------------------------------------------------
@@ -751,6 +1208,7 @@ class _VideoHudPageState extends State<VideoHudPage> {
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     final laps = _laps;
+    final best = _bestLap();
     final f = _frameAt(_tripMs);
     final hasVideo = _videos.isNotEmpty && File(_currentPath).existsSync();
     return Scaffold(
@@ -774,7 +1232,8 @@ class _VideoHudPageState extends State<VideoHudPage> {
                             Expanded(
                               child: _actionPill(
                                 icon: Icons.center_focus_strong,
-                                label: S.of(context)
+                                label: S
+                                    .of(context)
                                     .t('调整画面对齐', 'Adjust video sync'),
                                 onTap: _showSyncSheet,
                               ),
@@ -783,51 +1242,129 @@ class _VideoHudPageState extends State<VideoHudPage> {
                             Expanded(
                               child: _actionPill(
                                 icon: Icons.tune,
-                                label: S.of(context).t('HUD 信息', 'HUD info'),
+                                label: 'HUD 信息',
                                 onTap: _showHudSheet,
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 10),
+                        if (trip.points.isNotEmpty)
+                          SizedBox(
+                            height: 38,
+                            child: OutlinedButton.icon(
+                              onPressed: _autoAligning
+                                  ? null
+                                  : _autoAlignBySpeed,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white70,
+                                side: BorderSide(
+                                  color: accent.withValues(alpha: 0.45),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: _autoAligning
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.auto_fix_high, size: 16),
+                              label: Text(
+                                S
+                                    .of(context)
+                                    .t(
+                                      '自动对齐（速度与画面互相关）',
+                                      'Auto sync (speed ↔ motion)',
+                                    ),
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ),
                         _timeRow(accent),
+                        _editorControls(accent),
                         const SizedBox(height: 2),
                         _timeline(accent),
                         const SizedBox(height: 14),
                         _curveBand(accent),
                         const SizedBox(height: 1),
-                        _filmstrip(),
+                        _filmstrip(accent),
                         const SizedBox(height: 14),
                         SizedBox(
                           height: 46,
                           child: FilledButton.icon(
                             onPressed: _showExportSheet,
                             style: FilledButton.styleFrom(
-                              backgroundColor: _kHudRed,
+                              backgroundColor: const Color(0xFF1B1B1E),
+                              foregroundColor: Colors.white,
+                              side: BorderSide(
+                                color: accent.withValues(alpha: 0.75),
+                              ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
                             ),
-                            icon: const Icon(Icons.movie_filter_outlined,
-                                size: 18),
+                            icon: const Icon(
+                              Icons.movie_filter_outlined,
+                              size: 18,
+                            ),
                             label: Text(
-                              S.of(context)
-                                  .t('导出 HUD 成片', 'Export HUD video'),
+                              '导出 HUD 成片',
                             ),
                           ),
                         ),
+                        if (best != null) ...[
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            height: 46,
+                            child: OutlinedButton.icon(
+                              onPressed: _burning ? null : _exportBestLap,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: accent,
+                                side: BorderSide(
+                                  color: accent.withValues(alpha: 0.55),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.emoji_events_outlined,
+                                size: 18,
+                              ),
+                              label: Text(
+                                S
+                                    .of(context)
+                                    .t(
+                                      '一键出最佳圈 · Lap${best.number} ${_fmtLap(best.durationMs)}',
+                                      'Export best lap · Lap${best.number} ${_fmtLap(best.durationMs)}',
+                                    ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 8),
                         Center(
                           child: Text(
                             _offsetMs == 0
-                                ? S.of(context).t(
-                                    '已按开录时间自动对齐',
-                                    'Auto-aligned by clip start time',
-                                  )
-                                : S.of(context).t(
-                                    '对齐偏移 ${_fmtOffset(_offsetMs)}',
-                                    'Sync offset ${_fmtOffset(_offsetMs)}',
-                                  ),
+                                ? S
+                                      .of(context)
+                                      .t(
+                                        '已按开录时间自动对齐',
+                                        'Auto-aligned by clip start time',
+                                      )
+                                : S
+                                      .of(context)
+                                      .t(
+                                        '对齐偏移 ${_fmtOffset(_offsetMs)}',
+                                        'Sync offset ${_fmtOffset(_offsetMs)}',
+                                      ),
                             style: const TextStyle(
                               color: Colors.white38,
                               fontSize: 11,
@@ -878,10 +1415,7 @@ class _VideoHudPageState extends State<VideoHudPage> {
     );
   }
 
-  Widget _circleButton({
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
+  Widget _circleButton({required IconData icon, required VoidCallback onTap}) {
     return Material(
       color: const Color(0xFF1C1C1E),
       shape: const CircleBorder(),
@@ -912,8 +1446,11 @@ class _VideoHudPageState extends State<VideoHudPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.videocam_off_outlined,
-                  size: 30, color: Colors.white54),
+              const Icon(
+                Icons.videocam_off_outlined,
+                size: 30,
+                color: Colors.white54,
+              ),
               const SizedBox(height: 10),
               Text(
                 s.t('这条行程还没有关联视频', 'No video linked to this trip'),
@@ -961,12 +1498,19 @@ class _VideoHudPageState extends State<VideoHudPage> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (hasVideo && Platform.isAndroid)
-              AndroidView(
-                key: ValueKey(_currentPath),
-                viewType: 'drivetrack/video_view',
-                creationParams: <String, dynamic>{'path': _currentPath},
-                onPlatformViewCreated: _onPlatformViewCreated,
+            // v1.8.6：video_player（ExoPlayer 后端）替代原生 VideoView
+            // 平台视图。控制器初始化前先显示下面的首帧缩略图兜底。
+            if (hasVideo &&
+                _videoController != null &&
+                _videoController!.value.isInitialized &&
+                _videoController!.value.size.width > 0)
+              FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  width: _videoController!.value.size.width,
+                  height: _videoController!.value.size.height,
+                  child: VideoPlayer(_videoController!),
+                ),
               )
             else if (!hasVideo)
               // 文件被移动 / 删除，或路径对不上：给明确文案与重新导入入口，
@@ -1000,18 +1544,17 @@ class _VideoHudPageState extends State<VideoHudPage> {
             if (_playerError != null)
               Center(
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.7),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     _playerError!,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                    ),
+                    style: const TextStyle(color: Colors.white, fontSize: 11),
                   ),
                 ),
               ),
@@ -1021,18 +1564,17 @@ class _VideoHudPageState extends State<VideoHudPage> {
               right: 0,
               child: Center(
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.45),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     s.t('已导入视频', 'Imported Video'),
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 11,
-                    ),
+                    style: const TextStyle(color: Colors.white70, fontSize: 11),
                   ),
                 ),
               ),
@@ -1063,11 +1605,11 @@ class _VideoHudPageState extends State<VideoHudPage> {
             for (var i = 0; i < shown.length; i++)
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                 decoration: BoxDecoration(
                   color: _activeLap == shown[i].number
-                      ? const Color(0xFF1E78D2)
+                      ? Theme.of(context).colorScheme.primary
+                            .withValues(alpha: 0.30)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(3),
                 ),
@@ -1181,48 +1723,354 @@ class _VideoHudPageState extends State<VideoHudPage> {
     );
   }
 
+  Widget _editorControls(Color accent) {
+    final hasTrim = _trimStartVideoMs != null || _trimEndVideoMs != null;
+    return Column(
+      children: [
+        SizedBox(
+          height: 34,
+          child: Row(
+            children: [
+              _editTool(
+                icon: Icons.skip_previous_rounded,
+                label: '起点',
+                onTap: () => _seekVideo(0),
+              ),
+              _editTool(
+                icon: Icons.chevron_left,
+                label: '1帧',
+                onTap: () => _stepFrame(-1),
+              ),
+              _editTool(
+                icon: Icons.chevron_right,
+                label: '1帧',
+                onTap: () => _stepFrame(1),
+              ),
+              _editTool(
+                icon: Icons.vertical_align_bottom,
+                label: '入点',
+                onTap: _setTrimStart,
+              ),
+              _editTool(
+                icon: Icons.vertical_align_top,
+                label: '出点',
+                onTap: _setTrimEnd,
+              ),
+              Expanded(
+                child: PopupMenuButton<int>(
+                  color: const Color(0xFF202022),
+                  onSelected: _goToTimingLine,
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 0,
+                      child: Text(S.current.t('行程起点', 'Trip start')),
+                    ),
+                    PopupMenuItem(
+                      value: -1,
+                      child: Text(S.current.t('视频末尾', 'Video end')),
+                    ),
+                    for (var i = 0; i < _laps.length; i++) ...[
+                      PopupMenuItem(
+                        value: 1 + i * 2,
+                        child: Text(
+                          'Lap ${_laps[i].number} · ${'起点计时线'}',
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 2 + i * 2,
+                        child: Text(
+                          'Lap ${_laps[i].number} · ${'冲线'}',
+                        ),
+                      ),
+                    ],
+                  ],
+                  child: _editToolContent(
+                    icon: Icons.flag_outlined,
+                    label: '计时线',
+                    color: accent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (hasTrim)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Row(
+              children: [
+                Icon(Icons.content_cut, size: 12, color: accent),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    '${_fmtClock(_trimStartVideoMs ?? 0)} → ${_fmtClock(_trimEndVideoMs ?? _videoDurationMs)}',
+                    style: TextStyle(color: accent, fontSize: 10.5),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => setState(() {
+                    _trimStartVideoMs = null;
+                    _trimEndVideoMs = null;
+                    _trimLap = null;
+                  }),
+                  child: Text(
+                    '清除裁切',
+                    style: const TextStyle(
+                      color: Colors.white54,
+                      fontSize: 10.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _editTool({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(7),
+        child: _editToolContent(
+          icon: icon,
+          label: label,
+          color: Colors.white70,
+        ),
+      ),
+    );
+  }
+
+  Widget _editToolContent({
+    required IconData icon,
+    required String label,
+    required Color color,
+  }) {
+    return SizedBox(
+      height: 32,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 15, color: color),
+          const SizedBox(width: 2),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: color, fontSize: 10),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _timeline(Color accent) {
     final dur = _videoDurationMs;
+    // 把 Trip 时间的高光事件转换成视频时间（offset 对齐后的）。
+    final videoHighlights = _highlights
+        .map((h) {
+          final s = h.startMs - _trip.startMs - _offsetMs;
+          final e = h.endMs - _trip.startMs - _offsetMs;
+          if (e < 0 || s > dur) return null;
+          return HighlightEvent(
+            startMs: s.clamp(0, dur),
+            endMs: e.clamp(0, dur),
+            kind: h.kind,
+            intensity: h.intensity,
+          );
+        })
+        .whereType<HighlightEvent>()
+        .toList();
+    return _scrubTrack(
+      height: 62,
+      trimHandles: true,
+      child: CustomPaint(
+        painter: _TimelinePainter(
+          durationMs: dur,
+          positionMs: _posMs,
+          accent: accent,
+          trimStartMs: _trimStartVideoMs,
+          trimEndMs: _trimEndVideoMs,
+          labelStyle: DefaultTextStyle.of(context).style,
+          lapLabel: _activeLap == null
+              ? null
+              : '第 $_activeLap 圈',
+          highlights: videoHighlights,
+        ),
+        size: const Size(double.infinity, 62),
+      ),
+    );
+  }
+
+  Widget _scrubTrack({
+    required double height,
+    required Widget child,
+    bool trimHandles = false,
+  }) {
     return SizedBox(
-      height: 58,
+      height: height,
       child: LayoutBuilder(
         builder: (ctx, c) {
-          void seek(double dx) {
-            if (dur <= 0 || c.maxWidth <= 0) return;
-            final ms = (dx / c.maxWidth * dur).round().clamp(0, dur);
-            _seekVideo(ms);
-          }
-
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => seek(d.localPosition.dx),
-            onHorizontalDragStart: (d) {
-              setState(() => _dragging = true);
-              seek(d.localPosition.dx);
+            onTapDown: (d) {
+              if (_videoDurationMs <= 0 || c.maxWidth <= 0) return;
+              final ms = (d.localPosition.dx / c.maxWidth * _videoDurationMs)
+                  .round();
+              _seekVideo(_snapFrame(ms));
             },
-            onHorizontalDragUpdate: (d) => seek(d.localPosition.dx),
-            onHorizontalDragEnd: (_) {
-              setState(() => _dragging = false);
-              _seekVideo(_scrubMs);
-            },
-            child: CustomPaint(
-              painter: _TimelinePainter(
-                durationMs: dur,
-                positionMs: _posMs,
-                accent: accent,
-                // 刻度文字继承页面字体（TextPainter 不读主题，
-                // 不显式传入会落回系统默认字体，与其它文字不统一）。
-                labelStyle: DefaultTextStyle.of(ctx).style,
-                lapLabel: _activeLap == null
-                    ? null
-                    : S.of(context).t('第 $_activeLap 圈', 'Lap $_activeLap'),
-              ),
-              size: Size(c.maxWidth, 58),
-            ),
+            onHorizontalDragStart: (d) =>
+                _beginTrackDrag(d.localPosition.dx, c.maxWidth, trimHandles),
+            onHorizontalDragUpdate: (d) =>
+                _updateTrackDrag(d.localPosition.dx, c.maxWidth),
+            onHorizontalDragEnd: (_) => _endTrackDrag(),
+            onHorizontalDragCancel: _endTrackDrag,
+            child: child,
           );
         },
       ),
     );
+  }
+
+  void _beginTrackDrag(double x, double width, bool trimHandles) {
+    final dur = _videoDurationMs;
+    if (dur <= 0 || width <= 0) return;
+    final c = _videoController;
+    if (c != null && c.value.isInitialized) unawaited(c.pause());
+    int? edge;
+    if (trimHandles) {
+      final start = _trimStartVideoMs;
+      final end = _trimEndVideoMs;
+      final startX = start == null ? null : start / dur * width;
+      final endX = end == null ? null : end / dur * width;
+      const hitWidth = 18.0;
+      final startHit = startX != null && (x - startX).abs() <= hitWidth;
+      final endHit = endX != null && (x - endX).abs() <= hitWidth;
+      if (startHit && endHit) {
+        edge = (x - startX).abs() <= (x - endX).abs() ? -1 : 1;
+      } else if (startHit) {
+        edge = -1;
+      } else if (endHit) {
+        edge = 1;
+      }
+    }
+    setState(() {
+      _dragging = true;
+      _playing = false;
+      _dragTrimEdge = edge;
+      _pendingSeekMs = null;
+    });
+    _updateTrackDrag(x, width);
+  }
+
+  void _updateTrackDrag(double x, double width) {
+    final dur = _videoDurationMs;
+    if (!_dragging || dur <= 0 || width <= 0) return;
+    var target = _snapFrame((x / width * dur).round());
+    final edge = _dragTrimEdge;
+    if (edge != null) {
+      if (edge < 0) {
+        target = math.min(
+          target,
+          math.max(0, (_trimEndVideoMs ?? dur) - _frameDurationMs),
+        );
+      } else {
+        target = math.max(
+          target,
+          math.min(dur, (_trimStartVideoMs ?? 0) + _frameDurationMs),
+        );
+      }
+    }
+    if (target == _scrubMs && edge == null) return;
+    setState(() {
+      if (edge == -1) {
+        _trimStartVideoMs = target;
+        _trimLap = null;
+      } else if (edge == 1) {
+        _trimEndVideoMs = target;
+        _trimLap = null;
+      }
+      _scrubMs = target;
+      _playerMs = target;
+    });
+    if (_lastScrubSeekMs != target) {
+      _lastScrubSeekMs = target;
+      unawaited(_queueVideoSeek(target));
+    }
+  }
+
+  void _endTrackDrag() {
+    if (!_dragging) return;
+    final target = _scrubMs;
+    setState(() {
+      _dragging = false;
+      _dragTrimEdge = null;
+    });
+    // 松手后始终精确 seek 到最后一帧，拖动中只保留最新待处理位置。
+    unawaited(_seekVideo(target));
+  }
+
+  void _stepFrame(int direction) {
+    final c = _videoController;
+    if (c != null && c.value.isInitialized) unawaited(c.pause());
+    _playing = false;
+    unawaited(_seekVideo(_snapFrame(_posMs + direction * _frameDurationMs)));
+  }
+
+  void _setTrimStart() {
+    final dur = _videoDurationMs;
+    if (dur <= 0) return;
+    final end = _trimEndVideoMs ?? dur;
+    final start = math.min(
+      _snapFrame(_posMs),
+      math.max(0, end - _frameDurationMs),
+    );
+    setState(() {
+      _trimStartVideoMs = start;
+      _trimLap = null;
+    });
+  }
+
+  void _setTrimEnd() {
+    final dur = _videoDurationMs;
+    if (dur <= 0) return;
+    final start = _trimStartVideoMs ?? 0;
+    final end = math.max(
+      _snapFrame(_posMs),
+      math.min(dur, start + _frameDurationMs),
+    );
+    setState(() {
+      _trimEndVideoMs = end.clamp(0, dur);
+      _trimLap = null;
+    });
+  }
+
+  void _goToTimingLine(int code) {
+    final dur = _videoDurationMs;
+    if (dur <= 0) return;
+    var target = code == -1 ? dur : -_offsetMs;
+    if (code >= 1) {
+      final index = (code - 1) ~/ 2;
+      if (index >= _laps.length) return;
+      final lap = _laps[index];
+      final tripMs = (code - 1).isEven ? lap.startMs : lap.endMs;
+      target = tripMs - trip.startMs - _offsetMs;
+      setState(() => _activeLap = lap.number);
+    }
+    unawaited(_seekVideo(target.clamp(0, dur)));
+  }
+
+  double? _trimRatio(int? ms) {
+    final dur = _videoDurationMs;
+    if (ms == null || dur <= 0) return null;
+    return (ms / dur).clamp(0.0, 1.0);
   }
 
   Widget _curveBand(Color accent) {
@@ -1230,24 +2078,28 @@ class _VideoHudPageState extends State<VideoHudPage> {
     final win = _activeLapWindow();
     final startMs = win?.$1 ?? 0;
     final endMs = win?.$2 ?? dur;
-    final samples = <Offset>[];
-    if (dur > 0 && endMs > startMs) {
-      const n = 72;
-      for (var i = 0; i <= n; i++) {
-        final videoMs = startMs + (endMs - startMs) * i ~/ n;
-        final p = _pointAt(trip.startMs + _offsetMs + videoMs);
-        samples.add(Offset(
-          dur == 0 ? 0 : videoMs / dur,
-          p == null ? 0 : p.speed * 3.6,
-        ));
+    final key = '$_segment:$_activeLap:$_offsetMs:$dur:$startMs:$endMs';
+    if (_curveKey != key) {
+      _curveKey = key;
+      final samples = <Offset>[];
+      if (dur > 0 && endMs > startMs) {
+        const n = 72;
+        for (var i = 0; i <= n; i++) {
+          final videoMs = startMs + (endMs - startMs) * i ~/ n;
+          final p = _pointAt(trip.startMs + _offsetMs + videoMs);
+          samples.add(Offset(videoMs / dur, p == null ? 0 : p.speed * 3.6));
+        }
       }
+      _curveSamples = List.unmodifiable(samples);
     }
-    return SizedBox(
+    return _scrubTrack(
       height: 52,
       child: CustomPaint(
         painter: _CurvePainter(
-          samples: samples,
+          samples: _curveSamples,
           positionRatio: dur <= 0 ? 0 : (_posMs / dur).clamp(0.0, 1.0),
+          trimStartRatio: _trimRatio(_trimStartVideoMs),
+          trimEndRatio: _trimRatio(_trimEndVideoMs),
           accent: accent,
         ),
         size: const Size(double.infinity, 52),
@@ -1255,71 +2107,144 @@ class _VideoHudPageState extends State<VideoHudPage> {
     );
   }
 
-  Widget _filmstrip() {
+  Widget _filmstrip(Color accent) {
+    final s = S.of(context);
     final frames = _frames;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(2),
-      child: SizedBox(
-        height: 54,
-        child: Stack(
-          fit: StackFit.expand,
+    final dur = _videoDurationMs;
+    final best = _bestLap();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            if (frames.isEmpty)
-              Row(
-                children: [
-                  for (var i = 0; i < 7; i++)
-                    Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Color.lerp(
-                            const Color(0xFF1B1B1B),
-                            const Color(0xFF2A2A2A),
-                            i / 6,
-                          ),
-                          border: Border.all(
-                            color: Colors.black.withValues(alpha: 0.6),
-                            width: 0.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              )
-            else
-              Row(
-                children: [
-                  for (final p in frames)
-                    Expanded(
-                      child: Image.file(
-                        File(p),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
-                            const ColoredBox(color: Color(0xFF1B1B1B)),
-                      ),
-                    ),
-                ],
-              ),
-            Positioned(
-              left: 4,
-              top: 2,
-              child: Text(
-                S.of(context).t('已导入视频', 'Imported Video'),
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 9,
-                  shadows: [Shadow(color: Colors.black87, blurRadius: 3)],
-                ),
-              ),
+            const Icon(
+              Icons.view_timeline_outlined,
+              size: 13,
+              color: Colors.white54,
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: ignorePointerLine(),
+            const SizedBox(width: 5),
+            Text(
+              s.t('时间轴 · 缩略帧', 'Timeline · frames'),
+              style: const TextStyle(color: Colors.white54, fontSize: 11),
+            ),
+            const Spacer(),
+            Text(
+              '${_fmtClock(_posMs)} / ${_fmtClock(dur)}',
+              style: const TextStyle(
+                color: Colors.white38,
+                fontSize: 10.5,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 4),
+        _scrubTrack(
+          height: 54,
+          trimHandles: true,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                RepaintBoundary(
+                  child: frames.isEmpty
+                      ? Row(
+                          children: [
+                            for (var i = 0; i < 7; i++)
+                              Expanded(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Color.lerp(
+                                      const Color(0xFF1B1B1B),
+                                      const Color(0xFF2A2A2A),
+                                      i / 6,
+                                    ),
+                                    border: Border.all(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.6,
+                                      ),
+                                      width: 0.5,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            for (final p in frames)
+                              Expanded(
+                                child: Image.file(
+                                  File(p),
+                                  fit: BoxFit.cover,
+                                  gaplessPlayback: true,
+                                  filterQuality: FilterQuality.low,
+                                  errorBuilder: (_, __, ___) =>
+                                      const ColoredBox(
+                                        color: Color(0xFF1B1B1B),
+                                      ),
+                                ),
+                              ),
+                          ],
+                        ),
+                ),
+                // 分圈区间直接叠在帧条上：普通圈淡灰底条、最佳圈主色底条
+                // 与浅色高亮，圈边界画竖线；纯绘制层不拦截拖动。
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: _LapBandPainter(
+                        durationMs: dur,
+                        laps: _laps,
+                        tripStartMs: trip.startMs,
+                        offsetMs: _offsetMs,
+                        bestLapNumber: best?.number,
+                        accent: accent,
+                      ),
+                    ),
+                  ),
+                ),
+                if (best != null)
+                  Positioned(
+                    left: 4,
+                    top: 2,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      child: Text(
+                        'BEST · Lap${best.number} ${_fmtLap(best.durationMs)}',
+                        style: TextStyle(
+                          color: accent,
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w700,
+                          shadows: const [
+                            Shadow(color: Colors.black87, blurRadius: 3),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: ignorePointerLine(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1330,6 +2255,9 @@ class _VideoHudPageState extends State<VideoHudPage> {
           ratio: _videoDurationMs <= 0
               ? 0
               : (_posMs / _videoDurationMs).clamp(0.0, 1.0),
+          trimStartRatio: _trimRatio(_trimStartVideoMs),
+          trimEndRatio: _trimRatio(_trimEndVideoMs),
+          accent: Theme.of(context).colorScheme.primary,
         ),
         size: const Size(double.infinity, 54),
       ),
@@ -1350,76 +2278,57 @@ class _VideoHudPageState extends State<VideoHudPage> {
         child: laps.isEmpty
             ? Center(
                 child: Text(
-                  S.of(context).t('本次行程没有分圈', 'No laps in this trip'),
+                  '本次行程没有分圈',
                   style: const TextStyle(color: Colors.white38, fontSize: 12),
                 ),
               )
             : laps.length <= 5
-                // ≤5 圈：等分铺满，和参考图一样五个圈号一眼可见。
-                ? Row(
-                    children: [
-                      for (var i = 0; i < laps.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        Expanded(
-                          child: _LapChip(
-                            label: 'Lap${laps[i].number}',
-                            selected: _activeLap == laps[i].number,
-                            accent: accent,
-                            onTap: () => _selectLap(laps[i]),
-                          ),
-                        ),
-                      ],
-                    ],
-                  )
-                : ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: laps.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (ctx, i) {
-                      final l = laps[i];
-                      final selected = _activeLap == l.number;
-                      return _LapChip(
-                        label: 'Lap${l.number}',
-                        selected: selected,
+            // ≤5 圈：等分铺满，和参考图一样五个圈号一眼可见。
+            ? Row(
+                children: [
+                  for (var i = 0; i < laps.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: _LapChip(
+                        label: 'Lap${laps[i].number}',
+                        selected: _activeLap == laps[i].number,
                         accent: accent,
-                        onTap: () => _selectLap(l),
-                      );
-                    },
-                  ),
+                        onTap: () => _selectLap(laps[i]),
+                      ),
+                    ),
+                  ],
+                ],
+              )
+            : ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: laps.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (ctx, i) {
+                  final l = laps[i];
+                  final selected = _activeLap == l.number;
+                  return _LapChip(
+                    label: 'Lap${l.number}',
+                    selected: selected,
+                    accent: accent,
+                    onTap: () => _selectLap(l),
+                  );
+                },
+              ),
       ),
     );
   }
 
   // ---- 播放器 ----
-  void _onPlatformViewCreated(int id) {
-    final ch = MethodChannel('drivetrack/video_view_$id');
-    ch.setMethodCallHandler((call) async {
-      if (!mounted) return null;
-      switch (call.method) {
-        case 'onPrepared':
-          final d = (call.arguments as Map?)?['duration'];
-          setState(() {
-            _prepared = true;
-            _playerError = null;
-            if (d is num) _playerDurationMs = d.toInt();
-          });
-        case 'onCompleted':
-          setState(() {
-            _playing = false;
-            if (_playerDurationMs > 0) _playerMs = _playerDurationMs;
-          });
-        case 'onError':
-          setState(() {
-            _playerError = S.of(context).t(
-              '应用内播放失败，可改用系统播放器',
-              'In-app playback failed',
-            );
-            _playing = false;
-          });
-      }
-      return null;
-    });
-    _channel = ch;
+  /// 为当前段创建 / 重建 VideoPlayerController 并初始化（ExoPlayer 后端）。
+  Future<void> _prepareCurrent() async {
+    final path = _currentPath;
+    if (!mounted || path.isEmpty || !File(path).existsSync()) return;
+    // 先释放旧控制器，避免切段时泄露或上一段还在后台播放。
+    final old = _videoController;
+    _videoController = null;
+    old?.removeListener(_onVideoTick);
+    await old?.dispose();
+    if (!mounted) return;
     setState(() {
       _prepared = false;
       _playing = false;
@@ -1428,70 +2337,161 @@ class _VideoHudPageState extends State<VideoHudPage> {
       _playerDurationMs = 0;
       _playerError = null;
     });
+    final controller = VideoPlayerController.file(File(path));
+    _videoController = controller;
+    controller.addListener(_onVideoTick);
+    try {
+      await controller.initialize();
+      if (!mounted || _videoController != controller) return;
+      setState(() {
+        _prepared = true;
+        _playerError = null;
+        _playerDurationMs = controller.value.duration.inMilliseconds;
+      });
+      // 首帧出来后停在 0：seek 到 0 逼出首帧再暂停，复刻旧 VideoView
+      // “静止在首帧”的初始观感。
+      await controller.seekTo(Duration.zero);
+      if (!mounted || _videoController != controller) return;
+      await controller.pause();
+    } catch (e) {
+      if (!mounted || _videoController != controller) return;
+      setState(() {
+        _playerError = S
+            .of(context)
+            .t(
+              '应用内播放失败（可能编码不支持），可改用系统播放器或重新导入。',
+              'In-app playback failed (possibly unsupported codec); '
+                  'use the system player or re-import.',
+            );
+        _playing = false;
+      });
+    }
+  }
+
+  /// 控制器状态变化 → 同步本页 UI（位置 / 时长 / 播放态 / 报错）。
+  /// 位置变化有 ≥100ms 门槛才 setState，避免 30~60fps 回调拖垮主线程。
+  void _onVideoTick() {
+    final c = _videoController;
+    if (!mounted || c == null) return;
+    final v = c.value;
+    if (v.hasError) {
+      if (_playerError == null) {
+        setState(() {
+          _playerError = S
+              .of(context)
+              .t('应用内播放失败，可改用系统播放器', 'In-app playback failed');
+          _playing = false;
+        });
+      }
+      return;
+    }
+    final pos = v.position.inMilliseconds;
+    final dur = v.duration.inMilliseconds;
+    final playing = v.isPlaying;
+    final completed = dur > 0 && pos >= dur - 40 && !playing;
+    if (!mounted) return;
+    if ((pos - _playerMs).abs() >= 100 ||
+        dur != _playerDurationMs ||
+        playing != _playing ||
+        completed) {
+      setState(() {
+        if (completed) {
+          _playing = false;
+          _playerMs = dur;
+          _scrubMs = dur;
+        } else if (!_dragging) {
+          _playerMs = pos;
+          _scrubMs = pos;
+        }
+        _playerDurationMs = dur;
+        _playing = playing;
+      });
+    }
   }
 
   Future<void> _pollOnce() async {
-    final ch = _channel;
-    if (!mounted || ch == null || !_prepared || _dragging) return;
-    try {
-      final results = await Future.wait([
-        ch.invokeMethod<int>('getPosition'),
-        ch.invokeMethod<int>('getDuration'),
-        ch.invokeMethod<bool>('isPlaying'),
-      ]);
-      final pos = (results[0] as int?) ?? _playerMs;
-      final dur = (results[1] as int?) ?? _playerDurationMs;
-      final playing = (results[2] as bool?) ?? _playing;
-      if (!mounted || _dragging) return;
-      if ((pos - _playerMs).abs() >= 100 ||
-          dur != _playerDurationMs ||
-          playing != _playing) {
-        setState(() {
-          _playerMs = pos;
-          _scrubMs = pos;
-          _playerDurationMs = dur;
-          _playing = playing;
-        });
-      }
-    } catch (_) {
-      // 轮询失败不弹错，下次 tick 再试。
+    // 位置主要由控制器 listener 驱动（_onVideoTick）；250ms tick 兜底，
+    // 防止部分机型 listener 更新不勤导致进度条卡住。
+    final c = _videoController;
+    if (!mounted || c == null || !c.value.isInitialized || _dragging) return;
+    final v = c.value;
+    final pos = v.position.inMilliseconds;
+    final dur = v.duration.inMilliseconds;
+    final playing = v.isPlaying;
+    if (!mounted || _dragging) return;
+    if ((pos - _playerMs).abs() >= 100 ||
+        dur != _playerDurationMs ||
+        playing != _playing) {
+      setState(() {
+        _playerMs = pos;
+        _scrubMs = pos;
+        _playerDurationMs = dur;
+        _playing = playing;
+      });
     }
   }
 
   Future<void> _togglePlay() async {
-    final ch = _channel;
-    if (ch == null || !_prepared) return;
+    final c = _videoController;
+    if (c == null || !c.value.isInitialized) return;
     try {
-      if (_playing) {
-        await ch.invokeMethod('pause');
-        setState(() => _playing = false);
+      if (c.value.isPlaying) {
+        await c.pause();
+        if (mounted) setState(() => _playing = false);
       } else {
-        await ch.invokeMethod('play');
-        setState(() => _playing = true);
+        // 已到末尾先回到开头再播。
+        if (_playerDurationMs > 0 &&
+            c.value.position.inMilliseconds >= _playerDurationMs - 50) {
+          await c.seekTo(Duration.zero);
+        }
+        await c.play();
+        if (mounted) setState(() => _playing = true);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
   }
 
   Future<void> _seekVideo(int ms) async {
     var target = ms;
     final dur = _videoDurationMs;
     if (dur > 0) target = target.clamp(0, dur);
-    setState(() {
-      _scrubMs = target;
-      _playerMs = target;
-    });
-    final ch = _channel;
-    if (ch != null && _prepared) {
-      try {
-        await ch.invokeMethod('seekTo', {'position': target});
-      } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _scrubMs = target;
+        _playerMs = target;
+      });
+    }
+    _lastScrubSeekMs = target;
+    await _queueVideoSeek(target);
+  }
+
+  /// 串行 seek 并合并拖动期间积压的位置，避免 ExoPlayer 被高频请求拖住。
+  Future<void> _queueVideoSeek(int target) async {
+    _pendingSeekMs = target;
+    if (_seekInFlight) return;
+    _seekInFlight = true;
+    try {
+      while (_pendingSeekMs != null) {
+        final next = _pendingSeekMs!;
+        _pendingSeekMs = null;
+        final c = _videoController;
+        if (c == null || !c.value.isInitialized) continue;
+        try {
+          await c.seekTo(Duration(milliseconds: next));
+        } catch (e, st) {
+          CrashLog.ignore(e, st);
+        }
+      }
+    } finally {
+      _seekInFlight = false;
     }
   }
 
   Future<void> _loadFrames() async {
     final path = _currentPath;
     if (path.isEmpty) return;
-    final frames = await Native.videoThumbnails(path, count: 7);
+    final frames = await Native.videoThumbnails(path, count: 12);
     if (!mounted || _currentPath != path) return;
     setState(() => _frames = frames);
   }
@@ -1519,9 +2519,205 @@ class _VideoHudPageState extends State<VideoHudPage> {
     setState(() {
       _activeLap = l.number;
       _trimLap = l.number;
+      _trimStartVideoMs = null;
+      _trimEndVideoMs = null;
     });
     final start = l.startMs - trip.startMs - _offsetMs;
     _seekVideo(start < 0 ? 0 : start);
+  }
+
+  /// 本次行程的最佳计入圈（停留不计圈的不参与）；没有返回 null。
+  Lap? _bestLap() {
+    Lap? best;
+    for (final l in _laps) {
+      if (!l.counted) continue;
+      if (best == null || l.durationMs < best.durationMs) best = l;
+    }
+    return best;
+  }
+
+  /// 某行程时刻落在哪一段视频：按各段文件名里的开录时间戳推算。
+  /// 所有段都解析不到时间戳（起点相同）时无法判断，保持当前段。
+  int _segmentForTripMs(int tripMs) {
+    if (_videos.length <= 1) return 0;
+    final starts = [for (final v in _videos) trip.startMs + _autoOffset(v)];
+    final allSame = starts.every((st) => st == starts.first);
+    if (allSame) return _segment;
+    var idx = 0;
+    for (var i = 0; i < starts.length; i++) {
+      if (tripMs >= starts[i]) idx = i;
+    }
+    return idx;
+  }
+
+  /// 一键出最佳圈：切到最佳圈所在视频段、选中该圈，确认后直接烧录。
+  Future<void> _exportBestLap() async {
+    final s = S.of(context);
+    if (_videos.isEmpty) {
+      showAppNotice(
+        context,
+        s.t('这条行程没有关联视频', 'No video is linked to this trip'),
+        AppNoticeKind.warning,
+      );
+      return;
+    }
+    final best = _bestLap();
+    if (best == null) {
+      showAppNotice(
+        context,
+        s.t('本次行程没有计入成绩的圈', 'No valid lap in this trip'),
+        AppNoticeKind.warning,
+      );
+      return;
+    }
+    if (_burning) return;
+    // 最佳圈可能不在当前段：先切段（切段会重置手动偏移与裁切）。
+    final targetSegment = _segmentForTripMs(best.startMs);
+    if (targetSegment != _segment) _switchSegment(targetSegment);
+    // 只导出这一圈：把视频时间窗裁到该圈起止（不是“从该圈开始到行程末尾”）。
+    var startVideoMs = math.max(0, best.startMs - trip.startMs - _offsetMs);
+    var endVideoMs = math.max(
+      startVideoMs,
+      best.endMs - trip.startMs - _offsetMs,
+    );
+    final dur = _videoDurationMs;
+    if (dur > 0) {
+      startVideoMs = startVideoMs.clamp(0, dur);
+      endVideoMs = endVideoMs.clamp(startVideoMs, dur);
+    }
+    setState(() {
+      _activeLap = best.number;
+      _trimLap = best.number;
+      _trimStartVideoMs = startVideoMs;
+      _trimEndVideoMs = endVideoMs;
+      _scrubMs = startVideoMs;
+      _playerMs = startVideoMs;
+    });
+    _seekVideo(startVideoMs);
+    final resolution = _burnHeight == null
+        ? s.t('原画质', 'original')
+        : '${_burnHeight}p';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('一键出最佳圈', 'Export best lap')),
+        content: Text(
+          s.t(
+            '只烧录 Lap${best.number}（${_fmtLap(best.durationMs)}），'
+                '输出 $resolution，并叠加 HUD。\n'
+                '手机内烧录需要重新编码，耗时与圈速长度相关。',
+            'Burn Lap${best.number} (${_fmtLap(best.durationMs)}) only, '
+                'output $resolution with HUD.\n'
+                'In-app burning re-encodes the clip and takes about as long as the lap.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(s.t('取消', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(s.t('开始烧录', 'Burn now')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    // 打开导出面板并立即开始，进度与取消都在面板里（与手动导出同一套）。
+    _showExportSheet();
+    unawaited(_burnInApp());
+  }
+
+  bool _autoAligning = false;
+
+  /// 用 GPS 速度曲线与视频帧差（运动强度）做互相关，自动算对齐偏移。
+  /// 只在用户点击时运行；帧差采样 2fps，10 分钟视频约 1200 帧，开销可控。
+  Future<void> _autoAlignBySpeed() async {
+    if (_videos.isEmpty || _autoAligning) return;
+    final durMs = _playerDurationMs;
+    if (durMs <= 0) {
+      _notice('视频还没加载完，稍后再试');
+      return;
+    }
+    setState(() => _autoAligning = true);
+    Directory? tmp;
+    try {
+      tmp = await Directory.systemTemp.createTemp('dt_align');
+      final out = File('${tmp.path}/motion.raw');
+      final session = await FFmpegKit.execute(
+        '-y -i "${_currentPath}" -vf fps=2,scale=32:18,format=gray '
+        '-f rawvideo "${out.path}"',
+      );
+      final code = await session.getReturnCode();
+      if (!ReturnCode.isSuccess(code) || !await out.exists()) {
+        _notice('无法读取视频画面');
+        return;
+      }
+      final bytes = await out.readAsBytes();
+      const frameBytes = 32 * 18;
+      final frames = bytes.length ~/ frameBytes;
+      if (frames < 8) {
+        _notice('视频太短，无法互相关');
+        return;
+      }
+      final motion = <double>[];
+      for (var i = 1; i < frames; i++) {
+        var diff = 0;
+        final a = i * frameBytes;
+        final b = (i - 1) * frameBytes;
+        for (var k = 0; k < frameBytes; k++) {
+          diff += (bytes[a + k] - bytes[b + k]).abs();
+        }
+        motion.add(diff / frameBytes);
+      }
+      final clipOffset = _autoOffset(_currentPath);
+      final seriesStart = trip.startMs + clipOffset - 20000;
+      final speeds = sampleGpsSpeeds(
+        [for (final p in trip.points) (timeMs: p.timeMs, speedMs: p.speed)],
+        sampleIntervalMs: 500,
+        startMs: seriesStart,
+        endMs: seriesStart + durMs + 40000,
+      );
+      final result = alignVideoToGps(
+        gpsSpeeds: speeds,
+        videoMotion: motion,
+        sampleIntervalMs: 500,
+        maxLagSamples: 40,
+      );
+      if (result == null) {
+        _notice('样本不足，无法判断对齐');
+        return;
+      }
+      final computedOffset = (seriesStart - trip.startMs) + result.lagMs;
+      final targetManual = computedOffset - clipOffset;
+      setState(() {
+        _offsetHistory.add(_manualOffsetMs);
+        _redoStack.clear();
+        _manualOffsetMs = targetManual;
+      });
+      _sheetRefresh?.call();
+      _notice(
+        S
+            .of(context)
+            .t(
+              '${result.confidenceLabel} · 偏移 ${_fmtOffset(_offsetMs)}',
+              '${result.confidenceLabel} · offset ${_fmtOffset(_offsetMs)}',
+            ),
+      );
+    } catch (e) {
+      debugPrint('auto align failed: $e');
+      _notice('自动对齐失败');
+    } finally {
+      try {
+        await tmp?.delete(recursive: true);
+      } catch (_) {}
+      if (mounted) setState(() => _autoAligning = false);
+    }
+  }
+
+  void _notice(String msg) {
+    if (mounted) showAppNotice(context, msg, AppNoticeKind.info);
   }
 
   void _bumpOffset(int delta) {
@@ -1554,13 +2750,8 @@ class _VideoHudPageState extends State<VideoHudPage> {
 
   void _switchSegment(int i) {
     if (i == _segment || i < 0 || i >= _videos.length) return;
-    final ch = _channel;
-    try {
-      ch?.invokeMethod('pause');
-    } catch (_) {}
     setState(() {
       _segment = i;
-      _channel = null;
       _prepared = false;
       _playing = false;
       _playerMs = 0;
@@ -1573,8 +2764,12 @@ class _VideoHudPageState extends State<VideoHudPage> {
       _redoStack.clear();
       _activeLap = null;
       _trimLap = null;
+      _trimStartVideoMs = null;
+      _trimEndVideoMs = null;
+      _pendingSeekMs = null;
     });
     _loadFrames();
+    _prepareCurrent();
   }
 
   Future<void> _deleteCurrentVideo() async {
@@ -1605,12 +2800,14 @@ class _VideoHudPageState extends State<VideoHudPage> {
     );
     if (ok != true || !mounted) return;
     final paths = <String>[..._videos]..remove(path);
-    final updated =
-        await widget.store.updateTripVideoPaths(trip.id, paths);
+    final updated = await widget.store.updateTripVideoPaths(trip.id, paths);
     if (!mounted) return;
     if (updated == null) {
-      showAppNotice(context, s.t('解除关联失败', 'Unlink failed'),
-          AppNoticeKind.error);
+      showAppNotice(
+        context,
+        s.t('解除关联失败', 'Unlink failed'),
+        AppNoticeKind.error,
+      );
       return;
     }
     if (updated.videoPaths.isEmpty) {
@@ -1625,11 +2822,15 @@ class _VideoHudPageState extends State<VideoHudPage> {
       _playerMs = 0;
       _activeLap = null;
       _trimLap = null;
+      _trimStartVideoMs = null;
+      _trimEndVideoMs = null;
+      _pendingSeekMs = null;
       _offsetHistory.clear();
       _redoStack.clear();
       _frames = const [];
     });
     _loadFrames();
+    _prepareCurrent();
   }
 
   // ---- 底部弹层 ----
@@ -1678,15 +2879,13 @@ class _VideoHudPageState extends State<VideoHudPage> {
                     '拖动按钮逐帧微调；正偏移 = 视频画面前移。',
                     'Fine-tune the offset; positive = video ahead.',
                   ),
-                  style:
-                      const TextStyle(color: Colors.white54, fontSize: 11.5),
+                  style: const TextStyle(color: Colors.white54, fontSize: 11.5),
                 ),
                 const SizedBox(height: 10),
                 if (_videos.length > 1) ...[
                   Text(
                     s.t('视频段', 'Segment'),
-                    style:
-                        const TextStyle(color: Colors.white54, fontSize: 11),
+                    style: const TextStyle(color: Colors.white54, fontSize: 11),
                   ),
                   const SizedBox(height: 6),
                   SingleChildScrollView(
@@ -1781,9 +2980,7 @@ class _VideoHudPageState extends State<VideoHudPage> {
                           refresh(() {});
                         },
                         icon: const Icon(Icons.restart_alt, size: 16),
-                        label: Text(
-                          s.t('恢复自动对齐', 'Reset to auto'),
-                        ),
+                        label: Text(s.t('恢复自动对齐', 'Reset to auto')),
                       ),
                     ),
                   ],
@@ -1794,10 +2991,7 @@ class _VideoHudPageState extends State<VideoHudPage> {
                     '自动对齐：${_fmtOffset(_autoOffset(_currentPath))}（文件名开录时间）',
                     'Auto offset: ${_fmtOffset(_autoOffset(_currentPath))}',
                   ),
-                  style: const TextStyle(
-                    color: Colors.white38,
-                    fontSize: 10.5,
-                  ),
+                  style: const TextStyle(color: Colors.white38, fontSize: 10.5),
                 ),
               ],
             ),
@@ -1869,18 +3063,37 @@ class _VideoHudPageState extends State<VideoHudPage> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                _toggle('速度', _showSpeed,
-                    (v) => toggle(() => _showSpeed = v)),
-                _toggle('圈号 / 圈时', _showLap,
-                    (v) => toggle(() => _showLap = v)),
+                _toggle('速度', _showSpeed, (v) => toggle(() => _showSpeed = v)),
+                _toggle('圈号 / 圈时', _showLap, (v) => toggle(() => _showLap = v)),
                 _toggle('G 值', _showG, (v) => toggle(() => _showG = v)),
+                _toggle(
+                  'G 圆环',
+                  _showGCircle,
+                  (v) => toggle(() => _showGCircle = v),
+                ),
                 if (trip.mode == TripMode.moto)
-                  _toggle('倾角', _showLean,
-                      (v) => toggle(() => _showLean = v)),
-                _toggle('品牌角标', _showBrand,
-                    (v) => toggle(() => _showBrand = v)),
+                  _toggle('倾角', _showLean, (v) => toggle(() => _showLean = v)),
+                _toggle(
+                  '品牌角标',
+                  _showBrand,
+                  (v) => toggle(() => _showBrand = v),
+                ),
+                if (_style != HudStyle.minimal)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      s.t(
+                        '带 * 的踏板值由 GPS 加减速估算；没有 OBD 转速或档位数据时显示 —。',
+                        '* pedals are GPS estimates; unavailable RPM or gear is shown as —.',
+                      ),
+                      style: const TextStyle(
+                        color: Colors.white38,
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ),
                 if (_style == HudStyle.minimal &&
-                    (_showLap || _showG || _showLean))
+                    (_showLap || _showG || _showGCircle || _showLean))
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
@@ -1889,9 +3102,7 @@ class _VideoHudPageState extends State<VideoHudPage> {
                         'Minimal style usually keeps speed and brand only.',
                       ),
                       style: TextStyle(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary
+                        color: Theme.of(context).colorScheme.primary
                             .withValues(alpha: 0.85),
                         fontSize: 11,
                       ),
@@ -1949,8 +3160,7 @@ class _VideoHudPageState extends State<VideoHudPage> {
                   ),
                   Text(
                     s.t('从第几圈开始', 'Start from lap'),
-                    style:
-                        const TextStyle(color: Colors.white54, fontSize: 11),
+                    style: const TextStyle(color: Colors.white54, fontSize: 11),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
@@ -1958,9 +3168,16 @@ class _VideoHudPageState extends State<VideoHudPage> {
                     children: [
                       ChoiceChip(
                         label: Text(s.t('行程开始', 'Trip start')),
-                        selected: _trimLap == null,
+                        selected:
+                            _trimLap == null &&
+                            _trimStartVideoMs == null &&
+                            _trimEndVideoMs == null,
                         onSelected: (_) {
-                          setState(() => _trimLap = null);
+                          setState(() {
+                            _trimLap = null;
+                            _trimStartVideoMs = null;
+                            _trimEndVideoMs = null;
+                          });
                           refresh(() {});
                         },
                       ),
@@ -1972,6 +3189,8 @@ class _VideoHudPageState extends State<VideoHudPage> {
                             setState(() {
                               _trimLap = l.number;
                               _activeLap = l.number;
+                              _trimStartVideoMs = null;
+                              _trimEndVideoMs = null;
                             });
                             refresh(() {});
                           },
@@ -1981,8 +3200,7 @@ class _VideoHudPageState extends State<VideoHudPage> {
                   const SizedBox(height: 8),
                   Text(
                     s.t('输出清晰度', 'Resolution'),
-                    style:
-                        const TextStyle(color: Colors.white54, fontSize: 11),
+                    style: const TextStyle(color: Colors.white54, fontSize: 11),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
@@ -2010,8 +3228,7 @@ class _VideoHudPageState extends State<VideoHudPage> {
                   if (_burning) ...[
                     LinearProgressIndicator(value: _burnProgress),
                     const SizedBox(height: 6),
-                    Text(
-                      '烧录中 ${(_burnProgress * 100).toStringAsFixed(0)}%'
+                    Text('烧录中 ${(_burnProgress * 100).toStringAsFixed(0)}%'
                       '${_burnEncoder.isEmpty ? '' : ' · $_burnEncoder'}',
                       style: const TextStyle(
                         color: Colors.white70,
@@ -2034,13 +3251,17 @@ class _VideoHudPageState extends State<VideoHudPage> {
                       child: FilledButton.icon(
                         onPressed: _burnInApp,
                         style: FilledButton.styleFrom(
-                          backgroundColor: _kHudRed,
+                          backgroundColor: const Color(0xFF1B1B1E),
+                          foregroundColor: Colors.white,
+                          side: BorderSide(
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                         ),
-                        icon: const Icon(Icons.local_fire_department,
-                            size: 18),
-                        label: Text(
-                          s.t('开始烧录（手机内出片）', 'Burn in-app'),
+                        icon: const Icon(
+                          Icons.movie_creation_outlined,
+                          size: 18,
                         ),
+                        label: Text(s.t('开始烧录（手机内出片）', 'Burn in-app')),
                       ),
                     ),
                     if (_burnOutput != null) ...[
@@ -2061,30 +3282,42 @@ class _VideoHudPageState extends State<VideoHudPage> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 42,
-                        child: FilledButton.icon(
-                          onPressed: _shareBurn,
-                          icon: const Icon(Icons.ios_share, size: 16),
-                          label: Text(s.t('分享成片', 'Share')),
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SizedBox(
+                              height: 42,
+                              child: OutlinedButton.icon(
+                                onPressed: _shareBurn,
+                                icon: const Icon(Icons.ios_share, size: 16),
+                                label: Text(s.t('分享成片', 'Share')),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: SizedBox(
+                              height: 42,
+                              child: FilledButton.icon(
+                                onPressed: _publishToFeed,
+                                icon: const Icon(Icons.publish, size: 16),
+                                label: Text(s.t('发布到动态', 'Publish to Feed')),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                     if (_burnError != null) ...[
                       const SizedBox(height: 8),
                       _warn(
                         '${s.t('烧录失败', 'Burn failed')}：$_burnError\n'
-                        '${s.t(
-                          '个别机型的硬件编码器不兼容，可改用三件套到电脑合成。',
-                          'Some hardware encoders are incompatible; use the 3-file export.',
-                        )}',
+                        '${s.t('个别机型的硬件编码器不兼容，可改用三件套到电脑合成。', 'Some hardware encoders are incompatible; use the 3-file export.')}',
                       ),
                     ],
                   ],
                   const SizedBox(height: 8),
-                  const Text(
-                    '手机烧录会重新编码：1080p 更快、体积更小；原画质更慢也更热，'
+                  Text('手机烧录会重新编码：1080p 更快、体积更小；原画质更慢也更热，'
                     '4K 长片建议用电脑合成。',
                     style: TextStyle(
                       color: Colors.white38,
@@ -2110,16 +3343,23 @@ class _VideoHudPageState extends State<VideoHudPage> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.computer, size: 18),
-                      label: Text(
-                        _exporting
-                            ? '正在生成…'
-                            : '导出三件套（电脑合成）',
-                      ),
+                      label: Text(_exporting ? '正在生成…' : '导出三件套（电脑合成）'),
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    '三件套：HUD 字幕轨（.ass）+ 数据轨（.json）+ 合成说明（.txt），'
+                  SizedBox(
+                    height: 46,
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _exporting || _highlights.isEmpty
+                          ? null
+                          : _exportHighlights,
+                      icon: const Icon(Icons.auto_awesome, size: 18),
+                      label: Text(_exporting ? '正在导出高光…' : '导出高光合集 · Top ${_highlights.length}'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('三件套：HUD 字幕轨（.ass）+ 数据轨（.json）+ 合成说明（.txt），'
                     '连同原视频一起分享。电脑上一条 ffmpeg 命令即可烧录，4K 素材原样保留。',
                     style: TextStyle(
                       color: Colors.white38,
@@ -2150,17 +3390,18 @@ class _VideoHudPageState extends State<VideoHudPage> {
     return '$m:${sec.toStringAsFixed(1).padLeft(4, '0')}';
   }
 
-
   Widget _warn(String text) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.orange.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.orange.withValues(alpha: 0.5)),
-        ),
-        child: Text(text,
-            style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.5)),
-      );
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: Colors.orange.withValues(alpha: 0.15),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: Colors.orange.withValues(alpha: 0.5)),
+    ),
+    child: Text(
+      text,
+      style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.5),
+    ),
+  );
 
   Widget _toggle(String label, bool value, ValueChanged<bool> onChanged) {
     return FilterChip(
@@ -2172,109 +3413,349 @@ class _VideoHudPageState extends State<VideoHudPage> {
     );
   }
 
-  /// 预览里的 HUD 层：与 ASS 同一套信息，只是用 Flutter 排版。
-  /// 版式差异：极简=更小字号、只留一行；赛道=左下沉底两行；
-  /// 摩托=速度在左、倾角在右下大号。
+  /// 预览与 ASS 共用 _HudFrame：底部速度/档位/转速/刹车/油门，
+  /// 右侧为真实轨迹与车辆位置，右下显示合成 G。
   Widget _hudOverlay(_HudFrame f) {
     final minimal = _style == HudStyle.minimal;
-    final moto = _style == HudStyle.moto;
+    final accent = Theme.of(context).colorScheme.primary;
+    final estimated = f.pedalsEstimated ? '*' : '';
     return Stack(
       children: [
-        if (_showSpeed)
+        if (!minimal && _trackShape.length > 1)
           Positioned(
-            left: 12,
-            bottom: minimal ? 12 : 34,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  f.speedKmh.toStringAsFixed(0),
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: minimal ? 30 : 40,
-                    height: 0.95,
-                    fontWeight: FontWeight.w800,
-                    shadows: const [
-                      Shadow(color: Colors.black54, blurRadius: 6),
-                    ],
-                  ),
+            right: 8,
+            top: 30,
+            width: 74,
+            height: 88,
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: _HudTrackPainter(
+                  shape: _trackShape,
+                  position: f.trackPosition,
+                  accent: accent,
                 ),
-                const Padding(
-                  padding: EdgeInsets.only(left: 3, bottom: 4),
-                  child: Text(
-                    'km/h',
-                    style: TextStyle(color: Colors.white, fontSize: 11),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        if (moto && _leanEnabled)
+        if (!minimal && _showG)
           Positioned(
-            right: 14,
-            bottom: minimal ? 12 : 34,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  f.lean.toStringAsFixed(0),
-                  style: const TextStyle(
-                    color: _kHudRed,
-                    fontSize: 34,
-                    height: 0.95,
-                    fontWeight: FontWeight.w800,
-                    shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
-                  ),
+            right: 10,
+            bottom: 58,
+            child: _hudMetric('G', f.g.toStringAsFixed(2), valueSize: 20),
+          ),
+        if (!minimal && _showGCircle)
+          Positioned(
+            left: 10,
+            bottom: 74,
+            width: 60,
+            height: 60,
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: GCirlcePainter(
+                  f.longG,
+                  f.latG,
+                  const [],
+                  0.3,
+                  true,
+                  Colors.white,
                 ),
-                const Padding(
-                  padding: EdgeInsets.only(left: 2, bottom: 3),
-                  child: Text('°',
-                      style: TextStyle(color: Colors.white, fontSize: 12)),
-                ),
-              ],
+              ),
             ),
           ),
-        if (!minimal && ((_showLap && f.lapNo > 0) || _showG ||
-            (_leanEnabled && !moto)))
+        if (!minimal && _leanEnabled)
           Positioned(
-            left: 12,
-            bottom: 12,
+            right: 10,
+            bottom: 86,
+            child: _hudMetric(
+              '倾角',
+              '${f.lean.toStringAsFixed(0)}°',
+              valueSize: 15,
+            ),
+          ),
+        if (_showLap)
+          Positioned(
+            left: 10,
+            bottom: minimal ? 48 : 56,
             child: Text(
-              [
-                if (_showLap && f.lapNo > 0)
-                  'L${f.lapNo.toString().padLeft(2, '0')} ${_fmtLap(f.lapElapsedMs)}',
-                if (_showLap && f.lapNo == 0) '发车圈',
-                if (_showG) 'G ${f.g.toStringAsFixed(2)}',
-                if (_leanEnabled) '倾角 ${f.lean.toStringAsFixed(0)}°',
-              ].join('  ·  '),
+              f.lapNo > 0
+                  ? 'L${f.lapNo.toString().padLeft(2, '0')}  ${_fmtLap(f.lapElapsedMs)}'
+                  : '发车圈',
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 11,
-                shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
+              ),
+            ),
+          ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            height: minimal ? 46 : 52,
+            padding: const EdgeInsets.fromLTRB(9, 5, 9, 4),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x00101010), Color(0xD9101010)],
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (_showSpeed)
+                  SizedBox(
+                    width: 76,
+                    height: 38,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.bottomLeft,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            f.speedKmh.toStringAsFixed(0),
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: minimal ? 28 : 32,
+                              height: 0.95,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              shadows: const [
+                                Shadow(color: Colors.black54, blurRadius: 5),
+                              ],
+                            ),
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.only(left: 3, bottom: 3),
+                            child: Text(
+                              'km/h',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 8,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (!minimal) ...[
+                  SizedBox(
+                    width: 34,
+                    child: _hudMetric('档位', '—', valueSize: 18),
+                  ),
+                  SizedBox(
+                    width: 64,
+                    child: _hudMetric(
+                      '转速',
+                      f.rpm == null ? '—' : f.rpm!.toStringAsFixed(0),
+                      valueSize: 15,
+                    ),
+                  ),
+                  Expanded(child: _hudPedal('刹车$estimated', f.brake, accent)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _hudPedal('油门$estimated', f.throttle, accent),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        if (_showBrand)
+          const Positioned(
+            right: 9,
+            top: 8,
+            child: Text(
+              'DriveTrack',
+              style: TextStyle(
+                color: Colors.white60,
+                fontSize: 8,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
       ],
     );
   }
+
+  Widget _hudMetric(String label, String value, {double valueSize = 16}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(color: Colors.white60, fontSize: 8)),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          maxLines: 1,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: valueSize,
+            height: 1,
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            shadows: const [Shadow(color: Colors.black87, blurRadius: 4)],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _hudPedal(String label, double? value, Color accent) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(color: Colors.white60, fontSize: 8),
+              ),
+            ),
+            Text(
+              value == null ? '—' : '${(value * 100).round()}%',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: LinearProgressIndicator(
+            value: value?.clamp(0.0, 1.0),
+            minHeight: 3,
+            backgroundColor: Colors.white24,
+            valueColor: AlwaysStoppedAnimation<Color>(accent),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HudTrackPainter extends CustomPainter {
+  const _HudTrackPainter({
+    required this.shape,
+    required this.position,
+    required this.accent,
+  });
+
+  final List<Offset> shape;
+  final Offset position;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (shape.length < 2 || size.width <= 0 || size.height <= 0) return;
+    const inset = 8.0;
+    Offset map(Offset p) => Offset(
+      inset + p.dx * (size.width - inset * 2),
+      inset + p.dy * (size.height - inset * 2),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 0, size.width, size.height),
+        const Radius.circular(8),
+      ),
+      Paint()..color = Colors.black.withValues(alpha: 0.42),
+    );
+    final outline = Path()..moveTo(map(shape.first).dx, map(shape.first).dy);
+    for (final p in shape.skip(1)) {
+      final q = map(p);
+      outline.lineTo(q.dx, q.dy);
+    }
+    canvas.drawPath(
+      outline,
+      Paint()
+        ..color = Colors.black54
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawPath(
+      outline,
+      Paint()
+        ..color = Colors.white70
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..strokeJoin = StrokeJoin.round,
+    );
+    var nearest = 0;
+    var nearestDistance = double.infinity;
+    for (var i = 0; i < shape.length; i++) {
+      final d = (shape[i] - position).distanceSquared;
+      if (d < nearestDistance) {
+        nearestDistance = d;
+        nearest = i;
+      }
+    }
+    final driven = Path()..moveTo(map(shape.first).dx, map(shape.first).dy);
+    for (final p in shape.take(nearest + 1).skip(1)) {
+      final q = map(p);
+      driven.lineTo(q.dx, q.dy);
+    }
+    final current = map(position);
+    driven.lineTo(current.dx, current.dy);
+    canvas.drawPath(
+      driven,
+      Paint()
+        ..color = accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawCircle(current, 4, Paint()..color = accent);
+    canvas.drawCircle(current, 2, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HudTrackPainter old) =>
+      old.shape != shape || old.position != position || old.accent != accent;
 }
 
 class _HudFrame {
   const _HudFrame({
     required this.speedKmh,
     required this.g,
+    required this.longG,
+    required this.latG,
     required this.lean,
     required this.lapNo,
     required this.lapElapsedMs,
     required this.tripElapsedMs,
+    required this.rpm,
+    required this.brake,
+    required this.throttle,
+    required this.pedalsEstimated,
+    required this.trackPosition,
   });
 
   final double speedKmh;
   final double g;
+  final double longG;
+  final double latG;
   final double lean;
   final int lapNo;
   final int lapElapsedMs;
   final int tripElapsedMs;
+  final double? rpm;
+  final double? brake;
+  final double? throttle;
+  final bool pedalsEstimated;
+  final Offset trackPosition;
 }
 
 /// 时间轴：刻度 + 当前刻度蓝色高亮 + 白色游标 + "Lap N" 标签。
@@ -2285,15 +3766,23 @@ class _TimelinePainter extends CustomPainter {
     required this.accent,
     required this.labelStyle,
     this.lapLabel,
+    this.trimStartMs,
+    this.trimEndMs,
+    this.highlights = const [],
   });
 
   final int durationMs;
   final int positionMs;
+  final int? trimStartMs;
+  final int? trimEndMs;
   final Color accent;
 
   /// 页面默认文字样式（字体族从这里继承）。
   final TextStyle labelStyle;
   final String? lapLabel;
+
+  /// 自动高光段（时间相对 Trip 起点，paint 时已换算成视频时间）。
+  final List<HighlightEvent> highlights;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2340,10 +3829,7 @@ class _TimelinePainter extends CustomPainter {
       final px = x(ms);
       final inSel = ms == ticks[nearest];
       final tp = TextPainter(
-        text: TextSpan(
-          text: _tl(ms),
-          style: inSel ? centerStyle : labelStyle,
-        ),
+        text: TextSpan(text: _tl(ms), style: inSel ? centerStyle : labelStyle),
         textDirection: TextDirection.ltr,
       )..layout();
       var tx = px - tp.width / 2;
@@ -2351,7 +3837,13 @@ class _TimelinePainter extends CustomPainter {
       if (tx + tp.width > w) tx = w - tp.width;
       if (inSel) {
         canvas.drawRRect(
-          RRect.fromLTRBR(tx - 6, 1, tx + tp.width + 6, 27, const Radius.circular(5)),
+          RRect.fromLTRBR(
+            tx - 6,
+            1,
+            tx + tp.width + 6,
+            27,
+            const Radius.circular(5),
+          ),
           Paint()..color = accent,
         );
       }
@@ -2363,6 +3855,60 @@ class _TimelinePainter extends CustomPainter {
           Offset(mid, 22),
           1,
           Paint()..color = const Color(0xFF8A8A8A),
+        );
+      }
+    }
+
+    // 裁切区外压暗，两侧手柄可直接拖动。
+    final trimStart = trimStartMs;
+    final trimEnd = trimEndMs;
+    final mask = Paint()..color = Colors.black.withValues(alpha: 0.58);
+    if (trimStart != null) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 28, x(trimStart), size.height - 28),
+        mask,
+      );
+    }
+    if (trimEnd != null) {
+      final right = x(trimEnd);
+      canvas.drawRect(
+        Rect.fromLTWH(right, 28, w - right, size.height - 28),
+        mask,
+      );
+    }
+    final handlePaint = Paint()
+      ..color = accent
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    if (trimStart != null) {
+      final hx = x(trimStart);
+      canvas.drawLine(Offset(hx, 31), Offset(hx, size.height - 3), handlePaint);
+    }
+    if (trimEnd != null) {
+      final hx = x(trimEnd);
+      canvas.drawLine(Offset(hx, 31), Offset(hx, size.height - 3), handlePaint);
+    }
+
+    // 自动高光：绿色竖线标记高光起点 + 半透明绿段覆盖时长。
+    if (highlights.isNotEmpty) {
+      final hlPaint = Paint()
+        ..color = const Color(0xFF00E676).withValues(alpha: 0.22);
+      final hlLine = Paint()
+        ..color = const Color(0xFF00E676)
+        ..strokeWidth = 1.5;
+      for (final hl in highlights) {
+        final hx1 = x(hl.startMs);
+        final hx2 = x(hl.endMs);
+        // 段背景
+        canvas.drawRect(
+          Rect.fromLTWH(hx1, 28, (hx2 - hx1).clamp(2.0, w - hx1), size.height - 28),
+          hlPaint,
+        );
+        // 起点竖线
+        canvas.drawLine(
+          Offset(hx1, 28),
+          Offset(hx1, size.height - 3),
+          hlLine,
         );
       }
     }
@@ -2414,6 +3960,8 @@ class _TimelinePainter extends CustomPainter {
   bool shouldRepaint(covariant _TimelinePainter old) =>
       old.durationMs != durationMs ||
       old.positionMs != positionMs ||
+      old.trimStartMs != trimStartMs ||
+      old.trimEndMs != trimEndMs ||
       old.accent != accent ||
       old.labelStyle != labelStyle ||
       old.lapLabel != lapLabel;
@@ -2425,11 +3973,15 @@ class _CurvePainter extends CustomPainter {
     required this.samples,
     required this.positionRatio,
     required this.accent,
+    this.trimStartRatio,
+    this.trimEndRatio,
   });
 
   /// 归一化时间（0-1）× 速度（km/h）。
   final List<Offset> samples;
   final double positionRatio;
+  final double? trimStartRatio;
+  final double? trimEndRatio;
   final Color accent;
 
   @override
@@ -2459,16 +4011,34 @@ class _CurvePainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            accent.withValues(alpha: 0.85),
-            accent.withValues(alpha: 0.55),
+            accent.withValues(alpha: 0.42),
+            accent.withValues(alpha: 0.14),
           ],
         ).createShader(rect),
     );
     // 底部亮边（参考图的蓝色横条）。
-    canvas.drawRect(
-      Rect.fromLTWH(0, h - 3, w, 3),
-      Paint()..color = accent,
-    );
+    canvas.drawRect(Rect.fromLTWH(0, h - 3, w, 3), Paint()..color = accent);
+    final trimStart = trimStartRatio;
+    final trimEnd = trimEndRatio;
+    final mask = Paint()..color = Colors.black.withValues(alpha: 0.62);
+    if (trimStart != null) {
+      canvas.drawRect(Rect.fromLTWH(0, 0, trimStart * w, h), mask);
+    }
+    if (trimEnd != null) {
+      final right = trimEnd * w;
+      canvas.drawRect(Rect.fromLTWH(right, 0, w - right, h), mask);
+    }
+    final handlePaint = Paint()
+      ..color = accent
+      ..strokeWidth = 3;
+    if (trimStart != null) {
+      final hx = trimStart * w;
+      canvas.drawLine(Offset(hx, 0), Offset(hx, h), handlePaint);
+    }
+    if (trimEnd != null) {
+      final hx = trimEnd * w;
+      canvas.drawLine(Offset(hx, 0), Offset(hx, h), handlePaint);
+    }
     final cx = positionRatio * w;
     canvas.drawLine(
       Offset(cx, 0),
@@ -2483,16 +4053,53 @@ class _CurvePainter extends CustomPainter {
   bool shouldRepaint(covariant _CurvePainter old) =>
       old.samples != samples ||
       old.positionRatio != positionRatio ||
+      old.trimStartRatio != trimStartRatio ||
+      old.trimEndRatio != trimEndRatio ||
       old.accent != accent;
 }
 
 class _CursorLinePainter extends CustomPainter {
-  _CursorLinePainter({required this.ratio});
+  _CursorLinePainter({
+    required this.ratio,
+    this.trimStartRatio,
+    this.trimEndRatio,
+    this.accent = Colors.white,
+  });
 
   final double ratio;
+  final double? trimStartRatio;
+  final double? trimEndRatio;
+  final Color accent;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final mask = Paint()..color = Colors.black.withValues(alpha: 0.62);
+    final start = trimStartRatio;
+    final end = trimEndRatio;
+    if (start != null) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, start * size.width, size.height),
+        mask,
+      );
+    }
+    if (end != null) {
+      final right = end * size.width;
+      canvas.drawRect(
+        Rect.fromLTWH(right, 0, size.width - right, size.height),
+        mask,
+      );
+    }
+    final handlePaint = Paint()
+      ..color = accent
+      ..strokeWidth = 3;
+    if (start != null) {
+      final hx = start * size.width;
+      canvas.drawLine(Offset(hx, 0), Offset(hx, size.height), handlePaint);
+    }
+    if (end != null) {
+      final hx = end * size.width;
+      canvas.drawLine(Offset(hx, 0), Offset(hx, size.height), handlePaint);
+    }
     final x = ratio.clamp(0.0, 1.0) * size.width;
     canvas.drawLine(
       Offset(x, 0),
@@ -2505,7 +4112,76 @@ class _CursorLinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CursorLinePainter old) =>
-      old.ratio != ratio;
+      old.ratio != ratio ||
+      old.trimStartRatio != trimStartRatio ||
+      old.trimEndRatio != trimEndRatio ||
+      old.accent != accent;
+}
+
+/// 缩略帧条上的分圈区间：普通圈画淡灰底条与边界竖线，
+/// 最佳圈画主色底条 + 浅色高亮，方便直接在帧条上定位分圈。
+class _LapBandPainter extends CustomPainter {
+  const _LapBandPainter({
+    required this.durationMs,
+    required this.laps,
+    required this.tripStartMs,
+    required this.offsetMs,
+    required this.bestLapNumber,
+    required this.accent,
+  });
+
+  final int durationMs;
+  final List<Lap> laps;
+  final int tripStartMs;
+  final int offsetMs;
+  final int? bestLapNumber;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (durationMs <= 0 || laps.isEmpty || size.width <= 0) return;
+    final w = size.width;
+    final h = size.height;
+    for (final lap in laps) {
+      final start = (lap.startMs - tripStartMs - offsetMs).clamp(0, durationMs);
+      final end = (lap.endMs - tripStartMs - offsetMs).clamp(0, durationMs);
+      // 段太窄（不足满宽 0.4%）不画，避免糊成一条。
+      if (end - start < durationMs * 0.004) continue;
+      final x0 = start / durationMs * w;
+      final x1 = end / durationMs * w;
+      final isBest = lap.number == bestLapNumber;
+      if (isBest) {
+        canvas.drawRect(
+          Rect.fromLTRB(x0, 0, x1, h),
+          Paint()..color = accent.withValues(alpha: 0.10),
+        );
+      }
+      final barH = isBest ? 4.0 : 2.0;
+      canvas.drawRect(
+        Rect.fromLTRB(x0, h - barH, x1, h),
+        Paint()..color = isBest ? accent : Colors.white.withValues(alpha: 0.28),
+      );
+      // 圈起点竖线（不画最左端，避免和裁切遮罩边框重叠）。
+      if (x0 > 1) {
+        canvas.drawLine(
+          Offset(x0, 0),
+          Offset(x0, h),
+          Paint()
+            ..color = Colors.white.withValues(alpha: 0.35)
+            ..strokeWidth = 1,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LapBandPainter old) =>
+      old.durationMs != durationMs ||
+      old.laps != laps ||
+      old.tripStartMs != tripStartMs ||
+      old.offsetMs != offsetMs ||
+      old.bestLapNumber != bestLapNumber ||
+      old.accent != accent;
 }
 
 /// 平台视图不可用 / 文件缺失时的视频位（不伪造画面）。
@@ -2517,11 +4193,7 @@ class _PreviewPlaceholder extends StatelessWidget {
     return const ColoredBox(
       color: Color(0xFF151515),
       child: Center(
-        child: Icon(
-          Icons.play_circle_outline,
-          size: 40,
-          color: Colors.white24,
-        ),
+        child: Icon(Icons.play_circle_outline, size: 40, color: Colors.white24),
       ),
     );
   }
@@ -2544,14 +4216,14 @@ class _MissingVideoPlaceholder extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.videocam_off_outlined,
-                  size: 34, color: Colors.white38),
+              const Icon(
+                Icons.videocam_off_outlined,
+                size: 34,
+                color: Colors.white38,
+              ),
               const SizedBox(height: 8),
               Text(
-                s.t(
-                  '视频文件不存在或已被移动',
-                  'Video file missing or moved',
-                ),
+                s.t('视频文件不存在或已被移动', 'Video file missing or moved'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 13,
@@ -2606,8 +4278,15 @@ class _LapChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? accent : const Color(0xFF2A2A2C),
-      borderRadius: BorderRadius.circular(12),
+      color: selected
+          ? accent.withValues(alpha: 0.18)
+          : const Color(0xFF1B1B1E),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: selected ? accent : Colors.white.withValues(alpha: 0.08),
+        ),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
@@ -2621,7 +4300,7 @@ class _LapChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: selected ? Colors.white : const Color(0xFFD4D4D4),
+              color: selected ? accent : const Color(0xFFD4D4D4),
             ),
           ),
         ),

@@ -1,3 +1,4 @@
+import 'app_locale.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -58,9 +59,12 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
     final accent = Theme.of(context).colorScheme.primary;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: DtAppBar(title: const Text('公开资料')),
+      appBar: DtAppBar(title: Text(S.of(context).t('公开资料', 'Public profile'))),
       body: SingleChildScrollView(
-        padding: withAppBarTopInset(context, const EdgeInsets.fromLTRB(16, 16, 16, 16)),
+        padding: withAppBarTopInset(
+          context,
+          const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -68,16 +72,18 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
               future: _profileFuture,
               builder: (context, snap) {
                 if (snap.connectionState != ConnectionState.done) {
-                  return const DriveTrackCard(
-                    child: Row(children: [
-                      SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      SizedBox(width: 10),
-                      Text('正在加载公开资料…'),
-                    ]),
+                  return DriveTrackCard(
+                    child: Row(
+                      children: [
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(S.current.t('正在加载公开资料…', 'Loading public profile…')),
+                      ],
+                    ),
                   );
                 }
                 final profile = snap.data;
@@ -86,61 +92,74 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('对方还没有设置公开资料',
-                            style: TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.bold)),
+                        Text('对方还没有设置公开资料',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         const SizedBox(height: 4),
                         Text('用户 ID · $_shortUserId',
-                            style: const TextStyle(
-                                color: Colors.white54, fontSize: 12)),
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
+                        ),
                         const SizedBox(height: 4),
-                        const Text('没设置过昵称、简介不代表没有公开行程，下方照常列出。',
-                            style: TextStyle(
-                                color: Colors.white54, fontSize: 12)),
+                        Text('没设置过昵称、简介不代表没有公开行程，下方照常列出。',
+                          style: TextStyle(color: Colors.white54, fontSize: 12),
+                        ),
                       ],
                     ),
                   );
                 }
-                _avatarFuture ??= CloudService.instance
-                    .downloadAvatar(profile);
+                _avatarFuture ??= CloudService.instance.downloadAvatar(profile);
                 return DriveTrackCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // v1.5.2：与我的页资料卡同款个人主页式头行——头像 +
+                      // 与我的页资料卡同款个人主页式头行——头像 +
                       // 名字/ID 居中对齐，简介与扩展字段移到头行下方通栏。
-                      Row(children: [
-                        _avatar(profile, accent),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                profile.nickname.isEmpty
-                                    ? '未设置昵称'
-                                    : profile.nickname,
-                                style: const TextStyle(
-                                    fontSize: 18, fontWeight: FontWeight.bold),
-                              ),
-                              const SizedBox(height: 2),
-                              Text('用户 ID · $_shortUserId',
+                      Row(
+                        children: [
+                          _avatar(profile, accent),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  profile.nickname.isEmpty
+                                      ? '未设置昵称'
+                                      : profile.nickname,
                                   style: const TextStyle(
-                                      color: Colors.white54, fontSize: 12)),
-                            ],
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text('用户 ID · $_shortUserId',
+                                  style: const TextStyle(
+                                    color: Colors.white54,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ]),
+                        ],
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         profile.bio.isEmpty ? '暂无简介' : profile.bio,
                         style: TextStyle(
-                            color: profile.bio.isEmpty
-                                ? Colors.white38
-                                : Colors.white70,
-                            fontSize: 13),
+                          color: profile.bio.isEmpty
+                              ? Colors.white38
+                              : Colors.white70,
+                          fontSize: 13,
+                        ),
                       ),
-                      // v1.5.1：公开资料扩展字段（只显示已填的，空的不占位）。
+                      // 公开资料扩展字段（只显示已填的，空的不占位）。
                       if (profile.gender.isNotEmpty ||
                           profile.birthday.isNotEmpty ||
                           profile.industry.isNotEmpty) ...[
@@ -148,25 +167,23 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                         Text(
                           [
                             if (profile.gender.isNotEmpty) profile.gender,
-                            if (profile.birthday.isNotEmpty)
-                              profile.birthday,
-                            if (profile.industry.isNotEmpty)
-                              profile.industry,
+                            if (profile.birthday.isNotEmpty) profile.birthday,
+                            if (profile.industry.isNotEmpty) profile.industry,
                           ].join(' · '),
                           style: const TextStyle(
-                              color: Colors.white54, fontSize: 12),
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                       if (profile.vehicleBrand.isNotEmpty ||
                           profile.vehicleModel.isNotEmpty) ...[
                         const SizedBox(height: 4),
-                        Text(
-                          '座驾：${[
-                            profile.vehicleBrand,
-                            profile.vehicleModel
-                          ].where((s) => s.isNotEmpty).join(' ')}',
+                        Text('座驾：${[profile.vehicleBrand, profile.vehicleModel].where((s) => s.isNotEmpty).join(' ')}',
                           style: const TextStyle(
-                              color: Colors.white54, fontSize: 12),
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ],
@@ -176,8 +193,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
             ),
             const SizedBox(height: 12),
             const DriveTrackCard(
-              child: Text(
-                '公开说明：这里只显示对方设为公开的行程；对方的私有行程不会出现。',
+              child: Text('公开说明：这里只显示对方设为公开的行程；对方的私有行程不会出现。',
                 style: TextStyle(color: Colors.white54, fontSize: 12),
               ),
             ),
@@ -195,8 +211,8 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                 if (rows.isEmpty) {
                   return const DriveTrackCard(
                     child: Text('对方暂无公开行程',
-                        style:
-                            TextStyle(color: Colors.white54, fontSize: 13)),
+                      style: TextStyle(color: Colors.white54, fontSize: 13),
+                    ),
                   );
                 }
                 return Column(
@@ -204,47 +220,53 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                     for (final r in rows) ...[
                       DriveTrackCard(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         child: InkWell(
                           onTap: () {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) =>
-                                    PublicTripDetailPage(row: r),
+                                builder: (_) => PublicTripDetailPage(row: r),
                               ),
                             );
                           },
                           borderRadius: BorderRadius.circular(12),
-                          child: Row(children: [
-                            Expanded(
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 4),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${TripModeLabel.fromKey(r.mode).label}行程 · ${_fmtDate(r.startedAtMs)}',
-                                      style: const TextStyle(
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text('${TripModeLabel.fromKey(r.mode).label}行程 · ${_fmtDate(r.startedAtMs)}',
+                                        style: const TextStyle(
                                           fontWeight: FontWeight.bold,
-                                          fontSize: 14),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '${(r.distanceM / 1000).toStringAsFixed(1)} km · ${_fmtDuration(r.durationS)} · 评分 ${r.score} · ${r.source == 'device' ? '外接设备' : '手机'}',
-                                      style: const TextStyle(
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text('${(r.distanceM / 1000).toStringAsFixed(1)} km · ${_fmtDuration(r.durationS)} · 评分 ${r.score} · ${r.source == 'device' ? '外接设备' : '手机'}',
+                                        style: const TextStyle(
                                           color: Colors.white54,
-                                          fontSize: 12),
-                                    ),
-                                  ],
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                            const Icon(Icons.chevron_right,
-                                color: Colors.white38),
-                          ]),
+                              const Icon(
+                                Icons.chevron_right,
+                                color: Colors.white38,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -281,8 +303,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                   if (bytes == null || bytes.isEmpty) {
                     return Container(
                       color: Colors.black54,
-                      child:
-                          Icon(Icons.person, size: 32, color: accent),
+                      child: Icon(Icons.person, size: 32, color: accent),
                     );
                   }
                   return Image.memory(bytes, fit: BoxFit.cover);
@@ -316,8 +337,7 @@ class _PublicTripDetailPageState extends State<PublicTripDetailPage> {
   }
 
   Future<Trip?> _loadTrip() async {
-    final bytes =
-        await CloudService.instance.downloadTripFile(widget.row);
+    final bytes = await CloudService.instance.downloadTripFile(widget.row);
     if (bytes == null || bytes.isEmpty) return null;
     try {
       final decoded = jsonDecode(utf8.decode(bytes));
@@ -339,9 +359,12 @@ class _PublicTripDetailPageState extends State<PublicTripDetailPage> {
     final r = widget.row;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: DtAppBar(title: const Text('公开行程')),
+      appBar: DtAppBar(title: Text(S.of(context).t('公开行程', 'Public trips'))),
       body: SingleChildScrollView(
-        padding: withAppBarTopInset(context, const EdgeInsets.fromLTRB(16, 16, 16, 16)),
+        padding: withAppBarTopInset(
+          context,
+          const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -352,20 +375,20 @@ class _PublicTripDetailPageState extends State<PublicTripDetailPage> {
                   Text(
                     '${TripModeLabel.fromKey(r.mode).label}行程',
                     style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.bold),
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text('开始：${_fmtDate(r.startedAtMs)}',
-                      style: const TextStyle(
-                          color: Colors.white70, fontSize: 13)),
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
                   Text('结束：${_fmtDate(r.endedAtMs)}',
-                      style: const TextStyle(
-                          color: Colors.white70, fontSize: 13)),
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
                   const SizedBox(height: 8),
-                  Text(
-                    '${(r.distanceM / 1000).toStringAsFixed(1)} km · ${_fmtDuration(r.durationS)} · 评分 ${r.score} · 最高 ${(r.maxSpeedKmh).toStringAsFixed(0)} km/h · ${r.source == 'device' ? '外接设备' : '手机'}',
-                    style: const TextStyle(
-                        color: Colors.white54, fontSize: 13),
+                  Text('${(r.distanceM / 1000).toStringAsFixed(1)} km · ${_fmtDuration(r.durationS)} · 评分 ${r.score} · 最高 ${(r.maxSpeedKmh).toStringAsFixed(0)} km/h · ${r.source == 'device' ? '外接设备' : '手机'}',
+                    style: const TextStyle(color: Colors.white54, fontSize: 13),
                   ),
                 ],
               ),
@@ -386,19 +409,20 @@ class _PublicTripDetailPageState extends State<PublicTripDetailPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('轨迹文件打不开',
-                            style: TextStyle(
-                                fontSize: 15, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 4),
-                        const Text(
-                          '摘要不受影响。这条行程可能是对方在公开功能上线前上传的，轨迹文件还在私有桶里，对方重新上传后可见；也可能是网络问题。',
+                        Text('轨迹文件打不开',
                           style: TextStyle(
-                              color: Colors.white54, fontSize: 12),
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text('摘要不受影响。这条行程可能是对方在公开功能上线前上传的，轨迹文件还在私有桶里，对方重新上传后可见；也可能是网络问题。',
+                          style: TextStyle(color: Colors.white54, fontSize: 12),
                         ),
                         const SizedBox(height: 10),
                         FilledButton(
                           onPressed: _retry,
-                          child: const Text('重试'),
+                          child: Text(S.of(context).t('重试', 'Retry')),
                         ),
                       ],
                     ),
@@ -410,27 +434,31 @@ class _PublicTripDetailPageState extends State<PublicTripDetailPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('轨迹 · ${points.length} 个点',
-                          style: const TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.bold)),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       if (trip.startPlace.isNotEmpty ||
                           trip.endPlace.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(
-                          trip.startPlace.isNotEmpty &&
-                                  trip.endPlace.isNotEmpty
+                          trip.startPlace.isNotEmpty && trip.endPlace.isNotEmpty
                               ? '${trip.startPlace} → ${trip.endPlace}'
                               : (trip.startPlace.isNotEmpty
-                                  ? '起点：${trip.startPlace}'
-                                  : '终点：${trip.endPlace}'),
+                                    ? '起点：${trip.startPlace}'
+                                    : '终点：${trip.endPlace}'),
                           style: const TextStyle(
-                              color: Colors.white54, fontSize: 12),
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                       const SizedBox(height: 8),
                       if (points.length < 2)
-                        const Text('轨迹点太少，画不出轨迹线。',
-                            style: TextStyle(
-                                color: Colors.white54, fontSize: 12))
+                        Text('轨迹点太少，画不出轨迹线。',
+                          style: TextStyle(color: Colors.white54, fontSize: 12),
+                        )
                       else
                         AspectRatio(
                           aspectRatio: 4 / 3,
@@ -497,15 +525,21 @@ class _TripPolylinePainter extends CustomPainter {
     canvas.drawPath(path, paint);
     // 起点绿点、终点红点。
     canvas.drawCircle(
-        Offset(pad + (points.first.lon - minLon) * scale,
-            pad + (maxLat - points.first.lat) * scale),
-        5,
-        Paint()..color = Colors.greenAccent);
+      Offset(
+        pad + (points.first.lon - minLon) * scale,
+        pad + (maxLat - points.first.lat) * scale,
+      ),
+      5,
+      Paint()..color = Colors.greenAccent,
+    );
     canvas.drawCircle(
-        Offset(pad + (points.last.lon - minLon) * scale,
-            pad + (maxLat - points.last.lat) * scale),
-        5,
-        Paint()..color = Colors.redAccent);
+      Offset(
+        pad + (points.last.lon - minLon) * scale,
+        pad + (maxLat - points.last.lat) * scale,
+      ),
+      5,
+      Paint()..color = Colors.redAccent,
+    );
   }
 
   @override

@@ -1,6 +1,6 @@
 import 'track_catalog.dart';
 
-/// 赛道信息数据（v1.0.2：第 9 项，由赛道目录扩充而来）。
+/// 赛道信息数据（第 9 项，由赛道目录扩充而来）。
 ///
 /// 注意：本文件的列表页 Widget 已随赛道库上线退役（浏览收进选赛道
 /// 列表的 ⓘ 简介页，选赛道走赛道库包选择器，21 条 + 用户赛道均可选）；
@@ -82,9 +82,8 @@ class EncyclopediaTrack {
   /// 长度（km）：目录条目取目录值，新增条目取本条值。
   double? get resolvedLengthKm => catalog?.lengthKm ?? lengthKm;
 
-  String get lengthLabel => resolvedLengthKm == null
-      ? '约？/待核'
-      : '约 $resolvedLengthKm km';
+  String get lengthLabel =>
+      resolvedLengthKm == null ? '约？/待核' : '约 $resolvedLengthKm km';
 
   /// 弯道总数：目录条目取目录值（0 表示待核），新增条目取本条值。
   int? get resolvedCorners {
@@ -280,9 +279,11 @@ const List<EncyclopediaTrack> _newEntries = [
     location: '中国·四川成都东部新区简州新城',
     lengthKm: 3.265,
     totalCorners: 19,
-    history: '2023 年 12 月 1 日开放；一期西赛道按 FIA 二级标准建设，'
+    history:
+        '2023 年 12 月 1 日开放；一期西赛道按 FIA 二级标准建设，'
         '12 左弯 + 7 右弯，落差约 20 米。',
-    events: 'FIA F4 方程式中国锦标赛、CEC 中国汽车耐力锦标赛、'
+    events:
+        'FIA F4 方程式中国锦标赛、CEC 中国汽车耐力锦标赛、'
         'TCR 世界巡回赛成都站。',
     eventTags: ['国内赛事', '其他赛事'],
     source: 'Wikipedia / racetrackworld.com',
@@ -296,7 +297,8 @@ const List<EncyclopediaTrack> _newEntries = [
     lengthKm: 2.39,
     // 弯道数待核：英文资料作 12 弯，国内资料作 16 弯，本条不二选一。
     totalCorners: null,
-    history: '2001 年 12 月开放；由澳大利亚设计师设计，'
+    history:
+        '2001 年 12 月开放；由澳大利亚设计师设计，'
         '中低速技术型赛道，路面最窄 12 米、最宽 20 米。',
     events: '全国汽车场地锦标赛、亚洲赛车节（中国站）等国内赛事。',
     eventTags: ['国内赛事'],
@@ -310,7 +312,8 @@ const List<EncyclopediaTrack> _newEntries = [
     location: '中国·广东肇庆四会大旺',
     lengthKm: 2.82,
     totalCorners: 13,
-    history: '2009 年 12 月正式开始运营；按 FIA F3 级别设计建造，'
+    history:
+        '2009 年 12 月正式开始运营；按 FIA F3 级别设计建造，'
         '5 左弯 + 8 右弯，顺时针。',
     events: '中国房车锦标赛（CTCC）2009、2010 年总决赛等国内赛事。',
     eventTags: ['国内赛事'],
@@ -324,7 +327,8 @@ const List<EncyclopediaTrack> _newEntries = [
     location: '摩纳哥·蒙特卡洛',
     lengthKm: 3.337,
     totalCorners: 19,
-    history: '首届摩纳哥大奖赛 1929 年；1950 年起成为 F1 世锦赛分站；'
+    history:
+        '首届摩纳哥大奖赛 1929 年；1950 年起成为 F1 世锦赛分站；'
         '城市街道赛，顺时针。',
     events: 'F1 摩纳哥大奖赛。',
     eventTags: ['F1'],
@@ -338,7 +342,8 @@ const List<EncyclopediaTrack> _newEntries = [
     location: '法国·勒芒',
     lengthKm: 13.626,
     totalCorners: 38,
-    history: '1923 年 5 月 26 日开放；永久赛道 + 封闭公共道路混合布局，'
+    history:
+        '1923 年 5 月 26 日开放；永久赛道 + 封闭公共道路混合布局，'
         '现布局自 2018 年起使用。',
     events: 'FIA WEC 勒芒 24 小时耐力赛。',
     eventTags: ['WEC'],
@@ -352,7 +357,8 @@ const List<EncyclopediaTrack> _newEntries = [
     location: '马来西亚·雪邦（吉隆坡附近）',
     lengthKm: 5.543,
     totalCorners: 15,
-    history: '1999 年 3 月开放；由 Hermann Tilke 设计，顺时针；'
+    history:
+        '1999 年 3 月开放；由 Hermann Tilke 设计，顺时针；'
         '首届 F1 马来西亚大奖赛同年 10 月举行。',
     events: 'F1 马来西亚大奖赛（1999–2017）、MotoGP 马来西亚大奖赛。',
     eventTags: ['F1', 'MotoGP'],
@@ -366,7 +372,8 @@ const List<EncyclopediaTrack> _newEntries = [
     location: '澳大利亚·新南威尔士巴瑟斯特',
     lengthKm: 6.213,
     totalCorners: 23,
-    history: '1938 年首办赛事；原为环山观光道路，逆时针，'
+    history:
+        '1938 年首办赛事；原为环山观光道路，逆时针，'
         '爬升落差约 174 米。',
     events: '巴瑟斯特 1000、巴瑟斯特 12 小时耐力赛。',
     eventTags: ['其他赛事'],
@@ -398,7 +405,6 @@ EncyclopediaTrack? encyclopediaTrackById(String? id) {
   }
   return null;
 }
-
 
 // ---------- 总协调接线（不执行，仅供参考） ----------
 // 1) 抽屉菜单（main.dart）：赛道库上线后，抽屉“赛道库”直推

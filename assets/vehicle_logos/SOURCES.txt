@@ -1,0 +1,13 @@
+﻿Vehicle Logo Sources
+===================
+
+Original 34 SVG logos (pre-existing):
+- Various sources including Wikimedia Commons, Cardog Icons, manufacturer sites
+
+New placeholder SVG logos (51 files):
+- All new logos are self-created placeholder SVGs with brand ID text and circle border
+- Format: 512x512 viewBox, white background, dark border circle, brand ID in uppercase
+- Created 2025-12-03 for DriveTrack vehicle catalog expansion
+
+All SVGs are pure vector XML (no bitmaps, no HTML wrappers).
+File size minimum checked: all > 100 bytes.

@@ -10,9 +10,9 @@ enum MountOrientation { forward, lateral }
 
 extension MountOrientationLabel on MountOrientation {
   String get label => switch (this) {
-        MountOrientation.forward => '长边朝车头',
-        MountOrientation.lateral => '横装（长边垂直车头）',
-      };
+    MountOrientation.forward => '长边朝车头',
+    MountOrientation.lateral => '横装（长边垂直车头）',
+  };
 }
 
 /// 把角度规范化到 (-180, 180]，避免存储值无限累加。
@@ -29,11 +29,7 @@ List<double> rotateHorizontalDeg(List<double> v, double deg) {
   final rad = normalizeMountAngleDeg(deg) * math.pi / 180;
   final c = math.cos(rad);
   final s = math.sin(rad);
-  return [
-    v[0] * c - v[1] * s,
-    v[0] * s + v[1] * c,
-    v.length > 2 ? v[2] : 0.0,
-  ];
+  return [v[0] * c - v[1] * s, v[0] * s + v[1] * c, v.length > 2 ? v[2] : 0.0];
 }
 
 /// 安装标定：方向 + 补偿角 + 完成时间。
@@ -66,18 +62,17 @@ class MountCalibration {
     MountOrientation? orientation,
     double? yawOffsetDeg,
     int? calibratedAtMs,
-  }) =>
-      MountCalibration(
-        orientation: orientation ?? this.orientation,
-        yawOffsetDeg: normalizeMountAngleDeg(yawOffsetDeg ?? this.yawOffsetDeg),
-        calibratedAtMs: calibratedAtMs ?? this.calibratedAtMs,
-      );
+  }) => MountCalibration(
+    orientation: orientation ?? this.orientation,
+    yawOffsetDeg: normalizeMountAngleDeg(yawOffsetDeg ?? this.yawOffsetDeg),
+    calibratedAtMs: calibratedAtMs ?? this.calibratedAtMs,
+  );
 
   Map<String, Object?> toJson() => {
-        'orientation': orientation.name,
-        'yawOffsetDeg': yawOffsetDeg,
-        'calibratedAtMs': calibratedAtMs,
-      };
+    'orientation': orientation.name,
+    'yawOffsetDeg': yawOffsetDeg,
+    'calibratedAtMs': calibratedAtMs,
+  };
 
   /// 容错读取：旧版本没有该键、字段类型不对或方向未知时，
   /// 一律回落到“未确认 + 长边朝前 + 0°”，绝不猜一个已标定状态。
@@ -91,8 +86,9 @@ class MountCalibration {
     final at = raw['calibratedAtMs'];
     return MountCalibration(
       orientation: orientation,
-      yawOffsetDeg:
-          offset is num ? normalizeMountAngleDeg(offset.toDouble()) : 0,
+      yawOffsetDeg: offset is num
+          ? normalizeMountAngleDeg(offset.toDouble())
+          : 0,
       calibratedAtMs: at is int ? at : null,
     );
   }

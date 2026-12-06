@@ -7,11 +7,12 @@ import 'package:drive_track/device_scan_card.dart';
 
 void main() {
   group('v1.2.12 共用扫描卡片（纯 widget）', () {
-    testWidgets('空态：静态红圈图标 + 状态行，无波纹', (tester) async {
+    testWidgets('空态：跟随主题色的大图标 + 状态行，无波纹', (tester) async {
+      const primary = Color(0xFF00BFA6);
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(
-            colorScheme: const ColorScheme.dark(primary: Color(0xFFE10600)),
+            colorScheme: const ColorScheme.dark(primary: primary),
           ),
           home: Scaffold(
             body: DeviceScanCard(
@@ -35,6 +36,9 @@ void main() {
       expect(find.textContaining('示例脚注'), findsOneWidget);
       expect(find.byType(DeviceScanRipple), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsNothing);
+      final icon = tester.widget<Icon>(find.byIcon(Icons.satellite_alt));
+      expect(icon.size, 28);
+      expect(icon.color, primary);
       expect(tester.takeException(), isNull);
     });
 
@@ -53,18 +57,25 @@ void main() {
               scanLabel: '扫描适配设备',
               stopLabel: '停止扫描',
               onScanToggle: () {},
-              statusLine: '正在扫描附近 GPS（BLE、经典蓝牙、已配对）…',
+              statusLine: '正在扫描附近的 GPS…',
             ),
           ),
         ),
       );
       await tester.pump();
       expect(find.byType(DeviceScanRipple), findsOneWidget);
+      expect(tester.getSize(find.byType(DeviceScanRipple)), const Size(48, 48));
+      expect(
+        find.descendant(
+          of: find.byType(DeviceScanRipple),
+          matching: find.byType(CustomPaint),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.text('停止扫描'), findsOneWidget);
       expect(find.text('扫描适配设备'), findsNothing);
-      expect(
-          find.text('正在扫描附近 GPS（BLE、经典蓝牙、已配对）…'),
-          findsOneWidget);
+      expect(find.text('正在扫描附近的 GPS…'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -110,8 +121,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('相机页用共用卡片：标题与扫描按钮不变',
-        (WidgetTester tester) async {
+    testWidgets('相机页用共用卡片：标题与扫描按钮不变', (WidgetTester tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -137,50 +147,47 @@ void main() {
   group('v1.2.12 GPS 动态匹配卡片 widget', () {
     const nativeChannel = MethodChannel('drivetrack/native');
 
-    Future<void> pushEvent(
-        String channel, Map<String, dynamic> event) async {
-      await TestDefaultBinaryMessengerBinding
-          .instance.defaultBinaryMessenger
+    Future<void> pushEvent(String channel, Map<String, dynamic> event) async {
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .handlePlatformMessage(
-        channel,
-        const StandardMethodCodec().encodeSuccessEnvelope(event),
-        (_) {},
-      );
+            channel,
+            const StandardMethodCodec().encodeSuccessEnvelope(event),
+            (_) {},
+          );
     }
 
     setUp(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(nativeChannel,
-              (MethodCall call) async {
-        switch (call.method) {
-          case 'checkPermissions':
-            return {
-              'bluetooth': true,
-              'location': true,
-              'foreground': true,
-              'background': true,
-              'notifications': true,
-              'permanentlyDenied': <String>[],
-            };
-          case 'scanBleWithServices':
-            return null;
-          case 'scanBleUnfiltered':
-            return true;
-          case 'startClassicDiscovery':
-            return true;
-          case 'listBondedSppDevices':
-            return <Map<String, dynamic>>[];
-          case 'stopBleScan':
-          case 'stopClassicDiscovery':
-          case 'setBleAutoReconnect':
-          case 'connectBle':
-            return null;
-          case 'subscribeBleCharacteristic':
-            return {'ok': true};
-          default:
-            return null;
-        }
-      });
+          .setMockMethodCallHandler(nativeChannel, (MethodCall call) async {
+            switch (call.method) {
+              case 'checkPermissions':
+                return {
+                  'bluetooth': true,
+                  'location': true,
+                  'foreground': true,
+                  'background': true,
+                  'notifications': true,
+                  'permanentlyDenied': <String>[],
+                };
+              case 'scanBleWithServices':
+                return null;
+              case 'scanBleUnfiltered':
+                return true;
+              case 'startClassicDiscovery':
+                return true;
+              case 'listBondedSppDevices':
+                return <Map<String, dynamic>>[];
+              case 'stopBleScan':
+              case 'stopClassicDiscovery':
+              case 'setBleAutoReconnect':
+              case 'connectBle':
+                return null;
+              case 'subscribeBleCharacteristic':
+                return {'ok': true};
+              default:
+                return null;
+            }
+          });
     });
 
     tearDown(() {
@@ -188,8 +195,7 @@ void main() {
           .setMockMethodCallHandler(nativeChannel, null);
     });
 
-    testWidgets('空态 → 扫描中（波纹）→ D1 行 → 连接中 → 已连接',
-        (WidgetTester tester) async {
+    testWidgets('空态 → 扫描中（波纹）→ D1 行 → 连接中 → 已连接', (WidgetTester tester) async {
       tester.view.physicalSize = const Size(800, 2000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -210,12 +216,13 @@ void main() {
       // 空态：共用卡片在位，D1 专属脚注已删（不再有“第一测试目标”文案），
       // 状态行只出现一次。
       expect(find.byType(DeviceScanCard), findsOneWidget);
-      expect(find.text('外接 GPS'), findsOneWidget);
+      expect(find.text('GPS模块'), findsOneWidget);
       expect(find.textContaining('第一测试目标'), findsNothing);
       expect(find.textContaining('BLE 服务 UUID 仍未知'), findsNothing);
-      expect(find.text('尚未扫描，点「扫描适配设备」。'), findsOneWidget);
+      expect(find.text('打开 GPS 后点扫描'), findsOneWidget);
       expect(find.byType(DeviceScanRipple), findsNothing);
-      expect(find.text('可适配设备'), findsOneWidget);
+      expect(find.text('可适配设备'), findsNothing);
+      expect(find.textContaining('还没有设备'), findsNothing);
       // 旧的裸按钮 / ListTile 已不在：标题与按钮文案只剩卡片里的一处。
       expect(find.text('扫描适配设备'), findsOneWidget);
 
@@ -225,9 +232,7 @@ void main() {
       await tester.pump();
       expect(find.byType(DeviceScanRipple), findsOneWidget);
       expect(find.text('停止扫描'), findsOneWidget);
-      expect(
-          find.text('正在扫描附近 GPS（BLE、经典蓝牙、已配对）…'),
-          findsOneWidget);
+      expect(find.text('正在扫描附近的 GPS…'), findsOneWidget);
 
       // 注入 D1：行卡片出现，徽标 BLE、说明为名称匹配提示、点按连接。
       await pushEvent('drivetrack/btGpsDevices', {

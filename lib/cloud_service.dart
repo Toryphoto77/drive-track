@@ -1,3 +1,5 @@
+import 'crash_log.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -39,8 +41,9 @@ import 'cloud_compare.dart';
 /// 网关行为以官方文档与 SDK 源码为准。
 ///
 /// 会话持久化：SDK 本身会用 SharedPreferences 存会话
-/// （key 为 `credentials_<env>`），但我们没接 SDK，所以手动落盘
-/// （cloud_session.json，见 [_persistSession]）。已登录的手机号或邮箱
+/// （key 为 `credentials_<env>`），但我们没接 SDK，所以手动写入
+/// 原生安全存储（Keystore AES/GCM 加密，key `cloud_session_v1`，
+/// 见 [_persistSession]），不落明文文件。已登录的手机号或邮箱
 /// 账号跨启动保持同一个 user id。已有匿名会话同样
 /// 保留，只为绑定升级，不会在没有会话时再匿名登录。
 
@@ -49,8 +52,10 @@ import 'cloud_compare.dart';
 /// 读不到时云端入口显示“未配置”、上传禁用，不崩。
 /// 注意：env ID 是公开的环境标识（出现在请求地址里），不是密钥；
 /// 但仍走本地文件注入，不写死在代码里、不进仓库、不进推送清单。
-const String cloudBaseEnvId =
-    String.fromEnvironment('CLOUDBASE_ENV_ID', defaultValue: '');
+const String cloudBaseEnvId = String.fromEnvironment(
+  'CLOUDBASE_ENV_ID',
+  defaultValue: '',
+);
 
 /// 仅供既有首页 widget 测试在没有云端会话时进入主界面。
 /// 正式路径保持 false：没有非匿名会话时不得进入记录界面。
@@ -84,7 +89,8 @@ const String cloudPublicBucket = 'public-files';
 /// 脱敏（去本机路径 + 隐私截首尾），私有行程原样。所有上传轨迹文件
 /// 的路径（首次上传、重试用的暂存文件、切公开后的重新发布）都走这里。
 Uint8List cloudTripBytes(Trip trip) => utf8.encode(
-    jsonEncode((trip.isPublic ? publicTripCopy(trip) : trip).toJson()));
+  jsonEncode((trip.isPublic ? publicTripCopy(trip) : trip).toJson()),
+);
 
 /// 公开资料昵称 / 简介长度上限（与 profiles 表的 varchar 一致；
 /// 保存时超长直接拒绝，不静默截断）。
@@ -94,17 +100,17 @@ const int cloudProfileBioMaxLength = 200;
 /// storage_path 的桶前缀约定：公开行存
 /// `public-files/<user id>/<trip id>.json`，私有行存
 /// `<user id>/<trip id>.json`（不带前缀 = trip-files 私有桶，
-/// 与 v1.4.1 已有行兼容）。头像路径同样以前缀区分桶。
+/// 与已有行兼容）。头像路径同样以前缀区分桶。
 String cloudBucketForStoragePath(String storagePath) =>
     storagePath.startsWith('$cloudPublicBucket/')
-        ? cloudPublicBucket
-        : cloudTripsBucket;
+    ? cloudPublicBucket
+    : cloudTripsBucket;
 
 /// storage_path 去掉桶前缀后的对象路径（传给 Storage API 用）。
 String cloudObjectPathForStoragePath(String storagePath) =>
     storagePath.startsWith('$cloudPublicBucket/')
-        ? storagePath.substring(cloudPublicBucket.length + 1)
-        : storagePath;
+    ? storagePath.substring(cloudPublicBucket.length + 1)
+    : storagePath;
 
 /// 头像文件扩展名 → Content-Type（未知扩展名按通用二进制算）。
 String cloudAvatarContentType(String path) {
@@ -136,14 +142,13 @@ String _newUuidV4() {
   final bytes = List<int>.generate(16, (_) => r.nextInt(256));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  final hex =
-      bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
       '${hex.substring(12, 16)}-${hex.substring(16, 20)}-'
       '${hex.substring(20)}';
 }
 
-/// CloudBase 会话（内存 + cloud_session.json 落盘）。
+/// CloudBase 会话（内存 + 原生安全存储加密落盘）。
 class _CloudSession {
   final String accessToken;
   final String? refreshToken;
@@ -166,15 +171,15 @@ class _CloudSession {
   });
 
   Map<String, dynamic> toJson() => {
-        'accessToken': accessToken,
-        'refreshToken': refreshToken,
-        'expiresAtMs': expiresAtMs,
-        'userId': userId,
-        'userEmail': userEmail,
-        'userPhone': userPhone,
-        'isAnonymous': isAnonymous,
-        'loginKind': loginKind,
-      };
+    'accessToken': accessToken,
+    'refreshToken': refreshToken,
+    'expiresAtMs': expiresAtMs,
+    'userId': userId,
+    'userEmail': userEmail,
+    'userPhone': userPhone,
+    'isAnonymous': isAnonymous,
+    'loginKind': loginKind,
+  };
 
   static _CloudSession? fromJson(Map<String, dynamic> j) {
     final access = j['accessToken'] as String?;
@@ -191,8 +196,8 @@ class _CloudSession {
       userEmail: j['userEmail'] as String?,
       userPhone: j['userPhone'] as String?,
       isAnonymous: anonymous,
-      loginKind: (j['loginKind'] as String?) ??
-          (anonymous ? 'anonymous' : 'email'),
+      loginKind:
+          (j['loginKind'] as String?) ?? (anonymous ? 'anonymous' : 'email'),
     );
   }
 
@@ -213,14 +218,13 @@ class _CloudSession {
 /// 带 Bearer <accessToken>；401 时用 refresh token 换票后重试一次。
 class _CloudBaseHttp {
   _CloudBaseHttp(this.envId, this.filesDir, {String? baseUrlOverride})
-      : _baseUrlOverride = baseUrlOverride;
+    : _baseUrlOverride = baseUrlOverride;
 
   final String envId;
   final String filesDir;
   final String? _baseUrlOverride;
 
-  String get _baseUrl =>
-      _baseUrlOverride ?? cloudBaseGatewayUrl(envId);
+  String get _baseUrl => _baseUrlOverride ?? cloudBaseGatewayUrl(envId);
 
   final HttpClient _http = HttpClient()
     ..connectionTimeout = const Duration(seconds: 30);
@@ -274,32 +278,40 @@ class _CloudBaseHttp {
     '/auth/v1/captcha/data/verify',
   };
 
-  Future<Map<String, dynamic>> post(String path,
-      {Object? body, bool auth = true, Map<String, String>? headers}) async {
+  Future<Map<String, dynamic>> post(
+    String path, {
+    Object? body,
+    bool auth = true,
+    Map<String, String>? headers,
+  }) async {
     return _request('POST', path, body: body, auth: auth, headers: headers);
   }
 
-  Future<Map<String, dynamic>> get(String path,
-      {Map<String, String>? query, bool auth = true}) async {
+  Future<Map<String, dynamic>> get(
+    String path, {
+    Map<String, String>? query,
+    bool auth = true,
+  }) async {
     return _request('GET', path, query: query, auth: auth);
   }
 
-  Future<Map<String, dynamic>> _request(String method, String path,
-      {Object? body,
-      Map<String, String>? query,
-      Map<String, String>? headers,
-      bool auth = true,
-      bool allowRetry = true}) async {
-    final uri = Uri.parse('$_baseUrl$path').replace(queryParameters: {
-      'client_id': envId,
-      ...?query,
-    });
+  Future<Map<String, dynamic>> _request(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? query,
+    Map<String, String>? headers,
+    bool auth = true,
+    bool allowRetry = true,
+  }) async {
+    final uri = Uri.parse('$_baseUrl$path')
+        .replace(queryParameters: {'client_id': envId, ...?query});
     final deviceId = await _deviceIdValue();
     HttpClientResponse resp;
     try {
-      final req = await _http.openUrl(method, uri).timeout(
-            const Duration(seconds: 30),
-          );
+      final req = await _http
+          .openUrl(method, uri)
+          .timeout(const Duration(seconds: 30));
       req.headers.set('Content-Type', 'application/json');
       req.headers.set('Accept-Language', 'zh-CN');
       req.headers.set('X-SDK-Version', '@cloudbase/flutter-sdk/1.2.2');
@@ -320,14 +332,14 @@ class _CloudBaseHttp {
       if (body != null) req.write(jsonEncode(body));
       resp = await req.close().timeout(const Duration(seconds: 30));
     } on TimeoutException {
-      throw const CloudBaseApiException(
-          'timeout', '请求超时，请检查网络后重试');
+      throw const CloudBaseApiException('timeout', '请求超时，请检查网络后重试');
     } on SocketException catch (e) {
       throw CloudBaseApiException('network', '网络不可用：$e');
     }
-    final text = await resp.transform(utf8.decoder).join().timeout(
-          const Duration(seconds: 30),
-        );
+    final text = await resp
+        .transform(utf8.decoder)
+        .join()
+        .timeout(const Duration(seconds: 30));
     Map<String, dynamic> data;
     try {
       final decoded = jsonDecode(text);
@@ -341,15 +353,17 @@ class _CloudBaseHttp {
       // token 过期：换票后重试一次；换票失败按会话过期处理。
       final refreshed = await onRefreshSession?.call() ?? false;
       if (refreshed) {
-        return _request(method, path,
-            body: body,
-            query: query,
-            headers: headers,
-            auth: auth,
-            allowRetry: false);
+        return _request(
+          method,
+          path,
+          body: body,
+          query: query,
+          headers: headers,
+          auth: auth,
+          allowRetry: false,
+        );
       }
-      throw const CloudBaseApiException(
-          'session_expired', '登录已过期，请重新登录');
+      throw const CloudBaseApiException('session_expired', '登录已过期，请重新登录');
     }
     if (resp.statusCode >= 400) {
       throw CloudBaseApiException(
@@ -400,20 +414,22 @@ class _CloudBaseHttp {
   /// gateway 风格的 `{"code": ..., "message": ...}` 或 PostgREST
   /// 风格的 `{"code": "PGRST...", "message": ...}`。
   /// 401 时换票重试一次（与 [_request] 同款逻辑）。
-  Future<dynamic> postgrest(String method, String path,
-      {Map<String, String>? query,
-      Object? body,
-      Map<String, String>? extraHeaders,
-      bool auth = true,
-      bool allowRetry = true}) async {
-    final uri =
-        Uri.parse('$_baseUrl$path').replace(queryParameters: query);
+  Future<dynamic> postgrest(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    Map<String, String>? extraHeaders,
+    bool auth = true,
+    bool allowRetry = true,
+  }) async {
+    final uri = Uri.parse('$_baseUrl$path').replace(queryParameters: query);
     final deviceId = await _deviceIdValue();
     HttpClientResponse resp;
     try {
-      final req = await _http.openUrl(method, uri).timeout(
-            const Duration(seconds: 30),
-          );
+      final req = await _http
+          .openUrl(method, uri)
+          .timeout(const Duration(seconds: 30));
       if (body != null) req.headers.set('Content-Type', 'application/json');
       req.headers.set('Accept', 'application/json');
       req.headers.set('Accept-Language', 'zh-CN');
@@ -434,14 +450,14 @@ class _CloudBaseHttp {
       if (body != null) req.write(jsonEncode(body));
       resp = await req.close().timeout(const Duration(seconds: 30));
     } on TimeoutException {
-      throw const CloudBaseApiException(
-          'timeout', '请求超时，请检查网络后重试');
+      throw const CloudBaseApiException('timeout', '请求超时，请检查网络后重试');
     } on SocketException catch (e) {
       throw CloudBaseApiException('network', '网络不可用：$e');
     }
-    final text = await resp.transform(utf8.decoder).join().timeout(
-          const Duration(seconds: 30),
-        );
+    final text = await resp
+        .transform(utf8.decoder)
+        .join()
+        .timeout(const Duration(seconds: 30));
     dynamic decoded;
     try {
       decoded = jsonDecode(text);
@@ -451,19 +467,22 @@ class _CloudBaseHttp {
     if (resp.statusCode == 401 && auth && allowRetry) {
       final refreshed = await onRefreshSession?.call() ?? false;
       if (refreshed) {
-        return postgrest(method, path,
-            query: query,
-            body: body,
-            extraHeaders: extraHeaders,
-            auth: auth,
-            allowRetry: false);
+        return postgrest(
+          method,
+          path,
+          query: query,
+          body: body,
+          extraHeaders: extraHeaders,
+          auth: auth,
+          allowRetry: false,
+        );
       }
-      throw const CloudBaseApiException(
-          'session_expired', '登录已过期，请重新登录');
+      throw const CloudBaseApiException('session_expired', '登录已过期，请重新登录');
     }
     if (resp.statusCode >= 400) {
-      final data =
-          decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+      final data = decoded is Map<String, dynamic>
+          ? decoded
+          : <String, dynamic>{};
       throw CloudBaseApiException(
         _errorCode(data),
         _errorMessage(data, '请求失败（${resp.statusCode}）'),
@@ -491,18 +510,19 @@ class _CloudBaseHttp {
   /// 直传：上传经 Storage API 统一入口，RLS（storage.objects
   /// 策略）是唯一闸门，桶必须事先存在（见 cloudbase/README.md）。
   /// 401 时换票重试一次。
-  Future<void> postStorageBytes(String path, Uint8List bytes,
-      {required String contentType,
-      bool upsert = true,
-      bool allowRetry = true}) async {
+  Future<void> postStorageBytes(
+    String path,
+    Uint8List bytes, {
+    required String contentType,
+    bool upsert = true,
+    bool allowRetry = true,
+  }) async {
     final uri = Uri.parse('$_baseUrl$path');
     final deviceId = await _deviceIdValue();
     HttpClientResponse resp;
     String text = '';
     try {
-      final req = await _http.postUrl(uri).timeout(
-            const Duration(seconds: 30),
-          );
+      final req = await _http.postUrl(uri).timeout(const Duration(seconds: 30));
       req.headers.set('Content-Type', contentType);
       req.headers.set('Content-Length', bytes.length);
       req.headers.set('x-upsert', upsert ? 'true' : 'false');
@@ -516,30 +536,36 @@ class _CloudBaseHttp {
       }
       req.add(bytes);
       resp = await req.close().timeout(const Duration(minutes: 5));
-      text = await resp.transform(utf8.decoder).join().timeout(
-            const Duration(seconds: 30),
-          );
+      text = await resp
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 30));
     } on TimeoutException {
-      throw const CloudBaseApiException(
-          'timeout', '上传超时，请检查网络后重试');
+      throw const CloudBaseApiException('timeout', '上传超时，请检查网络后重试');
     } on SocketException catch (e) {
       throw CloudBaseApiException('network', '网络不可用：$e');
     }
     if (resp.statusCode == 401 && allowRetry) {
       final refreshed = await onRefreshSession?.call() ?? false;
       if (refreshed) {
-        return postStorageBytes(path, bytes,
-            contentType: contentType, upsert: upsert, allowRetry: false);
+        return postStorageBytes(
+          path,
+          bytes,
+          contentType: contentType,
+          upsert: upsert,
+          allowRetry: false,
+        );
       }
-      throw const CloudBaseApiException(
-          'session_expired', '登录已过期，请重新登录');
+      throw const CloudBaseApiException('session_expired', '登录已过期，请重新登录');
     }
     if (resp.statusCode >= 400) {
       Map<String, dynamic> data = {};
       try {
         final decoded = jsonDecode(text);
         if (decoded is Map<String, dynamic>) data = decoded;
-      } catch (_) {}
+      } catch (e, st) {
+        CrashLog.ignore(e, st);
+      }
       throw CloudBaseApiException(
         _errorCode(data),
         _errorMessage(data, '文件上传失败（${resp.statusCode}）'),
@@ -557,15 +583,15 @@ class _CloudBaseHttp {
   /// 对象只放行本人；读不到时抛 CloudBaseApiException，不返回空字节。
   /// 注意：该端点形态按上传端点同款推断，未在真实网关上验证过，
   /// 联调时先核对（见 cloudbase/profiles-public-steps.md 步骤 4）。
-  Future<Uint8List> getStorageBytes(String path,
-      {bool allowRetry = true}) async {
+  Future<Uint8List> getStorageBytes(
+    String path, {
+    bool allowRetry = true,
+  }) async {
     final uri = Uri.parse('$_baseUrl$path');
     final deviceId = await _deviceIdValue();
     HttpClientResponse resp;
     try {
-      final req = await _http.getUrl(uri).timeout(
-            const Duration(seconds: 30),
-          );
+      final req = await _http.getUrl(uri).timeout(const Duration(seconds: 30));
       req.headers.set('Accept-Language', 'zh-CN');
       req.headers.set('X-SDK-Version', '@cloudbase/flutter-sdk/1.2.2');
       req.headers.set('x-device-id', deviceId);
@@ -576,8 +602,7 @@ class _CloudBaseHttp {
       }
       resp = await req.close().timeout(const Duration(minutes: 2));
     } on TimeoutException {
-      throw const CloudBaseApiException(
-          'timeout', '下载超时，请检查网络后重试');
+      throw const CloudBaseApiException('timeout', '下载超时，请检查网络后重试');
     } on SocketException catch (e) {
       throw CloudBaseApiException('network', '网络不可用：$e');
     }
@@ -586,12 +611,13 @@ class _CloudBaseHttp {
       if (refreshed) {
         return getStorageBytes(path, allowRetry: false);
       }
-      throw const CloudBaseApiException(
-          'session_expired', '登录已过期，请重新登录');
+      throw const CloudBaseApiException('session_expired', '登录已过期，请重新登录');
     }
     if (resp.statusCode >= 400) {
       throw CloudBaseApiException(
-          'download_failed', '文件下载失败（${resp.statusCode}）');
+        'download_failed',
+        '文件下载失败（${resp.statusCode}）',
+      );
     }
     final bytes = <int>[];
     await for (final chunk in resp) {
@@ -604,15 +630,17 @@ class _CloudBaseHttp {
   /// /v1/storages/object/<bucket>/<path>）。
   /// 用途：行程改回仅自己可见时，删掉公开桶里的旧文件。
   /// 注意：该端点形态按上传端点同款推断，未在真实网关上验证过。
-  Future<void> deleteStorageObject(String path,
-      {bool allowRetry = true}) async {
+  Future<void> deleteStorageObject(
+    String path, {
+    bool allowRetry = true,
+  }) async {
     final uri = Uri.parse('$_baseUrl$path');
     final deviceId = await _deviceIdValue();
     HttpClientResponse resp;
     try {
-      final req = await _http.deleteUrl(uri).timeout(
-            const Duration(seconds: 30),
-          );
+      final req = await _http
+          .deleteUrl(uri)
+          .timeout(const Duration(seconds: 30));
       req.headers.set('Accept-Language', 'zh-CN');
       req.headers.set('X-SDK-Version', '@cloudbase/flutter-sdk/1.2.2');
       req.headers.set('x-device-id', deviceId);
@@ -622,12 +650,12 @@ class _CloudBaseHttp {
         req.headers.set('Authorization', 'Bearer $token');
       }
       resp = await req.close().timeout(const Duration(seconds: 30));
-      await resp.transform(utf8.decoder).join().timeout(
-            const Duration(seconds: 30),
-          );
+      await resp
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 30));
     } on TimeoutException {
-      throw const CloudBaseApiException(
-          'timeout', '删除超时，请检查网络后重试');
+      throw const CloudBaseApiException('timeout', '删除超时，请检查网络后重试');
     } on SocketException catch (e) {
       throw CloudBaseApiException('network', '网络不可用：$e');
     }
@@ -636,12 +664,15 @@ class _CloudBaseHttp {
       if (refreshed) {
         return deleteStorageObject(path, allowRetry: false);
       }
-      throw const CloudBaseApiException(
-          'session_expired', '登录已过期，请重新登录');
+      throw const CloudBaseApiException('session_expired', '登录已过期，请重新登录');
     }
+    // 对象本来就不存在时视为已删除（重复删除 / 已手动清理）。
+    if (resp.statusCode == 404) return;
     if (resp.statusCode >= 400) {
       throw CloudBaseApiException(
-          'delete_failed', '文件删除失败（${resp.statusCode}）');
+        'delete_failed',
+        '文件删除失败（${resp.statusCode}）',
+      );
     }
   }
 }
@@ -651,11 +682,11 @@ enum CloudStatus { uninitialized, unconfigured, ready, error }
 
 extension CloudStatusLabel on CloudStatus {
   String get label => switch (this) {
-        CloudStatus.uninitialized => '同步中…',
-        CloudStatus.unconfigured => '云端未配置',
-        CloudStatus.ready => '已连接',
-        CloudStatus.error => '连接失败',
-      };
+    CloudStatus.uninitialized => '同步中…',
+    CloudStatus.unconfigured => '云端未配置',
+    CloudStatus.ready => '已连接',
+    CloudStatus.error => '连接失败',
+  };
 }
 
 /// 上传队列状态（本地持久化，见 cloud_upload_queue.json）。
@@ -663,15 +694,14 @@ enum CloudUploadStatus { pending, uploading, done, failed }
 
 extension CloudUploadStatusLabel on CloudUploadStatus {
   String get label => switch (this) {
-        CloudUploadStatus.pending => '待上传',
-        CloudUploadStatus.uploading => '上传中',
-        CloudUploadStatus.done => '已上传',
-        CloudUploadStatus.failed => '上传失败',
-      };
+    CloudUploadStatus.pending => '待上传',
+    CloudUploadStatus.uploading => '上传中',
+    CloudUploadStatus.done => '已上传',
+    CloudUploadStatus.failed => '上传失败',
+  };
 
-  static CloudUploadStatus fromKey(String k) =>
-      CloudUploadStatus.values.firstWhere((e) => e.name == k,
-          orElse: () => CloudUploadStatus.pending);
+  static CloudUploadStatus fromKey(String k) => CloudUploadStatus.values
+      .firstWhere((e) => e.name == k, orElse: () => CloudUploadStatus.pending);
 }
 
 /// 上传队列表项：元数据快照随队列表项一起落盘，重试时不需要
@@ -719,59 +749,56 @@ class CloudQueueEntry {
     String? lastError,
     int? updatedAtMs,
     bool? isPublic,
-  }) =>
-      CloudQueueEntry(
-        tripId: tripId,
-        mode: mode,
-        startedAtMs: startedAtMs,
-        endedAtMs: endedAtMs,
-        distanceM: distanceM,
-        durationS: durationS,
-        source: source,
-        maxSpeedKmh: maxSpeedKmh,
-        score: score,
-        isPublic: isPublic ?? this.isPublic,
-        status: status ?? this.status,
-        attempts: attempts ?? this.attempts,
-        lastError: lastError ?? this.lastError,
-        updatedAtMs: updatedAtMs ?? this.updatedAtMs,
-      );
+  }) => CloudQueueEntry(
+    tripId: tripId,
+    mode: mode,
+    startedAtMs: startedAtMs,
+    endedAtMs: endedAtMs,
+    distanceM: distanceM,
+    durationS: durationS,
+    source: source,
+    maxSpeedKmh: maxSpeedKmh,
+    score: score,
+    isPublic: isPublic ?? this.isPublic,
+    status: status ?? this.status,
+    attempts: attempts ?? this.attempts,
+    lastError: lastError ?? this.lastError,
+    updatedAtMs: updatedAtMs ?? this.updatedAtMs,
+  );
 
   Map<String, dynamic> toJson() => {
-        'tripId': tripId,
-        'mode': mode,
-        'startedAtMs': startedAtMs,
-        'endedAtMs': endedAtMs,
-        'distanceM': distanceM,
-        'durationS': durationS,
-        'source': source,
-        'maxSpeedKmh': maxSpeedKmh,
-        'score': score,
-        'isPublic': isPublic,
-        'status': status.name,
-        'attempts': attempts,
-        'lastError': lastError,
-        'updatedAtMs': updatedAtMs,
-      };
+    'tripId': tripId,
+    'mode': mode,
+    'startedAtMs': startedAtMs,
+    'endedAtMs': endedAtMs,
+    'distanceM': distanceM,
+    'durationS': durationS,
+    'source': source,
+    'maxSpeedKmh': maxSpeedKmh,
+    'score': score,
+    'isPublic': isPublic,
+    'status': status.name,
+    'attempts': attempts,
+    'lastError': lastError,
+    'updatedAtMs': updatedAtMs,
+  };
 
-  static CloudQueueEntry fromJson(Map<String, dynamic> j) =>
-      CloudQueueEntry(
-        tripId: j['tripId'] as String,
-        mode: (j['mode'] as String?) ?? 'car',
-        startedAtMs: (j['startedAtMs'] as num?)?.toInt() ?? 0,
-        endedAtMs: (j['endedAtMs'] as num?)?.toInt() ?? 0,
-        distanceM: (j['distanceM'] as num?)?.toDouble() ?? 0,
-        durationS: (j['durationS'] as num?)?.toInt() ?? 0,
-        source: (j['source'] as String?) ?? 'phone',
-        maxSpeedKmh: (j['maxSpeedKmh'] as num?)?.toDouble() ?? 0,
-        score: (j['score'] as num?)?.toInt() ?? 0,
-        isPublic: (j['isPublic'] as bool?) ?? false,
-        status:
-            CloudUploadStatusLabel.fromKey((j['status'] as String?) ?? ''),
-        attempts: (j['attempts'] as num?)?.toInt() ?? 0,
-        lastError: (j['lastError'] as String?) ?? '',
-        updatedAtMs: (j['updatedAtMs'] as num?)?.toInt() ?? 0,
-      );
+  static CloudQueueEntry fromJson(Map<String, dynamic> j) => CloudQueueEntry(
+    tripId: j['tripId'] as String,
+    mode: (j['mode'] as String?) ?? 'car',
+    startedAtMs: (j['startedAtMs'] as num?)?.toInt() ?? 0,
+    endedAtMs: (j['endedAtMs'] as num?)?.toInt() ?? 0,
+    distanceM: (j['distanceM'] as num?)?.toDouble() ?? 0,
+    durationS: (j['durationS'] as num?)?.toInt() ?? 0,
+    source: (j['source'] as String?) ?? 'phone',
+    maxSpeedKmh: (j['maxSpeedKmh'] as num?)?.toDouble() ?? 0,
+    score: (j['score'] as num?)?.toInt() ?? 0,
+    isPublic: (j['isPublic'] as bool?) ?? false,
+    status: CloudUploadStatusLabel.fromKey((j['status'] as String?) ?? ''),
+    attempts: (j['attempts'] as num?)?.toInt() ?? 0,
+    lastError: (j['lastError'] as String?) ?? '',
+    updatedAtMs: (j['updatedAtMs'] as num?)?.toInt() ?? 0,
+  );
 
   /// trips 表的一行：只存摘要，轨迹点在云存储文件里。
   /// owner 是创建者 user id，RLS 只放行 owner 自己的读写；
@@ -781,23 +808,23 @@ class CloudQueueEntry {
   /// `public-files/<user id>/<trip id>.json`，私有行是
   /// `<user id>/<trip id>.json`。
   Map<String, dynamic> toTripRow(String userId, String storagePath) => {
-        'owner': userId,
-        'mode': mode,
-        'started_at': DateTime.fromMillisecondsSinceEpoch(startedAtMs)
-            .toUtc()
-            .toIso8601String(),
-        'ended_at': DateTime.fromMillisecondsSinceEpoch(endedAtMs)
-            .toUtc()
-            .toIso8601String(),
-        'distance_m': distanceM,
-        'duration_s': durationS,
-        'source': source,
-        'max_speed_kmh': maxSpeedKmh,
-        'score': score,
-        'is_public': isPublic,
-        'storage_path': storagePath,
-        'created_at': DateTime.now().toUtc().toIso8601String(),
-      };
+    'owner': userId,
+    'mode': mode,
+    'started_at': DateTime.fromMillisecondsSinceEpoch(startedAtMs)
+        .toUtc()
+        .toIso8601String(),
+    'ended_at': DateTime.fromMillisecondsSinceEpoch(endedAtMs)
+        .toUtc()
+        .toIso8601String(),
+    'distance_m': distanceM,
+    'duration_s': durationS,
+    'source': source,
+    'max_speed_kmh': maxSpeedKmh,
+    'score': score,
+    'is_public': isPublic,
+    'storage_path': storagePath,
+    'created_at': DateTime.now().toUtc().toIso8601String(),
+  };
 }
 
 /// 云端行程列表的一行（读 trips 表；id 是 bigserial，PostgREST
@@ -843,21 +870,21 @@ class CloudTripRow {
   }
 
   static CloudTripRow fromJson(Map<String, dynamic> j) => CloudTripRow(
-        id: (j['id'] is num)
-            ? (j['id'] as num).toString()
-            : ((j['id'] as String?) ?? (j['_id'] as String?) ?? ''),
-        owner: (j['owner'] as String?) ?? '',
-        mode: (j['mode'] as String?) ?? 'car',
-        startedAtMs: _parseTime(j['started_at']),
-        endedAtMs: _parseTime(j['ended_at']),
-        distanceM: (j['distance_m'] as num?)?.toDouble() ?? 0,
-        durationS: (j['duration_s'] as num?)?.toInt() ?? 0,
-        source: (j['source'] as String?) ?? 'phone',
-        maxSpeedKmh: (j['max_speed_kmh'] as num?)?.toDouble() ?? 0,
-        score: (j['score'] as num?)?.toInt() ?? 0,
-        isPublic: (j['is_public'] as bool?) ?? false,
-        storagePath: (j['storage_path'] as String?) ?? '',
-      );
+    id: (j['id'] is num)
+        ? (j['id'] as num).toString()
+        : ((j['id'] as String?) ?? (j['_id'] as String?) ?? ''),
+    owner: (j['owner'] as String?) ?? '',
+    mode: (j['mode'] as String?) ?? 'car',
+    startedAtMs: _parseTime(j['started_at']),
+    endedAtMs: _parseTime(j['ended_at']),
+    distanceM: (j['distance_m'] as num?)?.toDouble() ?? 0,
+    durationS: (j['duration_s'] as num?)?.toInt() ?? 0,
+    source: (j['source'] as String?) ?? 'phone',
+    maxSpeedKmh: (j['max_speed_kmh'] as num?)?.toDouble() ?? 0,
+    score: (j['score'] as num?)?.toInt() ?? 0,
+    isPublic: (j['is_public'] as bool?) ?? false,
+    storagePath: (j['storage_path'] as String?) ?? '',
+  );
 }
 
 /// 公开资料（读 profiles 表的一行）。[avatarPath] 是公开桶里的
@@ -870,7 +897,7 @@ class PublicProfile {
   final String avatarPath;
   final int updatedAtMs;
 
-  /// v1.5.1 个人资料扩展字段（与 profiles 表新增列对应，见
+  /// 个人资料扩展字段（与 profiles 表新增列对应，见
   /// cloudbase/profiles-v2-fields.sql）：性别（''=未填，'男'/'女'）、
   /// 生日（'yyyy-MM-dd' 或 ''）、行业、座驾品牌、座驾型号。全部
   /// 为公开资料的一部分，随昵称/简介一起同步；缺字段的旧行读回
@@ -904,34 +931,34 @@ class PublicProfile {
   }
 
   static PublicProfile fromJson(Map<String, dynamic> j) => PublicProfile(
-        userId: (j['user_id'] as String?) ?? '',
-        nickname: (j['nickname'] as String?) ?? '',
-        bio: (j['bio'] as String?) ?? '',
-        avatarPath: (j['avatar_path'] as String?) ?? '',
-        updatedAtMs: _parseTime(j['updated_at']),
-        gender: (j['gender'] as String?) ?? '',
-        birthday: (j['birthday'] as String?) ?? '',
-        industry: (j['industry'] as String?) ?? '',
-        vehicleBrand: (j['vehicle_brand'] as String?) ?? '',
-        vehicleModel: (j['vehicle_model'] as String?) ?? '',
-      );
+    userId: (j['user_id'] as String?) ?? '',
+    nickname: (j['nickname'] as String?) ?? '',
+    bio: (j['bio'] as String?) ?? '',
+    avatarPath: (j['avatar_path'] as String?) ?? '',
+    updatedAtMs: _parseTime(j['updated_at']),
+    gender: (j['gender'] as String?) ?? '',
+    birthday: (j['birthday'] as String?) ?? '',
+    industry: (j['industry'] as String?) ?? '',
+    vehicleBrand: (j['vehicle_brand'] as String?) ?? '',
+    vehicleModel: (j['vehicle_model'] as String?) ?? '',
+  );
 
   /// profiles 表的一行：user_id 是云端账号 id（auth.uid()），
   /// 不是本机 profile.json 里的 DT-xxxx。
   Map<String, dynamic> toRow() => {
-        'user_id': userId,
-        'nickname': nickname,
-        'bio': bio,
-        'avatar_path': avatarPath,
-        'updated_at': DateTime.fromMillisecondsSinceEpoch(updatedAtMs)
-            .toUtc()
-            .toIso8601String(),
-        'gender': gender,
-        'birthday': birthday,
-        'industry': industry,
-        'vehicle_brand': vehicleBrand,
-        'vehicle_model': vehicleModel,
-      };
+    'user_id': userId,
+    'nickname': nickname,
+    'bio': bio,
+    'avatar_path': avatarPath,
+    'updated_at': DateTime.fromMillisecondsSinceEpoch(updatedAtMs)
+        .toUtc()
+        .toIso8601String(),
+    'gender': gender,
+    'birthday': birthday,
+    'industry': industry,
+    'vehicle_brand': vehicleBrand,
+    'vehicle_model': vehicleModel,
+  };
 }
 
 /// 保存公开资料的结果。资料行本身保存失败时 [ok] 为 false；
@@ -988,6 +1015,41 @@ class CloudAuthResult {
   });
 }
 
+/// 注销账号并删除云端数据的结果。
+///
+/// [ok] 为 true 只表示云端数据（行程行 / 轨迹文件 / 公开资料）
+/// 与本地会话都已清除；任一步失败时 [ok] 为 false，[message]
+/// 说明失败到哪一步，不假装成功。
+class CloudAccountDeletionResult {
+  final bool ok;
+  final String message;
+
+  /// 已删除的 trips 行数。
+  final int deletedTrips;
+
+  /// 已删除的存储对象数。
+  final int deletedFiles;
+
+  /// 服务端登录凭证是否已撤销（revoke）。
+  final bool credentialsRevoked;
+
+  const CloudAccountDeletionResult({
+    required this.ok,
+    required this.message,
+    this.deletedTrips = 0,
+    this.deletedFiles = 0,
+    this.credentialsRevoked = false,
+  });
+}
+
+/// 可选后端能力：注销账号并删除云端数据。
+///
+/// 单独开接口而不是加进 [CloudBackend]，避免所有既有测试 fake
+/// 因 `implements CloudBackend` 被动增加实现要求。
+abstract class CloudAccountDeletionBackend {
+  Future<CloudAccountDeletionResult> deleteAccountAndCloudData();
+}
+
 /// 邮箱格式（与个人页本地邮箱校验同一正则）。
 bool isValidCloudEmail(String email) =>
     RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim());
@@ -1000,8 +1062,7 @@ bool cloudSessionAllowsMainUi({
   required bool configured,
   required bool anonymous,
   required String? userId,
-}) =>
-    configured && !anonymous && userId != null && userId.isNotEmpty;
+}) => configured && !anonymous && userId != null && userId.isNotEmpty;
 
 /// 从 GET /auth/v1/user/me 判断是不是匿名账号。
 /// 没有手机号、没有邮箱，且 loginType 为空或 anonymous，才算匿名。
@@ -1050,8 +1111,10 @@ CloudAccountSnapshot? cloudAccountFromUserJson(Map<String, dynamic> data) {
   final phone = (phoneRaw == null || phoneRaw.isEmpty) ? null : phoneRaw;
   final name = data['name']?.toString();
   final loginType =
-      ((data['loginType'] ?? data['login_type']) as String?)?.trim().toLowerCase() ??
-          '';
+      ((data['loginType'] ?? data['login_type']) as String?)
+          ?.trim()
+          .toLowerCase() ??
+      '';
   final anonymous = cloudProfileIsAnonymous(
     email: email,
     phone: phone,
@@ -1061,12 +1124,12 @@ CloudAccountSnapshot? cloudAccountFromUserJson(Map<String, dynamic> data) {
   final loginKind = anonymous
       ? 'anonymous'
       : (phone != null && email == null)
-          ? 'phone'
-          : email != null
-              ? 'email'
-              : (loginType.contains('phone') || loginType == 'sms')
-                  ? 'phone'
-                  : 'email';
+      ? 'phone'
+      : email != null
+      ? 'email'
+      : (loginType.contains('phone') || loginType == 'sms')
+      ? 'phone'
+      : 'email';
   return CloudAccountSnapshot(
     userId: userId,
     email: email,
@@ -1157,7 +1220,11 @@ abstract class CloudBackend {
   /// `public-files` 里的 `<user_id>/<trip_id>.json` 或
   /// `<user_id>/avatar.jpg`）。[contentType] 按文件类型传。
   Future<void> uploadBytesToBucket(
-      String bucket, String path, Uint8List bytes, String contentType);
+    String bucket,
+    String path,
+    Uint8List bytes,
+    String contentType,
+  );
 
   /// 从指定桶下载对象字节（公开桶任何人可读，私有桶只放行本人）。
   Future<Uint8List> downloadBytes(String bucket, String path);
@@ -1171,7 +1238,9 @@ abstract class CloudBackend {
   /// 按 storage_path 更新 trips 行（改公开标记 / 搬桶后改
   /// storage_path 用），返回实际改到的行数（0 = 云端没这行）。
   Future<int> updateTripRowByStoragePath(
-      String storagePath, Map<String, dynamic> patch);
+    String storagePath,
+    Map<String, dynamic> patch,
+  );
 
   /// 读某用户的云端行程（时间倒序）。
   Future<List<Map<String, dynamic>>> listTripRows(String userId);
@@ -1218,8 +1287,10 @@ abstract class CloudBackend {
   Future<CloudAuthResult> verifyLinkCode(String code);
 
   /// 手机号登录第一步：target USER，只给已注册号码发短信。
-  Future<CloudAuthResult> requestPhoneSignInCode(String phone,
-      {String? captchaToken});
+  Future<CloudAuthResult> requestPhoneSignInCode(
+    String phone, {
+    String? captchaToken,
+  });
 
   /// 手机号登录第二步：凭验证码换 verification_token，再
   /// POST /auth/v1/signin（phone_number + verification_token）。
@@ -1227,8 +1298,11 @@ abstract class CloudBackend {
 
   /// 手机号注册第一步：target NON_USER，只给未注册号码发短信。
   /// [password] 有值时写入注册请求，没有则不传。
-  Future<CloudAuthResult> requestPhoneSignUpCode(String phone,
-      {String? password, String? captchaToken});
+  Future<CloudAuthResult> requestPhoneSignUpCode(
+    String phone, {
+    String? password,
+    String? captchaToken,
+  });
 
   /// 手机号注册第二步：凭验证码换 verification_token，再
   /// POST /auth/v1/signup。
@@ -1261,13 +1335,17 @@ class _PendingVerification {
 }
 
 /// 真后端：dart:io 直调 CloudBase HTTP 网关（零第三方依赖）。
-class CloudBaseCloudBackend implements CloudBackend {
+class CloudBaseCloudBackend
+    implements CloudBackend, CloudAccountDeletionBackend {
   CloudBaseCloudBackend({
     required this.envId,
     required this.filesDir,
     String? baseUrlOverride,
-  }) : _http = _CloudBaseHttp(envId, filesDir,
-            baseUrlOverride: baseUrlOverride) {
+  }) : _http = _CloudBaseHttp(
+         envId,
+         filesDir,
+         baseUrlOverride: baseUrlOverride,
+       ) {
     _http.onRefreshSession = _refreshSession;
   }
 
@@ -1283,7 +1361,12 @@ class CloudBaseCloudBackend implements CloudBackend {
   _PendingVerification? _pendingPhoneLink;
   Future<bool>? _refreshFuture;
 
-  String get _sessionFile => '$filesDir/cloud_session.json';
+  /// 安全存储里的会话 key（Keystore AES/GCM 加密后写私有
+  /// SharedPreferences，见 Native.secureWrite）。
+  static const String _secureSessionKey = 'cloud_session_v1';
+
+  /// 旧版明文会话文件（仅用于首次加载迁移，不再写入）。
+  String get _legacySessionFile => '$filesDir/cloud_session.json';
 
   static Map<String, dynamic> _dataOf(Map<String, dynamic> response) {
     final data = response['data'];
@@ -1295,7 +1378,8 @@ class CloudBaseCloudBackend implements CloudBackend {
   /// 凭证（access_token / refresh_token / expires_in）+ 用户资料
   /// 合成会话并落盘。
   Future<_CloudSession?> _saveSessionFromCredentials(
-      Map<String, dynamic> data) async {
+    Map<String, dynamic> data,
+  ) async {
     final access = data['access_token'] as String?;
     final refresh = data['refresh_token'] as String?;
     if (access == null || access.isEmpty) return null;
@@ -1303,8 +1387,8 @@ class CloudBaseCloudBackend implements CloudBackend {
     if (expiresAtMs == null) {
       final expiresIn = (data['expires_in'] as num?)?.toInt();
       if (expiresIn != null) {
-        expiresAtMs = DateTime.now().millisecondsSinceEpoch +
-            (expiresIn - 30) * 1000;
+        expiresAtMs =
+            DateTime.now().millisecondsSinceEpoch + (expiresIn - 30) * 1000;
       }
     }
     _http.session = _CloudSession(
@@ -1350,17 +1434,16 @@ class CloudBaseCloudBackend implements CloudBackend {
     required String? refresh,
     required int? expiresAtMs,
     required CloudAccountSnapshot user,
-  }) =>
-      _CloudSession(
-        accessToken: access,
-        refreshToken: refresh,
-        expiresAtMs: expiresAtMs,
-        userId: user.userId,
-        userEmail: user.email,
-        userPhone: user.phone,
-        isAnonymous: user.isAnonymous,
-        loginKind: user.loginKind,
-      );
+  }) => _CloudSession(
+    accessToken: access,
+    refreshToken: refresh,
+    expiresAtMs: expiresAtMs,
+    userId: user.userId,
+    userEmail: user.email,
+    userPhone: user.phone,
+    isAnonymous: user.isAnonymous,
+    loginKind: user.loginKind,
+  );
 
   /// GET /auth/v1/user/me。手机号和邮箱都算正式账号；
   /// 只有没有这些身份时才是匿名。
@@ -1390,23 +1473,80 @@ class CloudBaseCloudBackend implements CloudBackend {
     await _persistSession(updated);
   }
 
-  /// 会话落盘：只放本机私有目录（与行程 JSON 同级），不进仓库。
+  /// 会话落盘：写安全存储（加密），不再写明文文件。
+  /// 安全存储不可用（原生返回 false / 抛错）时只在内存保留会话，
+  /// 不回落到明文文件。
   Future<void> _persistSession(_CloudSession s) async {
     try {
-      await File(_sessionFile).writeAsString(jsonEncode(s.toJson()));
-    } catch (_) {}
+      final ok = await Native.secureWrite(
+        _secureSessionKey,
+        jsonEncode(s.toJson()),
+      );
+      // 安全写入成功后清掉旧明文文件（首次迁移或历史遗留）。
+      if (ok) await _deleteLegacySessionFile();
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
   }
 
+  /// 读会话：优先安全存储；没有时尝试迁移旧明文文件。
+  /// 迁移读到旧文件后一律删除旧明文（安全写入成功则持久化，
+  /// 失败则本次运行只在内存保留，绝不继续用明文落盘）。
   Future<_CloudSession?> _restoreSession() async {
     try {
-      final f = File(_sessionFile);
+      final secure = await Native.secureRead(_secureSessionKey);
+      if (secure != null && secure.isNotEmpty) {
+        final decoded = jsonDecode(secure);
+        if (decoded is Map) {
+          final saved = _CloudSession.fromJson(decoded.cast<String, dynamic>());
+          if (saved != null) {
+            // 安全存储已有会话，顺手清掉可能残留的旧明文文件。
+            await _deleteLegacySessionFile();
+            return saved;
+          }
+        }
+      }
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
+    try {
+      final f = File(_legacySessionFile);
       if (!await f.exists()) return null;
-      final saved =
-          jsonDecode(await f.readAsString()) as Map<String, dynamic>;
-      return _CloudSession.fromJson(saved);
+      final raw = await f.readAsString();
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final saved = _CloudSession.fromJson(decoded.cast<String, dynamic>());
+      if (saved == null) return null;
+      try {
+        await Native.secureWrite(_secureSessionKey, raw);
+      } catch (e, st) {
+        CrashLog.ignore(e, st);
+      }
+      // 不论安全写入是否成功都删掉旧明文文件：失败时只保留内存会话。
+      await _deleteLegacySessionFile();
+      return saved;
     } catch (_) {
       return null;
     }
+  }
+
+  Future<void> _deleteLegacySessionFile() async {
+    try {
+      final f = File(_legacySessionFile);
+      if (await f.exists()) await f.delete();
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
+  }
+
+  /// 清安全存储与旧明文文件（退出 / 注销 / 会话失效共用）。
+  Future<void> _clearPersistedSession() async {
+    try {
+      await Native.secureDelete(_secureSessionKey);
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
+    await _deleteLegacySessionFile();
   }
 
   /// 用 refresh token 换票（401 重试也走这里；并发只跑一次）。
@@ -1426,11 +1566,14 @@ class CloudBaseCloudBackend implements CloudBackend {
     final refresh = _session?.refreshToken ?? _http.session?.refreshToken;
     if (refresh == null || refresh.isEmpty) return false;
     try {
-      final res = await _http.post('/auth/v1/token', body: {
-        'client_id': envId,
-        'grant_type': 'refresh_token',
-        'refresh_token': refresh,
-      });
+      final res = await _http.post(
+        '/auth/v1/token',
+        body: {
+          'client_id': envId,
+          'grant_type': 'refresh_token',
+          'refresh_token': refresh,
+        },
+      );
       final data = _dataOf(res);
       if (data['error'] != null) return false;
       final session = await _saveSessionFromCredentials(data);
@@ -1473,10 +1616,7 @@ class CloudBaseCloudBackend implements CloudBackend {
   Future<void> _dropSession() async {
     _session = null;
     _http.session = null;
-    try {
-      final f = File(_sessionFile);
-      if (await f.exists()) await f.delete();
-    } catch (_) {}
+    await _clearPersistedSession();
   }
 
   @override
@@ -1500,20 +1640,27 @@ class CloudBaseCloudBackend implements CloudBackend {
 
   @override
   Future<void> uploadBytes(String path, Uint8List bytes) async {
-    // 私有行程默认进 trip-files 私有桶（v1.4.1 行为不变）。
+    // 私有行程默认进 trip-files 私有桶（行为不变）。
     await uploadBytesToBucket(
-        cloudTripsBucket, path, bytes, 'application/json');
+      cloudTripsBucket,
+      path,
+      bytes,
+      'application/json',
+    );
   }
 
   @override
   Future<void> uploadBytesToBucket(
-      String bucket, String path, Uint8List bytes, String contentType) async {
+    String bucket,
+    String path,
+    Uint8List bytes,
+    String contentType,
+  ) async {
     // PG 模式：直接 POST 到 Storage API（/v1/storages/object/
     // <bucket>/<path>），raw body + x-upsert；不走传统模式的
     // get-objects-upload-info + COS 预签名直传。
     final clean = path.startsWith('/') ? path.substring(1) : path;
-    final encoded =
-        clean.split('/').map(Uri.encodeComponent).join('/');
+    final encoded = clean.split('/').map(Uri.encodeComponent).join('/');
     await _http.postStorageBytes(
       '/v1/storages/object/$bucket/$encoded',
       bytes,
@@ -1525,18 +1672,15 @@ class CloudBaseCloudBackend implements CloudBackend {
   @override
   Future<Uint8List> downloadBytes(String bucket, String path) async {
     final clean = path.startsWith('/') ? path.substring(1) : path;
-    final encoded =
-        clean.split('/').map(Uri.encodeComponent).join('/');
+    final encoded = clean.split('/').map(Uri.encodeComponent).join('/');
     return _http.getStorageBytes('/v1/storages/object/$bucket/$encoded');
   }
 
   @override
   Future<void> deleteObject(String bucket, String path) async {
     final clean = path.startsWith('/') ? path.substring(1) : path;
-    final encoded =
-        clean.split('/').map(Uri.encodeComponent).join('/');
-    await _http.deleteStorageObject(
-        '/v1/storages/object/$bucket/$encoded');
+    final encoded = clean.split('/').map(Uri.encodeComponent).join('/');
+    await _http.deleteStorageObject('/v1/storages/object/$bucket/$encoded');
   }
 
   String get _tripsPath => '$_postgrestBasePath/$cloudTripsTable';
@@ -1547,21 +1691,29 @@ class CloudBaseCloudBackend implements CloudBackend {
   Future<void> insertTripRow(Map<String, dynamic> row) async {
     // PostgREST：POST 裸 JSON 对象（不是 data 包裹），
     // Prefer: return=representation 让网关回填插入的行。
-    await _http.postgrest('POST', _tripsPath,
-        body: row,
-        extraHeaders: const {'Prefer': 'return=representation'});
+    await _http.postgrest(
+      'POST',
+      _tripsPath,
+      body: row,
+      extraHeaders: const {'Prefer': 'return=representation'},
+    );
   }
 
   @override
   Future<int> updateTripRowByStoragePath(
-      String storagePath, Map<String, dynamic> patch) async {
+    String storagePath,
+    Map<String, dynamic> patch,
+  ) async {
     // PostgREST：PATCH + storage_path=eq.<路径> 定位行（storage_path
     // 在同一账号下唯一：<user id>/<trip id>.json，公开行带
     // public-files/ 前缀）。RLS update_own 只放行本人改自己的行。
-    final res = await _http.postgrest('PATCH', _tripsPath,
-        query: {'storage_path': 'eq.$storagePath'},
-        body: patch,
-        extraHeaders: const {'Prefer': 'return=representation'});
+    final res = await _http.postgrest(
+      'PATCH',
+      _tripsPath,
+      query: {'storage_path': 'eq.$storagePath'},
+      body: patch,
+      extraHeaders: const {'Prefer': 'return=representation'},
+    );
     if (res is List) return res.length;
     return 0;
   }
@@ -1571,46 +1723,47 @@ class CloudBaseCloudBackend implements CloudBackend {
     // PostgREST：GET + 过滤/排序/分页全在查询参数里；
     // 响应体就是 JSON 数组，不用 EJSON 解码。owner=eq.<uid>
     // 与 RLS 策略（owner = auth.uid()）一致，只读到自己的行。
-    final res = await _http.postgrest('GET', _tripsPath, query: {
-      'select': '*',
-      'owner': 'eq.$userId',
-      'order': 'created_at.desc',
-      'limit': '50',
-    });
+    final res = await _http.postgrest(
+      'GET',
+      _tripsPath,
+      query: {
+        'select': '*',
+        'owner': 'eq.$userId',
+        'order': 'created_at.desc',
+        'limit': '50',
+      },
+    );
     if (res is! List) return [];
-    return res
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
-        .toList();
+    return res.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
   }
 
   @override
-  Future<List<Map<String, dynamic>>> listPublicTripRows(
-      String userId) async {
+  Future<List<Map<String, dynamic>>> listPublicTripRows(String userId) async {
     // 公开行程：owner=eq.<uid> 且 is_public=eq.true；RLS
-    // trips_select_public 放行任何人读公开行。私有行不会返回。
-    final res = await _http.postgrest('GET', _tripsPath, query: {
-      'select': '*',
-      'owner': 'eq.$userId',
-      'is_public': 'eq.true',
-      'order': 'created_at.desc',
-      'limit': '50',
-    });
+    // trips_select_public 放行已登录用户读公开行。私有行不会返回。
+    final res = await _http.postgrest(
+      'GET',
+      _tripsPath,
+      query: {
+        'select': '*',
+        'owner': 'eq.$userId',
+        'is_public': 'eq.true',
+        'order': 'created_at.desc',
+        'limit': '50',
+      },
+    );
     if (res is! List) return [];
-    return res
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
-        .toList();
+    return res.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
   }
 
   @override
   Future<Map<String, dynamic>?> fetchProfileRow(String userId) async {
-    // profiles 公开读：任何人可读。没有该用户资料时返回空数组 → null。
-    final res = await _http.postgrest('GET', _profilesPath, query: {
-      'select': '*',
-      'user_id': 'eq.$userId',
-      'limit': '1',
-    });
+    // profiles 公开读（仅登录用户）：没有该用户资料时返回空数组 → null。
+    final res = await _http.postgrest(
+      'GET',
+      _profilesPath,
+      query: {'select': '*', 'user_id': 'eq.$userId', 'limit': '1'},
+    );
     if (res is List && res.isNotEmpty && res.first is Map) {
       return (res.first as Map).cast<String, dynamic>();
     }
@@ -1622,26 +1775,28 @@ class CloudBaseCloudBackend implements CloudBackend {
     // PostgREST upsert：POST + on_conflict=user_id +
     // Prefer: resolution=merge-duplicates（user_id 是主键，
     // 冲突时按主键合并更新，不插重复行）。
-    await _http.postgrest('POST', _profilesPath,
-        query: const {'on_conflict': 'user_id'},
-        body: row,
-        extraHeaders: const {
-          'Prefer': 'resolution=merge-duplicates,return=representation',
-        });
+    await _http.postgrest(
+      'POST',
+      _profilesPath,
+      query: const {'on_conflict': 'user_id'},
+      body: row,
+      extraHeaders: const {
+        'Prefer': 'resolution=merge-duplicates,return=representation',
+      },
+    );
   }
 
   @override
-  Future<CloudAuthResult> signUpWithEmail(
-      String email, String password) async {
+  Future<CloudAuthResult> signUpWithEmail(String email, String password) async {
     try {
-      final res = await _http.post('/auth/v1/verification', body: {
-        'email': email,
-      });
+      final res = await _http.post(
+        '/auth/v1/verification',
+        body: {'email': email},
+      );
       final data = _dataOf(res);
       final verificationId = (data['verification_id'] as String?) ?? '';
       if (verificationId.isEmpty) {
-        return const CloudAuthResult(
-            ok: false, message: '验证码发送失败，请稍后再试');
+        return const CloudAuthResult(ok: false, message: '验证码发送失败，请稍后再试');
       }
       _pendingSignUp = _PendingVerification(
         email: email,
@@ -1668,32 +1823,33 @@ class CloudBaseCloudBackend implements CloudBackend {
   Future<CloudAuthResult> verifySignUpCode(String code) async {
     final pending = _pendingSignUp;
     if (pending == null) {
-      return const CloudAuthResult(
-          ok: false, message: '请重新输入邮箱获取验证码');
+      return const CloudAuthResult(ok: false, message: '请重新输入邮箱获取验证码');
     }
     try {
-      final verifyRes = await _http.post('/auth/v1/verification/verify',
-          body: {
-            'verification_id': pending.verificationId,
-            'verification_code': code.trim(),
-          });
+      final verifyRes = await _http.post(
+        '/auth/v1/verification/verify',
+        body: {
+          'verification_id': pending.verificationId,
+          'verification_code': code.trim(),
+        },
+      );
       final verificationToken =
           (_dataOf(verifyRes)['verification_token'] as String?) ?? '';
       if (verificationToken.isEmpty) {
-        return const CloudAuthResult(
-            ok: false, message: '验证码验证失败，请重新获取');
+        return const CloudAuthResult(ok: false, message: '验证码验证失败，请重新获取');
       }
       if (pending.isUser) {
         // 邮箱已注册：凭验证码直接登录。
-        final signRes = await _http.post('/auth/v1/signin', body: {
-          'username': pending.email,
-          'verification_token': verificationToken,
-        });
-        final session =
-            await _saveSessionFromCredentials(_dataOf(signRes));
+        final signRes = await _http.post(
+          '/auth/v1/signin',
+          body: {
+            'username': pending.email,
+            'verification_token': verificationToken,
+          },
+        );
+        final session = await _saveSessionFromCredentials(_dataOf(signRes));
         if (session == null) {
-          return const CloudAuthResult(
-              ok: false, message: '登录失败，请稍后再试');
+          return const CloudAuthResult(ok: false, message: '登录失败，请稍后再试');
         }
         _pendingSignUp = null;
         return const CloudAuthResult(
@@ -1702,17 +1858,18 @@ class CloudBaseCloudBackend implements CloudBackend {
           message: '登录成功',
         );
       }
-      final signUpRes = await _http.post('/auth/v1/signup', body: {
-        'email': pending.email,
-        'password': pending.password,
-        'verification_token': verificationToken,
-        'verification_code': code.trim(),
-      });
-      final session =
-          await _saveSessionFromCredentials(_dataOf(signUpRes));
+      final signUpRes = await _http.post(
+        '/auth/v1/signup',
+        body: {
+          'email': pending.email,
+          'password': pending.password,
+          'verification_token': verificationToken,
+          'verification_code': code.trim(),
+        },
+      );
+      final session = await _saveSessionFromCredentials(_dataOf(signUpRes));
       if (session == null) {
-        return const CloudAuthResult(
-            ok: false, message: '注册失败，请稍后再试');
+        return const CloudAuthResult(ok: false, message: '注册失败，请稍后再试');
       }
       _pendingSignUp = null;
       return const CloudAuthResult(
@@ -1728,17 +1885,15 @@ class CloudBaseCloudBackend implements CloudBackend {
   }
 
   @override
-  Future<CloudAuthResult> signInWithEmail(
-      String email, String password) async {
+  Future<CloudAuthResult> signInWithEmail(String email, String password) async {
     try {
-      final res = await _http.post('/auth/v1/signin', body: {
-        'username': email,
-        'password': password,
-      });
+      final res = await _http.post(
+        '/auth/v1/signin',
+        body: {'username': email, 'password': password},
+      );
       final session = await _saveSessionFromCredentials(_dataOf(res));
       if (session == null) {
-        return const CloudAuthResult(
-            ok: false, message: '登录失败，请稍后再试');
+        return const CloudAuthResult(ok: false, message: '登录失败，请稍后再试');
       }
       return const CloudAuthResult(
         ok: true,
@@ -1755,14 +1910,14 @@ class CloudBaseCloudBackend implements CloudBackend {
   @override
   Future<CloudAuthResult> linkEmail(String email) async {
     try {
-      final res = await _http.post('/auth/v1/verification', body: {
-        'email': email,
-      });
+      final res = await _http.post(
+        '/auth/v1/verification',
+        body: {'email': email},
+      );
       final data = _dataOf(res);
       final verificationId = (data['verification_id'] as String?) ?? '';
       if (verificationId.isEmpty) {
-        return const CloudAuthResult(
-            ok: false, message: '验证码发送失败，请稍后再试');
+        return const CloudAuthResult(ok: false, message: '验证码发送失败，请稍后再试');
       }
       _pendingLink = _PendingVerification(
         email: email,
@@ -1787,17 +1942,20 @@ class CloudBaseCloudBackend implements CloudBackend {
   Future<CloudAuthResult> verifyLinkCode(String code) async {
     final pending = _pendingLink;
     if (pending == null) {
-      return const CloudAuthResult(
-          ok: false, message: '请重新输入邮箱获取验证码');
+      return const CloudAuthResult(ok: false, message: '请重新输入邮箱获取验证码');
     }
     try {
-      await _http.post('/auth/v1/verification/verify', body: {
-        'verification_id': pending.verificationId,
-        'verification_code': code.trim(),
-      });
-      await _http.post('/auth/v1/user/basic/edit', body: {
-        'email': pending.email,
-      });
+      await _http.post(
+        '/auth/v1/verification/verify',
+        body: {
+          'verification_id': pending.verificationId,
+          'verification_code': code.trim(),
+        },
+      );
+      await _http.post(
+        '/auth/v1/user/basic/edit',
+        body: {'email': pending.email},
+      );
       await _refreshUser();
       _pendingLink = null;
       return const CloudAuthResult(
@@ -1812,7 +1970,10 @@ class CloudBaseCloudBackend implements CloudBackend {
     }
   }
 
-  CloudAuthResult _phoneSendFailure(CloudBaseApiException error, String target) {
+  CloudAuthResult _phoneSendFailure(
+    CloudBaseApiException error,
+    String target,
+  ) {
     final raw = '${error.code} ${error.message}'.toLowerCase();
     if (raw.contains('captcha')) {
       return const CloudAuthResult(
@@ -1826,16 +1987,14 @@ class CloudBaseCloudBackend implements CloudBackend {
             raw.contains('not found') ||
             raw.contains('不存在') ||
             raw.contains('未注册'))) {
-      return const CloudAuthResult(
-          ok: false, message: '这个手机号还没注册，请先注册');
+      return const CloudAuthResult(ok: false, message: '这个手机号还没注册，请先注册');
     }
     if (target == 'NON_USER' &&
         (raw.contains('already') ||
             raw.contains('exist') ||
             raw.contains('已存在') ||
             raw.contains('已注册'))) {
-      return const CloudAuthResult(
-          ok: false, message: '这个手机号已经注册，请直接登录');
+      return const CloudAuthResult(ok: false, message: '这个手机号已经注册，请直接登录');
     }
     return CloudAuthResult(ok: false, message: cloudAuthErrorText(error));
   }
@@ -1874,17 +2033,13 @@ class CloudBaseCloudBackend implements CloudBackend {
     try {
       final res = await _http.post(
         '/auth/v1/verification',
-        body: {
-          'phone_number': normalized,
-          'target': target,
-        },
+        body: {'phone_number': normalized, 'target': target},
         headers: _captchaHeaders(captchaToken),
       );
       final data = _dataOf(res);
       final verificationId = (data['verification_id'] as String?) ?? '';
       if (verificationId.isEmpty) {
-        return const CloudAuthResult(
-            ok: false, message: '验证码发送失败，请稍后再试');
+        return const CloudAuthResult(ok: false, message: '验证码发送失败，请稍后再试');
       }
       final pending = _PendingVerification(
         email: null,
@@ -1914,21 +2069,32 @@ class CloudBaseCloudBackend implements CloudBackend {
     }
   }
 
-  Future<String?> _verificationToken(_PendingVerification pending, String code) async {
-    final verifyRes = await _http.post('/auth/v1/verification/verify', body: {
-      'verification_id': pending.verificationId,
-      'verification_code': code.trim(),
-    });
+  Future<String?> _verificationToken(
+    _PendingVerification pending,
+    String code,
+  ) async {
+    final verifyRes = await _http.post(
+      '/auth/v1/verification/verify',
+      body: {
+        'verification_id': pending.verificationId,
+        'verification_code': code.trim(),
+      },
+    );
     final token = (_dataOf(verifyRes)['verification_token'] as String?) ?? '';
     if (token.isEmpty) return null;
     return token;
   }
 
   @override
-  Future<CloudAuthResult> requestPhoneSignInCode(String phone,
-          {String? captchaToken}) =>
-      _sendPhoneCode(phone,
-          target: 'USER', slot: 'signIn', captchaToken: captchaToken);
+  Future<CloudAuthResult> requestPhoneSignInCode(
+    String phone, {
+    String? captchaToken,
+  }) => _sendPhoneCode(
+    phone,
+    target: 'USER',
+    slot: 'signIn',
+    captchaToken: captchaToken,
+  );
 
   @override
   Future<CloudAuthResult> verifyPhoneSignInCode(String code) async {
@@ -1941,10 +2107,13 @@ class CloudBaseCloudBackend implements CloudBackend {
       if (verificationToken == null) {
         return const CloudAuthResult(ok: false, message: '验证码验证失败，请重新获取');
       }
-      final signRes = await _http.post('/auth/v1/signin', body: {
-        'phone_number': pending.phone,
-        'verification_token': verificationToken,
-      });
+      final signRes = await _http.post(
+        '/auth/v1/signin',
+        body: {
+          'phone_number': pending.phone,
+          'verification_token': verificationToken,
+        },
+      );
       final session = await _saveSessionFromCredentials(_dataOf(signRes));
       if (session == null) {
         return const CloudAuthResult(ok: false, message: '登录失败，请稍后再试');
@@ -1963,15 +2132,17 @@ class CloudBaseCloudBackend implements CloudBackend {
   }
 
   @override
-  Future<CloudAuthResult> requestPhoneSignUpCode(String phone,
-          {String? password, String? captchaToken}) =>
-      _sendPhoneCode(
-        phone,
-        target: 'NON_USER',
-        slot: 'signUp',
-        password: password,
-        captchaToken: captchaToken,
-      );
+  Future<CloudAuthResult> requestPhoneSignUpCode(
+    String phone, {
+    String? password,
+    String? captchaToken,
+  }) => _sendPhoneCode(
+    phone,
+    target: 'NON_USER',
+    slot: 'signUp',
+    password: password,
+    captchaToken: captchaToken,
+  );
 
   @override
   Future<CloudAuthResult> verifyPhoneSignUpCode(String code) async {
@@ -2013,8 +2184,7 @@ class CloudBaseCloudBackend implements CloudBackend {
   @override
   Future<CloudAuthResult> linkPhone(String phone) async {
     if (currentUserId == null) {
-      return const CloudAuthResult(
-          ok: false, message: '没有可升级的匿名账号，请直接注册');
+      return const CloudAuthResult(ok: false, message: '没有可升级的匿名账号，请直接注册');
     }
     return _sendPhoneCode(phone, target: 'ANY', slot: 'link');
   }
@@ -2023,17 +2193,20 @@ class CloudBaseCloudBackend implements CloudBackend {
   Future<CloudAuthResult> verifyLinkPhoneCode(String code) async {
     final pending = _pendingPhoneLink;
     if (pending == null || pending.phone == null) {
-      return const CloudAuthResult(
-          ok: false, message: '请重新获取短信验证码');
+      return const CloudAuthResult(ok: false, message: '请重新获取短信验证码');
     }
     try {
-      await _http.post('/auth/v1/verification/verify', body: {
-        'verification_id': pending.verificationId,
-        'verification_code': code.trim(),
-      });
-      await _http.post('/auth/v1/user/basic/edit', body: {
-        'phone': pending.phone,
-      });
+      await _http.post(
+        '/auth/v1/verification/verify',
+        body: {
+          'verification_id': pending.verificationId,
+          'verification_code': code.trim(),
+        },
+      );
+      await _http.post(
+        '/auth/v1/user/basic/edit',
+        body: {'phone': pending.phone},
+      );
       await _refreshUser();
       _pendingPhoneLink = null;
       return const CloudAuthResult(
@@ -2048,11 +2221,162 @@ class CloudBaseCloudBackend implements CloudBackend {
     }
   }
 
+  String _deletionErrorText(Object e) =>
+      e is CloudBaseApiException ? e.message : e.toString();
+
+  /// 注销账号并删除当前用户的云端数据。
+  ///
+  /// 顺序：分页/分批删 trips 行 → 删这些行的 storage 对象 →
+  /// 删 profile 行（含公开头像文件）→ 撤销登录凭证并清本地会话。
+  /// CloudBase 未确认可用的“删除 Auth 用户”端点，最后一步按安全
+  /// 兜底处理：撤销凭证 + 本地退出，message 明确说明。
+  /// 任一步失败返回 ok=false 并写明失败到哪一步，不假装成功。
   @override
-  Future<void> signOut() async {
+  Future<CloudAccountDeletionResult> deleteAccountAndCloudData() async {
+    final userId = _session?.userId ?? _http.session?.userId;
+    if (userId == null || userId.isEmpty) {
+      return const CloudAccountDeletionResult(
+        ok: false,
+        message: '当前没有可注销的云端账号',
+      );
+    }
+
+    // 1) 分页读取本人 trips 行（行删掉后还要用 storage_path 删文件）。
+    final rows = <Map<String, dynamic>>[];
+    try {
+      const pageSize = 100;
+      var offset = 0;
+      while (true) {
+        final res = await _http.postgrest(
+          'GET',
+          _tripsPath,
+          query: {
+            'select': 'id,storage_path',
+            'owner': 'eq.$userId',
+            'order': 'id.asc',
+            'limit': '$pageSize',
+            'offset': '$offset',
+          },
+        );
+        if (res is! List || res.isEmpty) break;
+        rows.addAll(res.whereType<Map<String, dynamic>>());
+        if (res.length < pageSize) break;
+        offset += pageSize;
+      }
+    } catch (e) {
+      return CloudAccountDeletionResult(
+        ok: false,
+        message: '读取云端行程失败，未删除任何数据：${_deletionErrorText(e)}',
+      );
+    }
+
+    final storagePaths = <String>[];
+    for (final row in rows) {
+      final path = row['storage_path'];
+      if (path is String && path.isNotEmpty && !storagePaths.contains(path)) {
+        storagePaths.add(path);
+      }
+    }
+
+    // 2) 分批删除 trips 行（每批 100 条，避免单请求过大）。
+    var deletedTrips = 0;
+    const batchSize = 100;
+    for (var i = 0; i < rows.length; i += batchSize) {
+      final end = min(i + batchSize, rows.length);
+      final ids = rows
+          .sublist(i, end)
+          .map((r) => r['id'])
+          .where((id) => id != null)
+          .toList();
+      if (ids.isEmpty) continue;
+      try {
+        final res = await _http.postgrest(
+          'DELETE',
+          _tripsPath,
+          query: {'id': 'in.(${ids.join(',')})'},
+          extraHeaders: const {'Prefer': 'return=representation'},
+        );
+        deletedTrips += res is List ? res.length : ids.length;
+      } catch (e) {
+        return CloudAccountDeletionResult(
+          ok: false,
+          message:
+              '删除云端行程失败（已删除 $deletedTrips 条）：'
+              '${_deletionErrorText(e)}',
+          deletedTrips: deletedTrips,
+        );
+      }
+    }
+
+    // 3) 删除这些行程对应的 storage 对象（公开桶 / 私有桶按前缀区分）。
+    var deletedFiles = 0;
+    for (final path in storagePaths) {
+      try {
+        await deleteObject(
+          cloudBucketForStoragePath(path),
+          cloudObjectPathForStoragePath(path),
+        );
+        deletedFiles++;
+      } catch (e) {
+        return CloudAccountDeletionResult(
+          ok: false,
+          message:
+              '行程行已删除，但轨迹文件删除失败'
+              '（已删除 $deletedTrips 条行程、$deletedFiles 个文件）：'
+              '${_deletionErrorText(e)}',
+          deletedTrips: deletedTrips,
+          deletedFiles: deletedFiles,
+        );
+      }
+    }
+
+    // 4) 删除 profile 行；先删公开头像文件，再删资料行。
+    try {
+      final profileRes = await _http.postgrest(
+        'GET',
+        _profilesPath,
+        query: {'select': 'avatar_path', 'user_id': 'eq.$userId', 'limit': '1'},
+      );
+      String? avatarPath;
+      if (profileRes is List &&
+          profileRes.isNotEmpty &&
+          profileRes.first is Map<String, dynamic>) {
+        final raw = (profileRes.first as Map<String, dynamic>)['avatar_path'];
+        if (raw is String && raw.isNotEmpty) avatarPath = raw;
+      }
+      if (avatarPath != null) {
+        await deleteObject(
+          cloudBucketForStoragePath(avatarPath),
+          cloudObjectPathForStoragePath(avatarPath),
+        );
+        deletedFiles++;
+      }
+      await _http.postgrest(
+        'DELETE',
+        _profilesPath,
+        query: {'user_id': 'eq.$userId'},
+        extraHeaders: const {'Prefer': 'return=representation'},
+      );
+    } catch (e) {
+      return CloudAccountDeletionResult(
+        ok: false,
+        message:
+            '云端行程已删除，但个人资料删除失败：'
+            '${_deletionErrorText(e)}',
+        deletedTrips: deletedTrips,
+        deletedFiles: deletedFiles,
+      );
+    }
+
+    // 5) 删除 auth 用户：未确认官方端点，撤销凭证 + 清本地会话兜底。
+    var credentialsRevoked = false;
     try {
       await _http.post('/auth/v1/revoke', body: {});
-    } catch (_) {}
+      credentialsRevoked = true;
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
+
     _session = null;
     _http.session = null;
     _pendingSignUp = null;
@@ -2060,10 +2384,34 @@ class CloudBaseCloudBackend implements CloudBackend {
     _pendingPhoneSignUp = null;
     _pendingLink = null;
     _pendingPhoneLink = null;
+    await _clearPersistedSession();
+
+    return CloudAccountDeletionResult(
+      ok: true,
+      message: credentialsRevoked
+          ? '账号数据已删除，登录凭证已注销'
+          : '账号数据已删除，已在本机退出登录；服务端凭证撤销失败，请稍后重试',
+      deletedTrips: deletedTrips,
+      deletedFiles: deletedFiles,
+      credentialsRevoked: credentialsRevoked,
+    );
+  }
+
+  @override
+  Future<void> signOut() async {
     try {
-      final f = File(_sessionFile);
-      if (await f.exists()) await f.delete();
-    } catch (_) {}
+      await _http.post('/auth/v1/revoke', body: {});
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
+    _session = null;
+    _http.session = null;
+    _pendingSignUp = null;
+    _pendingPhone = null;
+    _pendingPhoneSignUp = null;
+    _pendingLink = null;
+    _pendingPhoneLink = null;
+    await _clearPersistedSession();
   }
 }
 
@@ -2072,16 +2420,16 @@ class CloudBaseCloudBackend implements CloudBackend {
 /// phone 与 unknown 算 phone：unknown 是无 provider 信息的
 /// 老行程，默认本机记录，不编造 device。
 String cloudSourceFor(GpsSource s) => switch (s) {
-      GpsSource.external || GpsSource.mixed => 'device',
-      _ => 'phone',
-    };
+  GpsSource.external || GpsSource.mixed => 'device',
+  _ => 'phone',
+};
 
 /// 云端唯一入口（单例 [CloudService.instance]）。
 class CloudService {
   CloudService({CloudBackend? backend, String? filesDir, String? envIdOverride})
-      : _backendOverride = backend,
-        _filesDirOverride = filesDir,
-        _envIdOverride = envIdOverride;
+    : _backendOverride = backend,
+      _filesDirOverride = filesDir,
+      _envIdOverride = envIdOverride;
 
   static final CloudService instance = CloudService();
 
@@ -2103,8 +2451,7 @@ class CloudService {
   final ValueNotifier<int> authVersion = ValueNotifier<int>(0);
 
   /// 环境 ID 是否已注入。false = 云端未配置，入口只展示、不调接口。
-  bool get isConfigured =>
-      (_envIdOverride ?? cloudBaseEnvId).isNotEmpty;
+  bool get isConfigured => (_envIdOverride ?? cloudBaseEnvId).isNotEmpty;
 
   CloudStatus get status => _status;
 
@@ -2127,9 +2474,7 @@ class CloudService {
 
   /// 本机还有一份可升级的匿名会话（绑定邮箱或手机号后仍是同一个用户）。
   bool get hasAnonymousSession =>
-      isConfigured &&
-      (currentUserId?.isNotEmpty ?? false) &&
-      isAnonymous;
+      isConfigured && (currentUserId?.isNotEmpty ?? false) && isAnonymous;
 
   /// 当前用户的邮箱（没有邮箱时为 null）。
   String? get currentUserEmail => _backend?.currentUserEmail;
@@ -2153,9 +2498,11 @@ class CloudService {
   List<CloudQueueEntry> get queue => List.unmodifiable(_queue);
 
   int get pendingCount => _queue
-      .where((e) =>
-          e.status == CloudUploadStatus.pending ||
-          e.status == CloudUploadStatus.uploading)
+      .where(
+        (e) =>
+            e.status == CloudUploadStatus.pending ||
+            e.status == CloudUploadStatus.uploading,
+      )
       .length;
 
   int get failedCount =>
@@ -2187,7 +2534,8 @@ class CloudService {
         _status = CloudStatus.unconfigured;
         return;
       }
-      final backend = _backendOverride ??
+      final backend =
+          _backendOverride ??
           CloudBaseCloudBackend(
             envId: _envIdOverride ?? cloudBaseEnvId,
             filesDir: _dir,
@@ -2229,8 +2577,12 @@ class CloudService {
   Future<void> _saveQueue() async {
     try {
       await writeStringAtomic(
-          _queueFile, jsonEncode(_queue.map((e) => e.toJson()).toList()));
-    } catch (_) {}
+        _queueFile,
+        jsonEncode(_queue.map((e) => e.toJson()).toList()),
+      );
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
   }
 
   void _upsertQueue(CloudQueueEntry entry) {
@@ -2249,16 +2601,18 @@ class CloudService {
     await initialized;
     if (!isConfigured) {
       return const CloudUploadResult(
-          ok: false, notConfigured: true, message: '云端未配置');
+        ok: false,
+        notConfigured: true,
+        message: '云端未配置',
+      );
     }
     final userId = currentUserId;
     if (userId == null || userId.isEmpty) {
-      return const CloudUploadResult(
-          ok: false, message: '云端账号未就绪，请稍后再试');
+      return const CloudUploadResult(ok: false, message: '云端账号未就绪，请稍后再试');
     }
-    final source = cloudSourceFor(classifyGpsSource(
-      trip.points.map((p) => p.provider),
-    ));
+    final source = cloudSourceFor(
+      classifyGpsSource(trip.points.map((p) => p.provider)),
+    );
     // 公开行程进公开读桶：先经 publicTripCopy 去掉本机路径并截首尾；
     // 私有行程（仅本人可读）保留完整数据作为备份。
     final bytes = cloudTripBytes(trip);
@@ -2270,22 +2624,24 @@ class CloudService {
       return CloudUploadResult(ok: false, message: '暂存轨迹失败：$e');
     }
     final now = DateTime.now().millisecondsSinceEpoch;
-    _upsertQueue(CloudQueueEntry(
-      tripId: trip.id,
-      mode: trip.mode.name,
-      startedAtMs: trip.startMs,
-      endedAtMs: trip.endMs,
-      distanceM: trip.distanceM,
-      durationS: (trip.endMs - trip.startMs) ~/ 1000,
-      source: source,
-      maxSpeedKmh: trip.maxSpeed * 3.6,
-      score: trip.score.round(),
-      isPublic: trip.isPublic,
-      status: CloudUploadStatus.pending,
-      attempts: 0,
-      lastError: '',
-      updatedAtMs: now,
-    ));
+    _upsertQueue(
+      CloudQueueEntry(
+        tripId: trip.id,
+        mode: trip.mode.name,
+        startedAtMs: trip.startMs,
+        endedAtMs: trip.endMs,
+        distanceM: trip.distanceM,
+        durationS: (trip.endMs - trip.startMs) ~/ 1000,
+        source: source,
+        maxSpeedKmh: trip.maxSpeed * 3.6,
+        score: trip.score.round(),
+        isPublic: trip.isPublic,
+        status: CloudUploadStatus.pending,
+        attempts: 0,
+        lastError: '',
+        updatedAtMs: now,
+      ),
+    );
     await _saveQueue();
     return _processEntry(trip.id);
   }
@@ -2311,11 +2667,13 @@ class CloudService {
       return const CloudUploadResult(ok: false, message: '云端未就绪');
     }
     final now = DateTime.now().millisecondsSinceEpoch;
-    _upsertQueue(entry.copyWith(
-      status: CloudUploadStatus.uploading,
-      attempts: entry.attempts + 1,
-      updatedAtMs: now,
-    ));
+    _upsertQueue(
+      entry.copyWith(
+        status: CloudUploadStatus.uploading,
+        attempts: entry.attempts + 1,
+        updatedAtMs: now,
+      ),
+    );
     await _saveQueue();
     try {
       final bytes = await File(_stagingFile(tripId)).readAsBytes();
@@ -2327,26 +2685,36 @@ class CloudService {
       final bucket = cloudBucketForStoragePath(storagePath);
       final objectPath = cloudObjectPathForStoragePath(storagePath);
       await backend.uploadBytesToBucket(
-          bucket, objectPath, bytes, 'application/json');
+        bucket,
+        objectPath,
+        bytes,
+        'application/json',
+      );
       await backend.insertTripRow(entry.toTripRow(userId, storagePath));
       // 写回时用当前队列表项（已含本轮 attempts+1），不要用入队前的旧快照。
-      _upsertQueue((_entryFor(tripId) ?? entry).copyWith(
-        status: CloudUploadStatus.done,
-        lastError: '',
-        updatedAtMs: DateTime.now().millisecondsSinceEpoch,
-      ));
+      _upsertQueue(
+        (_entryFor(tripId) ?? entry).copyWith(
+          status: CloudUploadStatus.done,
+          lastError: '',
+          updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
       await _saveQueue();
       try {
         await File(_stagingFile(tripId)).delete();
-      } catch (_) {}
+      } catch (e, st) {
+        CrashLog.ignore(e, st);
+      }
       return const CloudUploadResult(ok: true, message: '已上传到云端');
     } catch (e) {
       // 写回时用当前队列表项（已含本轮 attempts+1），不要用入队前的旧快照。
-      _upsertQueue((_entryFor(tripId) ?? entry).copyWith(
-        status: CloudUploadStatus.failed,
-        lastError: e.toString(),
-        updatedAtMs: DateTime.now().millisecondsSinceEpoch,
-      ));
+      _upsertQueue(
+        (_entryFor(tripId) ?? entry).copyWith(
+          status: CloudUploadStatus.failed,
+          lastError: e.toString(),
+          updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
       await _saveQueue();
       return CloudUploadResult(ok: false, message: '上传失败：$e');
     }
@@ -2357,7 +2725,10 @@ class CloudService {
     await initialized;
     if (!isConfigured) {
       return const CloudUploadResult(
-          ok: false, notConfigured: true, message: '云端未配置');
+        ok: false,
+        notConfigured: true,
+        message: '云端未配置',
+      );
     }
     final entry = _entryFor(tripId);
     if (entry == null) {
@@ -2374,9 +2745,8 @@ class CloudService {
   Future<int> retryAllFailed() async {
     await initialized;
     var okCount = 0;
-    for (final e in _queue
-        .where((e) => e.status == CloudUploadStatus.failed)
-        .toList()) {
+    for (final e
+        in _queue.where((e) => e.status == CloudUploadStatus.failed).toList()) {
       final r = await _processEntry(e.tripId);
       if (r.ok) okCount++;
     }
@@ -2401,7 +2771,9 @@ class CloudService {
   /// 本机 vs 云端只读对比。不上传、不覆盖、不删。
   /// [localIds] 一般来自 Store.loadIndex() 的 id 列表。
   /// 云端拉取失败时 cloudCount=0、onlyCloud 为空，并在 summary 可看出差异。
-  Future<CloudLocalCompare> compareLocalAndCloud(Iterable<String> localIds) async {
+  Future<CloudLocalCompare> compareLocalAndCloud(
+    Iterable<String> localIds,
+  ) async {
     final cloud = await listCloudTrips();
     final cloudLocalIds = <String>[];
     for (final r in cloud) {
@@ -2500,24 +2872,24 @@ class CloudService {
     }
     final backend = _backend;
     if (backend == null) {
-      return const CloudProfileResult(
-          ok: false, message: '云端账号未就绪，请稍后再试');
+      return const CloudProfileResult(ok: false, message: '云端账号未就绪，请稍后再试');
     }
-    // v1.5.1 保存失败兜底：之前只读 currentUserId，会话过期或
+    // 保存失败兜底：之前只读 currentUserId，会话过期或
     // 会话丢失时直接失败（用户反馈点保存弹保存失败）。现先重建
     // 一次会话（恢复已存会话 / 换票 / 匿名登录，与行程上传同款），
     // 仍拿不到 user id 才报错。
     var userId = currentUserId;
     if (userId == null || userId.isEmpty) {
       try {
-        userId = await backend
-            .ensureSignedIn()
-            .timeout(const Duration(seconds: 15));
-      } catch (_) {}
+        userId = await backend.ensureSignedIn().timeout(
+          const Duration(seconds: 15),
+        );
+      } catch (e, st) {
+        CrashLog.ignore(e, st);
+      }
     }
     if (userId == null || userId.isEmpty) {
-      return const CloudProfileResult(
-          ok: false, message: '云端账号未就绪，请稍后再试');
+      return const CloudProfileResult(ok: false, message: '云端账号未就绪，请稍后再试');
     }
     final name = nickname.trim();
     if (name.isEmpty) {
@@ -2540,17 +2912,24 @@ class CloudService {
           final bytes = await file.readAsBytes();
           final ext = localAvatar.contains('.')
               ? localAvatar
-                  .substring(localAvatar.lastIndexOf('.'))
-                  .toLowerCase()
+                    .substring(localAvatar.lastIndexOf('.'))
+                    .toLowerCase()
               : '';
           final objectPath = '$userId/avatar$ext';
-          await backend.uploadBytesToBucket(cloudPublicBucket, objectPath,
-              bytes, cloudAvatarContentType(localAvatar));
+          await backend.uploadBytesToBucket(
+            cloudPublicBucket,
+            objectPath,
+            bytes,
+            cloudAvatarContentType(localAvatar),
+          );
           avatarPath = '$cloudPublicBucket/$objectPath';
         }
-      } catch (e) {
+      } catch (e, st) {
         // 头像失败不影响资料行：记下来继续保存昵称/简介。
-        avatarError = '头像同步失败：$e';
+        // 原始异常只写日志，绝不拼进用户提示——网络异常文本常带整段
+        // postgrest/JSON 报文，弹出来就是一串看不懂的报错码。
+        CrashLog.ignore(e, st);
+        avatarError = '头像同步失败，请稍后重试';
       }
     }
     if (avatarPath.isEmpty) {
@@ -2561,20 +2940,22 @@ class CloudService {
         if (existing != null) {
           avatarPath = (existing['avatar_path'] as String?) ?? '';
         }
-      } catch (_) {}
+      } catch (e, st) {
+        CrashLog.ignore(e, st);
+      }
     }
     PublicProfile buildProfile(String uid) => PublicProfile(
-          userId: uid,
-          nickname: name,
-          bio: intro,
-          avatarPath: avatarPath,
-          updatedAtMs: DateTime.now().millisecondsSinceEpoch,
-          gender: gender,
-          birthday: birthday,
-          industry: industry,
-          vehicleBrand: vehicleBrand,
-          vehicleModel: vehicleModel,
-        );
+      userId: uid,
+      nickname: name,
+      bio: intro,
+      avatarPath: avatarPath,
+      updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+      gender: gender,
+      birthday: birthday,
+      industry: industry,
+      vehicleBrand: vehicleBrand,
+      vehicleModel: vehicleModel,
+    );
     try {
       await backend.upsertProfileRow(buildProfile(userId).toRow());
     } on CloudBaseApiException catch (e) {
@@ -2585,28 +2966,39 @@ class CloudService {
       var retried = false;
       if (e.code == 'session_expired') {
         try {
-          final newId = await backend
-              .ensureSignedIn()
-              .timeout(const Duration(seconds: 15));
+          final newId = await backend.ensureSignedIn().timeout(
+            const Duration(seconds: 15),
+          );
           if (newId != null && newId.isNotEmpty) {
             await backend.upsertProfileRow(buildProfile(newId).toRow());
             retried = true;
           }
-        } catch (_) {}
+        } catch (e, st) {
+          CrashLog.ignore(e, st);
+        }
       }
       if (!retried) {
+        CrashLog.ignore(e);
         return CloudProfileResult(
-            ok: false, message: '公开资料同步失败：$e', avatarError: avatarError);
+          ok: false,
+          message: '公开资料同步失败，请稍后重试',
+          avatarError: avatarError,
+        );
       }
-    } catch (e) {
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
       return CloudProfileResult(
-          ok: false, message: '公开资料同步失败：$e', avatarError: avatarError);
+        ok: false,
+        message: '公开资料同步失败，请稍后重试',
+        avatarError: avatarError,
+      );
     }
     if (avatarError.isNotEmpty) {
       return CloudProfileResult(
-          ok: true,
-          message: '昵称、简介已同步到云端；$avatarError',
-          avatarError: avatarError);
+        ok: true,
+        message: '昵称、简介已同步到云端；$avatarError',
+        avatarError: avatarError,
+      );
     }
     return const CloudProfileResult(ok: true, message: '公开资料已同步到云端');
   }
@@ -2623,7 +3015,10 @@ class CloudService {
     await initialized;
     if (!isConfigured) {
       return const CloudUploadResult(
-          ok: false, notConfigured: true, message: '云端未配置');
+        ok: false,
+        notConfigured: true,
+        message: '云端未配置',
+      );
     }
     final backend = _backend;
     final userId = currentUserId;
@@ -2632,7 +3027,10 @@ class CloudService {
       return const CloudUploadResult(ok: false, message: '云端还没有这条行程，请先上传到云端');
     }
     if (entry.status != CloudUploadStatus.done) {
-      return const CloudUploadResult(ok: false, message: '这条行程还没上传成功，公开标记会在下次上传时生效');
+      return const CloudUploadResult(
+        ok: false,
+        message: '这条行程还没上传成功，公开标记会在下次上传时生效',
+      );
     }
     if (entry.isPublic == trip.isPublic) {
       return const CloudUploadResult(ok: true, message: '云端公开状态已是最新');
@@ -2646,8 +3044,12 @@ class CloudService {
     final newBucket = cloudBucketForStoragePath(newStoragePath);
     final bytes = cloudTripBytes(trip);
     try {
-      await backend.uploadBytesToBucket(newBucket,
-          cloudObjectPathForStoragePath(newStoragePath), bytes, 'application/json');
+      await backend.uploadBytesToBucket(
+        newBucket,
+        cloudObjectPathForStoragePath(newStoragePath),
+        bytes,
+        'application/json',
+      );
     } catch (e) {
       return CloudUploadResult(ok: false, message: '重新发布失败：$e');
     }
@@ -2668,13 +3070,14 @@ class CloudService {
       return CloudUploadResult(ok: false, message: '云端行程更新失败：$e');
     }
     if (affected == 0) {
-      return const CloudUploadResult(
-          ok: false, message: '云端找不到这条行程，请重新上传到云端');
+      return const CloudUploadResult(ok: false, message: '云端找不到这条行程，请重新上传到云端');
     }
-    _upsertQueue(entry.copyWith(
-      isPublic: trip.isPublic,
-      updatedAtMs: DateTime.now().millisecondsSinceEpoch,
-    ));
+    _upsertQueue(
+      entry.copyWith(
+        isPublic: trip.isPublic,
+        updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
     await _saveQueue();
     var deleteNote = '';
     if (oldStoragePath != newStoragePath) {
@@ -2684,9 +3087,7 @@ class CloudService {
           cloudObjectPathForStoragePath(oldStoragePath),
         );
       } catch (e) {
-        deleteNote = trip.isPublic
-            ? ''
-            : '；但旧公开文件删除失败，可能仍可访问，请稍后重试';
+        deleteNote = trip.isPublic ? '' : '；但旧公开文件删除失败，可能仍可访问，请稍后重试';
       }
     }
     return CloudUploadResult(
@@ -2695,20 +3096,14 @@ class CloudService {
     );
   }
 
-  CloudAuthResult _notConfiguredAuth() => const CloudAuthResult(
-        ok: false,
-        notConfigured: true,
-        message: '云端未配置',
-      );
+  CloudAuthResult _notConfiguredAuth() =>
+      const CloudAuthResult(ok: false, notConfigured: true, message: '云端未配置');
 
-  CloudAuthResult _notReadyAuth() => const CloudAuthResult(
-        ok: false,
-        message: '云端账号未就绪，请稍后再试',
-      );
+  CloudAuthResult _notReadyAuth() =>
+      const CloudAuthResult(ok: false, message: '云端账号未就绪，请稍后再试');
 
   /// 邮箱注册第一步：发验证码（成功后调 verifySignUpCode）。
-  Future<CloudAuthResult> signUpWithEmail(
-      String email, String password) async {
+  Future<CloudAuthResult> signUpWithEmail(String email, String password) async {
     await initialized;
     if (!isConfigured) return _notConfiguredAuth();
     final backend = _backend;
@@ -2726,14 +3121,14 @@ class CloudService {
   }
 
   /// 邮箱密码登录（一步）。
-  Future<CloudAuthResult> signInWithEmail(
-      String email, String password) async {
+  Future<CloudAuthResult> signInWithEmail(String email, String password) async {
     await initialized;
     if (!isConfigured) return _notConfiguredAuth();
     final backend = _backend;
     if (backend == null) return _notReadyAuth();
     return _completeSession(
-        await backend.signInWithEmail(email.trim(), password));
+      await backend.signInWithEmail(email.trim(), password),
+    );
   }
 
   /// 匿名账号绑邮箱第一步：发验证码（成功后调 verifyLinkCode）。
@@ -2770,8 +3165,10 @@ class CloudService {
   }
 
   /// 手机号登录：先发短信（target USER），再凭验证码登录。
-  Future<CloudAuthResult> requestPhoneSignInCode(String phone,
-      {String? captchaToken}) async {
+  Future<CloudAuthResult> requestPhoneSignInCode(
+    String phone, {
+    String? captchaToken,
+  }) async {
     await initialized;
     if (!isConfigured) return _notConfiguredAuth();
     final backend = _backend;
@@ -2789,14 +3186,20 @@ class CloudService {
 
   /// 手机号注册：先发短信（target NON_USER），再凭验证码注册。
   /// 密码留空则不写入注册请求。
-  Future<CloudAuthResult> requestPhoneSignUpCode(String phone,
-      {String? password, String? captchaToken}) async {
+  Future<CloudAuthResult> requestPhoneSignUpCode(
+    String phone, {
+    String? password,
+    String? captchaToken,
+  }) async {
     await initialized;
     if (!isConfigured) return _notConfiguredAuth();
     final backend = _backend;
     if (backend == null) return _notReadyAuth();
-    return backend.requestPhoneSignUpCode(phone,
-        password: password, captchaToken: captchaToken);
+    return backend.requestPhoneSignUpCode(
+      phone,
+      password: password,
+      captchaToken: captchaToken,
+    );
   }
 
   Future<CloudAuthResult> verifyPhoneSignUpCode(String code) async {
@@ -2827,6 +3230,50 @@ class CloudService {
     return _completeSession(result);
   }
 
+  /// 注销账号并删除当前用户的云端数据（行程行 / 轨迹文件 / 公开资料）。
+  /// 仅非匿名云端会话可用；成功后清本地会话，需重新登录才能进主界面。
+  Future<CloudAccountDeletionResult> deleteAccountAndCloudData() async {
+    await initialized;
+    if (!isConfigured) {
+      return const CloudAccountDeletionResult(
+        ok: false,
+        message: '云端未配置，无需注销账号',
+      );
+    }
+    final backend = _backend;
+    if (backend == null) {
+      return const CloudAccountDeletionResult(
+        ok: false,
+        message: '云端账号未就绪，请稍后再试',
+      );
+    }
+    final uid = currentUserId;
+    if (uid == null || uid.isEmpty || isAnonymous) {
+      return const CloudAccountDeletionResult(
+        ok: false,
+        message: '当前是匿名会话，没有可注销的账号',
+      );
+    }
+    if (backend is! CloudAccountDeletionBackend) {
+      return const CloudAccountDeletionResult(
+        ok: false,
+        message: '当前后端不支持注销账号',
+      );
+    }
+    var result = const CloudAccountDeletionResult(ok: false, message: '注销账号失败');
+    try {
+      result = await (backend as CloudAccountDeletionBackend)
+          .deleteAccountAndCloudData();
+    } catch (e) {
+      return CloudAccountDeletionResult(ok: false, message: '注销账号失败：$e');
+    }
+    if (result.ok) {
+      _status = isConfigured ? CloudStatus.ready : CloudStatus.unconfigured;
+      _bumpAuthVersion();
+    }
+    return result;
+  }
+
   /// 退出登录：清云端会话，不新建匿名账号，不删除本机行程。
   /// 退出后必须重新登录才能进入主界面。云端行程留在原账号下。
   Future<void> signOut() async {
@@ -2835,7 +3282,9 @@ class CloudService {
     if (backend == null) return;
     try {
       await backend.signOut();
-    } catch (_) {}
+    } catch (e, st) {
+      CrashLog.ignore(e, st);
+    }
     _status = isConfigured ? CloudStatus.ready : CloudStatus.unconfigured;
     _bumpAuthVersion();
   }

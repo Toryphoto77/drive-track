@@ -157,4 +157,69 @@ void main() {
       expect(find.text('--:--.---'), findsWidgets);
     });
   });
+
+  group('sectorHighlightFor（F1 式刷紫/刷绿/刷黄）', () {
+    test('快于个人历史最佳 → 紫（优先级最高）', () {
+      expect(
+        sectorHighlightFor(
+          sectorMs: 28000,
+          personalBestMs: 28500,
+          previousLapMs: 30000,
+        ),
+        SectorHighlight.purple,
+      );
+    });
+
+    test('快于上一圈但未破历史 → 绿', () {
+      expect(
+        sectorHighlightFor(
+          sectorMs: 29000,
+          personalBestMs: 28000,
+          previousLapMs: 30000,
+        ),
+        SectorHighlight.green,
+      );
+    });
+
+    test('慢于上一圈 → 黄', () {
+      expect(
+        sectorHighlightFor(
+          sectorMs: 31000,
+          personalBestMs: 28000,
+          previousLapMs: 30000,
+        ),
+        SectorHighlight.yellow,
+      );
+    });
+
+    test('没有历史也没有上一圈 → 不刷色', () {
+      expect(
+        sectorHighlightFor(sectorMs: 30000),
+        SectorHighlight.none,
+      );
+    });
+
+    test('出场圈（无成绩）不参与比较', () {
+      // 上一圈是出场圈时调用方传 null，此处只有历史可比较。
+      expect(
+        sectorHighlightFor(
+          sectorMs: 29000,
+          personalBestMs: null,
+          previousLapMs: null,
+        ),
+        SectorHighlight.none,
+      );
+    });
+
+    test('未完成分段不刷色', () {
+      expect(
+        sectorHighlightFor(
+          sectorMs: null,
+          personalBestMs: 28000,
+          previousLapMs: 30000,
+        ),
+        SectorHighlight.none,
+      );
+    });
+  });
 }

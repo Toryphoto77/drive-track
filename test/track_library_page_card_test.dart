@@ -14,6 +14,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:drive_track/card_style.dart';
 import 'package:drive_track/track_library.dart';
 import 'package:drive_track/track_library_page.dart';
 
@@ -186,6 +187,56 @@ void main() {
     await pumpCard(tester, dataVersion: 'V1.0.1', onCheck: () => tapped = true);
     await tester.tap(find.text('检测更新'));
     expect(tapped, isTrue);
+  });
+
+  testWidgets('我的赛道导入按钮使用深色紧凑次操作样式', (tester) async {
+    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: TrackLibraryPage(metas: const [], loadTrip: (_) async => null),
+        ),
+      );
+      // 整页 initState 会走 dart:io 读取本地包，全量测试并发时 500ms
+      // 偶发不够（本文件此前在完整套件里间歇失败）。这里改成有上限的
+      // 轮询，确认按钮真正出现后再断言，避免按固定时长赌 I/O。
+      final deadline = DateTime.now().add(const Duration(seconds: 8));
+      while (DateTime.now().isBefore(deadline) &&
+          find.text('从行程导入', skipOffstage: false).evaluate().isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await tester.pump();
+      }
+      await tester.pump();
+    });
+
+    final label = find.text('从行程导入', skipOffstage: false);
+    expect(label, findsOneWidget);
+    final finder = find.ancestor(
+      of: label,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is OutlinedButton,
+        skipOffstage: false,
+      ),
+    );
+    expect(finder, findsOneWidget);
+    final button = tester.widget<OutlinedButton>(finder);
+    final style = button.style!;
+    expect(style.backgroundColor?.resolve({}), CardStyle.innerCardColor);
+    expect(style.foregroundColor?.resolve({}), Colors.white70);
+    expect(style.minimumSize?.resolve({})?.height, 34);
+    expect(style.side?.resolve({})?.color, CardStyle.borderColor);
+    expect(
+      find.descendant(
+        of: finder,
+        matching: find.byIcon(Icons.file_open_outlined),
+      ),
+      findsOneWidget,
+    );
   });
 
   group('VersionTapGate（2 秒内连点 7 次解锁）', () {

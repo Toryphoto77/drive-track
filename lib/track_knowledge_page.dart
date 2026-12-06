@@ -1,4 +1,4 @@
-/// 赛道知识库页面（v1.5.2）：目录形式 + 左侧二级菜单。
+/// 赛道知识库页面：目录形式 + 左侧二级菜单。
 ///
 /// 入口在左侧菜单“赛道知识库”。内容见 track_knowledge.dart
 /// （9 分类 × 34 篇，面向赛道日新手；规则以当年规则与当日
@@ -34,7 +34,10 @@ class TrackKnowledgePage extends StatelessWidget {
         onSelect: (article) => _openArticle(context, article),
       ),
       body: ListView(
-        padding: withAppBarTopInset(context, const EdgeInsets.fromLTRB(16, 12, 16, 24)),
+        padding: withAppBarTopInset(
+          context,
+          const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        ),
         children: [
           DriveTrackCard(
             child: Text(
@@ -42,7 +45,11 @@ class TrackKnowledgePage extends StatelessWidget {
                 '面向赛道日新手的静态参考：旗语、规则、赛事架构、驾驶技术。点左上角目录可快速跳转到任意文章。规则以各赛事当年规则与当日安全简报为准；标“未核实”的内容请以官方资料为准。',
                 'A static guide for a first track day: flags, rules, how a race is built, and driving. The directory at the top left jumps to any article. That year’s rules and that day’s briefing win. Anything marked unverified should be checked against the official source.',
               ),
-              style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.5),
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 13,
+                height: 1.5,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -56,7 +63,10 @@ class TrackKnowledgePage extends StatelessWidget {
               children: [
                 Text(
                   s.t('参考来源', 'Sources'),
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 for (final source in trackKnowledgeSources)
@@ -64,7 +74,11 @@ class TrackKnowledgePage extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       '· ${knowledgeText(s.zh, source)}',
-                      style: const TextStyle(color: Colors.white54, fontSize: 12, height: 1.4),
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
                     ),
                   ),
               ],
@@ -82,7 +96,7 @@ class _DirectoryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       icon: const Icon(Icons.menu),
-      tooltip: S.of(context).t('目录', 'Contents'),
+      tooltip: '目录',
       onPressed: () => Scaffold.of(context).openDrawer(),
     );
   }
@@ -108,45 +122,58 @@ class _CategorySection extends StatelessWidget {
     final zh = S.of(context).zh;
     return DriveTrackCard(
       padding: EdgeInsets.zero,
-      child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-          child: Row(children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    knowledgeText(zh, category.title),
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        knowledgeText(zh, category.title),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        knowledgeText(zh, category.subtitle),
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    knowledgeText(zh, category.subtitle),
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
                   ),
-                ],
-              ),
+                  decoration: BoxDecoration(
+                    color: Colors.white12,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    zh
+                        ? '${category.articles.length} 篇'
+                        : '${category.articles.length}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 11),
+                  ),
+                ),
+              ],
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.white12,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                zh
-                    ? '${category.articles.length} 篇'
-                    : '${category.articles.length}',
-                style: const TextStyle(color: Colors.white70, fontSize: 11),
-              ),
-            ),
-          ]),
-        ),
-        const Divider(color: Colors.white12, height: 1),
-        for (final article in category.articles)
-          _ArticleRow(article: article),
-      ]),
+          ),
+          const Divider(color: Colors.white12, height: 1),
+          for (final article in category.articles)
+            _ArticleRow(article: article),
+        ],
+      ),
     );
   }
 }
@@ -166,17 +193,19 @@ class _ArticleRow extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-        child: Row(children: [
-          const Icon(Icons.article_outlined, size: 18, color: Colors.white54),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              knowledgeText(S.of(context).zh, article.title),
-              style: const TextStyle(color: Colors.white, fontSize: 14),
+        child: Row(
+          children: [
+            const Icon(Icons.article_outlined, size: 18, color: Colors.white54),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                knowledgeText(S.of(context).zh, article.title),
+                style: const TextStyle(color: Colors.white, fontSize: 14),
+              ),
             ),
-          ),
-          const Icon(Icons.chevron_right, size: 18, color: Colors.white38),
-        ]),
+            const Icon(Icons.chevron_right, size: 18, color: Colors.white38),
+          ],
+        ),
       ),
     );
   }
@@ -192,75 +221,93 @@ class _KnowledgeDirectory extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final total =
-        trackKnowledge.fold<int>(0, (n, c) => n + c.articles.length);
+    final total = trackKnowledge.fold<int>(0, (n, c) => n + c.articles.length);
     return Drawer(
       backgroundColor: const Color(0xFF0B0E13),
       width: 300,
       child: SafeArea(
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 8, 12),
-            child: Row(children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.t('赛道知识库', 'Track guide'),
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 8, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.t('赛道知识库', 'Track guide'),
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          s.t(
+                            '目录 · ${trackKnowledge.length} 个分类 · $total 篇文章',
+                            'Contents · ${trackKnowledge.length} sections · $total articles',
+                          ),
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      s.t(
-                        '目录 · ${trackKnowledge.length} 个分类 · $total 篇文章',
-                        'Contents · ${trackKnowledge.length} sections · $total articles',
-                      ),
-                      style: const TextStyle(color: Colors.white54, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close, size: 20),
-                tooltip: s.t('关闭目录', 'Close'),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ]),
-          ),
-          const Divider(color: Colors.white12, height: 1),
-          Expanded(
-            child: ListView(children: [
-              for (final category in trackKnowledge) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-                  child: Row(children: [
-                    Expanded(
-                      child: Text(
-                        knowledgeText(s.zh, category.title),
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    Text(
-                      s.zh
-                          ? '${category.articles.length} 篇'
-                          : '${category.articles.length}',
-                      style: const TextStyle(color: Colors.white38, fontSize: 11),
-                    ),
-                  ]),
-                ),
-                for (final article in category.articles)
-                  _DirectoryRow(
-                    article: article,
-                    selected: identical(article, current),
-                    onTap: () => onSelect(article),
                   ),
-              ],
-              const SizedBox(height: 16),
-            ]),
-          ),
-        ]),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 20),
+                    tooltip: s.t('关闭目录', 'Close'),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(color: Colors.white12, height: 1),
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final category in trackKnowledge) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              knowledgeText(s.zh, category.title),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            s.zh
+                                ? '${category.articles.length} 篇'
+                                : '${category.articles.length}',
+                            style: const TextStyle(
+                              color: Colors.white38,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    for (final article in category.articles)
+                      _DirectoryRow(
+                        article: article,
+                        selected: identical(article, current),
+                        onTap: () => onSelect(article),
+                      ),
+                  ],
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -283,24 +330,26 @@ class _DirectoryRow extends StatelessWidget {
       child: Container(
         color: selected ? Colors.white12 : Colors.transparent,
         padding: const EdgeInsets.fromLTRB(16, 9, 16, 9),
-        child: Row(children: [
-          Icon(
-            Icons.circle,
-            size: 6,
-            color: selected ? Colors.white : Colors.white38,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              knowledgeText(S.of(context).zh, article.title),
-              style: TextStyle(
-                color: selected ? Colors.white : Colors.white70,
-                fontSize: 13.5,
-                fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+        child: Row(
+          children: [
+            Icon(
+              Icons.circle,
+              size: 6,
+              color: selected ? Colors.white : Colors.white38,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                knowledgeText(S.of(context).zh, article.title),
+                style: TextStyle(
+                  color: selected ? Colors.white : Colors.white70,
+                  fontSize: 13.5,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                ),
               ),
             ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -337,12 +386,19 @@ class TrackKnowledgeArticlePage extends StatelessWidget {
         },
       ),
       body: ListView(
-        padding: withAppBarTopInset(context, const EdgeInsets.fromLTRB(16, 12, 16, 24)),
+        padding: withAppBarTopInset(
+          context,
+          const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        ),
         children: [
           DriveTrackCard(
             child: Text(
               knowledgeText(zh, article.intro),
-              style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.5),
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 14,
+                height: 1.5,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -361,11 +417,17 @@ class TrackKnowledgeArticlePage extends StatelessWidget {
           const SizedBox(height: 12),
           DriveTrackCard(
             child: Text(
-              S.of(context).t(
-                '规则以各赛事当年规则与当日安全简报为准；标“未核实”的内容请以官方资料为准。',
-                'That year’s rules and that day’s briefing win. Anything marked unverified should be checked against the official source.',
+              S
+                  .of(context)
+                  .t(
+                    '规则以各赛事当年规则与当日安全简报为准；标“未核实”的内容请以官方资料为准。',
+                    'That year’s rules and that day’s briefing win. Anything marked unverified should be checked against the official source.',
+                  ),
+              style: const TextStyle(
+                color: Colors.white54,
+                fontSize: 12,
+                height: 1.4,
               ),
-              style: const TextStyle(color: Colors.white54, fontSize: 12, height: 1.4),
             ),
           ),
         ],
@@ -387,7 +449,8 @@ class _BulletText extends StatelessWidget {
       idx = text.indexOf(':');
       colon = ':';
     }
-    final hasLead = idx > 0 &&
+    final hasLead =
+        idx > 0 &&
         idx <= 48 &&
         !text.substring(0, idx).contains('。') &&
         !text.substring(0, idx).contains('；');
@@ -405,13 +468,18 @@ class _BulletText extends StatelessWidget {
           child: RichText(
             text: TextSpan(
               style: const TextStyle(
-                  color: Colors.white70, fontSize: 13, height: 1.5),
+                color: Colors.white70,
+                fontSize: 13,
+                height: 1.5,
+              ),
               children: [
                 if (lead != null)
                   TextSpan(
                     text: '$lead$colon',
                     style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.bold),
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 TextSpan(text: body),
               ],

@@ -1,3 +1,4 @@
+import 'crash_log.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -189,27 +190,22 @@ class ObdStatus {
     Object? coolantC = _unset,
     String? error,
     bool clearReadings = false,
-  }) =>
-      ObdStatus(
-        connected: connected ?? this.connected,
-        connecting: connecting ?? this.connecting,
-        deviceName: deviceName ?? this.deviceName,
-        speedKmh: clearReadings
-            ? null
-            : (speedKmh == _unset ? this.speedKmh : speedKmh as double?),
-        rpm: clearReadings
-            ? null
-            : (rpm == _unset ? this.rpm : rpm as double?),
-        throttlePct: clearReadings
-            ? null
-            : (throttlePct == _unset
-                ? this.throttlePct
-                : throttlePct as double?),
-        coolantC: clearReadings
-            ? null
-            : (coolantC == _unset ? this.coolantC : coolantC as double?),
-        error: error ?? this.error,
-      );
+  }) => ObdStatus(
+    connected: connected ?? this.connected,
+    connecting: connecting ?? this.connecting,
+    deviceName: deviceName ?? this.deviceName,
+    speedKmh: clearReadings
+        ? null
+        : (speedKmh == _unset ? this.speedKmh : speedKmh as double?),
+    rpm: clearReadings ? null : (rpm == _unset ? this.rpm : rpm as double?),
+    throttlePct: clearReadings
+        ? null
+        : (throttlePct == _unset ? this.throttlePct : throttlePct as double?),
+    coolantC: clearReadings
+        ? null
+        : (coolantC == _unset ? this.coolantC : coolantC as double?),
+    error: error ?? this.error,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -225,15 +221,15 @@ class ObdStatus {
 
   @override
   int get hashCode => Object.hash(
-        connected,
-        connecting,
-        deviceName,
-        speedKmh,
-        rpm,
-        throttlePct,
-        coolantC,
-        error,
-      );
+    connected,
+    connecting,
+    deviceName,
+    speedKmh,
+    rpm,
+    throttlePct,
+    coolantC,
+    error,
+  );
 }
 
 /// OBD 状态文案（纯函数，供设备中心 / 录制页共用）。
@@ -286,8 +282,7 @@ class MethodChannelObdPlatform implements ObdPlatform {
           _connectedController.add(null);
           break;
         case 'obdDisconnected':
-          _disconnectedController
-              .add((e['reason'] ?? '').toString());
+          _disconnectedController.add((e['reason'] ?? '').toString());
           break;
       }
     }, onError: (_) {});
@@ -304,8 +299,7 @@ class MethodChannelObdPlatform implements ObdPlatform {
   Future<void> disconnect() => Native.disconnectObd();
 
   @override
-  Future<void> sendCommand(String command) =>
-      Native.sendObdCommand(command);
+  Future<void> sendCommand(String command) => Native.sendObdCommand(command);
 
   @override
   Stream<String> get responses => _lineController.stream;
@@ -334,8 +328,9 @@ class ObdService {
   final Duration speedPollInterval;
   final Duration slowPollInterval;
 
-  final ValueNotifier<ObdStatus> statusNotifier =
-      ValueNotifier<ObdStatus>(ObdStatus.disconnected);
+  final ValueNotifier<ObdStatus> statusNotifier = ValueNotifier<ObdStatus>(
+    ObdStatus.disconnected,
+  );
 
   ObdStatus get status => statusNotifier.value;
 
@@ -400,8 +395,10 @@ class ObdService {
     return _connectInternal(address, deviceName: deviceName);
   }
 
-  Future<bool> _connectInternal(String address,
-      {String deviceName = ''}) async {
+  Future<bool> _connectInternal(
+    String address, {
+    String deviceName = '',
+  }) async {
     if (_disposed) return false;
     _address = address;
     _deviceName = deviceName;
@@ -409,17 +406,17 @@ class ObdService {
     try {
       _connectCompleter = Completer<void>();
       await platform.connect(address);
-      await _connectCompleter!.future
-          .timeout(const Duration(seconds: 15));
+      await _connectCompleter!.future.timeout(const Duration(seconds: 15));
     } catch (_) {
-      _fail('连接超时：请确认 ELM327 已开机、在系统蓝牙里已配对，'
-          '且未被其它 App 占用。');
+      _fail(
+        '连接超时：请确认 ELM327 已开机、在系统蓝牙里已配对，'
+        '且未被其它 App 占用。',
+      );
       return false;
     }
     // 初始化序列：只有 ATZ 超时才算失败（山寨 ELM327 其余命令
     // 偶有慢响应，解析层已容忍回显，失败也继续轮询、不假装断线）。
-    final atz = await _sendCommand('ATZ',
-        timeout: const Duration(seconds: 3));
+    final atz = await _sendCommand('ATZ', timeout: const Duration(seconds: 3));
     if (atz == null || atz.timedOut || _disposed) {
       _fail('ELM327 无响应：请确认设备已开机且未被其它 App 占用。');
       return false;
@@ -429,8 +426,7 @@ class ObdService {
       if (_disposed) return false;
     }
     if (_disposed) return false;
-    _setStatus(ObdStatus(
-        connected: true, deviceName: _deviceName, error: ''));
+    _setStatus(ObdStatus(connected: true, deviceName: _deviceName, error: ''));
     _startPolling();
     return true;
   }
@@ -444,7 +440,7 @@ class ObdService {
     _inFlight = null;
     try {
       await platform.disconnect();
-    } catch (_) {}
+    } catch (e, st) { CrashLog.ignore(e, st); }
     recorder?.clearObdSpeed();
     _setStatus(ObdStatus.disconnected);
     if (addr != null) {
@@ -467,8 +463,7 @@ class ObdService {
     _inFlight = null;
     _address = null;
     recorder?.clearObdSpeed();
-    _setStatus(ObdStatus(
-        error: error.isEmpty ? 'OBD 已断开' : error));
+    _setStatus(ObdStatus(error: error.isEmpty ? 'OBD 已断开' : error));
   }
 
   void _onSocketDisconnected() {
@@ -494,7 +489,7 @@ class ObdService {
       _reconnectTried = true;
       try {
         await platform.disconnect();
-      } catch (_) {}
+      } catch (e, st) { CrashLog.ignore(e, st); }
       final ok = await _connectInternal(addr, deviceName: name);
       _dropHandling = false;
       if (ok) return;
@@ -551,8 +546,10 @@ class ObdService {
     }
     if (!sendOk) {
       _inFlight = null;
-      return (readings: const ObdReadings(errorKind: 'SEND_FAILED'),
-          timedOut: false);
+      return (
+        readings: const ObdReadings(errorKind: 'SEND_FAILED'),
+        timedOut: false,
+      );
     }
     String raw;
     var timedOut = false;
@@ -654,8 +651,7 @@ class ObdService {
 
 /// 全局 OBD 服务（MethodChannel 真实实现；main.dart 在 _init 里
 /// attachRecorder）。设备中心默认用它，测试可另建 ObdService。
-final ObdService obdService =
-    ObdService(platform: MethodChannelObdPlatform());
+final ObdService obdService = ObdService(platform: MethodChannelObdPlatform());
 
 /// OBD 连接状态的唯一共享源（录制页药丸 / 复盘页只读）。
 final ValueNotifier<ObdStatus> obdStatus = obdService.statusNotifier;

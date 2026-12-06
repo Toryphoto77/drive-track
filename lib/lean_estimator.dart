@@ -55,14 +55,13 @@ class LeanEstimator {
   LeanEstimator({
     required List<double> forward,
     required List<double> gravityRef,
-  })  : _forward = _normalized(forward),
-        _gravityRef = _normalized(gravityRef),
-        _gEst = _normalized(gravityRef);
+  }) : _forward = _normalized(forward),
+       _gravityRef = _normalized(gravityRef),
+       _gEst = _normalized(gravityRef);
 
   static List<double> _normalized(List<double> v) {
     if (v.length < 3) return [0, 0, -1];
-    final n =
-        math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    final n = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     if (n < 1e-9) return [0, 0, -1];
     return [v[0] / n, v[1] / n, v[2] / n];
   }
@@ -91,12 +90,12 @@ class LeanEstimator {
 
     // 2) 加速度计纠漂：只在 |a| 接近 1g 时信任（低动态）。
     final aMag = math.sqrt(
-        accel[0] * accel[0] + accel[1] * accel[1] + accel[2] * accel[2]);
+      accel[0] * accel[0] + accel[1] * accel[1] + accel[2] * accel[2],
+    );
     double trust = 0;
     if (aMag > 1e-6) {
       final dev = (aMag - _g).abs();
-      trust = (( _accelTrustNone - dev) /
-              (_accelTrustNone - _accelTrustFull))
+      trust = ((_accelTrustNone - dev) / (_accelTrustNone - _accelTrustFull))
           .clamp(0.0, 1.0);
       if (trust > 0) {
         final gAcc = [-accel[0] / aMag, -accel[1] / aMag, -accel[2] / aMag];
@@ -127,10 +126,8 @@ class LeanEstimator {
     final de = e[0] * f[0] + e[1] * f[1] + e[2] * f[2];
     final rp = [r[0] - dr * f[0], r[1] - dr * f[1], r[2] - dr * f[2]];
     final ep = [e[0] - de * f[0], e[1] - de * f[1], e[2] - de * f[2]];
-    final nr =
-        math.sqrt(rp[0] * rp[0] + rp[1] * rp[1] + rp[2] * rp[2]);
-    final ne =
-        math.sqrt(ep[0] * ep[0] + ep[1] * ep[1] + ep[2] * ep[2]);
+    final nr = math.sqrt(rp[0] * rp[0] + rp[1] * rp[1] + rp[2] * rp[2]);
+    final ne = math.sqrt(ep[0] * ep[0] + ep[1] * ep[1] + ep[2] * ep[2]);
     if (nr < 1e-6 || ne < 1e-6) return 0;
     final rpn = [rp[0] / nr, rp[1] / nr, rp[2] / nr];
     final epn = [ep[0] / ne, ep[1] / ne, ep[2] / ne];

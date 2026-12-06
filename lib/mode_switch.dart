@@ -5,15 +5,15 @@ import 'package:flutter/material.dart';
 import 'app_locale.dart';
 import 'checkered_flag.dart';
 
-/// 街道 / 赛道分段控件（v0.1.5 重做：药丸开关 + 方格旗动画）。
+/// 街道 / 赛道分段控件（药丸开关 + 方格旗动画）。
 ///
-/// 布局约定（v0.1.5 起，不要再放回旧位置）：
+/// 布局约定：
 /// 首页正常流里，放在标定与开始记录两个大方块的正上方、紧贴
 /// 大方块（_buildModePages 里，PageView 之后、BigActionButtons
 /// 之前），与大方块的左右边距一致；街道为默认。
 /// 骑行模式下调用方不渲染本组件（赛道选择对骑行无意义）。
 ///
-/// v1.8.3：按用户要求，首页「自定义」入口下线，只保留街道 / 赛道
+/// 首页不提供「自定义」入口，只保留街道 / 赛道
 /// 两段。[DriveSurface.custom] 仍保留枚举值供旧状态兼容，但不再
 /// 出现在切换控件里；自定义赛道的创建入口仍在赛道目录底部表里。
 ///
@@ -38,10 +38,10 @@ bool surfaceUsesLapTiming(DriveSurface surface) =>
 
 extension DriveSurfaceLabel on DriveSurface {
   String get label => switch (this) {
-        DriveSurface.street => '街道',
-        DriveSurface.custom => '自定义',
-        DriveSurface.track => '赛道',
-      };
+    DriveSurface.street => '街道',
+    DriveSurface.custom => '自定义',
+    DriveSurface.track => '赛道',
+  };
 }
 
 /// “街道 | 赛道”药丸开关（不含赛道选择器本身）。
@@ -121,7 +121,9 @@ class _ModeSwitchState extends State<ModeSwitch>
       return Expanded(
         child: InkWell(
           borderRadius: BorderRadius.circular(999),
-          onTap: widget.enabled ? () => widget.onSurfaceChanged?.call(surface) : null,
+          onTap: widget.enabled
+              ? () => widget.onSurfaceChanged?.call(surface)
+              : null,
           child: Center(
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -151,10 +153,13 @@ class _ModeSwitchState extends State<ModeSwitch>
                     child: AnimatedBuilder(
                       animation: _flagAnim,
                       builder: (_, child) {
-                        final p = Curves.easeOutCubic.transform(_flagAnim.value);
+                        final p = Curves.easeOutCubic.transform(
+                          _flagAnim.value,
+                        );
                         final scale = 0.3 + 0.7 * p;
                         // 轻微挥动：振幅随进度衰减到 0，收尾时旗面端正。
-                        final wave = math.sin(_flagAnim.value * math.pi * 3) *
+                        final wave =
+                            math.sin(_flagAnim.value * math.pi * 3) *
                             0.12 *
                             (1 - _flagAnim.value);
                         return Transform.scale(
@@ -185,7 +190,7 @@ class _ModeSwitchState extends State<ModeSwitch>
         ),
         child: Stack(
           children: [
-            // 两段滑块：街道 / 赛道（v1.8.3 起首页不再提供「自定义」）。
+            // 两段滑块：街道 / 赛道（首页不再提供「自定义」）。
             AnimatedAlign(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOutCubic,
@@ -203,10 +208,12 @@ class _ModeSwitchState extends State<ModeSwitch>
                 ),
               ),
             ),
-            Row(children: [
-              segment(DriveSurface.street),
-              segment(DriveSurface.track),
-            ]),
+            Row(
+              children: [
+                segment(DriveSurface.street),
+                segment(DriveSurface.track),
+              ],
+            ),
           ],
         ),
       ),
@@ -257,16 +264,14 @@ class ModeSwitchSection extends StatelessWidget {
           if (surface == DriveSurface.track) ...[
             const SizedBox(height: 8),
             trackSelector ??
-                const Text(
-                  '赛道选择暂不可用。',
+                Text('赛道选择暂不可用。',
                   style: TextStyle(color: Colors.white38, fontSize: 12),
                 ),
           ],
           if (surface == DriveSurface.track)
             const Padding(
               padding: EdgeInsets.only(top: 6),
-              child: Text(
-                '示意轮廓，非官方测绘',
+              child: Text('示意轮廓，非官方测绘',
                 style: TextStyle(color: Colors.white38, fontSize: 10),
               ),
             ),

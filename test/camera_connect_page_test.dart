@@ -114,8 +114,9 @@ void main() {
     });
   });
 
-  testWidgets('v1.2.12 camera connect page renders one big scan card',
-      (WidgetTester tester) async {
+  testWidgets('v1.2.12 camera connect page renders one big scan card', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -132,9 +133,10 @@ void main() {
     // AppBar 标题与大卡片标题同名，共 2 处。
     expect(find.text('连接运动相机'), findsNWidgets(2));
     expect(find.text('扫描相机'), findsOneWidget);
-    expect(find.text('搜到的相机'), findsOneWidget);
-    // 极简卡片：不再显示长说明，只保留一行扫描状态。
-    expect(find.text('尚未扫描，点「扫描相机」。'), findsOneWidget);
+    expect(find.text('搜到的相机'), findsNothing);
+    // 空态只在扫描卡出现一次，不再重复列表标题、空态与长说明。
+    expect(find.text('打开相机后点扫描'), findsOneWidget);
+    expect(find.textContaining('一次只能连一台蓝牙设备'), findsNothing);
     // 未扫描时不出现假的已连接 / 假的同步录像入口。
     expect(find.text('已连接相机'), findsNothing);
     expect(find.text('开始同步录像（待接入）'), findsNothing);
@@ -145,8 +147,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('v1.2.12 device center entry opens the unified page',
-      (WidgetTester tester) async {
+  testWidgets('v1.2.12 device center entry opens the unified page', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -160,11 +163,13 @@ void main() {
       ),
     );
     await tester.pump();
-    // v1.7.1：相机入口收进「可添加设备」行，点“运动相机”整行进连接页。
-    expect(find.text('运动相机'), findsOneWidget);
+    expect(find.text('匹配设备'), findsOneWidget);
+    expect(find.text('运动相机'), findsNothing);
     expect(find.text('扫描 GoPro 设备'), findsNothing);
-    await tester.tap(find.text('运动相机'));
-    await tester.pumpAndSettle();
+    await tester.tap(find.text('匹配设备'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(CameraConnectPage), findsOneWidget);
     expect(find.text('扫描相机'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

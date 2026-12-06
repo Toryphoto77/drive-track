@@ -1,4 +1,4 @@
-/// v1.2.0 第 6 项：赛中显示方案 A（新增文件，不改动已有文件）。
+/// 赛中显示方案 A。
 ///
 /// 用户定版方案 A，严格执行：
 /// - 地图区不再显示地图：本 widget 不含任何地图，只显示大数字当前圈
@@ -42,6 +42,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
 import 'live_lap_timer_text.dart';
 
 import 'track_live_g.dart';
@@ -52,6 +53,8 @@ const Color _kBorder = Color(0xFF2A2A2A);
 const Color _kGreen = Color(0xFF22C55E);
 const Color _kRed = Color(0xFFE10600);
 const Color _kGray = Color(0xFF9CA3AF);
+const Color _kPurple = Color(0xFFB026FF);
+const Color _kYellow = Color(0xFFEAB308);
 
 /// 分段 delta 着色（纯函数，与分析页共用）：
 /// 负 = 更快（绿），正 = 更慢（红），0 或 null = 灰（持平/未完成）。
@@ -59,6 +62,45 @@ Color sectorDeltaColor(int? deltaMs) {
   if (deltaMs == null || deltaMs == 0) return _kGray;
   return deltaMs < 0 ? _kGreen : _kRed;
 }
+
+/// F1 式分段高亮（纯函数）：
+/// - [SectorHighlight.purple]：该段快于本赛道个人历史最佳分段；
+/// - [SectorHighlight.green]：快于上一有效圈同段；
+/// - [SectorHighlight.yellow]：慢于（或持平）上一有效圈同段；
+/// - [SectorHighlight.none]：没有可比较的数据，保持灰。
+///
+/// 优先级：紫 > 绿 > 黄。历史最佳入参来自本赛道历史行程（不含本次
+/// 正在跑的圈），上一圈只认计入成绩的圈——出场圈不与正式圈比较，
+/// 否则第 2 圈会被“出场圈慢”刷成一片绿，误导驾驶。
+SectorHighlight sectorHighlightFor({
+  required int? sectorMs,
+  int? personalBestMs,
+  int? previousLapMs,
+}) {
+  if (sectorMs == null || sectorMs <= 0) return SectorHighlight.none;
+  if (personalBestMs != null &&
+      personalBestMs > 0 &&
+      sectorMs < personalBestMs) {
+    return SectorHighlight.purple;
+  }
+  if (previousLapMs != null && previousLapMs > 0) {
+    return sectorMs < previousLapMs
+        ? SectorHighlight.green
+        : SectorHighlight.yellow;
+  }
+  return SectorHighlight.none;
+}
+
+/// 高亮色（紫/绿/黄/灰）。
+Color sectorHighlightColor(SectorHighlight h) => switch (h) {
+  SectorHighlight.purple => _kPurple,
+  SectorHighlight.green => _kGreen,
+  SectorHighlight.yellow => _kYellow,
+  SectorHighlight.none => _kGray,
+};
+
+/// 分段高亮枚举，见 [sectorHighlightFor]。
+enum SectorHighlight { none, purple, green, yellow }
 
 /// 实时 Delta（ms，分段级，纯函数）：预测圈 - 最佳圈，即已完成
 /// 分段 delta 之和。仅当计时器配置了真实扇区点时有效；无扇区点
@@ -76,7 +118,7 @@ int? liveDeltaMsFor({
 }
 
 /// Delta 指示条填充比例（0~1，纯函数，可单测）：
-/// 对数缩放口径（v1.2.15，由线性 10 秒满格改为对数，理由如下）：
+/// 对数缩放口径（由线性 10 秒满格改为对数，理由如下）：
 /// - 分段级 Delta 的典型量级是几百毫秒：线性 10 秒满格下 500ms
 ///   只占半条的 5%，余光根本看不见，条形同虚设；
 /// - 对数缩放让小 Delta 可见，同时不让小 Delta 看起来像大 Delta：
@@ -90,8 +132,8 @@ double deltaBarFraction(int? deltaMs) {
   if (deltaMs == null || deltaMs == 0) return 0;
   const tauMs = 500.0;
   const fullScaleMs = 10000.0;
-  final frac = math.log(1 + deltaMs.abs() / tauMs) /
-      math.log(1 + fullScaleMs / tauMs);
+  final frac =
+      math.log(1 + deltaMs.abs() / tauMs) / math.log(1 + fullScaleMs / tauMs);
   return frac.clamp(0.0, 1.0);
 }
 
@@ -104,57 +146,61 @@ class _DeltaBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final w = constraints.maxWidth;
-      final d = deltaMs;
-      final frac = deltaBarFraction(d);
-      final half = w / 2;
-      final fillW = half * frac;
-      return SizedBox(
-        height: 6,
-        child: Stack(children: [
-          Container(
-            decoration: BoxDecoration(
-              color: const Color(0xFF2A2A2A),
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-          if (d != null && d < 0)
-            Positioned(
-              left: half,
-              top: 0,
-              bottom: 0,
-              width: fillW,
-              child: Container(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final d = deltaMs;
+        final frac = deltaBarFraction(d);
+        final half = w / 2;
+        final fillW = half * frac;
+        return SizedBox(
+          height: 6,
+          child: Stack(
+            children: [
+              Container(
                 decoration: BoxDecoration(
-                  color: _kGreen,
+                  color: const Color(0xFF2A2A2A),
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
-            ),
-          if (d != null && d > 0)
-            Positioned(
-              left: half - fillW,
-              top: 0,
-              bottom: 0,
-              width: fillW,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: _kRed,
-                  borderRadius: BorderRadius.circular(3),
+              if (d != null && d < 0)
+                Positioned(
+                  left: half,
+                  top: 0,
+                  bottom: 0,
+                  width: fillW,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: _kGreen,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
                 ),
+              if (d != null && d > 0)
+                Positioned(
+                  left: half - fillW,
+                  top: 0,
+                  bottom: 0,
+                  width: fillW,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: _kRed,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              Positioned(
+                left: half - 1,
+                top: 0,
+                bottom: 0,
+                width: 2,
+                child: Container(color: Colors.white38),
               ),
-            ),
-          Positioned(
-            left: half - 1,
-            top: 0,
-            bottom: 0,
-            width: 2,
-            child: Container(color: Colors.white38),
+            ],
           ),
-        ]),
-      );
-    });
+        );
+      },
+    );
   }
 }
 
@@ -175,6 +221,16 @@ class TrackSessionDisplay extends StatelessWidget {
   /// 不在列表里（按 [sectorLabels] 长度补 '--'）。与 [sectorDeltasMs]
   /// 下标口径一致，均来自 LapTimer.currentCompletedSectorsMs。
   final List<int> sectorTimesMs;
+
+  /// 本赛道个人历史最佳分段用时（ms，第 i 项对应第 i 段，缺失为
+  /// null/越界 = 无历史）。只来自历史行程、不含正在跑的本次，
+  /// 用于 F1 式刷紫；不传则没有紫，不编造历史。
+  final List<int?> sectorBestTimesMs;
+
+  /// 上一有效圈的分段用时（ms，第 i 项对应第 i 段）。只由调用方
+  /// 传入计入成绩的上一圈（出场圈/无效圈不传入），用于刷绿/刷黄；
+  /// 不传则没有绿/黄。
+  final List<int?> sectorPrevTimesMs;
 
   /// 当前正在跑的分段下标（0 起）；无真实扇区点、或无法确定时为
   /// null（不做高亮，不猜当前段）。
@@ -231,7 +287,7 @@ class TrackSessionDisplay extends StatelessWidget {
   /// 只重建自身，不重建整个面板、不干扰大计时 ticker。
   final LiveGSource? liveGSource;
 
-  /// v1.5.7 卡丁精简档：只留当前圈时段、圈号、Delta（数字 + 边缘条），
+  /// 卡丁精简档：只留当前圈时段、圈号、Delta（数字 + 边缘条），
   /// 去掉分段表、最佳/预测/理论与 G 值行。卡丁车速低、圈短、驾驶中
   /// 注意力全在路面，三数原则够用；汽车/摩托保持默认 false 的完整面板。
   final bool compact;
@@ -242,6 +298,8 @@ class TrackSessionDisplay extends StatelessWidget {
     required this.currentLapMs,
     required this.sectorDeltasMs,
     this.sectorTimesMs = const [],
+    this.sectorBestTimesMs = const [],
+    this.sectorPrevTimesMs = const [],
     this.currentSectorIndex,
     this.liveDeltaMs,
     this.showDelta = true,
@@ -273,9 +331,7 @@ class TrackSessionDisplay extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            currentLapNumber <= 0
-                ? '发车圈'
-                : '当前圈 · 第 $currentLapNumber 圈',
+            currentLapNumber <= 0 ? '发车圈' : '当前圈 · 第 $currentLapNumber 圈',
             style: const TextStyle(color: Colors.white54, fontSize: 12),
           ),
           const SizedBox(height: 2),
@@ -302,8 +358,7 @@ class TrackSessionDisplay extends StatelessWidget {
           if (isPaused)
             const Padding(
               padding: EdgeInsets.only(top: 4),
-              child: Text(
-                '已自动暂停，暂停时长不计入圈速',
+              child: Text('已自动暂停，暂停时长不计入圈速',
                 style: TextStyle(color: _kRed, fontSize: 12),
               ),
             ),
@@ -316,8 +371,7 @@ class TrackSessionDisplay extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              const Text(
-                '实时 Delta',
+              Text('实时 Delta',
                 style: TextStyle(color: Colors.white54, fontSize: 12),
               ),
               const SizedBox(width: 8),
@@ -350,8 +404,7 @@ class TrackSessionDisplay extends StatelessWidget {
           // 一行分段色块：每段给分段用时 + 带正负号的 delta 数字；
           // 当前跑的段白边高亮；未完成分段两项均为 '--'，不补数。
           if (labels.isEmpty)
-            const Text(
-              '分段：扇区待核',
+            Text('分段：扇区待核',
               style: TextStyle(color: Colors.white54, fontSize: 13),
             )
           else
@@ -359,72 +412,26 @@ class TrackSessionDisplay extends StatelessWidget {
               children: [
                 for (var i = 0; i < labels.length; i++)
                   Expanded(
-                    child: Container(
-                      margin: EdgeInsets.only(
-                          right: i == labels.length - 1 ? 0 : 6),
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 10, horizontal: 4),
-                      decoration: BoxDecoration(
-                        color: sectorDeltaColor(
-                                showDelta && i < sectorDeltasMs.length
-                                    ? sectorDeltasMs[i]
-                                    : null)
-                            .withValues(
-                                alpha: currentSectorIndex == i
-                                    ? 0.30
-                                    : 0.18),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: currentSectorIndex == i
-                              ? Colors.white
-                              : sectorDeltaColor(
-                                  showDelta && i < sectorDeltasMs.length
-                                      ? sectorDeltasMs[i]
-                                      : null),
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            labels[i],
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            i < sectorTimesMs.length
-                                ? LapTimer.formatLapTime(sectorTimesMs[i])
-                                : '--',
-                            style: TextStyle(
-                              color: i < sectorTimesMs.length
-                                  ? Colors.white
-                                  : Colors.white54,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            showDelta && i < sectorDeltasMs.length
-                                ? LapTimer.formatDelta(sectorDeltasMs[i])
-                                : '--',
-                            style: TextStyle(
-                              color: sectorDeltaColor(
-                                  showDelta && i < sectorDeltasMs.length
-                                      ? sectorDeltasMs[i]
-                                      : null),
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    child: _sectorBox(i, labels[i]),
                   ),
               ],
+            ),
+          // F1 式配色图例：只有确实有历史/上一圈数据（会刷色）时才出现，
+          // 避免在无对比数据的赛道上摆一排永远不亮的色标。
+          if (showDelta &&
+              labels.isNotEmpty &&
+              (sectorBestTimesMs.isNotEmpty || sectorPrevTimesMs.isNotEmpty))
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: const [
+                  _SectorLegendDot(_kPurple, '紫 = 快于个人历史最佳'),
+                  _SectorLegendDot(_kGreen, '绿 = 快于上一圈'),
+                  _SectorLegendDot(_kYellow, '黄 = 慢于上一圈'),
+                ],
+              ),
             ),
           const SizedBox(height: 10),
           // 目标行：预测圈、最佳圈、理论最优（上一圈已在下方圈速列表
@@ -433,15 +440,15 @@ class TrackSessionDisplay extends StatelessWidget {
             children: [
               Expanded(
                 child: _smallStat(
-                    '预测圈', LapTimer.formatLapTime(predictedLapMs)),
+                  '预测圈',
+                  LapTimer.formatLapTime(predictedLapMs),
+                ),
               ),
               Expanded(
-                child: _smallStat(
-                    '最佳圈', LapTimer.formatLapTime(bestLapMs)),
+                child: _smallStat('最佳圈', LapTimer.formatLapTime(bestLapMs)),
               ),
               Expanded(
-                child: _smallStat(
-                    '理论最优', LapTimer.formatLapTime(optimalLapMs)),
+                child: _smallStat('理论最优', LapTimer.formatLapTime(optimalLapMs)),
               ),
             ],
           ),
@@ -463,7 +470,7 @@ class TrackSessionDisplay extends StatelessWidget {
     );
   }
 
-  /// v1.5.7 卡丁精简档：大数字 + 圈号 + Delta 数字与边缘条。
+  /// 卡丁精简档：大数字 + 圈号 + Delta 数字与边缘条。
   /// 数据全部复用本 widget 的入参，不另算一套。
   Widget _buildCompact() {
     final delta = showDelta ? liveDeltaMs : null;
@@ -525,8 +532,7 @@ class TrackSessionDisplay extends StatelessWidget {
                 if (isPaused)
                   const Padding(
                     padding: EdgeInsets.only(top: 2),
-                    child: Text(
-                      '已自动暂停，暂停时长不计入圈速',
+                    child: Text('已自动暂停，暂停时长不计入圈速',
                       style: TextStyle(color: _kRed, fontSize: 12),
                     ),
                   ),
@@ -561,12 +567,82 @@ class TrackSessionDisplay extends StatelessWidget {
     );
   }
 
+  /// 单个分段格：F1 式刷紫/刷绿/刷黄（见 [sectorHighlightFor]），
+  /// 没有比较数据时回落到按 delta 的绿/红，行为与旧版一致。
+  Widget _sectorBox(int i, String label) {
+    final sectorMs = i < sectorTimesMs.length ? sectorTimesMs[i] : null;
+    final bestMs = i < sectorBestTimesMs.length
+        ? sectorBestTimesMs[i]
+        : null;
+    final prevMs = i < sectorPrevTimesMs.length
+        ? sectorPrevTimesMs[i]
+        : null;
+    final highlight = showDelta
+        ? sectorHighlightFor(
+            sectorMs: sectorMs,
+            personalBestMs: bestMs,
+            previousLapMs: prevMs,
+          )
+        : SectorHighlight.none;
+    final delta = showDelta && i < sectorDeltasMs.length
+        ? sectorDeltasMs[i]
+        : null;
+    final color = highlight != SectorHighlight.none
+        ? sectorHighlightColor(highlight)
+        : sectorDeltaColor(delta);
+    final current = currentSectorIndex == i;
+    return Container(
+      margin: EdgeInsets.only(right: i == sectorLabels.length - 1 ? 0 : 6),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: current ? 0.30 : 0.18),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: current ? Colors.white : color,
+          width: highlight != SectorHighlight.none ? 1.4 : 1,
+        ),
+      ),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            sectorMs == null ? '--' : LapTimer.formatLapTime(sectorMs),
+            style: TextStyle(
+              color: sectorMs == null ? Colors.white54 : Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            showDelta && delta != null ? LapTimer.formatDelta(delta) : '--',
+            style: TextStyle(
+              color: sectorDeltaColor(delta),
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _smallStat(String label, String value) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: const TextStyle(color: Colors.white54, fontSize: 11)),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white54, fontSize: 11),
+        ),
         const SizedBox(height: 2),
         Text(
           value,
@@ -581,7 +657,34 @@ class TrackSessionDisplay extends StatelessWidget {
   }
 }
 
-/// v1.2.17 赛道页：段速 + 到下一计时线距离行（放在 TrackSessionDisplay
+/// 分段配色小图例（圆点 + 文案）。
+class _SectorLegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _SectorLegendDot(this.color, this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white54, fontSize: 10),
+        ),
+      ],
+    );
+  }
+}
+
+/// 赛道页：段速 + 到下一计时线距离行（放在 TrackSessionDisplay
 /// 下方，赛道页内）。
 ///
 /// - 段速：调用方传计时器 [LapTimer.sectorSpeeds]（与分段标签等长，
@@ -644,12 +747,12 @@ class TrackSectorSpeedRow extends StatelessWidget {
           ),
           if (nextLineDistanceM != null) ...[
             const SizedBox(width: 8),
-            Text(
-              '距下一计时线 ${nextLineDistanceM!.toStringAsFixed(0)} m',
+            Text('距下一计时线 ${nextLineDistanceM!.toStringAsFixed(0)} m',
               style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold),
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ],
         ],

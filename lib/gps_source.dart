@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// 行程 GPS 来源（v1.2.16，B 路：行程 GPS 来源标签）。
+/// 行程 GPS 来源（B 路：行程 GPS 来源标签）。
 ///
 /// 只做来源标注：不改接管/回落逻辑，不改计时判定与圈速口径。
 /// 来源只在保存新行程时由轨迹点 provider 统计一次后存入索引
@@ -11,7 +11,7 @@ enum GpsSource { external, phone, mixed, unknown }
 extension GpsSourceLabel on GpsSource {
   /// 中文标签。unknown 无标签（界面不显示）。
   String get label => switch (this) {
-    GpsSource.external => '外接 GPS',
+    GpsSource.external => 'GPS模块',
     GpsSource.phone => '手机 GPS',
     GpsSource.mixed => '混合',
     GpsSource.unknown => '',
@@ -160,7 +160,8 @@ class ExternalGpsStatus {
   );
 
   /// 赛道模式的硬件门槛：连接活跃、非二进制待解析设备、3 秒内有定位、
-  /// 且更新率达到 5Hz。少一条都不放行——手机内置 1Hz 不满足。
+  /// 且更新率达到 5Hz。少一条都不放行——手机定位的实际输出频率和精度
+  /// 受机型/芯片限制，不能作为赛道计时依据。
   bool get hardwareReady {
     if (!connected || binaryOnly || lastFixAtMs <= 0) return false;
     final ageMs = DateTime.now().millisecondsSinceEpoch - lastFixAtMs;

@@ -10,6 +10,10 @@ import 'cloud_page.dart';
 import 'empty_hud.dart';
 import 'cloud_service.dart';
 import 'home_layout.dart';
+import 'track_widgets.dart';
+import 'vehicle_brand_logo.dart';
+import 'vehicle_markers.dart';
+import 'vehicle_profile.dart';
 
 /// 全新个人页（v0.1.3 分工：个人页 UI 重做）。
 ///
@@ -82,29 +86,43 @@ class MyTripItem {
 
 /// 一条成就：[achieved] 由调用方按本机真实行程条件算出；
 /// [progress] 为 0..1 的真实进度，为 null 时只显示达成 / 未达成。
+/// [iconName] 可选图标/emoji，[desc] 可选富文本描述。
 class MyAchievement {
   final String title;
   final bool achieved;
   final double? progress;
+  final String? iconName;
+  final String? desc;
   const MyAchievement({
     required this.title,
     required this.achieved,
     this.progress,
+    this.iconName,
+    this.desc,
   });
 }
 
 /// 我的页顶部的“最佳圈速”摘要：赛道名 / 时间 / 副信息（日期、车型）。
 /// 只展示调用方传入的真实最佳圈，没有就不显示这张卡，不编圈速。
+///
+/// 第 7 项：附带归一化赛道轮廓、分段点与各分段最佳时间，
+/// 用于在成绩卡上画完整赛道图并按分段着色标注。
 class MyBestLap {
   final String trackName;
   final String time;
   final String meta;
   final VoidCallback? onTap;
+  final List<Offset> outline;
+  final List<Offset> sectorPoints;
+  final List<int?> sectorBestMs;
   const MyBestLap({
     required this.trackName,
     required this.time,
     required this.meta,
     this.onTap,
+    this.outline = const <Offset>[],
+    this.sectorPoints = const <Offset>[],
+    this.sectorBestMs = const <int?>[],
   });
 }
 
@@ -158,11 +176,17 @@ class MyPage extends StatefulWidget {
   /// v1.0.7：邮箱（本机存储，见 ProfileEditResult 说明）。
   final String email;
 
+  /// v1.8.6：编辑页收集但此前未在主页展示的资料字段。空串 = 未填写，
+  /// 不显示对应标签，避免主页一片“—”。
+  final String gender;
+  final String birthday;
+  final String industry;
+  final String vehicleBrand;
+  final String vehicleModel;
+
   /// 编辑入口：v1.5.1 起点“编辑”推全页编辑页（ProfileEditPage），
   /// 不再在卡片内展开编辑器、不再弹对话框。
   final VoidCallback? onEditProfile;
-
-  final VoidCallback? onShareInvite;
 
   /// 空态主操作：去首页开始记录。
   final VoidCallback? onStartRecording;
@@ -194,8 +218,9 @@ class MyPage extends StatefulWidget {
   /// 本机真实行程总数（用于算“待上传”条数，不编数）。
   final int cloudTotal;
 
-  /// 赛道模式统计（赛道行程数 / 赛道里程 / 赛道用时 / 最快圈速），
-  /// 由调用方按 isTrackMode 过滤后传入；空列表时不显示统计卡。
+  /// 赛道模式统计（赛道行程数 / 赛道里程 / 赛道用时 / 最快圈速）。
+  /// TEST71 起本页不再展示这四格卡（与顶部最佳圈卡重复），字段保留以
+  /// 兼容调用方与数据口径，不影响个人主页 / 分析页继续使用该数据。
   final List<MyStat> trackStats;
 
   final List<MyTripItem> trips;
@@ -207,6 +232,18 @@ class MyPage extends StatefulWidget {
   final ValueChanged<MyPageSection>? onSectionChanged;
   final Color accentColor;
 
+  /// 默认座驾与当前外观选择。模型使用本机三维网格，不冒充精确车型复刻。
+  final VehicleProfile? vehicle;
+  final VehicleMarkerSelection vehicleSelection;
+
+  /// 整个座驾展示区进入车库；没有车辆时同一位置显示添加空态。
+  final VoidCallback? onOpenGarage;
+  final int garageCount;
+
+  /// 车库内全部车辆，用于卡片内左右滑动切换。未传时回退到 [vehicle]
+  /// 单辆；空列表时显示添加空态。
+  final List<VehicleProfile> vehicles;
+
   const MyPage({
     super.key,
     this.avatarPath,
@@ -214,8 +251,12 @@ class MyPage extends StatefulWidget {
     required this.userId,
     required this.bio,
     this.email = '',
+    this.gender = '',
+    this.birthday = '',
+    this.industry = '',
+    this.vehicleBrand = '',
+    this.vehicleModel = '',
     this.onEditProfile,
-    this.onShareInvite,
     this.onStartRecording,
     this.onOpenTripsTab,
     required this.stats,
@@ -234,6 +275,11 @@ class MyPage extends StatefulWidget {
     this.initialSection = MyPageSection.trips,
     this.onSectionChanged,
     this.accentColor = const Color(0xFFE10600),
+    this.vehicle,
+    this.vehicleSelection = const VehicleMarkerSelection(),
+    this.onOpenGarage,
+    this.garageCount = 0,
+    this.vehicles = const [],
   });
 
   @override
@@ -247,6 +293,17 @@ class _MyPageState extends State<MyPage> {
   late MyDriveMode _mode = widget.bestLap == null
       ? MyDriveMode.street
       : MyDriveMode.track;
+
+  /// 车库多车左右滑动：只在本页持有 controller，退出即释放。
+  /// 一次只显示一辆，滑动切换；不展示车辆剪影图。
+  final PageController _garageController = PageController(viewportFraction: 0.92);
+  int _garagePage = 0;
+
+  @override
+  void dispose() {
+    _garageController.dispose();
+    super.dispose();
+  }
 
   void _selectMode(MyDriveMode mode) {
     if (_mode == mode) return;
@@ -367,8 +424,9 @@ class _MyPageState extends State<MyPage> {
     final file = path != null && path.isNotEmpty ? File(path) : null;
     final hasFile = file != null && file.existsSync();
     return Container(
-      width: 64,
-      height: 64,
+      // 72 → 60：个人页重做后头部只保留身份信息，不靠大头像撑高度。
+      width: 60,
+      height: 60,
       // v1.7.0：去掉主题色描边——头像本身已是圆形照片/图标，外加一圈
       // 红框在深色背景上显得突兀；未上传头像时靠黑色底区分边界。
       decoration: const BoxDecoration(shape: BoxShape.circle),
@@ -377,16 +435,83 @@ class _MyPageState extends State<MyPage> {
             ? Image.file(file, fit: BoxFit.cover)
             : Container(
                 color: Colors.black54,
-                child: Icon(Icons.person, size: 32, color: widget.accentColor),
+                child: Icon(Icons.person, size: 30, color: widget.accentColor),
               ),
       ),
     );
   }
 
-  /// 个人主页式资料卡（v1.5.2）：头行只放头像 + 名字/ID（头像 64，
-  /// 名字块只有两行，Row 居中后头像中心与名字块中心齐平）；简介与
-  /// 邮箱移到头行下方通栏，不再挤进名字列把头像顶偏。分享钮改小、
-  /// 放旁边：36 圆角图标钮，与“编辑”并排在头行右侧。
+  /// 资料卡右上角的小图标操作（编辑资料等），比文字药丸更省横向空间。
+  Widget _iconAction({
+    required IconData icon,
+    required String label,
+    required VoidCallback? onTap,
+  }) {
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        label: label,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: CardStyle.borderColor),
+              ),
+              child: Icon(icon, size: 18, color: Colors.white70),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 资料卡内的社交行：公开动态 / 关注 / 粉丝。
+  ///
+  /// 与资料卡合并为一张卡，不再单独占一张卡片。不编造数据：动态数取
+  /// 本机公开行程（posts）；关注 / 粉丝云端暂无接口，显示 0。
+  Widget _socialCells(S s) {
+    Widget cell(String value, String label, {bool muted = false}) => Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: muted ? Colors.white38 : Colors.white,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+        ],
+      ),
+    );
+    return Row(
+      children: [
+        cell('${widget.posts.length}', s.t('公开动态', 'Posts')),
+        Container(width: 1, height: 28, color: CardStyle.borderColor),
+        cell('0', s.t('关注', 'Following'), muted: true),
+        Container(width: 1, height: 28, color: CardStyle.borderColor),
+        cell('0', s.t('粉丝', 'Followers'), muted: true),
+      ],
+    );
+  }
+
+  /// 个人页头部（重做）：头像 + 名字/ID + 编辑图标一行；简介与邮箱
+  /// 单行截断，资料标签只在填写过时出现。座驾从卡内 178px 大展示
+  /// 拆成独立的紧凑入口行（见 [_vehicleShowcase]），首屏能直接看到
+  /// 数据区与分区切换，不用先滚过一整屏资料。
   Widget _profileCard() {
     final s = S.of(context);
     return _card(
@@ -403,6 +528,8 @@ class _MyPageState extends State<MyPage> {
                   children: [
                     Text(
                       widget.username,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -411,79 +538,316 @@ class _MyPageState extends State<MyPage> {
                     const SizedBox(height: 2),
                     Text(
                       'ID · ${widget.userId}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white54,
-                        fontSize: 12,
+                        fontSize: 11,
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              if (widget.onShareInvite != null) ...[
-                _iconButton(
-                  icon: Icons.share,
-                  onTap: widget.onShareInvite,
-                  tooltip: s.t('分享', 'Share'),
-                ),
-                const SizedBox(width: 8),
-              ],
-              // v1.5.1：点“编辑”推全页编辑页，不再在卡片内展开编辑器。
-              _pillButton(
-                label: S.of(context).t('编辑', 'Edit'),
-                selected: false,
+              // 编辑仍推全页编辑页，只是入口从文字药丸改成图标按钮。
+              _iconAction(
+                icon: Icons.edit_outlined,
+                label: s.t('编辑资料', 'Edit profile'),
                 onTap: widget.onEditProfile,
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             widget.bio.isEmpty
-                ? S.of(context).t('暂无简介，点“编辑”添加', 'No bio yet. Tap Edit.')
+                ? s.t('暂无简介，点编辑添加', 'No bio yet. Tap edit.')
                 : widget.bio,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: widget.bio.isEmpty ? Colors.white38 : Colors.white70,
-              fontSize: 13,
+              fontSize: 12,
             ),
           ),
           if (widget.email.isNotEmpty) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
               widget.email,
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white54, fontSize: 11),
             ),
           ],
+          // 展示编辑页已收集的资料（性别 / 生日 / 行业 / 座驾），未填不占位。
+          if (_hasProfileInfo) ...[
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 6, children: _infoChips()),
+          ],
+          // 社交行合并进资料卡：细线分隔，不再单独占一张卡片。
+          const SizedBox(height: 12),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.06)),
+          const SizedBox(height: 12),
+          _socialCells(s),
         ],
       ),
     );
   }
 
-  /// 小圆形图标钮（分享等）：36 高、黑底 + 细亮边框，与药丸按钮同风格。
-  Widget _iconButton({
-    required IconData icon,
-    required VoidCallback? onTap,
-    String? tooltip,
-  }) {
-    final btn = Material(
+  bool get _hasProfileInfo =>
+      widget.gender.isNotEmpty ||
+      widget.birthday.isNotEmpty ||
+      widget.industry.isNotEmpty ||
+      (widget.vehicleBrand.isNotEmpty || widget.vehicleModel.isNotEmpty);
+
+  List<Widget> _infoChips() {
+    final entries = <(IconData, String)>[
+      if (widget.gender.isNotEmpty) (Icons.person_outline, widget.gender),
+      if (widget.birthday.isNotEmpty) (Icons.cake_outlined, widget.birthday),
+      if (widget.industry.isNotEmpty) (Icons.work_outline, widget.industry),
+      if (widget.vehicleBrand.isNotEmpty || widget.vehicleModel.isNotEmpty)
+        (
+          Icons.directions_car,
+          [
+            widget.vehicleBrand,
+            widget.vehicleModel,
+          ].where((e) => e.isNotEmpty).join(' '),
+        ),
+    ];
+    return entries
+        .map(
+          (e) => Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(e.$1, size: 13, color: Colors.white54),
+                const SizedBox(width: 5),
+                Text(
+                  e.$2,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        )
+        .toList();
+  }
+
+  /// 「我的车库」入口：一次展示一辆车，绑定多辆（汽车 / 摩托）时左右
+  /// 滑动切换，底部小圆点提示当前位置；不再展示车辆剪影图。
+  /// 没有车辆时同一位置显示添加空态。整块点按仍进入车库管理页。
+  Widget _vehicleShowcase(S s) {
+    final accent = widget.accentColor;
+    // 车库列表以传入的车辆为准；未传列表时回退到单辆 vehicle（兼容旧调用）。
+    final cars = widget.vehicles.isNotEmpty
+        ? widget.vehicles
+        : (widget.vehicle == null
+              ? const <VehicleProfile>[]
+              : <VehicleProfile>[widget.vehicle!]);
+    final total = cars.isEmpty ? widget.garageCount : cars.length;
+
+    Widget carInfo(VehicleProfile v) {
+      final brandModel = [v.brand, v.model]
+          .where((e) => e != null && e.trim().isNotEmpty)
+          .map((e) => e!.trim())
+          .join(' ');
+      final name = brandModel.isNotEmpty ? brandModel : v.name;
+      final detail = [
+        v.mode == VehicleMode.moto ? s.t('摩托', 'Moto') : s.t('汽车', 'Car'),
+        if (v.trimName != null && v.trimName!.trim().isNotEmpty)
+          v.trimName!.trim(),
+        if (v.modelYear != null && v.modelYear!.trim().isNotEmpty)
+          v.modelYear!.trim(),
+        if (v.hasConsumption)
+          '${v.consumptionLPer100Km!.toStringAsFixed(1)} L/100km',
+      ].join(' · ');
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          VehicleBrandLogo(brand: v.brand, size: 44),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              // 不写 mainAxisSize 时 Column 默认 max，在 Row 里会撑满
+              // 车标 44px 的高度、内容靠上排、底部留白，视觉上车标就
+              // “偏下”。设为 min 后整块文字按自身高度在 Row 里居中。
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name.isEmpty ? s.t('我的车辆', 'My vehicle') : name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  detail.isEmpty ? s.t('查看车辆档案', 'View vehicle') : detail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white38, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          width: 36,
-          height: 36,
-          alignment: Alignment.center,
+        onTap: widget.onOpenGarage,
+        borderRadius: BorderRadius.circular(14),
+        child: Ink(
+          key: const ValueKey('my-vehicle-showcase'),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           decoration: BoxDecoration(
-            color: Colors.black54,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: CardStyle.borderColor),
+            color: Colors.white.withValues(alpha: 0.035),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
           ),
-          child: Icon(icon, size: 18, color: Colors.white),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    s.t('我的车库', 'My garage'),
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (cars.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        s.t('当前车辆', 'Current'),
+                        style: TextStyle(color: accent, fontSize: 10),
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  if (total > 1)
+                    Text(
+                      s.t(
+                        '${_garagePage + 1}/$total 辆 · 左右滑动',
+                        '${_garagePage + 1}/$total · swipe',
+                      ),
+                      style: const TextStyle(
+                        color: Colors.white38,
+                        fontSize: 11,
+                      ),
+                    ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: Colors.white38,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (cars.isEmpty)
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.035),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      child: Icon(Icons.add, size: 22, color: accent),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.t('添加我的第一辆车', 'Add my first vehicle'),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            s.t('建立车辆档案，记录更贴近实车', 'Add a vehicle profile'),
+                            style: const TextStyle(
+                              color: Colors.white38,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              else ...[
+                SizedBox(
+                  height: 56,
+                  child: PageView.builder(
+                    controller: _garageController,
+                    itemCount: cars.length,
+                    onPageChanged: (i) => setState(() => _garagePage = i),
+                    itemBuilder: (context, i) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: carInfo(cars[i]),
+                    ),
+                  ),
+                ),
+                if (cars.length > 1) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < cars.length; i++)
+                        Container(
+                          width: i == _garagePage ? 14 : 5,
+                          height: 5,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          decoration: BoxDecoration(
+                            color: i == _garagePage
+                                ? accent
+                                : Colors.white24,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ],
+          ),
         ),
       ),
     );
-    if (tooltip == null) return btn;
-    return Tooltip(message: tooltip, child: btn);
   }
 
   /// 数据卡：累计统计 + 本月汇总合并进同一张大卡，中间细线分隔；
@@ -515,7 +879,7 @@ class _MyPageState extends State<MyPage> {
                             child: Text(
                               widget.stats[i].value,
                               style: const TextStyle(
-                                fontSize: 16,
+                                fontSize: 22,
                                 fontWeight: FontWeight.bold,
                               ),
                               maxLines: 1,
@@ -545,14 +909,11 @@ class _MyPageState extends State<MyPage> {
           if (hasMonthly) ...[
             if (widget.stats.isNotEmpty) ...[
               const SizedBox(height: 12),
-              Container(
-                height: 1,
-                color: Colors.white.withValues(alpha: 0.06),
-              ),
+              Container(height: 1, color: Colors.white.withValues(alpha: 0.06)),
               const SizedBox(height: 10),
             ],
             Text(
-              S.of(context).t('本月汇总', 'This month'),
+              '本月汇总',
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
@@ -575,7 +936,7 @@ class _MyPageState extends State<MyPage> {
                             child: Text(
                               widget.monthlyStats[i].value,
                               style: const TextStyle(
-                                fontSize: 16,
+                                fontSize: 22,
                                 fontWeight: FontWeight.bold,
                               ),
                               maxLines: 1,
@@ -683,7 +1044,8 @@ class _MyPageState extends State<MyPage> {
       decoration: BoxDecoration(
         color: CardStyle.cardColor,
         borderRadius: CardStyle.cardBorderRadius,
-        border: Border.all(color: accent.withValues(alpha: 0.55)),
+        // 最佳圈本身是主角，不再用整圈主题色描边制造告警感。
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -754,6 +1116,22 @@ class _MyPageState extends State<MyPage> {
             b.meta,
             style: const TextStyle(color: Colors.white38, fontSize: 12),
           ),
+          // 第 7 项：完整赛道图 + 分段着色 + 各分段最佳时间。
+          if (b.outline.length >= 3) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 1,
+              child: ColoredBox(color: Colors.white.withValues(alpha: 0.06)),
+            ),
+            const SizedBox(height: 10),
+            BestLapSectorMap(
+              outline: b.outline,
+              sectorPoints: b.sectorPoints,
+              sectorBestMs: b.sectorBestMs,
+              height: 140,
+              showCaption: true,
+            ),
+          ],
         ],
       ),
     );
@@ -780,10 +1158,7 @@ class _MyPageState extends State<MyPage> {
           children: [
             Text(
               s.t('各赛道最佳圈速', 'Best laps by track'),
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
             ),
             const Spacer(),
             Text(
@@ -856,8 +1231,8 @@ class _MyPageState extends State<MyPage> {
     ]);
   }
 
-  /// 云端上传卡：真实的上传/待上传/失败计数 + 一键上传入口。
-  /// 只读 CloudService 的本机队列状态；上传动作由调用方执行。
+  /// 云端卡（重做）：管理入口与上传动作压到同一行——点整行进云端页，
+  /// 右侧图标按钮直接上传。计数仍只取 CloudService 的真实状态，不编数。
   Widget _cloudCard() {
     final s = S.of(context);
     final svc = CloudService.instance;
@@ -869,151 +1244,102 @@ class _MyPageState extends State<MyPage> {
         final pending = svc.pendingCount;
         final failed = svc.failedCount;
         // 本机还没进队列的行程也算“待上传”，这样首装后按钮就能用。
-        final unsynced =
-            (widget.cloudTotal - done - pending).clamp(0, widget.cloudTotal);
+        final unsynced = (widget.cloudTotal - done - pending).clamp(
+          0,
+          widget.cloudTotal,
+        );
         final waiting = pending + unsynced;
         final configured = svc.isConfigured;
         final subtitle = !configured
             ? s.t('云端未配置 · 登录后可上传', 'Cloud not configured')
             : waiting == 0 && failed == 0
-            ? s.t(
-                '已上传 $done 条 · 全部同步',
-                '$done uploaded · all synced',
-              )
+            ? s.t('已上传 $done 条 · 全部同步', '$done uploaded · all synced')
             : s.t(
                 '已上传 $done 条 · 待上传 $waiting 条 · 失败 $failed 条',
                 '$done uploaded · $waiting waiting · $failed failed',
               );
         final canUpload = configured && !widget.uploading && waiting > 0;
         return _card(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              InkWell(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const CloudPage()),
-                  );
-                },
-                borderRadius: BorderRadius.circular(14),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        Icons.cloud_upload_outlined,
-                        size: 20,
-                        color: accent,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.t('云端上传', 'Cloud upload'),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white38,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right,
-                      size: 18,
-                      color: Colors.white38,
-                    ),
-                  ],
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: InkWell(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CloudPage()),
+              );
+            },
+            borderRadius: BorderRadius.circular(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    Icons.cloud_upload_outlined,
+                    size: 19,
+                    color: accent,
+                  ),
                 ),
-              ),
-              if (widget.onUploadAll != null) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: canUpload ? widget.onUploadAll : null,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: accent,
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor: const Color(0xFF2A2D33),
-                          disabledForegroundColor: Colors.white38,
-                          minimumSize: const Size.fromHeight(42),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.t('云端同步', 'Cloud sync'),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (widget.uploading) ...[
-                              const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white54,
-                                ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white38,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (widget.onUploadAll != null) ...[
+                  const SizedBox(width: 4),
+                  SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      tooltip: widget.uploading
+                          ? s.t('上传中', 'Uploading')
+                          : s.t('上传 $waiting 条', 'Upload $waiting'),
+                      icon: widget.uploading
+                          ? const SizedBox(
+                              width: 15,
+                              height: 15,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white70,
                               ),
-                              const SizedBox(width: 8),
-                            ] else
-                              const Icon(Icons.cloud_upload, size: 16),
-                            if (!widget.uploading) const SizedBox(width: 8),
-                            Text(
-                              widget.uploading
-                                  ? s.t('上传中…', 'Uploading…')
-                                  : waiting == 0
-                                  ? s.t('全部已上传', 'All uploaded')
-                                  : s.t(
-                                      '上传 $waiting 条行程',
-                                      'Upload $waiting trips',
-                                    ),
-                            ),
-                          ],
-                        ),
-                      ),
+                            )
+                          : Icon(Icons.cloud_upload, size: 18, color: accent),
+                      onPressed: canUpload ? widget.onUploadAll : null,
                     ),
-                    const SizedBox(width: 10),
-                    OutlinedButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const CloudPage()),
-                        );
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Color(0x33FFFFFF)),
-                        minimumSize: const Size(88, 42),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: Text(s.t('管理', 'Manage')),
-                    ),
-                  ],
+                  ),
+                ],
+                const Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: Colors.white38,
                 ),
               ],
-            ],
+            ),
           ),
         );
       },
@@ -1029,6 +1355,8 @@ class _MyPageState extends State<MyPage> {
   Widget _sectionBar() {
     final s = S.of(context);
     final achieved = widget.achievements.where((a) => a.achieved).length;
+    final values = MyPageSection.values;
+    final index = values.indexOf(_section);
     (String, String) parts(MyPageSection section) => switch (section) {
       MyPageSection.trips => (s.t('行程', 'Trips'), '${widget.trips.length}'),
       MyPageSection.posts => (s.t('动态', 'Feed'), '${widget.posts.length}'),
@@ -1042,7 +1370,7 @@ class _MyPageState extends State<MyPage> {
       ),
     };
     return Container(
-      height: 40,
+      height: 44,
       decoration: BoxDecoration(
         color: Colors.black54,
         borderRadius: BorderRadius.circular(999),
@@ -1050,17 +1378,38 @@ class _MyPageState extends State<MyPage> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(999),
-        child: Row(
+        child: Stack(
           children: [
-            for (final section in MyPageSection.values)
-              Expanded(
-                child: _sectionSegment(
-                  label: parts(section).$1,
-                  count: parts(section).$2,
-                  selected: _section == section,
-                  onTap: () => _select(section),
+            // 选中块整段滑动（220ms）：切换分区时手指停在原地就能看到
+            // 高亮移动，比每段各自变色更容易确认当前所在位置。
+            AnimatedAlign(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment(-1 + 2 * index / (values.length - 1), 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / values.length,
+                heightFactor: 1,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: CardStyle.accent(context),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                 ),
               ),
+            ),
+            Row(
+              children: [
+                for (final section in values)
+                  Expanded(
+                    child: _sectionSegment(
+                      label: parts(section).$1,
+                      count: parts(section).$2,
+                      selected: _section == section,
+                      onTap: () => _select(section),
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -1079,12 +1428,8 @@ class _MyPageState extends State<MyPage> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
         child: Container(
-          height: 40,
+          height: 44,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? CardStyle.accent(context) : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-          ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(
@@ -1095,9 +1440,9 @@ class _MyPageState extends State<MyPage> {
                   label,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: selected ? Colors.white : Colors.white70,
                     fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-                    fontSize: 13,
+                    fontSize: 12.5,
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -1105,9 +1450,9 @@ class _MyPageState extends State<MyPage> {
                   count,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: selected ? Colors.white : Colors.white54,
                     fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-                    fontSize: 13,
+                    fontSize: 12,
                   ),
                 ),
               ],
@@ -1169,109 +1514,69 @@ class _MyPageState extends State<MyPage> {
     );
   }
 
-  /// 赛道模式统计卡：赛道行程 / 里程 / 用时 / 最快圈，全部来自调用方。
-  Widget _trackStatsCard() {
-    if (widget.trackStats.isEmpty) return const SizedBox.shrink();
-    return _card(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < widget.trackStats.length; i++) ...[
-            if (i > 0) const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        widget.trackStats[i].value,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 1,
-                        softWrap: false,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    widget.trackStats[i].label,
-                    style: const TextStyle(
-                      color: Colors.white54,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
   Widget _tripRow(MyTripItem item, {bool showPublicToggle = false}) {
     final s = S.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              // 公开管理列表不是第二套行程浏览器，行本身不进详情。
-              onTap: showPublicToggle ? null : item.onTap,
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+    // 每行独立重绘层：切换收藏/公开或长列表滚动时，不重绘整张列表卡。
+    return RepaintBoundary(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                // 公开管理列表不是第二套行程浏览器，行本身不进详情。
+                onTap: showPublicToggle ? null : item.onTap,
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      item.subtitle,
-                      style: const TextStyle(
-                        color: Colors.white54,
-                        fontSize: 12,
+                      const SizedBox(height: 3),
+                      Text(
+                        item.subtitle,
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 12,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          if (!showPublicToggle) ...[
-            const SizedBox(width: 8),
-            Semantics(
-              label: s.t('收藏', 'Save'),
-              child: IconButton(
-                icon: Icon(
-                  item.isFavorite ? Icons.star : Icons.star_border,
-                  color: item.isFavorite ? widget.accentColor : Colors.white54,
+            if (!showPublicToggle) ...[
+              const SizedBox(width: 8),
+              Semantics(
+                label: s.t('收藏', 'Save'),
+                child: IconButton(
+                  icon: Icon(
+                    item.isFavorite ? Icons.star : Icons.star_border,
+                    color: item.isFavorite
+                        ? widget.accentColor
+                        : Colors.white54,
+                  ),
+                  onPressed: item.onToggleFavorite,
                 ),
-                onPressed: item.onToggleFavorite,
               ),
-            ),
-            const Icon(Icons.chevron_right, color: Colors.white38),
-          ] else
-            _pillButton(
-              label: item.isPublic
-                  ? s.t('公开', 'Public')
-                  : s.t('仅自己', 'Private'),
-              selected: item.isPublic,
-              onTap: item.onTogglePublic,
-            ),
-        ],
+              const Icon(Icons.chevron_right, color: Colors.white38),
+            ] else
+              _pillButton(
+                label: item.isPublic
+                    ? s.t('公开', 'Public')
+                    : s.t('仅自己', 'Private'),
+                selected: item.isPublic,
+                onTap: item.onTogglePublic,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1284,11 +1589,7 @@ class _MyPageState extends State<MyPage> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
-            Icon(
-              Icons.list_alt,
-              size: 20,
-              color: CardStyle.accent(context),
-            ),
+            Icon(Icons.list_alt, size: 20, color: CardStyle.accent(context)),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -1304,10 +1605,7 @@ class _MyPageState extends State<MyPage> {
                   const SizedBox(height: 2),
                   Text(
                     s.t('完整行程在「记录」页', 'Full list is on the Trips tab'),
-                    style: const TextStyle(
-                      color: Colors.white54,
-                      fontSize: 11,
-                    ),
+                    style: const TextStyle(color: Colors.white54, fontSize: 11),
                   ),
                 ],
               ),
@@ -1329,10 +1627,7 @@ class _MyPageState extends State<MyPage> {
         children: [
           Text(
             s.t('公开范围', 'Visibility'),
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 13,
-            ),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
           ),
           const SizedBox(height: 2),
           Text(
@@ -1347,44 +1642,64 @@ class _MyPageState extends State<MyPage> {
     );
   }
 
-  Widget _achievementRow(MyAchievement a) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(
+  /// 单枚成就徽章：图标在上、标题在下，整枚居中。
+  /// [图标居中] 是用户明确要求：此前是左图标 + 右文字的列表行，
+  /// 现改为与「我的主页」成就区一致的居中徽章。
+  Widget _achievementBadge(MyAchievement a) {
+    final p = a.achieved ? 1.0 : (a.progress ?? 0).clamp(0.0, 1.0);
+    return SizedBox(
+      width: 84,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            a.achieved ? Icons.emoji_events : Icons.emoji_events_outlined,
-            color: a.achieved ? widget.accentColor : Colors.white24,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          SizedBox(
+            width: 64,
+            height: 64,
+            child: Stack(
+              alignment: Alignment.center,
               children: [
-                Text(
-                  a.title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+                if (a.achieved || a.progress != null)
+                  SizedBox(
+                    width: 64,
+                    height: 64,
+                    child: CircularProgressIndicator(
+                      value: p,
+                      strokeWidth: 4,
+                      strokeCap: StrokeCap.round,
+                      backgroundColor: Colors.white.withValues(alpha: 0.08),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        a.achieved
+                            ? widget.accentColor
+                            : widget.accentColor.withValues(alpha: 0.55),
+                      ),
+                    ),
                   ),
+                Icon(
+                  a.achieved ? Icons.emoji_events : Icons.lock_outline,
+                  size: 24,
+                  color: a.achieved ? widget.accentColor : Colors.white30,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  a.achieved
-                      ? S.of(context).t('已达成', 'Done')
-                      : S.of(context).t('未达成', 'Not yet'),
-                  style: TextStyle(
-                    color: a.achieved ? widget.accentColor : Colors.white38,
-                    fontSize: 12,
-                  ),
-                ),
-                if (a.progress != null) ...[
-                  const SizedBox(height: 8),
-                  _thinBar(a.progress!),
-                ],
               ],
             ),
           ),
+          const SizedBox(height: 6),
+          Text(
+            a.title,
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.25,
+              fontWeight: a.achieved ? FontWeight.w600 : FontWeight.w400,
+              color: a.achieved ? Colors.white : Colors.white38,
+            ),
+          ),
+          if (!a.achieved && a.progress != null)
+            Text(
+              '${(p * 100).round()}%',
+              style: const TextStyle(color: Colors.white38, fontSize: 10),
+            ),
         ],
       ),
     );
@@ -1406,105 +1721,172 @@ class _MyPageState extends State<MyPage> {
     // 底栏药丸盖住滚动末尾：留出药丸高 + 距底 12 + 系统底 inset + 间隙。
     final bottomPad =
         kPillNavHeight + 12 + MediaQuery.paddingOf(context).bottom + 16;
-    return SingleChildScrollView(
-      // v1.4.2：顶栏改半透 + 主框架 extendBodyBehindAppBar，顶部再加
-      // 顶栏高度，首张卡片静止时才不会藏进顶栏后。
-      padding: withAppBarTopInset(
-        context,
-        EdgeInsets.fromLTRB(16, 16, 16, bottomPad),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _profileCard(),
-          const SizedBox(height: 12),
-          // 赛道模式 / 日常驾驶各看各的数据，不再全部摊在一页。
-          _driveModeBar(),
-          const SizedBox(height: 12),
-          if (_mode == MyDriveMode.track) ...[
-            // 先给“战果”：最佳圈速 + 各赛道最佳圈速；没有真实圈速时是空态卡。
-            _bestLapCard(),
-            const SizedBox(height: 12),
-            if (widget.trackBests.isNotEmpty) ...[
-              _trackBestCard(),
-              const SizedBox(height: 12),
-            ],
-            _trackStatsCard(),
-            if (widget.trackStats.isNotEmpty) const SizedBox(height: 12),
-          ] else ...[
-            _statsCard(),
-            if (widget.stats.isNotEmpty || widget.monthlyStats.isNotEmpty)
-              const SizedBox(height: 12),
-          ],
-          // 云端上传：真实计数 + 一键上传，点卡片进云端管理页。
-          _cloudCard(),
-          const SizedBox(height: 12),
-          _sectionBar(),
-          const SizedBox(height: 12),
-          if (_section == MyPageSection.trips) ...[
-            if (widget.trips.isEmpty) ...[
-              _groupCard([
-                _openTripsRow(),
-                _dividerLine(),
-                _visibilityHeader(),
-              ]),
-              const SizedBox(height: 8),
-              _emptyHud(icon: Icons.route, status: s.t('暂无行程', 'No trips yet')),
-            ] else
-              _groupCard([
-                _openTripsRow(),
-                _dividerLine(),
-                _visibilityHeader(),
-                for (final t in widget.trips) ...[
-                  _dividerLine(),
-                  _tripRow(t, showPublicToggle: true),
+    // 重做后的结构：紧凑身份区 → 我的车库 → 数据分区 → 吸顶的行程分区栏
+    // → 列表。记录入口只在首页 / 记录页出现，本页不再重复放按钮。
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: withAppBarTopInset(
+            context,
+            const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          ),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _profileCard(),
+                if (widget.onOpenGarage != null) ...[
+                  const SizedBox(height: 12),
+                  _vehicleShowcase(s),
                 ],
-              ]),
-          ],
-          if (_section == MyPageSection.posts) ...[
-            if (widget.posts.isEmpty)
-              _emptyHud(
-                icon: Icons.dynamic_feed,
-                status: s.t('暂无动态', 'No posts yet'),
-              )
-            else
-              _groupCard([
-                for (var i = 0; i < widget.posts.length; i++) ...[
-                  if (i > 0) _dividerLine(),
-                  _tripRow(widget.posts[i]),
+                const SizedBox(height: 12),
+                // 赛道模式 / 日常驾驶各看各的数据，不再全部摊在一页。
+                _driveModeBar(),
+                const SizedBox(height: 12),
+                // TEST71：赛道行程 / 里程 / 用时 / 最快圈速四格卡已移除，
+                // 与顶部「最佳圈速」「各赛道最佳圈」两张卡重复；数据仍可在
+                // 个人主页 / 记录分析页查看。赛道模式只留“战果”两张卡。
+                if (_mode == MyDriveMode.track) ...[
+                  _bestLapCard(),
+                  const SizedBox(height: 12),
+                  if (widget.trackBests.isNotEmpty) ...[
+                    _trackBestCard(),
+                    const SizedBox(height: 12),
+                  ],
+                ] else ...[
+                  _statsCard(),
+                  if (widget.stats.isNotEmpty || widget.monthlyStats.isNotEmpty)
+                    const SizedBox(height: 12),
                 ],
-              ]),
-          ],
-          if (_section == MyPageSection.favorites) ...[
-            if (widget.favorites.isEmpty)
-              _emptyHud(
-                icon: Icons.star_border,
-                status: s.t('暂无收藏', 'No saved trips'),
-              )
-            else
-              _groupCard([
-                for (var i = 0; i < widget.favorites.length; i++) ...[
-                  if (i > 0) _dividerLine(),
-                  _tripRow(widget.favorites[i]),
+                // 云端同步：真实计数 + 图标式一键上传，点整行进管理页。
+                _cloudCard(),
+              ],
+            ),
+          ),
+        ),
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _StickyHeaderDelegate(
+            height: 56,
+            child: Container(
+              color: const Color(0xFF121212),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+              child: _sectionBar(),
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, bottomPad),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_section == MyPageSection.trips) ...[
+                  if (widget.trips.isEmpty) ...[
+                    _groupCard([
+                      _openTripsRow(),
+                      _dividerLine(),
+                      _visibilityHeader(),
+                    ]),
+                    const SizedBox(height: 8),
+                    _emptyHud(
+                      icon: Icons.route,
+                      status: s.t('暂无行程', 'No trips yet'),
+                    ),
+                  ] else
+                    _groupCard([
+                      _openTripsRow(),
+                      _dividerLine(),
+                      _visibilityHeader(),
+                      for (final t in widget.trips) ...[
+                        _dividerLine(),
+                        _tripRow(t, showPublicToggle: true),
+                      ],
+                    ]),
                 ],
-              ]),
-          ],
-          if (_section == MyPageSection.achievements) ...[
-            if (widget.achievements.isEmpty)
-              _emptyHud(
-                icon: Icons.emoji_events_outlined,
-                status: s.t('暂无成就', 'No badges yet'),
-              )
-            else
-              _groupCard([
-                for (var i = 0; i < widget.achievements.length; i++) ...[
-                  if (i > 0) _dividerLine(),
-                  _achievementRow(widget.achievements[i]),
+                if (_section == MyPageSection.posts) ...[
+                  if (widget.posts.isEmpty)
+                    _emptyHud(
+                      icon: Icons.dynamic_feed,
+                      status: s.t('暂无动态', 'No posts yet'),
+                    )
+                  else
+                    _groupCard([
+                      for (var i = 0; i < widget.posts.length; i++) ...[
+                        if (i > 0) _dividerLine(),
+                        _tripRow(widget.posts[i]),
+                      ],
+                    ]),
                 ],
-              ]),
-          ],
-        ],
-      ),
+                if (_section == MyPageSection.favorites) ...[
+                  if (widget.favorites.isEmpty)
+                    _emptyHud(
+                      icon: Icons.star_border,
+                      status: s.t('暂无收藏', 'No saved trips'),
+                    )
+                  else
+                    _groupCard([
+                      for (var i = 0; i < widget.favorites.length; i++) ...[
+                        if (i > 0) _dividerLine(),
+                        _tripRow(widget.favorites[i]),
+                      ],
+                    ]),
+                ],
+                if (_section == MyPageSection.achievements) ...[
+                  if (widget.achievements.isEmpty)
+                    _emptyHud(
+                      icon: Icons.emoji_events_outlined,
+                      status: s.t('暂无成就', 'No badges yet'),
+                    )
+                  else
+                    _groupCard([
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 18, 12, 18),
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 12,
+                          runSpacing: 16,
+                          children: [
+                            for (final a in widget.achievements)
+                              _achievementBadge(a),
+                          ],
+                        ),
+                      ),
+                    ]),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
+}
+
+/// 分区栏吸顶用的固定高度 Sliver delegate。
+/// 仅负责布局，不改任何交互与数据。
+class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final double height;
+  final Widget child;
+
+  const _StickyHeaderDelegate({required this.height, required this.child});
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return SizedBox.expand(child: child);
+  }
+
+  @override
+  bool shouldRebuild(covariant _StickyHeaderDelegate oldDelegate) =>
+      height != oldDelegate.height || child != oldDelegate.child;
 }

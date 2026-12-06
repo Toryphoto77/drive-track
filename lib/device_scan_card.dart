@@ -12,10 +12,7 @@ import 'app_locale.dart';
 ///   动作按钮（实心「连接」/ 描边「配对」/ 灰色「已连接」）。
 /// - 扫描 / 连接逻辑一律不动，各页把自己的状态与回调传进来。
 
-const Color _kRed = Color(0xFFE10600);
-
-/// 扫描动画：转圈 + 三环波纹（扫描中才播放）。
-/// 默认 132px；卡片内用 [size] 收小到 36px，保持极简。
+/// 扫描波纹由一个 CustomPaint 绘制，动画帧不再重建整棵圆环组件树。
 class DeviceScanRipple extends StatefulWidget {
   const DeviceScanRipple({super.key, required this.icon, this.size = 132});
 
@@ -48,64 +45,60 @@ class _DeviceScanRippleState extends State<DeviceScanRipple>
   @override
   Widget build(BuildContext context) {
     final size = widget.size;
-    final core = size * 0.42;
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          AnimatedBuilder(
-            animation: _ctrl,
-            builder: (context, _) {
-              return Stack(
-                alignment: Alignment.center,
-                children: [
-                  for (var i = 0; i < 3; i++)
-                    Builder(builder: (context) {
-                      final progress = (_ctrl.value + i / 3) % 1.0;
-                      final ringSize = size * (0.35 + 0.65 * progress);
-                      return Container(
-                        width: ringSize,
-                        height: ringSize,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: _kRed.withValues(alpha: 0.55 * (1 - progress)),
-                            width: 2,
-                          ),
-                        ),
-                      );
-                    }),
-                ],
-              );
-            },
-          ),
-          Container(
-            width: core,
-            height: core,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _kRed.withValues(alpha: 0.15),
-              border: Border.all(color: _kRed, width: 2),
-            ),
-            child: Icon(widget.icon, color: _kRed, size: core * 0.5),
-          ),
-          SizedBox(
-            width: size,
-            height: size,
-            child: const CircularProgressIndicator(
-              strokeWidth: 2,
-              color: _kRed,
+    final primary = Theme.of(context).colorScheme.primary;
+    return RepaintBoundary(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: _DeviceScanRipplePainter(_ctrl, primary),
+          child: Center(
+            child: Icon(
+              widget.icon,
+              color: primary,
+              size: size <= 56 ? 28 : size * 0.28,
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
+class _DeviceScanRipplePainter extends CustomPainter {
+  _DeviceScanRipplePainter(this.progress, this.color)
+    : super(repaint: progress);
+
+  final Animation<double> progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    for (var i = 0; i < 3; i++) {
+      final phase = (progress.value + i / 3) % 1.0;
+      line.color = color.withValues(alpha: 0.48 * (1 - phase));
+      canvas.drawCircle(
+        center,
+        size.shortestSide * (0.16 + 0.32 * phase),
+        line,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DeviceScanRipplePainter oldDelegate) =>
+      oldDelegate.progress != progress || oldDelegate.color != color;
+}
+
 /// 扫描条（极简）：标题 + 一行状态 + 扫描/停止，可选脚注与权限提示。
+///
+/// v1.8.6：[flat] = true 时去掉外层卡片的背景 / 圆角 / 边框，只保留
+/// 内容，用于“底部面板内嵌”场景——面板本身已是容器，再套一层卡片
+/// 就是用户吐槽的“卡片套卡片”。全屏独立页仍用默认带框样式。
 class DeviceScanCard extends StatelessWidget {
   const DeviceScanCard({
     super.key,
@@ -121,6 +114,7 @@ class DeviceScanCard extends StatelessWidget {
     this.footnote,
     this.permNotice,
     this.onOpenSettings,
+    this.flat = false,
   });
 
   final String title;
@@ -147,31 +141,42 @@ class DeviceScanCard extends StatelessWidget {
   final String? permNotice;
   final VoidCallback? onOpenSettings;
 
+  /// 扁平模式：去掉外层卡片背景 / 圆角 / 边框（底部面板内嵌时用）。
+  final bool flat;
+
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0B0E13),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white12),
+      padding: EdgeInsets.fromLTRB(
+        flat ? 2 : 14,
+        flat ? 4 : 12,
+        flat ? 2 : 8,
+        flat ? 4 : 12,
       ),
+      decoration: flat
+          ? null
+          : BoxDecoration(
+              color: const Color(0xFF0B0E13),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.white12),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               SizedBox(
-                width: 36,
-                height: 36,
+                width: 48,
+                height: 48,
                 child: scanning
-                    ? DeviceScanRipple(icon: icon, size: 36)
+                    ? DeviceScanRipple(icon: icon, size: 48)
                     : Container(
                         decoration: BoxDecoration(
-                          color: _kRed.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(10),
+                          color: primary.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                        child: Icon(icon, color: _kRed, size: 20),
+                        child: Icon(icon, color: primary, size: 28),
                       ),
               ),
               const SizedBox(width: 10),
@@ -206,9 +211,9 @@ class DeviceScanCard extends StatelessWidget {
               TextButton(
                 onPressed: onScanToggle,
                 style: TextButton.styleFrom(
-                  foregroundColor: scanning ? Colors.white70 : _kRed,
+                  foregroundColor: scanning ? Colors.white70 : primary,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                  minimumSize: const Size(0, 36),
+                  minimumSize: const Size(0, 44),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: Text(scanning ? stopLabel : scanLabel),
@@ -218,7 +223,7 @@ class DeviceScanCard extends StatelessWidget {
           if (footnote != null) ...[
             const SizedBox(height: 6),
             Padding(
-              padding: const EdgeInsets.only(left: 46, right: 6),
+              padding: const EdgeInsets.only(left: 58, right: 6),
               child: Text(
                 footnote!,
                 style: const TextStyle(color: Colors.white38, fontSize: 11),
@@ -241,7 +246,7 @@ class DeviceScanCard extends StatelessWidget {
                 if (onOpenSettings != null)
                   TextButton(
                     onPressed: onOpenSettings,
-                    child: Text(S.of(context).t('去系统设置', 'System settings')),
+                    child: Text(S.current.t('去系统设置', 'System settings')),
                   ),
               ],
             ),
@@ -293,7 +298,7 @@ class DeviceScanRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = S.of(context);
+    final primary = Theme.of(context).colorScheme.primary;
     final subtitle = meta.isNotEmpty ? meta : detail;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -312,13 +317,13 @@ class DeviceScanRow extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
-                  color: _kRed.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
+                  color: primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(icon, color: _kRed, size: 20),
+                child: Icon(icon, color: primary, size: 28),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -337,9 +342,7 @@ class DeviceScanRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      badgeLabel.isEmpty
-                          ? subtitle
-                          : '$badgeLabel · $subtitle',
+                      badgeLabel.isEmpty ? subtitle : '$badgeLabel · $subtitle',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -351,7 +354,7 @@ class DeviceScanRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              _action(s),
+              _action(context),
             ],
           ),
         ),
@@ -359,7 +362,9 @@ class DeviceScanRow extends StatelessWidget {
     );
   }
 
-  Widget _action(S s) {
+  Widget _action(BuildContext context) {
+    final s = S.of(context);
+    final primary = Theme.of(context).colorScheme.primary;
     if (isConnecting) {
       return Row(
         mainAxisSize: MainAxisSize.min,
@@ -387,9 +392,9 @@ class DeviceScanRow extends StatelessWidget {
       minimumSize: const Size(0, 32),
       padding: const EdgeInsets.symmetric(horizontal: 14),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      foregroundColor: actionIsOutline ? _kRed : Colors.white,
-      backgroundColor: actionIsOutline ? null : _kRed,
-      side: actionIsOutline ? const BorderSide(color: _kRed) : null,
+      foregroundColor: actionIsOutline ? primary : Colors.white,
+      backgroundColor: actionIsOutline ? null : primary,
+      side: actionIsOutline ? BorderSide(color: primary) : null,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
     );
     return TextButton(

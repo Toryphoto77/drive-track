@@ -34,8 +34,9 @@ void main() {
 
   test('冷启动系统启动画面不再画图标（v1.6.0）', () {
     // v1.6.0：系统 SplashScreen 的图标改为全透明 drawable，只留纯黑底。
-    // 原因：系统图标 + Flutter 启动页图标会连续出现两次，看起来就是
-    // “进 APP 闪过一帧图标”。启动图标现在只由 splash_page.dart 画一次。
+    // 原因：系统图标 + Flutter 品牌启动页图标会连续出现两次，看起来就是
+    // “进 APP 闪过一帧图标”。TEST72 起 Android 13+ 系统启动窗口改
+    // iconless（values-v33），品牌图标只在 Flutter 启动页画一次。
     final styles = File('android/app/src/main/res/values-v31/styles.xml')
         .readAsStringSync();
     expect(
@@ -49,10 +50,13 @@ void main() {
       isTrue,
     );
     expect(styles, isNot(contains('ic_launcher_red')));
-    expect(styles,
-        contains('<item name="android:windowSplashScreenBackground">@android:color/black</item>'));
-    expect(styles,
-        contains('<item name="android:windowSplashScreenIconBackgroundColor">@android:color/black</item>'));
+    expect(      styles,
+      contains('<item name="android:windowSplashScreenBackground">@android:color/black</item>'));
+    // TEST72：图标底板改透明，避免部分 ROM 画成白色圆角方块。
+    expect(
+      styles,
+      contains('<item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>'),
+    );
   });
 
   test('废弃的 Flutter assets 与旧 adaptive 启动图标已清理', () {

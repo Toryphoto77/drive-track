@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-/// v1.0.3 卡片风格（v1.0.2 的深色大卡外观保留，强调色改回主题色）。
+/// 卡片风格（深色大卡外观保留，强调色用主题色）。
 ///
 /// 外观口径（只定外观，不改任何功能逻辑）：
 /// - 大卡底色 #1E1E1E，内卡底色 #2A2A2A；
 /// - 大圆角：大卡 26、内卡 24（都在 24–28 区间内）；
 /// - 细亮边框：白色 14% 透明、1px；
-/// - v1.0.3 改回：选中 / 主操作不再写死截图蓝，一律用当前主题色
+/// - 选中 / 主操作不写死截图蓝，一律用当前主题色
 ///   （见 [accent]，即 Theme.of(context).colorScheme.primary，默认
 ///   法拉利红，用户在主题设置里换什么色就跟什么色）。
 /// 已改用本组件：首页/记录页的 Card（main.dart 的当月汇总、
@@ -34,22 +34,21 @@ class CardStyle {
   static Color accent(BuildContext context) =>
       Theme.of(context).colorScheme.primary;
 
-  static BorderRadius get cardBorderRadius =>
-      BorderRadius.circular(cardRadius);
+  static BorderRadius get cardBorderRadius => BorderRadius.circular(cardRadius);
   static BorderRadius get innerBorderRadius =>
       BorderRadius.circular(innerRadius);
 
   static BoxDecoration get cardDecoration => BoxDecoration(
-        color: cardColor,
-        borderRadius: cardBorderRadius,
-        border: Border.all(color: borderColor),
-      );
+    color: cardColor,
+    borderRadius: cardBorderRadius,
+    border: Border.all(color: borderColor),
+  );
 
   static BoxDecoration get innerCardDecoration => BoxDecoration(
-        color: innerCardColor,
-        borderRadius: innerBorderRadius,
-        border: Border.all(color: borderColor),
-      );
+    color: innerCardColor,
+    borderRadius: innerBorderRadius,
+    border: Border.all(color: borderColor),
+  );
 }
 
 /// 统一大卡：圆角 26、底色 #1E1E1E、细亮边框。
@@ -132,18 +131,23 @@ class DriveTrackEntryCard extends StatelessWidget {
   final String subtitle;
   final VoidCallback onTap;
 
+  /// 外层留白。默认保留设置列表的 16px 左右留白；嵌在已有
+  /// padding 的页面里时传 [EdgeInsets.zero]，与同页其它卡片等宽。
+  final EdgeInsetsGeometry margin;
+
   const DriveTrackEntryCard({
     super.key,
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.margin = const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
   });
 
   @override
   Widget build(BuildContext context) {
     return DriveTrackCard(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      margin: margin,
       padding: EdgeInsets.zero,
       onTap: onTap,
       child: ListTile(

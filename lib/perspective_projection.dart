@@ -1,11 +1,11 @@
-/// v1.3.7：3D 透视投影共享纯函数。
+/// 3D 透视投影共享纯函数。
 ///
 /// 来源：从 `lib/recording_3d_map.dart` 的 `_Recording3dPainter`
 /// 私有方法原样抽出（`_toForwardRight` / `_project` / `_factorFor`），
 /// 常量与公式一字不动，记录页画笔改为委托本文件——同一套数学只
 /// 有一处实现，3D 回放复用它，不另写一套 3D 渲染。
 ///
-/// 口径（与记录页 v0.1.8 起一致）：
+/// 口径（与记录页一致）：
 /// - 相机高度约 140 米，地平线在画面 16% 高处、车标在 72% 高处；
 /// - 透视因子 factor = camH / (camH + 前向距离)，近大远小，
 ///   远处收束到地平线；前向距离向后超过 100 米时按 -100 米钳制；
@@ -44,7 +44,7 @@ const double perspectiveVehicleFraction = 0.72;
 /// 向后钳制：前向距离小于该值时按该值算（与记录页一致）。
 const double perspectiveMinForwardM = -100.0;
 
-/// 默认俯仰角（度）：65° 时与 v1.3.7 旧常量一字相同，旧调用
+/// 默认俯仰角（度）：65°；旧调用
 /// 不传 pitchDeg 时行为不变。
 const double perspectiveDefaultPitchDeg = 65.0;
 
@@ -70,8 +70,7 @@ double perspectiveCameraHeightForPitch(double pitchDeg) {
 /// 角度越小（越俯视）地平线越往上移。
 double perspectiveHorizonFractionForPitch(double pitchDeg) {
   final p = clampPitchDeg(pitchDeg);
-  return (perspectiveHorizonFraction +
-          (p - perspectiveDefaultPitchDeg) * 0.001)
+  return (perspectiveHorizonFraction + (p - perspectiveDefaultPitchDeg) * 0.001)
       .clamp(0.0, 0.30);
 }
 
@@ -88,8 +87,10 @@ double perspectiveVehicleFractionForPitch(double pitchDeg) {
 /// 画笔共用此式，不各写一套。
 (double, double) perspectiveMarkerScale(double pitchDeg) {
   if (pitchDeg <= 0) return (1.0, 1.0);
-  final t = (clampPitchDeg(pitchDeg) / perspectiveDefaultPitchDeg)
-      .clamp(0.0, 1.2);
+  final t = (clampPitchDeg(pitchDeg) / perspectiveDefaultPitchDeg).clamp(
+    0.0,
+    1.2,
+  );
   return (1 + 0.04 * t, 1 - 0.10 * t);
 }
 
@@ -97,8 +98,10 @@ double perspectiveVehicleFractionForPitch(double pitchDeg) {
 /// 越大、侧壁越可见，挤出层越厚。车标画笔内部用。
 double perspectiveExtrudeFactor(double pitchDeg) {
   if (pitchDeg <= 0) return 1.0;
-  final t = (clampPitchDeg(pitchDeg) / perspectiveDefaultPitchDeg)
-      .clamp(0.0, 1.2);
+  final t = (clampPitchDeg(pitchDeg) / perspectiveDefaultPitchDeg).clamp(
+    0.0,
+    1.2,
+  );
   return 1 + 0.7 * t;
 }
 
@@ -112,8 +115,7 @@ double perspectiveExtrudeFactor(double pitchDeg) {
   required double lat,
   required double lon,
 }) {
-  final dx =
-      (lon - centerLon) * math.cos(centerLat * math.pi / 180) * 111320;
+  final dx = (lon - centerLon) * math.cos(centerLat * math.pi / 180) * 111320;
   final dy = (lat - centerLat) * 110540;
   if (!headingUp) return (dy, dx);
   final h = headingDeg * math.pi / 180;
@@ -143,19 +145,20 @@ double perspectiveExtrudeFactor(double pitchDeg) {
     dy = forward * math.cos(h) - right * math.sin(h);
   }
   final lat = centerLat + dy / 110540;
-  final lon = centerLon +
-      dx / (111320 * math.cos(centerLat * math.pi / 180));
+  final lon = centerLon + dx / (111320 * math.cos(centerLat * math.pi / 180));
   return (lat: lat, lon: lon);
 }
 
 /// 透视因子：近大远小（1 为车标处，→0 收束到地平线）。
 /// 与 `_Recording3dPainter._factorFor` 同式。
 /// pitchDeg 不传时为默认 65°，即旧相机高 140 米的因子。
-double perspectiveFactor(double forward,
-    {bool is3d = true, double pitchDeg = perspectiveDefaultPitchDeg}) {
+double perspectiveFactor(
+  double forward, {
+  bool is3d = true,
+  double pitchDeg = perspectiveDefaultPitchDeg,
+}) {
   if (!is3d) return 1;
-  final d =
-      forward < perspectiveMinForwardM ? perspectiveMinForwardM : forward;
+  final d = forward < perspectiveMinForwardM ? perspectiveMinForwardM : forward;
   final camH = perspectiveCameraHeightForPitch(pitchDeg);
   return camH / (camH + d);
 }
@@ -172,15 +175,18 @@ Offset perspectiveProject({
   double pitchDeg = perspectiveDefaultPitchDeg,
 }) {
   if (!is3d) {
-    return Offset(size.width / 2 + right * pxPerM,
-        size.height / 2 - forward * pxPerM);
+    return Offset(
+      size.width / 2 + right * pxPerM,
+      size.height / 2 - forward * pxPerM,
+    );
   }
   final factor = perspectiveFactor(forward, is3d: true, pitchDeg: pitchDeg);
-  final horizonY =
-      size.height * perspectiveHorizonFractionForPitch(pitchDeg);
+  final horizonY = size.height * perspectiveHorizonFractionForPitch(pitchDeg);
   final vehY = size.height * perspectiveVehicleFractionForPitch(pitchDeg);
-  return Offset(size.width / 2 + right * pxPerM * factor,
-      horizonY + (vehY - horizonY) * factor);
+  return Offset(
+    size.width / 2 + right * pxPerM * factor,
+    horizonY + (vehY - horizonY) * factor,
+  );
 }
 
 /// 经纬度 → 屏幕坐标（[forwardRightMeters] + [perspectiveProject]

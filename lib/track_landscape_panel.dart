@@ -122,6 +122,8 @@ class TrackLandscapeSplit extends StatelessWidget {
     this.fullMap = false,
     this.mapOverlay,
     this.fullMapOverlay,
+    this.mapFlex = 58,
+    this.instrumentsFlex = 42,
   });
 
   final Widget map;
@@ -129,6 +131,8 @@ class TrackLandscapeSplit extends StatelessWidget {
   final bool fullMap;
   final Widget? mapOverlay;
   final Widget? fullMapOverlay;
+  final int mapFlex;
+  final int instrumentsFlex;
 
   @override
   Widget build(BuildContext context) {
@@ -145,8 +149,8 @@ class TrackLandscapeSplit extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(flex: 58, child: layeredMap),
-        Expanded(flex: 42, child: instruments),
+        Expanded(flex: mapFlex, child: layeredMap),
+        Expanded(flex: instrumentsFlex, child: instruments),
       ],
     );
   }
@@ -176,10 +180,12 @@ class TrackLandscapeInstruments extends StatefulWidget {
     required this.leanDeg,
     required this.leanQuality,
     required this.leanCalibrated,
+    this.pitchDeg = 0,
     this.showLean = true,
     required this.autoPaused,
     required this.distanceKm,
     required this.elapsedLabel,
+    this.liveInfo = '',
     this.onOpenDetails,
     this.onToggleFullMap,
   });
@@ -204,11 +210,15 @@ class TrackLandscapeInstruments extends StatefulWidget {
   final LeanQuality leanQuality;
   final bool leanCalibrated;
 
-  /// v1.6.0：倾角只服务摩托，汽车/卡丁车的赛道横屏不显示倾角。
+  /// 车头抬起为正、车尾抬起为负，单位度；驱动姿态地平仪地平线上下平移。
+  final double pitchDeg;
+
+  /// 倾角只服务摩托，汽车/卡丁车的赛道横屏不显示倾角。
   final bool showLean;
   final bool autoPaused;
   final double distanceKm;
   final String elapsedLabel;
+  final String liveInfo;
   final VoidCallback? onOpenDetails;
   final VoidCallback? onToggleFullMap;
 
@@ -363,16 +373,17 @@ class _TrackLandscapeInstrumentsState extends State<TrackLandscapeInstruments> {
               calibrated: widget.gCalibrated,
             ),
             const SizedBox(height: 4),
-            // v1.6.0：摩托赛道横屏的倾角可视化加强——刻度条 + 读数，
-            // 不再只是一行文字。其他车型整块不显示。
+            // TEST81：摩托赛道横屏倾角改成带俯仰的姿态地平仪，
+            // 出弯翘头 / 重刹翘尾直接看地平线上下移动；其他车型整块不显示。
             if (widget.showLean) ...[
-              LeanBar(
-                leanDeg: widget.leanCalibrated &&
-                        widget.leanQuality != LeanQuality.unreliable
-                    ? widget.leanDeg
-                    : 0,
-                height: 22,
-                compact: true,
+              Center(
+                child: LeanAttitudeGauge(
+                  leanDeg: widget.leanDeg,
+                  pitchDeg: widget.pitchDeg,
+                  available: widget.leanCalibrated,
+                  quality: widget.leanQuality,
+                  size: 112,
+                ),
               ),
               const SizedBox(height: 2),
             ],
@@ -411,6 +422,19 @@ class _TrackLandscapeInstrumentsState extends State<TrackLandscapeInstruments> {
               '${s.t('本节', 'Session')} ${widget.elapsedLabel} · ${widget.distanceKm.toStringAsFixed(2)} km',
               style: const TextStyle(color: Colors.white54, fontSize: 11),
             ),
+            if (widget.liveInfo.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  widget.liveInfo,
+                  key: const Key('track-landscape-live-info'),
+                  style: const TextStyle(
+                    color: Colors.white60,
+                    fontSize: 10,
+                    height: 1.3,
+                  ),
+                ),
+              ),
             Row(
               children: [
                 if (widget.onOpenDetails != null)

@@ -6,6 +6,7 @@
 /// - 未动过一次不暂停；计时未开始不暂停；
 /// - 街道模式（开关关着）同样停车不自动暂停；
 /// - 手动暂停不是自动暂停（isAutoPaused 为假）。
+import 'package:drive_track/models.dart';
 import 'package:drive_track/recorder.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,11 +18,13 @@ Recorder _trackRecorder({bool timingStarted = true}) {
   return rec;
 }
 
-void _feed(Recorder rec,
-    {required double lat,
-    required double lon,
-    required double speed,
-    required int t}) {
+void _feed(
+  Recorder rec, {
+  required double lat,
+  required double lon,
+  required double speed,
+  required int t,
+}) {
   rec.onLocation({
     'lat': lat,
     'lon': lon,
@@ -30,6 +33,38 @@ void _feed(Recorder rec,
     'timeMs': t,
     'hAcc': 5.0,
   });
+}
+
+class _CountingTrackPoint extends TrackPoint {
+  _CountingTrackPoint({required double latitude, required double longitude})
+    : super(
+        timeMs: 0,
+        lat: latitude,
+        lon: longitude,
+        alt: 0,
+        speed: 0,
+        bearing: 0,
+        hAcc: 0,
+        vAcc: 0,
+        speedAcc: 0,
+        provider: 'gps',
+        longG: 0,
+        latG: 0,
+        vertG: 0,
+        pitch: 0,
+        roll: 0,
+        heading: 0,
+        pressureHpa: 0,
+        calibrated: true,
+      );
+
+  int latReads = 0;
+
+  @override
+  double get lat {
+    latReads++;
+    return super.lat;
+  }
 }
 
 void main() {
@@ -104,6 +139,62 @@ void main() {
       expect(rec.isAutoPaused, isFalse);
       await rec.resume();
       expect(rec.state, RecState.recording);
+    });
+  });
+
+  group('Recorder 高频 UI 刷新', () {
+    test('普通 BLE 数据走节流，NMEA 透传不额外刷新界面', () {
+      final rec = Recorder();
+      var notifications = 0;
+      rec.addListener(() => notifications++);
+
+      rec.onBleData({'type': 'power', 'value': 100});
+      expect(notifications, 1);
+      for (var i = 0; i < 20; i++) {
+        rec.onBleData({'type': 'cadence', 'value': 80 + i});
+        rec.onBleData({'type': 'bleNotification', 'value': 'nmea'});
+      }
+      expect(notifications, 1);
+    });
+
+    test('连接状态变化仍立即通知', () {
+      final rec = Recorder();
+      var notifications = 0;
+      rec.addListener(() => notifications++);
+
+      rec.onBleData({'type': 'connected'});
+      rec.onBleData({'type': 'disconnected'});
+
+      expect(notifications, 2);
+    });
+
+    test('轨迹未变化时重复读取里程不重新访问所有点', () {
+      final rec = Recorder();
+      final first = _CountingTrackPoint(latitude: 31, longitude: 121);
+      final second = _CountingTrackPoint(latitude: 31.001, longitude: 121.001);
+      rec.points.addAll([first, second]);
+      final distance = rec.distanceM;
+      final reads = first.latReads + second.latReads;
+
+      expect(rec.distanceM, distance);
+      expect(first.latReads + second.latReads, reads);
+    });
+
+    test('追加定位点只计算新增的一段里程', () {
+      final rec = Recorder();
+      final first = _CountingTrackPoint(latitude: 31, longitude: 121);
+      final second = _CountingTrackPoint(latitude: 31.001, longitude: 121.001);
+      rec.points.addAll([first, second]);
+      final distance = rec.distanceM;
+      final third = _CountingTrackPoint(latitude: 31.002, longitude: 121.002);
+      rec.points.add(third);
+      final reads = first.latReads + second.latReads + third.latReads;
+
+      expect(
+        rec.distanceM,
+        closeTo(distance + haversineM(31.001, 121.001, 31.002, 121.002), 0.001),
+      );
+      expect(first.latReads + second.latReads + third.latReads - reads, 2);
     });
   });
 }

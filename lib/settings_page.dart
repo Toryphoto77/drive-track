@@ -1,12 +1,15 @@
+import 'app_locale.dart';
 import 'package:flutter/material.dart';
+
 import 'app_bar_style.dart';
 import 'app_notice.dart';
+
 import 'package:flutter/services.dart';
 
 import 'import_style.dart';
 import 'native.dart';
 
-/// 独立设置页（v0.1.3 新建文件，不改旧文件）。
+/// 独立设置页。
 ///
 /// 路由跳转用，不是弹窗。总协调接线方式见文件末尾注释与回执里的接线片段。
 /// 本页不引用 main.dart 里的任何类（不 import main.dart），不自己存任何
@@ -24,12 +27,7 @@ import 'native.dart';
 ///   认定（与 permission_gate.dart 同一条约定：从未申请过的权限
 ///   rationale 同样为 false，不能直接当永久拒绝）。
 
-enum PermissionDisplayStatus {
-  granted,
-  notGranted,
-  permanentlyDenied,
-  unknown,
-}
+enum PermissionDisplayStatus { granted, notGranted, permanentlyDenied, unknown }
 
 class SettingsPage extends StatefulWidget {
   /// 主题预设，类型与 main.dart 里 AppPrefs.presets 完全一致
@@ -56,7 +54,7 @@ class SettingsPage extends StatefulWidget {
   final bool? bluetoothEnabled;
   final ValueChanged<bool>? onBluetoothChanged;
 
-  /// v0.1.3 统合补：旧设置弹窗里的其余行（可选，传了才显示）。
+  /// 统合补：旧设置弹窗里的其余行（可选，传了才显示）。
   final VoidCallback? onImportFont;
   final VoidCallback? onClearFont;
   final VoidCallback? onImportAvatar;
@@ -67,7 +65,7 @@ class SettingsPage extends StatefulWidget {
   final bool? autoReconnect;
   final ValueChanged<bool>? onAutoReconnectChanged;
 
-  /// 关于里显示的版本号，总协调传入当前版本（默认 0.1.3）。
+  /// 关于里显示的版本号，总协调传入当前版本（默认 ）。
   final String version;
 
   const SettingsPage({
@@ -149,7 +147,8 @@ class _SettingsPageState extends State<SettingsPage>
   bool _refreshing = false;
 
   late final TextEditingController _hexCtrl = TextEditingController(
-    text: '#${widget.currentThemeColor.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
+    text:
+        '#${widget.currentThemeColor.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
   );
 
   @override
@@ -206,8 +205,7 @@ class _SettingsPageState extends State<SettingsPage>
     if (spec.statusKey == null) {
       final denied = _permanentlyDeniedList();
       final justRequested = _requestedSteps.contains(spec.step);
-      final inDeniedList =
-          spec.androidPerms.any((p) => denied.contains(p));
+      final inDeniedList = spec.androidPerms.any((p) => denied.contains(p));
       if (justRequested && inDeniedList) {
         return PermissionDisplayStatus.permanentlyDenied;
       }
@@ -249,7 +247,11 @@ class _SettingsPageState extends State<SettingsPage>
       }
     } on PlatformException catch (e) {
       if (mounted) {
-        showAppNotice(context, '申请失败：${e.message ?? e.code}', AppNoticeKind.error);
+        showAppNotice(
+          context,
+          '申请失败：${e.message ?? e.code}',
+          AppNoticeKind.error,
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -273,7 +275,7 @@ class _SettingsPageState extends State<SettingsPage>
   List<_PermSpec> _specs() {
     // 通知与蓝牙同属 extras 一步：点任一行的“补齐授权”都会一并拉
     // 通知 + 蓝牙的系统框，这是原生 requestStep('extras') 的已有行为，
-    // 不是本页自己打包（v0.1.0 打包 bug 的教训：只有前台+后台同批
+    // 不是本页自己打包（打包 bug 的教训：只有前台+后台同批
     // 才会被系统静默丢弃，extras 内两项同批是原生既定实现）。
     return [
       _PermSpec(
@@ -330,7 +332,7 @@ class _SettingsPageState extends State<SettingsPage>
         statusKey: 'camera',
         androidPerms: const ['android.permission.CAMERA'],
       ),
-      // v0.1.3 统合：原生已补 microphone 键与独立分步（requestCode 1005），
+      // 统合：原生已补 microphone 键与独立分步（requestCode 1005），
       // 本行直接用独立状态与独立拉框，不再复用相机步。
       _PermSpec(
         id: 'microphone',
@@ -368,7 +370,14 @@ class _SettingsPageState extends State<SettingsPage>
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color.withValues(alpha: 0.5)),
       ),
-      child: Text(label, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.bold)),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
     );
   }
 
@@ -376,7 +385,9 @@ class _SettingsPageState extends State<SettingsPage>
     final status = _statusFor(spec);
     final busy = _busyStep == spec.step;
     final showInAppSwitch =
-        spec.inAppLabel != null && spec.inAppValue != null && spec.onInAppChanged != null;
+        spec.inAppLabel != null &&
+        spec.inAppValue != null &&
+        spec.onInAppChanged != null;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Padding(
@@ -400,49 +411,47 @@ class _SettingsPageState extends State<SettingsPage>
                     Expanded(
                       child: OutlinedButton(
                         onPressed: _openSystemSettings,
-                        child: const Text('取消授权（去系统设置）'),
+                        child: Text(S.current.t('取消授权（去系统设置）', 'Revoke (system settings)')),
                       ),
                     ),
-                  ] else if (status == PermissionDisplayStatus.permanentlyDenied) ...[
+                  ] else if (status ==
+                      PermissionDisplayStatus.permanentlyDenied) ...[
                     Expanded(
                       child: OutlinedButton(
                         onPressed: _openSystemSettings,
-                        child: const Text('去系统设置开启'),
+                        child: Text(S.current.t('去系统设置开启', 'Enable in system settings')),
                       ),
                     ),
                   ] else ...[
                     Expanded(
                       child: FilledButton(
                         onPressed: busy ? null : () => _requestStep(spec),
-                        child: Text(busy
-                            ? '等待系统框…'
-                            : spec.id == 'microphone'
-                                ? '补齐授权'
-                                : '补齐授权'),
+                        child: Text(
+                          busy
+                              ? '等待系统框…'
+                              : spec.id == 'microphone'
+                              ? '补齐授权'
+                              : '补齐授权',
+                        ),
                       ),
                     ),
                   ],
                   const SizedBox(width: 8),
-                  TextButton(
-                    onPressed: _refresh,
-                    child: const Text('刷新'),
-                  ),
+                  TextButton(onPressed: _refresh, child: Text(S.of(context).t('刷新', 'Refresh'))),
                 ],
               ),
             ),
             if (status == PermissionDisplayStatus.unknown)
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Text(
-                  '状态未知，请点“刷新”重试。',
+                child: Text('状态未知，请点“刷新”重试。',
                   style: TextStyle(color: Colors.white54, fontSize: 12),
                 ),
               ),
             if (status == PermissionDisplayStatus.permanentlyDenied)
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Text(
-                  '已永久拒绝，请去系统设置里手动开启。',
+                child: Text('已永久拒绝，请去系统设置里手动开启。',
                   style: TextStyle(color: Colors.redAccent, fontSize: 12),
                 ),
               ),
@@ -450,9 +459,9 @@ class _SettingsPageState extends State<SettingsPage>
               SwitchListTile(
                 value: spec.inAppValue!,
                 title: Text(spec.inAppLabel!),
-                subtitle: const Text('只停用 App 自己的调用，不吊销系统权限'),
+                subtitle: Text(S.current.t('只停用 App 自己的调用，不吊销系统权限', 'Disables in-app use only; does not revoke system permission')),
                 onChanged: spec.onInAppChanged,
-              )
+              ),
           ],
         ),
       ),
@@ -463,7 +472,12 @@ class _SettingsPageState extends State<SettingsPage>
     final raw = _hexCtrl.text.trim().replaceFirst('#', '');
     final v = raw.length == 6 ? int.tryParse(raw, radix: 16) : null;
     if (v == null) {
-      if (mounted) showAppNotice(context, '请输入 #RRGGBB 格式，如 #E10600', AppNoticeKind.warning);
+      if (mounted)
+        showAppNotice(
+          context,
+          '请输入 #RRGGBB 格式，如 #E10600',
+          AppNoticeKind.warning,
+        );
       return;
     }
     widget.onThemeSelected(Color(0xFF000000 | v));
@@ -474,15 +488,14 @@ class _SettingsPageState extends State<SettingsPage>
     return Scaffold(
       backgroundColor: const Color(0xFF000000),
       extendBodyBehindAppBar: true,
-      appBar: DtAppBar(title: const Text('设置')),
+      appBar: DtAppBar(title: Text(S.of(context).t('设置', 'Settings'))),
       body: ListView(
         padding: withAppBarTopInset(context, const EdgeInsets.only(bottom: 24)),
         children: [
           _sectionTitle('权限检查'),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              'App 无法自行吊销权限：“取消授权”只打开系统设置页，请在系统里关闭；也可用每行下方的 App 内开关停用对应功能。',
+            child: Text('App 无法自行吊销权限：“取消授权”只打开系统设置页，请在系统里关闭；也可用每行下方的 App 内开关停用对应功能。',
               style: TextStyle(color: Colors.white54, fontSize: 12),
             ),
           ),
@@ -496,8 +509,11 @@ class _SettingsPageState extends State<SettingsPage>
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
                 children: [
-                  Text(_error!, style: const TextStyle(color: Colors.redAccent)),
-                  TextButton(onPressed: _refresh, child: const Text('重试')),
+                  Text(
+                    _error!,
+                    style: const TextStyle(color: Colors.redAccent),
+                  ),
+                  TextButton(onPressed: _refresh, child: Text(S.of(context).t('重试', 'Retry'))),
                 ],
               ),
             )
@@ -555,13 +571,12 @@ class _SettingsPageState extends State<SettingsPage>
                       const SizedBox(width: 8),
                       FilledButton(
                         onPressed: _applyHexTheme,
-                        child: const Text('应用'),
+                        child: Text(S.current.t('应用', 'Apply')),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    '当前：#${widget.currentThemeColor.toARGB32().toRadixString(16).substring(2).toUpperCase()}'
+                  Text('当前：#${widget.currentThemeColor.toARGB32().toRadixString(16).substring(2).toUpperCase()}'
                     '（G 值绿黄红不随主题变）',
                     style: const TextStyle(color: Colors.white54, fontSize: 12),
                   ),
@@ -574,13 +589,13 @@ class _SettingsPageState extends State<SettingsPage>
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: SwitchListTile(
               value: widget.countdownVibrationEnabled,
-              title: const Text('倒计时震动提醒'),
-              subtitle: const Text('3-2-1 每秒短震动，GO 时长震动'),
+              title: Text(S.current.t('倒计时震动提醒', 'Countdown vibration')),
+              subtitle: Text(S.current.t('3-2-1 每秒短震动，GO 时长震动', '3-2-1 short buzz each second, long on GO')),
               onChanged: widget.onCountdownVibrationChanged,
             ),
           ),
           _sectionTitle('更多'),
-          // v1.0.2：字体导入行只换 UI 为统一导入画风（ImportCard /
+          // 字体导入行只换 UI 为统一导入画风（ImportCard /
           // ImportFileRow，蓝色主按钮）；onImportFont / onClearFont
           // 回调（main.dart 里的 pickFile('font') + FontLoader 逻辑）未动。
           // 本页不知道当前字体文件名，只凭 onClearFont 是否传入判断
@@ -590,11 +605,13 @@ class _SettingsPageState extends State<SettingsPage>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('导入自带字体',
-                      style: TextStyle(fontWeight: FontWeight.bold)),
+                  Text('导入自带字体',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 4),
-                  const Text('导入自己合法取得的 .ttf/.otf，导入后全 App 改用该字体',
-                      style: TextStyle(color: Colors.white54, fontSize: 12)),
+                  Text('导入自己合法取得的 .ttf/.otf，导入后全 App 改用该字体',
+                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                  ),
                   const SizedBox(height: 12),
                   ImportFileRow(
                     fileName: widget.onClearFont != null ? '已导入自定义字体' : null,
@@ -604,8 +621,9 @@ class _SettingsPageState extends State<SettingsPage>
                     onClear: widget.onClearFont,
                   ),
                   const SizedBox(height: 4),
-                  const Text('清除后恢复内置字体。',
-                      style: TextStyle(color: Colors.white54, fontSize: 12)),
+                  Text('清除后恢复内置字体。',
+                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                  ),
                 ],
               ),
             ),
@@ -613,40 +631,51 @@ class _SettingsPageState extends State<SettingsPage>
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Column(
               children: [
-                if (widget.trimPrivacy != null && widget.onTrimPrivacyChanged != null)
+                if (widget.trimPrivacy != null &&
+                    widget.onTrimPrivacyChanged != null)
                   SwitchListTile(
                     value: widget.trimPrivacy!,
-                    title: const Text('分享默认截掉首尾 300-500 米'),
-                    subtitle: const Text('不显示具体家庭地址；关掉才分享完整轨迹'),
+                    title: Text(S.current.t('分享默认截掉首尾 300-500 米', 'Trim first/last 300-500 m when sharing')),
+                    subtitle: Text(S.current.t('不显示具体家庭地址；关掉才分享完整轨迹', 'Hide exact address; turn off to share full path')),
                     onChanged: widget.onTrimPrivacyChanged,
                   ),
-                if (widget.autoReconnect != null && widget.onAutoReconnectChanged != null)
+                if (widget.autoReconnect != null &&
+                    widget.onAutoReconnectChanged != null)
                   SwitchListTile(
                     value: widget.autoReconnect!,
-                    title: const Text('传感器掉线自动重连'),
+                    title: Text(S.current.t('传感器掉线自动重连', 'Auto-reconnect sensors')),
                     onChanged: widget.onAutoReconnectChanged,
                   ),
                 if (widget.riderKg != null)
                   ListTile(
-                    title: const Text('人车总重量（估算功率用）'),
+                    title: Text(S.current.t('人车总重量（估算功率用）', 'Rider+vehicle weight (power estimate)')),
                     subtitle: Text('${widget.riderKg!.toStringAsFixed(0)} kg'),
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
                           icon: const Icon(Icons.remove),
                           onPressed: widget.onRiderKgChanged == null
                               ? null
-                              : () => widget.onRiderKgChanged!((widget.riderKg! - 5).clamp(40, 200))),
-                      IconButton(
+                              : () => widget.onRiderKgChanged!(
+                                  (widget.riderKg! - 5).clamp(40, 200),
+                                ),
+                        ),
+                        IconButton(
                           icon: const Icon(Icons.add),
                           onPressed: widget.onRiderKgChanged == null
                               ? null
-                              : () => widget.onRiderKgChanged!((widget.riderKg! + 5).clamp(40, 200))),
-                    ]),
+                              : () => widget.onRiderKgChanged!(
+                                  (widget.riderKg! + 5).clamp(40, 200),
+                                ),
+                        ),
+                      ],
+                    ),
                   ),
               ],
             ),
           ),
-          // v1.0.3：旧长页 SettingsPage 自 v0.1.4 起已不再从主界面进入，
+          // 旧长页 SettingsPage 已不再从主界面进入，
           // 其“关于”信息区一并删除，避免设置侧残留第二处关于；
           // 关于唯一入口在左拉菜单（见 main.dart _buildMenuPanel）。
         ],

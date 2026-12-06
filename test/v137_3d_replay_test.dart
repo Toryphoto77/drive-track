@@ -55,22 +55,22 @@ TrackPoint _pt(int timeMs, double lat, double lon, [double speed = 15]) =>
 /// 向东跑的 3 点：31.34°N 附近，lon 每步 +0.001（约东 95m），
 /// 速度 10 / 15 / 20 m/s（36 / 54 / 72 km/h），便于跟随断言。
 List<TrackPoint> _eastRun() => [
-      _pt(1000, 31.34, 121.22, 10),
-      _pt(2000, 31.34, 121.221, 15),
-      _pt(3000, 31.34, 121.222, 20),
-    ];
+  _pt(1000, 31.34, 121.22, 10),
+  _pt(2000, 31.34, 121.221, 15),
+  _pt(3000, 31.34, 121.222, 20),
+];
 
 Trip _tripWithPoints(List<TrackPoint> points) => Trip(
-      id: 't137',
-      mode: TripMode.car,
-      startMs: 1000,
-      endMs: 3000,
-      points: points,
-      events: const [],
-      score: 0,
-      subScores: const {},
-      scoreReasons: const [],
-    );
+  id: 't137',
+  mode: TripMode.car,
+  startMs: 1000,
+  endMs: 3000,
+  points: points,
+  events: const [],
+  score: 0,
+  subScores: const {},
+  scoreReasons: const [],
+);
 
 void main() {
   group('replayPointIndex / replayPointAt', () {
@@ -212,9 +212,17 @@ void main() {
       const size = Size(400, 300);
       const pxPerM = 1.0;
       final near = perspectiveProject(
-          size: size, forward: 0, right: 0, pxPerM: pxPerM);
+        size: size,
+        forward: 0,
+        right: 0,
+        pxPerM: pxPerM,
+      );
       final far = perspectiveProject(
-          size: size, forward: 800, right: 0, pxPerM: pxPerM);
+        size: size,
+        forward: 800,
+        right: 0,
+        pxPerM: pxPerM,
+      );
       // 近点在车标线（72% 高），远点逼近地平线（16% 高）。
       expect(near.dy, closeTo(size.height * 0.72, 0.01));
       expect(far.dy, greaterThan(size.height * 0.16));
@@ -222,7 +230,12 @@ void main() {
       expect(far.dy, lessThan(near.dy));
       // 2D 退化：中心点在画面中央。
       final flat = perspectiveProject(
-          size: size, forward: 0, right: 0, pxPerM: pxPerM, is3d: false);
+        size: size,
+        forward: 0,
+        right: 0,
+        pxPerM: pxPerM,
+        is3d: false,
+      );
       expect(flat.dx, size.width / 2);
       expect(flat.dy, size.height / 2);
     });
@@ -266,9 +279,12 @@ void main() {
       expect(replayProjectionCenter([]), isNull);
       expect(replayProjectionCenter([_pt(1000, 31.34, 121.22)]), isNull);
       expect(
-          replayProjectionCenter(
-              [_pt(1000, 31.34, 121.22), _pt(2000, 31.34, 121.22)]),
-          isNull);
+        replayProjectionCenter([
+          _pt(1000, 31.34, 121.22),
+          _pt(2000, 31.34, 121.22),
+        ]),
+        isNull,
+      );
     });
   });
 
@@ -276,27 +292,51 @@ void main() {
     testWidgets('轨迹点不足显示占位，不启动回放', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: Scaffold(
-            body: Replay3dView(points: []),
-          ),
+          home: Scaffold(body: Replay3dView(points: [])),
         ),
       );
       expect(find.text('轨迹点不足，无法 3D 回放'), findsOneWidget);
-      expect(find.byKey(const ValueKey('replay-3d-play-pause')),
-          findsNothing);
+      expect(find.byKey(const ValueKey('replay-3d-play-pause')), findsNothing);
     });
 
-    testWidgets('正常轨迹显示播放条与读数（首点速度 36 km/h）',
-        (tester) async {
+    testWidgets('播放推进不重复转换轨迹，换新轨迹才刷新缓存', (tester) async {
+      final points = _eastRun();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: Replay3dView(points: points)),
+        ),
+      );
+      final dynamic state = tester.state(find.byType(Replay3dView));
+      expect(state.debugGeometryBuildCount, 1);
+
+      await tester.tap(find.byKey(const ValueKey('replay-3d-play-pause')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('36 km/h'), findsOneWidget);
+      expect(state.debugGeometryBuildCount, 1);
+
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: Replay3dView(points: _eastRun()),
+            body: Replay3dView(
+              points: [...points, _pt(4000, 31.34, 121.223, 22)],
+            ),
           ),
         ),
       );
-      expect(find.byKey(const ValueKey('replay-3d-play-pause')),
-          findsOneWidget);
+      expect(state.debugGeometryBuildCount, 2);
+    });
+
+    testWidgets('正常轨迹显示播放条与读数（首点速度 36 km/h）', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: Replay3dView(points: _eastRun())),
+        ),
+      );
+      expect(
+        find.byKey(const ValueKey('replay-3d-play-pause')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('replay-3d-slider')), findsOneWidget);
       expect(find.text('0:00 / 0:02'), findsOneWidget);
       expect(find.text('36 km/h'), findsOneWidget);
@@ -305,9 +345,7 @@ void main() {
     testWidgets('播放/暂停切换：播放后推进，暂停后停住', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: Replay3dView(points: _eastRun()),
-          ),
+          home: Scaffold(body: Replay3dView(points: _eastRun())),
         ),
       );
       // 播放。
@@ -329,9 +367,7 @@ void main() {
     testWidgets('播到末尾自动停回播放态', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: Replay3dView(points: _eastRun()),
-          ),
+          home: Scaffold(body: Replay3dView(points: _eastRun())),
         ),
       );
       await tester.tap(find.byKey(const ValueKey('replay-3d-play-pause')));
@@ -345,9 +381,7 @@ void main() {
     testWidgets('倍速切换：2x 下 600 毫秒即到第 2 点', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: Replay3dView(points: _eastRun()),
-          ),
+          home: Scaffold(body: Replay3dView(points: _eastRun())),
         ),
       );
       await tester.tap(find.byKey(const ValueKey('replay-3d-speed-2x')));
@@ -362,24 +396,23 @@ void main() {
       expect(find.text('54 km/h'), findsOneWidget);
     });
 
-    testWidgets('拖动 Slider 后位置跟随（速度与时间都变）',
-        (tester) async {
+    testWidgets('拖动 Slider 后位置跟随（速度与时间都变）', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: Replay3dView(points: _eastRun()),
-          ),
+          home: Scaffold(body: Replay3dView(points: _eastRun())),
         ),
       );
       await tester.drag(
-          find.byKey(const ValueKey('replay-3d-slider')),
-          const Offset(500, 0));
+        find.byKey(const ValueKey('replay-3d-slider')),
+        const Offset(500, 0),
+      );
       await tester.pump();
       expect(find.text('72 km/h'), findsOneWidget);
       expect(find.text('0:02 / 0:02'), findsOneWidget);
       await tester.drag(
-          find.byKey(const ValueKey('replay-3d-slider')),
-          const Offset(-500, 0));
+        find.byKey(const ValueKey('replay-3d-slider')),
+        const Offset(-500, 0),
+      );
       await tester.pump();
       expect(find.text('36 km/h'), findsOneWidget);
       expect(find.text('0:00 / 0:02'), findsOneWidget);
@@ -392,9 +425,7 @@ void main() {
       ];
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: Replay3dView(points: pts),
-          ),
+          home: Scaffold(body: Replay3dView(points: pts)),
         ),
       );
       expect(find.textContaining('km/h'), findsNothing);
@@ -405,51 +436,57 @@ void main() {
   group('TrackAnalysisPage 接线', () {
     Future<void> pumpPage(WidgetTester tester, Trip trip) async {
       await tester.pumpWidget(
-        MaterialApp(home: TrackAnalysisPage(trip: trip, laps: const [])),
+        MaterialApp(
+          home: TrackAnalysisPage(trip: trip, laps: const []),
+        ),
       );
       await tester.pumpAndSettle();
     }
 
     testWidgets('默认仍是卫星视图，3D 回放 chip 存在', (tester) async {
       await pumpPage(tester, _tripWithPoints(_eastRun()));
-      expect(find.byKey(const ValueKey('analysis-map-3d-replay')),
-          findsOneWidget);
-      expect(find.byKey(const ValueKey('replay-3d-play-pause')),
-          findsNothing);
+      expect(
+        find.byKey(const ValueKey('analysis-map-3d-replay')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('replay-3d-play-pause')), findsNothing);
     });
 
-    testWidgets('切到 3D 回放出现播放条，再切回卫星恢复原视图',
-        (tester) async {
+    testWidgets('切到 3D 回放出现播放条，再切回卫星恢复原视图', (tester) async {
       await pumpPage(tester, _tripWithPoints(_eastRun()));
       // 顶栏半透后，滚到视口顶端的内容会滑到栏下、点按被顶栏拦截，
       // 故先把目标滚到视口中部再点（模拟真实使用）。
       await Scrollable.ensureVisible(
-          tester.element(
-              find.byKey(const ValueKey('analysis-map-3d-replay'))),
-          alignment: 0.5);
+        tester.element(find.byKey(const ValueKey('analysis-map-3d-replay'))),
+        alignment: 0.5,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('analysis-map-3d-replay')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('replay-3d-play-pause')),
-          findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('replay-3d-play-pause')),
+        findsOneWidget,
+      );
       expect(find.text('36 km/h'), findsOneWidget);
-      expect(find.textContaining('3D 透视回放'), findsOneWidget);
+      expect(find.textContaining('3D 第三人称视角'), findsOneWidget);
       await Scrollable.ensureVisible(
-          tester.element(
-              find.byKey(const ValueKey('analysis-map-satellite'))),
-          alignment: 0.5);
+        tester.element(find.byKey(const ValueKey('analysis-map-satellite'))),
+        alignment: 0.5,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('analysis-map-satellite')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('replay-3d-play-pause')),
-          findsNothing);
+      expect(find.byKey(const ValueKey('replay-3d-play-pause')), findsNothing);
     });
 
     testWidgets('点不足的行程切 3D 回放显示占位文案', (tester) async {
-      await pumpPage(
-          tester, _tripWithPoints([_pt(1000, 31.34, 121.22)]));
-      await tester.ensureVisible(
-          find.byKey(const ValueKey('analysis-map-3d-replay')));
+      await pumpPage(tester, _tripWithPoints([_pt(1000, 31.34, 121.22)]));
+      // 3D 回放 chip 现在位于置顶走线区块，滚到视口中部再点，
+      // 避免落在顶栏下方被拦截。
+      await Scrollable.ensureVisible(
+        tester.element(find.byKey(const ValueKey('analysis-map-3d-replay'))),
+        alignment: 0.5,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('analysis-map-3d-replay')));
       await tester.pumpAndSettle();

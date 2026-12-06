@@ -1,3 +1,4 @@
+import 'app_locale.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,7 +9,7 @@ import 'mount_calibration.dart';
 import 'native.dart';
 import 'recorder.dart';
 
-/// v0.1.9 传感器校准页（设置页新增入口）。
+/// 传感器校准页（设置页新增入口）。
 ///
 /// 结论：有必要加，但不另造一套标定——理由：G 值、压弯、朝向都
 /// 依赖手机固定姿态与 IMU 零偏，现有开始前标定只做了一次车头
@@ -39,7 +40,7 @@ class SensorCalibrationPage extends StatefulWidget {
 
   /// 保存安装标定（总协调负责写 Recorder 与 profile.json）。
   final Future<void> Function(MountCalibration calibration)
-      onSaveMountCalibration;
+  onSaveMountCalibration;
 
   const SensorCalibrationPage({
     super.key,
@@ -124,18 +125,22 @@ class _SensorCalibrationPageState extends State<SensorCalibrationPage> {
       children: [
         for (var i = 0; i < 4; i++) ...[
           if (i > 0) const Expanded(child: Divider(color: Colors.white24)),
-          Column(children: [
-            CircleAvatar(
-              radius: 12,
-              backgroundColor: i == _step
-                  ? Theme.of(context).colorScheme.primary
-                  : (i < _step ? Colors.green : Colors.white24),
-              child: Text('${i + 1}',
-                  style: const TextStyle(fontSize: 12, color: Colors.white)),
-            ),
-            const SizedBox(height: 4),
-            Text(labels[i], style: const TextStyle(fontSize: 11)),
-          ]),
+          Column(
+            children: [
+              CircleAvatar(
+                radius: 12,
+                backgroundColor: i == _step
+                    ? Theme.of(context).colorScheme.primary
+                    : (i < _step ? Colors.green : Colors.white24),
+                child: Text(
+                  '${i + 1}',
+                  style: const TextStyle(fontSize: 12, color: Colors.white),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(labels[i], style: const TextStyle(fontSize: 11)),
+            ],
+          ),
         ],
       ],
     );
@@ -148,7 +153,7 @@ class _SensorCalibrationPageState extends State<SensorCalibrationPage> {
       extendBodyBehindAppBar: true,
       appBar: DtAppBar(
         leading: GlassButton.back(onPressed: () => Navigator.pop(context)),
-        title: const Text('传感器校准'),
+        title: Text(S.current.t('传感器校准', 'Sensor calibration')),
       ),
       body: AnimatedBuilder(
         animation: rec,
@@ -158,24 +163,30 @@ class _SensorCalibrationPageState extends State<SensorCalibrationPage> {
             _stepper(),
             const SizedBox(height: 16),
             if (_step == 0) ...[
-              const Text('第 1 步 · 水平静置校零',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Text('第 1 步 · 水平静置校零',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 8),
-              const Text(
-                '把手机水平放在支架或桌面上、保持静止，点“开始校零”后静置 2 秒。' '长期漂移或换手机 / 换支架后请重校。',
+              Text('把手机水平放在支架或桌面上、保持静止，点“开始校零”后静置 2 秒。'
+                '长期漂移或换手机 / 换支架后请重校。',
                 style: TextStyle(color: Colors.white70, fontSize: 13),
               ),
               const SizedBox(height: 12),
               if (rec.zeroBiasAtMs != null)
-                Text(
-                  '已校零：ax ${rec.zeroBiasAx!.toStringAsFixed(3)} · '
+                Text('已校零：ax ${rec.zeroBiasAx!.toStringAsFixed(3)} · '
                   'ay ${rec.zeroBiasAy!.toStringAsFixed(3)} · '
                   'az ${rec.zeroBiasAz!.toStringAsFixed(3)} m/s²',
-                  style: const TextStyle(color: Colors.greenAccent, fontSize: 13),
+                  style: const TextStyle(
+                    color: Colors.greenAccent,
+                    fontSize: 13,
+                  ),
                 ),
               if (_zeroError != null) ...[
                 const SizedBox(height: 8),
-                Text(_zeroError!, style: const TextStyle(color: Colors.orange, fontSize: 13)),
+                Text(
+                  _zeroError!,
+                  style: const TextStyle(color: Colors.orange, fontSize: 13),
+                ),
               ],
               const SizedBox(height: 12),
               FilledButton(
@@ -184,35 +195,41 @@ class _SensorCalibrationPageState extends State<SensorCalibrationPage> {
               ),
             ],
             if (_step == 1) ...[
-              const Text('第 2 步 · 车头方向标定',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Text('第 2 步 · 车头方向标定',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 8),
-              const Text(
-                '把手机固定在支架上，点“开始标定”后直线行驶至 18 km/h 以上，App 自动锁定车头方向。',
+              Text('把手机固定在支架上，点“开始标定”后直线行驶至 18 km/h 以上，App 自动锁定车头方向。',
                 style: TextStyle(color: Colors.white70, fontSize: 13),
               ),
               const SizedBox(height: 12),
-              Text(rec.calibrationNote,
-                  style: TextStyle(
-                      color: rec.calibrated ? Colors.greenAccent : Colors.white,
-                      fontSize: 13)),
+              Text(
+                rec.calibrationNote,
+                style: TextStyle(
+                  color: rec.calibrated ? Colors.greenAccent : Colors.white,
+                  fontSize: 13,
+                ),
+              ),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: rec.waitingCalibration ? null : widget.onStartHeadingCalibration,
+                onPressed: rec.waitingCalibration
+                    ? null
+                    : widget.onStartHeadingCalibration,
                 child: Text(rec.waitingCalibration ? '标定中…请直线行驶' : '开始标定'),
               ),
               if (rec.calibrated) ...[
                 const SizedBox(height: 8),
-                const Text('车头方向已锁定，可以继续下一步。',
-                    style: TextStyle(color: Colors.greenAccent, fontSize: 13)),
+                Text('车头方向已锁定，可以继续下一步。',
+                  style: TextStyle(color: Colors.greenAccent, fontSize: 13),
+                ),
               ],
             ],
             if (_step == 2) ...[
-              const Text('第 3 步 · 安装方向与补偿角',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Text('第 3 步 · 安装方向与补偿角',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 8),
-              const Text(
-                '设备装歪会让姿态角整体偏移。先选实际安装方向；横装通常需要 ±90°，'
+              Text('设备装歪会让姿态角整体偏移。先选实际安装方向；横装通常需要 ±90°，'
                 '其余小幅歪斜用补偿角微调。不确定就保持 0°，之后可随时回来重调。',
                 style: TextStyle(color: Colors.white70, fontSize: 13),
               ),
@@ -224,8 +241,7 @@ class _SensorCalibrationPageState extends State<SensorCalibrationPage> {
                     ChoiceChip(
                       label: Text(o.label),
                       selected: _mountOrientation == o,
-                      onSelected: (_) =>
-                          setState(() => _mountOrientation = o),
+                      onSelected: (_) => setState(() => _mountOrientation = o),
                     ),
                 ],
               ),
@@ -233,11 +249,14 @@ class _SensorCalibrationPageState extends State<SensorCalibrationPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('安装补偿角',
-                      style: TextStyle(fontSize: 14)),
-                  Text('${_mountYaw.toStringAsFixed(0)}°',
-                      style: const TextStyle(
-                          color: Colors.greenAccent, fontSize: 14)),
+                  Text('安装补偿角', style: TextStyle(fontSize: 14)),
+                  Text(
+                    '${_mountYaw.toStringAsFixed(0)}°',
+                    style: const TextStyle(
+                      color: Colors.greenAccent,
+                      fontSize: 14,
+                    ),
+                  ),
                 ],
               ),
               Slider(
@@ -248,21 +267,22 @@ class _SensorCalibrationPageState extends State<SensorCalibrationPage> {
                 label: '${_mountYaw.toStringAsFixed(0)}°',
                 onChanged: (v) => setState(() => _mountYaw = v),
               ),
-              const Text(
-                '每格 5°：正值为逆时针修正，负值为顺时针修正。',
+              Text('每格 5°：正值为逆时针修正，负值为顺时针修正。',
                 style: TextStyle(color: Colors.white54, fontSize: 12),
               ),
               if (_rec.calibrated)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: Text('车头方向已锁定，可保存安装标定。',
-                      style: TextStyle(color: Colors.greenAccent, fontSize: 13)),
+                    style: TextStyle(color: Colors.greenAccent, fontSize: 13),
+                  ),
                 )
               else
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: Text('建议先完成第 2 步车头方向标定，再保存安装补偿。',
-                      style: TextStyle(color: Colors.orangeAccent, fontSize: 13)),
+                    style: TextStyle(color: Colors.orangeAccent, fontSize: 13),
+                  ),
                 ),
               const SizedBox(height: 12),
               FilledButton(
@@ -270,67 +290,72 @@ class _SensorCalibrationPageState extends State<SensorCalibrationPage> {
                   final calibration = MountCalibration(
                     orientation: _mountOrientation,
                     yawOffsetDeg: normalizeMountAngleDeg(_mountYaw),
-                    calibratedAtMs:
-                        DateTime.now().millisecondsSinceEpoch,
+                    calibratedAtMs: DateTime.now().millisecondsSinceEpoch,
                   );
                   await widget.onSaveMountCalibration(calibration);
                   if (!mounted) return;
                   setState(() {});
                 },
-                child: const Text('保存安装标定'),
+                child: Text(S.current.t('保存安装标定', 'Save mount calibration')),
               ),
               if (_rec.mountCalibration.configured)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text('已保存：${_rec.mountCalibration.summary}',
-                      style: const TextStyle(
-                          color: Colors.greenAccent, fontSize: 13)),
+                    style: const TextStyle(
+                      color: Colors.greenAccent,
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
             ],
             if (_step == 3) ...[
-              const Text('第 4 步 · 罗盘 8 字校准提示',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Text('第 4 步 · 罗盘 8 字校准提示',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 8),
-              const Text(
-                '拿起手机，在空中画“8”字摆动几次，帮助系统罗盘消除磁干扰。完成后勾选即可。',
+              Text('拿起手机，在空中画“8”字摆动几次，帮助系统罗盘消除磁干扰。完成后勾选即可。',
                 style: TextStyle(color: Colors.white70, fontSize: 13),
               ),
               const SizedBox(height: 12),
               CheckboxListTile(
                 value: _compassDone || rec.compassHintDone,
-                title: const Text('我已完成 8 字摆动'),
+                title: Text(S.current.t('我已完成 8 字摆动', 'Done figure-8')),
                 onChanged: (v) {
                   if (v == true) rec.markCompassHintDone();
                   setState(() => _compassDone = v ?? false);
                 },
               ),
               if (rec.compassHintDone)
-                const Text('8 字提示已完成。',
-                    style: TextStyle(color: Colors.white54, fontSize: 12)),
+                Text('8 字提示已完成。',
+                  style: TextStyle(color: Colors.white54, fontSize: 12),
+                ),
             ],
             const SizedBox(height: 24),
-            Row(children: [
-              if (_step > 0)
+            Row(
+              children: [
+                if (_step > 0)
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => setState(() => _step--),
+                      child: Text(S.current.t('上一步', 'Previous')),
+                    ),
+                  ),
+                if (_step > 0) const SizedBox(width: 12),
                 Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => setState(() => _step--),
-                    child: const Text('上一步'),
+                  child: FilledButton(
+                    onPressed: () {
+                      if (_step < 3) {
+                        setState(() => _step++);
+                      } else {
+                        Navigator.pop(context);
+                      }
+                    },
+                    child: Text(_step < 3 ? '下一步' : '完成并返回'),
                   ),
                 ),
-              if (_step > 0) const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () {
-                    if (_step < 3) {
-                      setState(() => _step++);
-                    } else {
-                      Navigator.pop(context);
-                    }
-                  },
-                  child: Text(_step < 3 ? '下一步' : '完成并返回'),
-                ),
-              ),
-            ]),
+              ],
+            ),
           ],
         ),
       ),

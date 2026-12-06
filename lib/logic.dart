@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+
 import 'models.dart';
 
-double _clamp(double v, double lo, double hi) => v < lo ? lo : (v > hi ? hi : v);
+double _clamp(double v, double lo, double hi) =>
+    v < lo ? lo : (v > hi ? hi : v);
 
 /// 事件检测。轨迹点是 1Hz 汇总点：一点超阈值即代表该秒均值超阈值，
 /// 满足“持续 0.5 秒以上”的口径；颠簸用 GPS 速度变化交叉验证。
@@ -12,8 +14,12 @@ List<TripEvent> detectEvents(List<TrackPoint> pts, TripMode mode) {
 
   void addGroup(String kind, int s, int e) {
     final seg = pts.sublist(s, e + 1);
-    final peakLong = seg.map((p) => p.longG).reduce((a, b) => a.abs() > b.abs() ? a : b);
-    final peakLat = seg.map((p) => p.latG).reduce((a, b) => a.abs() > b.abs() ? a : b);
+    final peakLong = seg
+        .map((p) => p.longG)
+        .reduce((a, b) => a.abs() > b.abs() ? a : b);
+    final peakLat = seg
+        .map((p) => p.latG)
+        .reduce((a, b) => a.abs() > b.abs() ? a : b);
     final entry = s > 0 ? pts[s - 1].speed : seg.first.speed;
     final exit = e + 1 < pts.length ? pts[e + 1].speed : seg.last.speed;
     final minV = seg.map((p) => p.speed).reduce(math.min);
@@ -30,21 +36,23 @@ List<TripEvent> detectEvents(List<TrackPoint> pts, TripMode mode) {
       final apexPt = seg.reduce((a, b) => a.speed < b.speed ? a : b);
       apex = apexPt.roll;
     }
-    out.add(TripEvent(
-      kind: kind,
-      startMs: pts[s].timeMs,
-      endMs: pts[e].timeMs,
-      startIndex: s,
-      endIndex: e,
-      peakLongG: peakLong,
-      peakLatG: peakLat,
-      entrySpeed: entry,
-      minSpeed: minV,
-      exitSpeed: exit,
-      maxLeanLeft: leanL,
-      maxLeanRight: leanR,
-      leanAtApex: apex,
-    ));
+    out.add(
+      TripEvent(
+        kind: kind,
+        startMs: pts[s].timeMs,
+        endMs: pts[e].timeMs,
+        startIndex: s,
+        endIndex: e,
+        peakLongG: peakLong,
+        peakLatG: peakLat,
+        entrySpeed: entry,
+        minSpeed: minV,
+        exitSpeed: exit,
+        maxLeanLeft: leanL,
+        maxLeanRight: leanR,
+        leanAtApex: apex,
+      ),
+    );
   }
 
   // 纵向事件
@@ -104,11 +112,17 @@ class ScoreResult {
 }
 
 /// 评分：只用自有传感器数据；没有可靠限速源之前不算超速分。
-ScoreResult scoreTrip(TripMode mode, List<TrackPoint> pts, List<TripEvent> events) {
+ScoreResult scoreTrip(
+  TripMode mode,
+  List<TrackPoint> pts,
+  List<TripEvent> events,
+) {
   if (pts.length < 10) return const ScoreResult(0, {}, ['数据太少，未评分']);
   double distKm = 0;
   for (var i = 1; i < pts.length; i++) {
-    distKm += haversineM(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon) / 1000;
+    distKm +=
+        haversineM(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon) /
+        1000;
   }
   final per100 = distKm > 0.1 ? 100 / distKm : 100.0;
   final nAccel = events.where((e) => e.kind == 'harshAccel').length;
@@ -124,36 +138,54 @@ ScoreResult scoreTrip(TripMode mode, List<TrackPoint> pts, List<TripEvent> event
     double paceScore = 100;
     if (splits.length >= 3) {
       final mean = splits.reduce((a, b) => a + b) / splits.length;
-      final sd = math.sqrt(splits.map((s) => (s - mean) * (s - mean)).reduce((a, b) => a + b) / splits.length);
+      final sd = math.sqrt(
+        splits.map((s) => (s - mean) * (s - mean)).reduce((a, b) => a + b) /
+            splits.length,
+      );
       paceScore = _clamp(100 - (mean > 0 ? sd / mean * 300 : 0), 40, 100);
     }
-    final powers = pts.where((p) => p.powerW != null).map((p) => p.powerW!).toList();
+    final powers = pts
+        .where((p) => p.powerW != null)
+        .map((p) => p.powerW!)
+        .toList();
     double powerScore = 100;
     if (powers.length >= 10) {
       final mean = powers.reduce((a, b) => a + b) / powers.length;
-      final sd = math.sqrt(powers.map((s) => (s - mean) * (s - mean)).reduce((a, b) => a + b) / powers.length);
+      final sd = math.sqrt(
+        powers.map((s) => (s - mean) * (s - mean)).reduce((a, b) => a + b) /
+            powers.length,
+      );
       powerScore = _clamp(100 - (mean > 0 ? sd / mean * 200 : 0), 40, 100);
     }
     final total = paceScore * 0.6 + powerScore * 0.4;
-    return ScoreResult(
-      total,
-      {'配速稳定': paceScore, '功率稳定': powerScore},
-      reasons.isEmpty ? ['配速平稳'] : reasons,
-    );
+    return ScoreResult(total, {
+      '配速稳定': paceScore,
+      '功率稳定': powerScore,
+    }, reasons.isEmpty ? ['配速平稳'] : reasons);
   }
 
-  final smooth = _clamp(100 - (nAccel * per100 * 8 + nBrake * per100 * 10), 30, 100);
+  final smooth = _clamp(
+    100 - (nAccel * per100 * 8 + nBrake * per100 * 10),
+    30,
+    100,
+  );
   final corner = _clamp(100 - nCorner * per100 * 10, 30, 100);
   final moving = pts.where((p) => p.speed > 3).map((p) => p.speed).toList();
   double stability = 100;
   if (moving.length >= 10) {
     final mean = moving.reduce((a, b) => a + b) / moving.length;
-    final sd = math.sqrt(moving.map((s) => (s - mean) * (s - mean)).reduce((a, b) => a + b) / moving.length);
+    final sd = math.sqrt(
+      moving.map((s) => (s - mean) * (s - mean)).reduce((a, b) => a + b) /
+          moving.length,
+    );
     stability = _clamp(100 - (mean > 0 ? sd / mean * 150 : 0), 40, 100);
   }
   final total = smooth * 0.4 + corner * 0.35 + stability * 0.25;
-  return ScoreResult(total, {'平顺': smooth, '过弯': corner, '速度稳定': stability},
-      reasons.isEmpty ? ['驾驶平稳'] : reasons);
+  return ScoreResult(total, {
+    '平顺': smooth,
+    '过弯': corner,
+    '速度稳定': stability,
+  }, reasons.isEmpty ? ['驾驶平稳'] : reasons);
 }
 
 /// 每公里配速（分钟/公里），按累计里程切分。
@@ -175,4 +207,5 @@ List<double> paceSplitsKm(List<TrackPoint> pts) {
 }
 
 /// 指数平滑（显示用，不改原始记录）。
-double smoothG(double prev, double raw, [double alpha = 0.35]) => prev + alpha * (raw - prev);
+double smoothG(double prev, double raw, [double alpha = 0.35]) =>
+    prev + alpha * (raw - prev);

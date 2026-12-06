@@ -267,14 +267,12 @@ void main() {
       );
     });
 
-    testWidgets('速度曲线区块隐藏开关隐藏卡片', (tester) async {
+    testWidgets('速度曲线常驻显示（传感器核心不再默认折叠）', (tester) async {
       await pumpPage(tester);
+      // 新信息架构：速度属于传感器核心，常驻展示，无折叠开关。
       expect(find.text('速度'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('hide-speed')));
-      await tester.pump();
-      expect(find.text('速度'), findsNothing);
-      // 标题行仍在，可再展开。
-      expect(find.text('速度曲线'), findsOneWidget);
+      expect(find.byKey(const ValueKey('hide-speed')), findsNothing);
+      expect(find.text('曲线（距离轴）'), findsOneWidget);
     });
 
     testWidgets('走线图区块隐藏开关隐藏卫星/示意切换', (tester) async {
@@ -294,13 +292,12 @@ void main() {
       expect(find.text('轨迹走线图'), findsOneWidget);
     });
 
-    testWidgets('总览隐藏开关隐藏总览卡片', (tester) async {
+    testWidgets('关键数据常驻显示（不再默认折叠）', (tester) async {
       await pumpPage(tester);
-      await tester.tap(find.byKey(const ValueKey('hide-overview')));
-      await tester.pump();
-      // 总览卡片标题（含行程模式）消失，标题行仍在。
-      expect(find.text('总览'), findsOneWidget);
-      expect(find.text('关键极值'), findsNothing);
+      // 新信息架构：关键数据属于常驻区，直接可见，无折叠开关。
+      expect(find.text('关键数据'), findsOneWidget);
+      expect(find.text('总里程'), findsOneWidget);
+      expect(find.byKey(const ValueKey('hide-overview')), findsNothing);
     });
   });
 }

@@ -28,7 +28,7 @@ void main() {
             const MethodChannel('drivetrack/native'), null);
   });
 
-  testWidgets('没有正式会话时启动后停在登录页，不进入记录界面', (tester) async {
+  testWidgets('没有正式会话时本机模式直进主界面，不强制登录', (tester) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -38,9 +38,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('开始记录'), findsNothing);
-    expect(find.text('手机号登录'), findsWidgets);
-    expect(find.text('邮箱登录'), findsWidgets);
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.text('手机号登录'), findsNothing);
+    expect(find.text('邮箱登录'), findsNothing);
     expect(find.text('使用微信登录'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -65,7 +65,7 @@ void main() {
       home: CloudAuthPage(gate: true),
     ));
     await tester.pump();
-    await tester.tap(find.text('我已阅读并同意《用户协议》和《隐私政策》'));
+    await tester.tap(find.text('我已阅读并同意'));
     await tester.pump();
     await tester.tap(find.text('手机号登录'));
     await tester.pump();

@@ -1,8 +1,9 @@
+import 'app_locale.dart';
 import 'package:flutter/material.dart';
 
 import 'gps_source.dart';
 
-/// v1.5.7 卡丁车准备页。
+/// 卡丁车准备页。
 ///
 /// 卡丁车固定走赛道模式且必须先连硬件（门槛在入口处已校验，这里只做
 /// 上车前的最后一次确认）。页面不提供开录，只负责：确认硬件、说明手机
@@ -52,8 +53,7 @@ class KartPrepPage extends StatelessWidget {
                     size: 20,
                   ),
                 ),
-                const Text(
-                  '卡丁车准备',
+                Text('卡丁车准备',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 20,
@@ -65,7 +65,7 @@ class KartPrepPage extends StatelessWidget {
             const SizedBox(height: 8),
             _hardwareCard(context),
             const SizedBox(height: 12),
-            _trackCard(),
+            _trackCard(context),
             const SizedBox(height: 12),
             _placementCard(),
           ],
@@ -108,8 +108,7 @@ class KartPrepPage extends StatelessWidget {
                     size: 18,
                   ),
                   const SizedBox(width: 8),
-                  const Text(
-                    '定位硬件',
+                  Text('定位硬件',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 15,
@@ -143,10 +142,12 @@ class KartPrepPage extends StatelessWidget {
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
-                      side: const BorderSide(color: _red),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                     ),
                     onPressed: onConnectDevice,
-                    child: const Text('去连接设备'),
+                    child: Text(S.current.t('去连接设备', 'Connect device')),
                   ),
                 ),
               ],
@@ -168,8 +169,7 @@ class KartPrepPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '手机放哪',
+          Text('手机放哪',
             style: TextStyle(
               color: Colors.white,
               fontSize: 15,
@@ -181,8 +181,7 @@ class KartPrepPage extends StatelessWidget {
           _bullet('与硬件保持在 10 米以内，避免金属和人体大面积遮挡。'),
           _bullet('不要夹在方向盘或车架附近，震动会损伤接口且遮挡视线。'),
           const SizedBox(height: 6),
-          const Text(
-            '计时和圈速均来自外接硬件定位，手机是否随身不影响精度。',
+          Text('计时和圈速均来自外接硬件定位，手机是否随身不影响精度。',
             style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.5),
           ),
         ],
@@ -190,7 +189,7 @@ class KartPrepPage extends StatelessWidget {
     );
   }
 
-  Widget _trackCard() {
+  Widget _trackCard(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -201,8 +200,7 @@ class KartPrepPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '赛道',
+          Text('赛道',
             style: TextStyle(
               color: Colors.white,
               fontSize: 15,
@@ -215,8 +213,7 @@ class KartPrepPage extends StatelessWidget {
             style: const TextStyle(color: Colors.white, fontSize: 14),
           ),
           const SizedBox(height: 6),
-          const Text(
-            '卡丁车必须关联赛道中心线和起终点；没有合适赛道时可现场实测或卫星图绘制。',
+          Text('卡丁车必须关联赛道中心线和起终点；没有合适赛道时可现场实测或卫星图绘制。',
             style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.5),
           ),
           const SizedBox(height: 12),
@@ -224,10 +221,12 @@ class KartPrepPage extends StatelessWidget {
             width: double.infinity,
             height: 44,
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: _red),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary,
+              ),
               onPressed: onPickTrack,
               icon: const Icon(Icons.flag, size: 18),
-              label: const Text('选择赛道'),
+              label: Text(S.current.t('选择赛道', 'Choose track')),
             ),
           ),
           const SizedBox(height: 8),
@@ -241,8 +240,7 @@ class KartPrepPage extends StatelessWidget {
                     minimumSize: const Size(0, 44),
                   ),
                   onPressed: onCreateMeasuredTrack,
-                  child: const Text(
-                    '3D 定位实测建赛',
+                  child: Text('3D 定位实测建赛',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12),
                   ),
@@ -257,8 +255,7 @@ class KartPrepPage extends StatelessWidget {
                     minimumSize: const Size(0, 44),
                   ),
                   onPressed: onCreateSatelliteTrack,
-                  child: const Text(
-                    '卫星图手动建赛',
+                  child: Text('卫星图手动建赛',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12),
                   ),
@@ -267,8 +264,7 @@ class KartPrepPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
-            '短赛道分段不足时，Delta 会显示 --，以圈速为准。',
+          Text('短赛道分段不足时，Delta 会显示 --，以圈速为准。',
             style: TextStyle(color: Colors.white54, fontSize: 12),
           ),
         ],

@@ -1,4 +1,4 @@
-/// 油耗费用（v0.1.7 追加项 4，仅汽车 / 摩托，骑行不做）。
+/// 油耗费用（追加项 4，仅汽车 / 摩托，骑行不做）。
 ///
 /// 口径（写死在这里，各处复用同一套，不各自另算）：
 /// - 行程油耗量（L）= 里程（km）× 百公里油耗（L/100km）/ 100；
@@ -18,6 +18,7 @@
 ///   改后历史行程的估算值会随新值重算。
 
 import 'package:flutter/material.dart';
+
 import 'app_bar_style.dart';
 import 'app_locale.dart';
 import 'app_notice.dart';
@@ -48,7 +49,7 @@ FuelEstimate? estimateFuel({
 
 /// 当月汇总的输入：一律用 TripMeta 的现成字段映射进来，
 /// 不在这里读 store、不读轨迹文件。
-/// v1.2.0：新增 [vehicleId]（null = 未绑定车辆，回退全局值）。
+/// 新增 [vehicleId]（null = 未绑定车辆，回退全局值）。
 class FuelTripInput {
   final TripMode mode;
   final double distanceM;
@@ -121,7 +122,7 @@ MonthlyFuelSummary summarizeMonthlyFuel({
   );
 }
 
-/// v1.2.0：按车辆分组的区间汇总结果。只含汽车 / 摩托行程
+/// 按车辆分组的区间汇总结果。只含汽车 / 摩托行程
 /// （骑行不耗油，不进组）；演示行程不计入。
 /// - [estimatedLiters]/[estimatedCost]：按每车油耗（有则用，无则
 ///   回退全局值）× 全局油价估算；任一缺失时为 null（不是 0）。
@@ -153,7 +154,7 @@ class FuelGroupSummary {
   bool get hasMeasured => measuredLiters != null;
 }
 
-/// v1.2.0：任意区间 + 按车辆分组汇总（单月汇总的推广版，
+/// 任意区间 + 按车辆分组汇总（单月汇总的推广版，
 /// summarizeMonthlyFuel 保持原样不动作兼容）。
 /// 区间为左闭右开：startMs <= 行程开始 < endMs；全部区间调用方
 /// 传 startMs=0、endMs 为很大的未来值。排量 / 车重不参与计算。
@@ -172,7 +173,9 @@ List<FuelGroupSummary> summarizeFuelByVehicle({
     if (t.demo) continue;
     if (t.mode != TripMode.car && t.mode != TripMode.moto) continue;
     if (t.startMs < startMs || t.startMs >= endMs) continue;
-    final key = (t.vehicleId == null || t.vehicleId!.isEmpty) ? null : t.vehicleId;
+    final key = (t.vehicleId == null || t.vehicleId!.isEmpty)
+        ? null
+        : t.vehicleId;
     (groups[key] ??= []).add(t);
   }
   final out = <FuelGroupSummary>[];
@@ -200,16 +203,18 @@ List<FuelGroupSummary> summarizeFuelByVehicle({
         }
       }
     }
-    out.add(FuelGroupSummary(
-      vehicleId: id,
-      label: id == null ? '未指定车辆（全局值）' : (vehicleNames[id] ?? '车辆 $id'),
-      tripCount: entry.value.length,
-      fuelDistanceKm: km,
-      estimatedLiters: est?.liters,
-      estimatedCost: est?.cost,
-      measuredLiters: measuredLiters,
-      measuredCost: measuredCost,
-    ));
+    out.add(
+      FuelGroupSummary(
+        vehicleId: id,
+        label: id == null ? '未指定车辆（全局值）' : (vehicleNames[id] ?? '车辆 $id'),
+        tripCount: entry.value.length,
+        fuelDistanceKm: km,
+        estimatedLiters: est?.liters,
+        estimatedCost: est?.cost,
+        measuredLiters: measuredLiters,
+        measuredCost: measuredCost,
+      ),
+    );
   }
   out.sort((a, b) => b.fuelDistanceKm.compareTo(a.fuelDistanceKm));
   return out;
@@ -256,7 +261,9 @@ class FuelSettingsPage extends StatefulWidget {
 
 class _FuelSettingsPageState extends State<FuelSettingsPage> {
   late final TextEditingController _consumptionCtrl = TextEditingController(
-    text: widget.initialConsumption == null ? '' : widget.initialConsumption.toString(),
+    text: widget.initialConsumption == null
+        ? ''
+        : widget.initialConsumption.toString(),
   );
   late final TextEditingController _priceCtrl = TextEditingController(
     text: widget.initialPrice == null ? '' : widget.initialPrice.toString(),
@@ -275,9 +282,12 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
     final cText = clear ? '' : _consumptionCtrl.text;
     final pText = clear ? '' : _priceCtrl.text;
     if (!isFuelInputValid(cText) || !isFuelInputValid(pText)) {
-      setState(() => _error = s.t(
+      setState(
+        () => _error = s.t(
           '格式不对：只填大于 0 的数字，留空表示未填写。',
-          'Invalid format: enter numbers greater than 0, or leave empty.'));
+          'Invalid format: enter numbers greater than 0, or leave empty.',
+        ),
+      );
       return;
     }
     final c = parseFuelInput(cText);
@@ -285,11 +295,12 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
     widget.onSaved?.call(c, p);
     if (mounted) {
       showAppNotice(
-          context,
-          clear
-              ? s.t('已清空油耗设置', 'Fuel settings cleared')
-              : s.t('油耗设置已保存', 'Fuel settings saved'),
-          AppNoticeKind.success);
+        context,
+        clear
+            ? s.t('已清空油耗设置', 'Fuel settings cleared')
+            : s.t('油耗设置已保存', 'Fuel settings saved'),
+        AppNoticeKind.success,
+      );
       Navigator.pop(context);
     }
   }
@@ -300,12 +311,16 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
     // 只填一项时仍可保存，但行程与汇总仍显示“未填写油耗/油价”，
     // 因为计算要求两项齐全——这条在页内写明，不静默按一项算。
     final bothFilled =
-        _consumptionCtrl.text.trim().isNotEmpty && _priceCtrl.text.trim().isNotEmpty;
+        _consumptionCtrl.text.trim().isNotEmpty &&
+        _priceCtrl.text.trim().isNotEmpty;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: DtAppBar(title: Text(s.t('油耗费用', 'Fuel & cost'))),
       body: ListView(
-        padding: withAppBarTopInset(context, const EdgeInsets.fromLTRB(16, 16, 16, 24)),
+        padding: withAppBarTopInset(
+          context,
+          const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        ),
         children: [
           Text(
             s.t('仅汽车 / 摩托可用。', 'Cars and motorcycles only.'),
@@ -343,13 +358,18 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 8),
-            Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
+            Text(
+              _error!,
+              style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+            ),
           ],
           const SizedBox(height: 8),
           if (!bothFilled)
             Text(
-              s.t('缺一项时不计算，不按 0 或估算数显示。',
-                  'Not calculated unless both are filled; never shows 0 or an estimate.'),
+              s.t(
+                '缺一项时不计算，不按 0 或估算数显示。',
+                'Not calculated unless both are filled; never shows 0 or an estimate.',
+              ),
               style: const TextStyle(color: Colors.orange, fontSize: 12),
             ),
           const SizedBox(height: 16),

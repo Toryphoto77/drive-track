@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
 import 'account_page.dart';
-import 'ai_settings_page.dart';
 import 'app_bar_style.dart';
 import 'app_locale.dart';
 import 'card_style.dart';
 import 'cloud_service.dart';
 import 'dt_page_route.dart';
 import 'glass_button.dart';
+import 'map_resources_page.dart';
 import 'map_tile_source.dart';
+import 'vehicle_profile.dart';
 
 /// 设置页标准分组行：图标底色块 + 标题/副标题 + 右侧 chevron / 自定义控件。
 /// 抽成顶层函数，供本页分组与自包含的账号行复用，避免两套行样式。
@@ -21,20 +22,14 @@ Widget settingsGroupRow(
   Widget? trailing,
 }) {
   final accent = Theme.of(context).colorScheme.primary;
+  // v1.8.5：设置行改扁平化——不再给每行套图标色块/卡片外框，
+  // 只保留图标本身 + 文案，靠分组标题和细分割线建立层级。
   final content = Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
     child: Row(
       children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: accent.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: Icon(icon, size: 18, color: accent),
-        ),
-        const SizedBox(width: 12),
+        Icon(icon, size: 20, color: accent),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -48,7 +43,7 @@ Widget settingsGroupRow(
                 ),
               ),
               if (subtitle != null) ...[
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   subtitle,
                   style: const TextStyle(
@@ -64,7 +59,7 @@ Widget settingsGroupRow(
         if (trailing != null)
           trailing
         else if (onTap != null)
-          const Icon(Icons.chevron_right, size: 18, color: Colors.white24),
+          const Icon(Icons.chevron_right, size: 16, color: Colors.white30),
       ],
     ),
   );
@@ -119,6 +114,299 @@ class _AccountSettingsRowState extends State<AccountSettingsRow> {
 }
 
 /// v1.8.3：地图源选择行（高德 / 谷歌）。
+/// 地图源独立选择页：与 LanguageSettingsPage 同一风格。
+/// 列出可选源，选中项右侧显示 check，点击即切换并返回。
+class MapSourceSettingsPage extends StatelessWidget {
+  const MapSourceSettingsPage({super.key});
+
+  String _label(S s, MapTileSource source) => switch (source) {
+    MapTileSource.amap => s.t('高德地图', 'AMap'),
+    MapTileSource.google => s.t('谷歌地图', 'Google Maps'),
+  };
+
+  String _desc(S s, MapTileSource source) => switch (source) {
+    MapTileSource.amap => s.t(
+      '国内直连，路网与卫星瓦片稳定（GCJ-02）',
+      'Direct in China, stable road and satellite tiles (GCJ-02)',
+    ),
+    MapTileSource.google => s.t(
+      '需要网络可达，海外或已配置网络时使用（WGS-84）',
+      'Needs reachable Google; use abroad or with working access (WGS-84)',
+    ),
+  };
+
+  IconData _icon(MapTileSource source) => switch (source) {
+    MapTileSource.amap => Icons.navigation_outlined,
+    MapTileSource.google => Icons.public,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final accent = Theme.of(context).colorScheme.primary;
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: DtAppBar(title: Text(s.t('地图源', 'Map source'))),
+      body: ListenableBuilder(
+        listenable: mapTileSourceStore,
+        builder: (context, _) {
+          final current = mapTileSourceStore.source;
+          return ListView(
+            padding: withAppBarTopInset(
+              context,
+              const EdgeInsets.fromLTRB(16, 8, 16, 28),
+            ),
+            children: [
+              DriveTrackCard(
+                margin: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(Icons.map_outlined, color: accent),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.t(
+                              '当前底图 · ${_label(s, current)}',
+                              'Current · ${_label(s, current)}',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _desc(s, current),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.white54,
+                              height: 1.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _sectionLabel(context, s.t('选择底图', 'Choose a basemap')),
+              for (final source in MapTileSource.values)
+                DriveTrackCard(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: EdgeInsets.zero,
+                  borderColor: current == source
+                      ? accent.withValues(alpha: 0.55)
+                      : null,
+                  onTap: () {
+                    mapTileSourceStore.setSource(source);
+                    Navigator.of(context).pop();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: current == source
+                                ? accent.withValues(alpha: 0.16)
+                                : Colors.white.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: Icon(
+                            _icon(source),
+                            size: 22,
+                            color: current == source ? accent : Colors.white70,
+                          ),
+                        ),
+                        const SizedBox(width: 13),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    _label(s, source),
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  if (current == source) ...[
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 1,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: accent.withValues(alpha: 0.16),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        s.t('使用中', 'Active'),
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: accent,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                _desc(s, source),
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: Colors.white54,
+                                  height: 1.3,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          current == source
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                          size: current == source ? 22 : 20,
+                          color: current == source ? accent : Colors.white24,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              _sectionLabel(context, s.t('离线地图', 'Offline maps')),
+              DriveTrackCard(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: EdgeInsets.zero,
+                onTap: () {
+                  final nav = Navigator.of(context);
+                  nav.pop();
+                  nav.push(
+                    DtPageRoute(builder: (_) => const MapResourcesPage()),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Icon(
+                          Icons.download_for_offline_outlined,
+                          size: 22,
+                          color: accent,
+                        ),
+                      ),
+                      const SizedBox(width: 13),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              s.t('地图资源', 'Map resources'),
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              s.t(
+                                '按省 / 市 / 区县下载离线矢量包，管理栅格缓存',
+                                'Download offline vector packs by region; manage raster cache',
+                              ),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: Colors.white54,
+                                height: 1.3,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right,
+                        size: 18,
+                        color: Colors.white24,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  s.t(
+                    '切源只影响在线底图；已下载的离线区域不受影响，可在「地图资源」里单独管理。',
+                    'Switching affects online basemaps only; downloaded areas are managed in Map resources.',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Colors.white38,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _sectionLabel(BuildContext context, String text) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+      child: Row(
+        children: [
+          Container(
+            width: 3,
+            height: 12,
+            decoration: BoxDecoration(
+              color: accent,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Colors.white70,
+              letterSpacing: 0.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 ///
 /// 国内默认高德（GCJ-02，瓦片可达）；谷歌仅在用户确认网络可达时使用。
 /// 写入 [mapTileSourceStore] 后各地图组件监听自动换源，无需重启。
@@ -160,22 +448,11 @@ class _MapSourceSettingsRowState extends State<MapSourceSettingsRow> {
       subtitle: current == MapTileSource.google
           ? s.t('谷歌（需网络可达）', 'Google (network permitting)')
           : s.t('高德（国内推荐）', 'AMap (China)'),
-      trailing: SegmentedButton<MapTileSource>(
-        showSelectedIcon: false,
-        style: const ButtonStyle(
-          visualDensity: VisualDensity.compact,
-          textStyle: WidgetStatePropertyAll(TextStyle(fontSize: 11.5)),
-        ),
-        segments: [
-          ButtonSegment(value: MapTileSource.amap, label: Text(s.t('高德', 'AMap'))),
-          ButtonSegment(
-            value: MapTileSource.google,
-            label: Text(s.t('谷歌', 'Google')),
-          ),
-        ],
-        selected: {current},
-        onSelectionChanged: (v) => mapTileSourceStore.setSource(v.first),
-      ),
+      trailing: const Icon(Icons.chevron_right, size: 20),
+      onTap: () {
+        Navigator.of(context)
+            .push(DtPageRoute(builder: (_) => const MapSourceSettingsPage()));
+      },
     );
   }
 }
@@ -199,6 +476,9 @@ class SettingsHomePage extends StatelessWidget {
   final VoidCallback? onOpenFuel;
   // v1.2.0 车辆档案入口：可选回调，未传时不显示该入口。
   final VoidCallback? onOpenVehicle;
+
+  /// 当前默认车辆：已添加车辆时车库行直接显示它的信息。
+  final VehicleProfile? currentVehicle;
   final bool countdownVibration;
   final ValueChanged<bool> onCountdownVibrationChanged;
   // v0.1.8：记录时保持屏幕常亮 / 记录地图 3D 透视（可选参数，
@@ -207,6 +487,10 @@ class SettingsHomePage extends StatelessWidget {
   final ValueChanged<bool>? onKeepScreenOnChanged;
   final bool recordingMap3d;
   final ValueChanged<bool>? onRecordingMap3dChanged;
+
+  /// 持续行驶 30–60 秒后通知栏提示开始（默认关闭）。
+  final bool autoStartPrompt;
+  final ValueChanged<bool>? onAutoStartPromptChanged;
   final bool videoRecording;
   final ValueChanged<bool> onVideoRecordingChanged;
   final bool trimPrivacy;
@@ -214,10 +498,6 @@ class SettingsHomePage extends StatelessWidget {
 
   /// v1.6.1：导出崩溃日志（Dart + 原生合并）。null = 不渲染该入口。
   final VoidCallback? onExportCrashLog;
-
-  /// v1.5.8：自用调试模式开关。null = 不渲染调试分组（正式版）。
-  final bool debugMode;
-  final ValueChanged<bool>? onDebugModeChanged;
 
   const SettingsHomePage({
     super.key,
@@ -230,19 +510,20 @@ class SettingsHomePage extends StatelessWidget {
     required this.onOpenMapImport,
     this.onOpenFuel,
     this.onOpenVehicle,
+    this.currentVehicle,
     required this.countdownVibration,
     required this.onCountdownVibrationChanged,
     this.keepScreenOn = true,
     this.onKeepScreenOnChanged,
     this.recordingMap3d = true,
     this.onRecordingMap3dChanged,
+    this.autoStartPrompt = false,
+    this.onAutoStartPromptChanged,
     required this.videoRecording,
     required this.onVideoRecordingChanged,
     required this.trimPrivacy,
     required this.onTrimPrivacyChanged,
     this.onExportCrashLog,
-    this.debugMode = false,
-    this.onDebugModeChanged,
   });
 
   @override
@@ -283,11 +564,13 @@ class SettingsHomePage extends StatelessWidget {
     }
 
     Widget group(String title, List<Widget> children) {
+      // 去掉每组外框：分组标题 + 行内细分割线即可建立层级，
+      // 页面更透气，长列表也不会变成一串重复卡片。
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
+            padding: const EdgeInsets.fromLTRB(18, 22, 18, 10),
             child: Row(
               children: [
                 Container(
@@ -311,31 +594,17 @@ class SettingsHomePage extends StatelessWidget {
               ],
             ),
           ),
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: CardStyle.cardColor,
-              borderRadius: BorderRadius.circular(CardStyle.cardRadius),
-              border: Border.all(color: CardStyle.borderColor),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(CardStyle.cardRadius),
-              child: Column(
-                children: [
-                  for (var i = 0; i < children.length; i++) ...[
-                    if (i > 0)
-                      const Divider(
-                        height: 1,
-                        thickness: 1,
-                        indent: 60,
-                        color: Colors.white10,
-                      ),
-                    children[i],
-                  ],
-                ],
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              const Divider(
+                height: 1,
+                thickness: 1,
+                indent: 52,
+                endIndent: 18,
+                color: Color(0x14FFFFFF),
               ),
-            ),
-          ),
+            children[i],
+          ],
         ],
       );
     }
@@ -357,8 +626,22 @@ class SettingsHomePage extends StatelessWidget {
       if (onOpenVehicle != null)
         row(
           icon: Icons.directions_car,
-          title: s.t('车辆档案', 'Vehicles'),
-          subtitle: s.t('车辆档案与加油记录，行程油耗按车计算', 'Garage and fuel logs'),
+          title: s.t('我的车库', 'My garage'),
+          subtitle: () {
+            final v = currentVehicle;
+            if (v == null) {
+              return s.t('车辆、油耗与加油记录', 'Vehicles, fuel and logs');
+            }
+            final parts = [v.brand, v.model]
+                .where((e) => e != null && e.trim().isNotEmpty)
+                .map((e) => e!.trim())
+                .toList();
+            final name = parts.isNotEmpty ? parts.join(' ') : v.name;
+            final mode = v.mode == VehicleMode.moto
+                ? s.t('摩托', 'Moto')
+                : s.t('汽车', 'Car');
+            return name.isEmpty ? mode : '$name · $mode';
+          }(),
           onTap: onOpenVehicle!,
         ),
       if (onOpenFuel != null)
@@ -434,6 +717,17 @@ class SettingsHomePage extends StatelessWidget {
           value: recordingMap3d,
           onChanged: onRecordingMap3dChanged,
         ),
+      if (onAutoStartPromptChanged != null)
+        switchRow(
+          icon: Icons.notifications_active_outlined,
+          title: s.t('持续行驶后提示开始', 'Suggest recording after driving'),
+          subtitle: s.t(
+            '默认关闭；连续行驶 45 秒后在通知栏提示，误判多时可关掉',
+            'Off by default; prompts after 45 s of continuous driving',
+          ),
+          value: autoStartPrompt,
+          onChanged: onAutoStartPromptChanged,
+        ),
       switchRow(
         icon: Icons.videocam,
         title: s.t('同步视频录制（App 内停用）', 'In-app video (off)'),
@@ -478,22 +772,11 @@ class SettingsHomePage extends StatelessWidget {
               subtitle: LocaleScope.of(context).lang == AppLang.zh
                   ? '中文'
                   : 'English',
-              onTap: () => Navigator.of(context).push(
-                DtPageRoute(builder: (_) => const LanguageSettingsPage()),
-              ),
+              onTap: () => Navigator.of(
+                context,
+              ).push(DtPageRoute(builder: (_) => const LanguageSettingsPage())),
             ),
             const AccountSettingsRow(),
-            settingsGroupRow(
-              context,
-              icon: Icons.auto_awesome,
-              title: s.t('AI 分析', 'AI analysis'),
-              subtitle: s.t(
-                '配置 OpenAI 兼容接口，用于赛后与单圈分析',
-                'Configure an OpenAI-compatible API for race analysis',
-              ),
-              onTap: () => Navigator.of(context)
-                  .push(DtPageRoute(builder: (_) => const AiSettingsPage())),
-            ),
           ]),
           group(s.t('驾驶与赛道', 'Driving & track'), driveRows),
           group(s.t('设备与地图', 'Devices & maps'), deviceRows),
@@ -511,26 +794,6 @@ class SettingsHomePage extends StatelessWidget {
                 onTap: onExportCrashLog,
               ),
             ]),
-          if (onDebugModeChanged != null)
-            group(s.t('调试（自用版）', 'Debug (personal build)'), [
-              switchRow(
-                icon: Icons.bug_report,
-                title: s.t('调试模式', 'Debug mode'),
-                subtitle: s.t(
-                  '跳过赛道/卡丁的外接硬件门槛，方便无硬件联调；正式使用请关闭',
-                  'Bypasses the external-hardware gate for track/kart. Turn off for normal use.',
-                ),
-                value: debugMode,
-                onChanged: onDebugModeChanged,
-              ),
-            ]),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 0),
-            child: Text(
-              s.t('设置只保存在本机，不上传。', 'Settings stay on this device.'),
-              style: const TextStyle(fontSize: 11, color: Colors.white38),
-            ),
-          ),
         ],
       ),
     );

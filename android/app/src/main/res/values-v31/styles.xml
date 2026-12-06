@@ -3,7 +3,8 @@
     <!-- API 31+ SplashScreen API。
          冷启动无进程时系统先画本主题，再交 Flutter 首帧。
          v1.6.0 闪图标修复：系统启动图标改为全透明（splash_transparent），
-         背景与图标圆底保持纯黑。原因见 drawable/splash_transparent.xml：
+         TEST72 起图标底板也改为透明（此前黑色底板在部分 ROM 上会画成
+         白色圆角方块）。原因见 drawable/splash_transparent.xml：
          系统那张图标（固定方向盘、尺寸更大）与 Flutter 启动页图标（按用户
          选择、112dp）会接连出现两次，用户看到的就是“点开 App 闪过一帧图标”。
          现在系统只留纯黑底，图标统一由 SplashPage 首帧满不透明绘制一次。 -->
@@ -11,7 +12,10 @@
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:windowSplashScreenBackground">@android:color/black</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_transparent</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/black</item>
+        <!-- TEST72：透明而不是黑色——部分 ROM 会把这个底板画成白色圆角
+             方块（“白框套图标”），透明可让冷启动只剩纯黑底。
+             Android 13+ 再由 values-v33 的 iconless 彻底去掉图标。 -->
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
         <item name="android:windowSplashScreenAnimationDuration">0</item>
     </style>
 </resources>

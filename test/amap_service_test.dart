@@ -40,7 +40,7 @@ TrackPoint _pt(double lat, double lon, int timeMs, double speedMs) =>
     var ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * math.sqrt(x.abs());
     ret += (20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi)) * 2.0 / 3.0;
     ret += (20.0 * math.sin(y * math.pi) + 40.0 * math.sin(y / 3.0 * math.pi)) * 2.0 / 3.0;
-    ret += (150.0 * math.sin(y / 12.0 * math.pi) + 300.0 * math.sin(y / 30.0 * math.pi)) * 2.0 / 3.0;
+    ret += (160.0 * math.sin(y / 12.0 * math.pi) + 320.0 * math.sin(y / 30.0 * math.pi)) * 2.0 / 3.0;
     return ret;
   }
 
@@ -48,7 +48,7 @@ TrackPoint _pt(double lat, double lon, int timeMs, double speedMs) =>
     var ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * math.sqrt(x.abs());
     ret += (20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi)) * 2.0 / 3.0;
     ret += (20.0 * math.sin(x * math.pi) + 40.0 * math.sin(x / 3.0 * math.pi)) * 2.0 / 3.0;
-    ret += (150.0 * math.sin(x * math.pi / 12.0 * math.pi) + 300.0 * math.sin(x / 30.0 * math.pi)) * 2.0 / 3.0;
+    ret += (150.0 * math.sin(x / 12.0 * math.pi) + 300.0 * math.sin(x / 30.0 * math.pi)) * 2.0 / 3.0;
     return ret;
   }
 
@@ -293,6 +293,25 @@ void main() {
       final (bslat, bslon) = gcjToWgsLocal(gslat, gslon);
       expect((bslat - slat).abs(), lessThan(0.00005));
       expect((bslon - slon).abs(), lessThan(0.00005));
+    });
+
+    test('forward matches independent standard implementation', () {
+      // 回归：曾把 transformLon 写成 sin(x*π/12*π)，经度偏移随地区
+      // 漂移 11~180m。这里与测试内独立标准实现逐点比对到亚米级。
+      for (final (lat, lon) in <(double, double)>[
+        (39.9042, 116.4074), // 北京
+        (31.3380, 121.2180), // 上海
+        (29.8683, 121.5440), // 宁波
+        (23.1291, 113.2644), // 广州
+        (30.5728, 104.0668), // 成都
+      ]) {
+        final (glat, glon) = wgsToGcjLocal(lat, lon);
+        final (elat, elon) = _wgs84ToGcj02(lat, lon);
+        expect((glat - elat).abs(), lessThan(1e-6),
+            reason: 'lat mismatch at ($lat,$lon)');
+        expect((glon - elon).abs(), lessThan(1e-6),
+            reason: 'lon mismatch at ($lat,$lon)');
+      }
     });
 
     test('known China point shifts by a plausible GCJ offset', () {

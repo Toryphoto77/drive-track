@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drive_track/distance_format.dart';
 import 'package:drive_track/home_layout.dart';
 import 'package:drive_track/splash_page.dart';
@@ -46,5 +48,15 @@ void main() {
     expect(find.text('记录每一次出发'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.text('HOME_AFTER_SPLASH'), findsOneWidget);
+  });
+
+  test('TEST72: brand splash kept, system cold-start icon transparent', () {
+    final main = File('lib/main.dart').readAsStringSync();
+    expect(main, contains('home: SplashPage('));
+    final v33 = File('android/app/src/main/res/values-v33/styles.xml')
+        .readAsStringSync();
+    expect(v33, contains('@drawable/splash_transparent'));
+    expect(v33, contains('@android:color/transparent'));
+    expect(v33, contains('@android:color/black'));
   });
 }

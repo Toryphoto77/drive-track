@@ -1,4 +1,4 @@
-/// v1.3.3：选赛道卫星预览共用组件（ⓘ 详情页 + 选择器缩略图共用）。
+/// 选赛道卫星预览共用组件（ⓘ 详情页 + 选择器缩略图共用）。
 ///
 /// 只读预览：固定视口框住包中心线，不跟随平移 / 缩放手势，不改选赛道
 /// 逻辑、不改 500m 门控、不改包数据。
@@ -135,8 +135,7 @@ class _TrackSatellitePreviewState extends State<TrackSatellitePreview> {
                     vertical: 6,
                   ),
                   color: Colors.black.withValues(alpha: 0.65),
-                  child: const Text(
-                    '卫星图未加载，已显示示意图',
+                  child: Text('卫星图未加载，已显示示意图',
                     style: TextStyle(color: Colors.white70, fontSize: 12),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -180,10 +179,12 @@ class _SatelliteMapBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width =
-            constraints.maxWidth.isFinite ? constraints.maxWidth : 320.0;
-        final height =
-            constraints.maxHeight.isFinite ? constraints.maxHeight : 220.0;
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 320.0;
+        final height = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : 220.0;
         final zoom = analysisGeoZoom(
           bounds: bounds,
           widthPx: width,
@@ -198,20 +199,22 @@ class _SatelliteMapBody extends StatelessWidget {
           color: const Color(0xFF0A0A0A),
           child: Stack(
             children: [
-              for (var y = projector.tileRange.y0;
-                  y <= projector.tileRange.y1;
-                  y++)
-                for (var x = projector.tileRange.x0;
-                    x <= projector.tileRange.x1;
-                    x++)
+              for (
+                var y = projector.tileRange.y0;
+                y <= projector.tileRange.y1;
+                y++
+              )
+                for (
+                  var x = projector.tileRange.x0;
+                  x <= projector.tileRange.x1;
+                  x++
+                )
                   Positioned.fromRect(
                     rect: projector.tileScreenRect(x, y),
                     child: Image.network(
                       satelliteTileUrl(zoom, x, y),
                       key: ValueKey('track-preview-sat-$zoom-$x-$y'),
-                      headers: const {
-                        'User-Agent': 'DriveTrack/1.7.4',
-                      },
+                      headers: const {'User-Agent': 'DriveTrack/1.7.4'},
                       fit: BoxFit.fill,
                       gaplessPlayback: true,
                       errorBuilder: (_, _, _) {
@@ -235,8 +238,10 @@ class _SatelliteMapBody extends StatelessWidget {
                 right: 8,
                 bottom: 8,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(4),
@@ -375,8 +380,7 @@ class TrackSatellitePreviewPainter extends CustomPainter {
       for (var c = 0; c < cols; c++) {
         canvas.drawRect(
           Rect.fromLTWH(left + c * cw, top + r * ch, cw, ch),
-          Paint()
-            ..color = (r + c) % 2 == 0 ? Colors.black : Colors.white,
+          Paint()..color = (r + c) % 2 == 0 ? Colors.black : Colors.white,
         );
       }
     }

@@ -1,4 +1,4 @@
-/// v1.2.0 第 6 项：赛道扇区点数据（新增文件，不改动已有文件）。
+/// 赛道扇区点数据。
 ///
 /// 口径（防编造，与 track_catalog.dart 文件头一致）：
 /// - 目录里的 sectorPoints 在目录文件头已明说“是按公开分段描述确定
@@ -16,7 +16,7 @@
 ///     （1/3、2/3）作估算分段，note 写明“均分估算”。
 /// - [TrackSectorSource.pending]：无重绘轮廓、无 OSM 走线、无可核实
 ///   分段描述（chengdu_tianfu/goldenport/guangdong_gic/le_mans/
- ///   nordschleife），分界点一律为空，界面显示“扇区待核”，不得
+///   nordschleife），分界点一律为空，界面显示“扇区待核”，不得
 ///   用三等分硬凑——没有轮廓几何作依据的三等分是凭空编数。
 ///   nordschleife 另有原因：长圈布局随赛事而异，分段线不固定。
 /// - 本文件只给“分界点在圈内的相对位置”，不给任何圈速、分段用时：
@@ -32,6 +32,10 @@ enum TrackSectorSource {
 
   /// 轮廓距离估算分段：界面必须标注“估算分段”，不得称官方。
   estimated,
+
+  /// 实测分段（本机提交并审核采纳的实测分界点）：界面标注“实测分段”，
+  /// 不等于官方；见 track_sector_evidence.dart 的审核闭环。
+  measured,
 
   /// 未核实：分界点为空，界面显示“扇区待核”。
   pending,
@@ -72,10 +76,11 @@ class TrackSectorData {
 
   /// 界面用来源文案。
   String get sourceLabel => switch (source) {
-        TrackSectorSource.official => '官方扇区',
-        TrackSectorSource.estimated => '估算分段',
-        TrackSectorSource.pending => '扇区待核',
-      };
+    TrackSectorSource.official => '官方扇区',
+    TrackSectorSource.estimated => '估算分段',
+    TrackSectorSource.measured => '实测分段',
+    TrackSectorSource.pending => '扇区待核',
+  };
 
   /// 分界点合法性：pending 必须为空；其余必须恰好 2 个点、
   /// 全部在 (0, 1) 开区间内且严格递增。
@@ -97,42 +102,48 @@ const Map<String, TrackSectorData> trackSectorData = {
     trackId: 'shanghai',
     source: TrackSectorSource.estimated,
     boundaries: [0.512, 0.836],
-    note: '估算分段：由目录示意分段点（S1 止于 T5 附近、S2 止于 T10 附近）'
+    note:
+        '估算分段：由目录示意分段点（S1 止于 T5 附近、S2 止于 T10 附近）'
         '沿重绘轮廓换算为圈距离分数，非官方计时线。',
   ),
   'spa': TrackSectorData(
     trackId: 'spa',
     source: TrackSectorSource.estimated,
     boundaries: [0.453, 0.776],
-    note: '估算分段：由目录示意分段点（S1 止于 Les Combes 出口附近、'
+    note:
+        '估算分段：由目录示意分段点（S1 止于 Les Combes 出口附近、'
         'S2 止于 Stavelot 附近）沿重绘轮廓换算为圈距离分数，非官方计时线。',
   ),
   'silverstone': TrackSectorData(
     trackId: 'silverstone',
     source: TrackSectorSource.estimated,
     boundaries: [0.717, 0.934],
-    note: '估算分段：由目录示意分段点（S1 止于 Chapel 出口附近、'
+    note:
+        '估算分段：由目录示意分段点（S1 止于 Chapel 出口附近、'
         'S2 止于 Club 附近）沿重绘轮廓换算为圈距离分数，非官方计时线。',
   ),
   'monza': TrackSectorData(
     trackId: 'monza',
     source: TrackSectorSource.estimated,
     boundaries: [0.507, 0.697],
-    note: '估算分段：由目录示意分段点（S1 止于 Lesmo 2 出口附近、'
+    note:
+        '估算分段：由目录示意分段点（S1 止于 Lesmo 2 出口附近、'
         'S2 止于 Ascari 出口附近）沿重绘轮廓换算为圈距离分数，非官方计时线。',
   ),
   'suzuka': TrackSectorData(
     trackId: 'suzuka',
     source: TrackSectorSource.estimated,
     boundaries: [0.318, 0.623],
-    note: '估算分段：由目录示意分段点（S1 止于 Degner 出口附近、'
+    note:
+        '估算分段：由目录示意分段点（S1 止于 Degner 出口附近、'
         'S2 止于 130R 出口附近）沿重绘轮廓换算为圈距离分数，非官方计时线。',
   ),
   'cota': TrackSectorData(
     trackId: 'cota',
     source: TrackSectorSource.estimated,
     boundaries: [0.444, 0.849],
-    note: '估算分段：由目录示意分段点（S1 止于 Esses 出口附近、'
+    note:
+        '估算分段：由目录示意分段点（S1 止于 Esses 出口附近、'
         'S2 止于体育场段出口附近）沿重绘轮廓换算为圈距离分数，非官方计时线。',
   ),
   // —— 有重绘轮廓但无目录分段点：轮廓距离三等分估算 ——
@@ -242,7 +253,9 @@ int sectorIndexForFraction(TrackSectorData? data, double fraction) {
 /// 第 [index] 段在圈距离分数上的起止区间；无分界点或越界返回 null。
 /// 返回 (start, end)，均为 0~1。
 ({double start, double end})? sectorFractionRange(
-    TrackSectorData? data, int index) {
+  TrackSectorData? data,
+  int index,
+) {
   if (data == null || !data.hasBoundaries) return null;
   if (index < 0 || index > 2) return null;
   final b = data.boundaries;
@@ -260,6 +273,7 @@ int sectorIndexForFraction(TrackSectorData? data, double fraction) {
 /// 过滤进理论最佳圈统计，见 [bestSectorMs]。
 String? lapInvalidReason(Lap lap) {
   if (lap.dwellNotCounted) return '无效圈 · 停留不计圈';
+  if (lap.ruleNotCounted) return '未计入 · 计时圈规则';
   if (lap.sectorsMs.isEmpty) return '无效圈 · 分段缺失';
   return null;
 }
@@ -268,8 +282,7 @@ String? lapInvalidReason(Lap lap) {
 /// 且有该段数据的圈；某段无任何圈数据时该位置为 null。
 /// [sectorCount] 为 0 时取计入圈的最大段数。
 List<int?> bestSectorMs(List<Lap> laps, {int sectorCount = 0}) {
-  final counted =
-      laps.where((l) => lapInvalidReason(l) == null).toList();
+  final counted = laps.where((l) => lapInvalidReason(l) == null).toList();
   var n = sectorCount;
   if (n <= 0) {
     for (final l in counted) {
@@ -306,9 +319,9 @@ int? theoreticalBestLapMs(List<Lap> laps, {int sectorCount = 0}) {
 int? sessionOptimalLapMs(List<Lap> laps) {
   final best = sessionBestLap(laps);
   if (best == null) return null;
-  return theoreticalBestLapMs(laps
-      .where((l) => l.sectorsMs.length == best.sectorsMs.length)
-      .toList());
+  return theoreticalBestLapMs(
+    laps.where((l) => l.sectorsMs.length == best.sectorsMs.length).toList(),
+  );
 }
 
 /// 赛后理论最优圈（分析页用）：与直播页 [sessionOptimalLapMs]
@@ -328,8 +341,7 @@ int? analysisTheoreticalBestLapMs(List<Lap> laps) {
 /// 与 LapTimer.bestLap 口径一致（只看 counted），供不持有 LapTimer
 /// 的分析页复用。
 Lap? sessionBestLap(List<Lap> laps) {
-  final counted =
-      laps.where((l) => lapInvalidReason(l) == null).toList();
+  final counted = laps.where((l) => lapInvalidReason(l) == null).toList();
   if (counted.isEmpty) return null;
   counted.sort((a, b) => a.durationMs.compareTo(b.durationMs));
   return counted.first;

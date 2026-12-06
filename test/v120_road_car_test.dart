@@ -131,6 +131,39 @@ void main() {
       expect(parsed.length, 201);
       expect(prioritizeRoadWays(parsed, 31.0, 121.0, 200).length, 200);
     });
+
+    test('reads width / lanes / oneway tags for road corridor', () {
+      final ways = parseOverpassWays({
+        'elements': [
+          {
+            'type': 'way',
+            'tags': {
+              'highway': 'primary',
+              'width': '18',
+              'lanes': '4',
+              'oneway': 'yes',
+            },
+            'geometry': [
+              {'lat': 31.0, 'lon': 121.0},
+              {'lat': 31.01, 'lon': 121.0},
+            ],
+          },
+          {
+            'type': 'way',
+            'tags': {'highway': 'residential', 'lanes': '2'},
+            'geometry': [
+              {'lat': 31.0, 'lon': 121.01},
+              {'lat': 31.01, 'lon': 121.01},
+            ],
+          },
+        ],
+      });
+      expect(ways[0].widthM, 18);
+      expect(ways[0].lanes, 4);
+      expect(ways[0].oneway, isTrue);
+      expect(ways[1].widthM, 7); // lanes×3.5
+      expect(ways[1].oneway, isFalse);
+    });
   });
 
   group('road cache format', () {
@@ -144,6 +177,34 @@ void main() {
       expect(back[0].highway, 'primary');
       expect(back[1].highway, 'footway');
       expect(back[0].points[1].$1, 31.01);
+    });
+
+    test('width / lanes / oneway round-trip; old cache falls back by highway', () {
+      const ways = [
+        RoadWay(
+          [(31.0, 121.0), (31.01, 121.0)],
+          highway: 'primary',
+          widthM: 18,
+          lanes: 4,
+          oneway: true,
+        ),
+      ];
+      final back = roadWaysFromCacheJson(roadWaysToCacheJson(ways));
+      expect(back[0].widthM, 18);
+      expect(back[0].lanes, 4);
+      expect(back[0].oneway, isTrue);
+
+      final legacy = roadWaysFromCacheJson([
+        {
+          'highway': 'primary',
+          'points': [
+            [31.0, 121.0],
+            [31.01, 121.0],
+          ],
+        },
+      ]);
+      expect(legacy[0].widthM, 0);
+      expect(legacy[0].effectiveWidthM, 12); // 只按等级回落，不编造
     });
 
     test('old format (bare point lists) still loads with empty highway', () {

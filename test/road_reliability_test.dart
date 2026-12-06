@@ -1,4 +1,5 @@
 // 路网修复新增测试：只测纯函数，不发真实网络请求。
+import 'package:drive_track/cellular_net.dart';
 import 'package:drive_track/recording_3d_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -92,6 +93,50 @@ void main() {
       int ring((int, int) o) => o.$1.abs() > o.$2.abs() ? o.$1.abs() : o.$2.abs();
       expect(offsets.take(8).every((o) => ring(o) == 1), isTrue);
       expect(offsets.skip(8).every((o) => ring(o) == 2), isTrue);
+    });
+  });
+
+  group('cellular preference', () {
+    const hotspot = CellularStatus(
+      wifi: true,
+      wifiInternet: false,
+      cellular: false,
+      mobileData: true,
+    );
+    test('热点无外网 + 流量开着就并行走蜂窝（不要求已列出蜂窝网络）', () {
+      expect(shouldPreferCellular(hotspot), isTrue);
+    });
+    test('正规 WiFi 有外网时不走蜂窝', () {
+      expect(
+        shouldPreferCellular(const CellularStatus(
+          wifi: true,
+          wifiInternet: true,
+          cellular: true,
+          mobileData: true,
+        )),
+        isFalse,
+      );
+    });
+    test('移动数据关闭 / 无 WiFi / 诊断失败都不预判蜂窝', () {
+      expect(
+        shouldPreferCellular(const CellularStatus(
+          wifi: true,
+          wifiInternet: false,
+          cellular: true,
+          mobileData: false,
+        )),
+        isFalse,
+      );
+      expect(
+        shouldPreferCellular(const CellularStatus(
+          wifi: false,
+          wifiInternet: false,
+          cellular: true,
+          mobileData: true,
+        )),
+        isFalse,
+      );
+      expect(shouldPreferCellular(null), isFalse);
     });
   });
 

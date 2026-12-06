@@ -17,8 +17,10 @@ import 'models.dart';
 enum GapStatus {
   /// 定位正常。
   ok,
+
   /// 已丢定位、尚未开始推算（3 秒门槛内或末速度过低）。
   lost,
+
   /// 缺口内正在出推算点。
   estimating,
 }
@@ -27,13 +29,17 @@ enum GapStatus {
 class GapConstants {
   /// 超过该秒数无定位即判缺口。
   static const int gapAfterSeconds = 3;
+
   /// 末速度高于该值（km/h）才记缺口起点；停车/慢行丢星不补段。
   static const double minSpeedKmh = 5;
+
   /// 实时推算上限：秒数 / 距离，超了停发，留给事后补段。
   static const int maxEstimateSeconds = 120;
   static const double maxEstimateMeters = 3000;
+
   /// 无路网时事后补段的最长距离，超了不补。
   static const double maxChordFillMeters = 2000;
+
   /// 事后补段布点间隔（1Hz）。
   static const int fillIntervalMs = 1000;
 }
@@ -77,9 +83,11 @@ double estimateSpeed({
   final br = bearingDeg * math.pi / 180;
   final lat1 = lat * math.pi / 180;
   final lon1 = lon * math.pi / 180;
-  final lat2 = math.asin(math.sin(lat1) * math.cos(d) +
-      math.cos(lat1) * math.sin(d) * math.cos(br));
-  final lon2 = lon1 +
+  final lat2 = math.asin(
+    math.sin(lat1) * math.cos(d) + math.cos(lat1) * math.sin(d) * math.cos(br),
+  );
+  final lon2 =
+      lon1 +
       math.atan2(
         math.sin(br) * math.sin(d) * math.cos(lat1),
         math.cos(d) - math.sin(lat1) * math.sin(lat2),
@@ -92,7 +100,8 @@ double _bearingBetween(double lat1, double lon1, double lat2, double lon2) {
   final p1 = lat1 * math.pi / 180;
   final p2 = lat2 * math.pi / 180;
   final y = math.sin(dLon) * math.cos(p2);
-  final x = math.cos(p1) * math.sin(p2) -
+  final x =
+      math.cos(p1) * math.sin(p2) -
       math.sin(p1) * math.cos(p2) * math.cos(dLon);
   return (math.atan2(y, x) * 180 / math.pi + 360) % 360;
 }
@@ -105,29 +114,28 @@ TrackPoint _estimatedPoint({
   required double bearing,
   required double alt,
   required String provider,
-}) =>
-    TrackPoint(
-      timeMs: timeMs,
-      lat: lat,
-      lon: lon,
-      alt: alt,
-      altValid: false,
-      speed: speed,
-      bearing: bearing,
-      hAcc: 999,
-      vAcc: 999,
-      speedAcc: 999,
-      provider: provider,
-      longG: 0,
-      latG: 0,
-      vertG: 0,
-      pitch: 0,
-      roll: 0,
-      heading: bearing,
-      pressureHpa: 0,
-      calibrated: false,
-      estimated: true,
-    );
+}) => TrackPoint(
+  timeMs: timeMs,
+  lat: lat,
+  lon: lon,
+  alt: alt,
+  altValid: false,
+  speed: speed,
+  bearing: bearing,
+  hAcc: 999,
+  vAcc: 999,
+  speedAcc: 999,
+  provider: provider,
+  longG: 0,
+  latG: 0,
+  vertG: 0,
+  pitch: 0,
+  roll: 0,
+  heading: bearing,
+  pressureHpa: 0,
+  calibrated: false,
+  estimated: true,
+);
 
 /// 事后补段：在 [start]（缺口起点，实测）与 [end]（出口，实测）
 /// 之间按 1Hz 布推算点。速度由起点向终点线性过渡。
@@ -160,7 +168,11 @@ List<TrackPoint> fillGap({
     cum = [0];
     for (var i = 1; i < road.length; i++) {
       totalRoad += haversineM(
-          road[i - 1].$1, road[i - 1].$2, road[i].$1, road[i].$2);
+        road[i - 1].$1,
+        road[i - 1].$2,
+        road[i].$1,
+        road[i].$2,
+      );
       cum.add(totalRoad);
     }
     if (totalRoad <= 0) {
@@ -193,18 +205,19 @@ List<TrackPoint> fillGap({
     final pos = pointAtFraction(f);
     // 下一点位置用于算本段航向；最后一点用终点方向。
     final nextF = (i + 1) / (count + 1);
-    final nextPos =
-        i < count ? pointAtFraction(nextF) : (end.lat, end.lon);
+    final nextPos = i < count ? pointAtFraction(nextF) : (end.lat, end.lon);
     final bearing = _bearingBetween(pos.$1, pos.$2, nextPos.$1, nextPos.$2);
-    out.add(_estimatedPoint(
-      timeMs: start.timeMs + i * GapConstants.fillIntervalMs,
-      lat: pos.$1,
-      lon: pos.$2,
-      speed: start.speed + (end.speed - start.speed) * f,
-      bearing: bearing,
-      alt: start.alt,
-      provider: 'estimated',
-    ));
+    out.add(
+      _estimatedPoint(
+        timeMs: start.timeMs + i * GapConstants.fillIntervalMs,
+        lat: pos.$1,
+        lon: pos.$2,
+        speed: start.speed + (end.speed - start.speed) * f,
+        bearing: bearing,
+        alt: start.alt,
+        provider: 'estimated',
+      ),
+    );
   }
   return out;
 }
@@ -219,8 +232,9 @@ List<TrackPoint> replaceLiveEstimates({
   required List<TrackPoint> fill,
 }) {
   final kept = points
-      .where((p) =>
-          !(p.estimated && p.timeMs > gapStartMs && p.timeMs < gapEndMs))
+      .where(
+        (p) => !(p.estimated && p.timeMs > gapStartMs && p.timeMs < gapEndMs),
+      )
       .toList();
   final out = [...kept, ...fill];
   out.sort((a, b) => a.timeMs.compareTo(b.timeMs));
@@ -293,8 +307,12 @@ double estimatedDistanceM(List<TrackPoint> points) {
   var d = 0.0;
   for (var i = 1; i < points.length; i++) {
     if (points[i].estimated || points[i - 1].estimated) {
-      d += haversineM(points[i - 1].lat, points[i - 1].lon, points[i].lat,
-          points[i].lon);
+      d += haversineM(
+        points[i - 1].lat,
+        points[i - 1].lon,
+        points[i].lat,
+        points[i].lon,
+      );
     }
   }
   return d;

@@ -6,9 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
-    'v1.7.4 frosted nav: 4 tabs with icon + label, tap switches, no scale animation widgets, no SafeArea inside pill',
+    'v1.7.4 frosted nav: 5 tabs with icon + label, tap switches, no SafeArea inside pill',
     (tester) async {
-      // v1.5.4：4 项（首页 / 设备 / 记录 / 我的），每项 72 节距。
+      // v1.5.4：导航项（首页 / 设备 / 记录 / 动态 / 我的），等分节距。
       // v1.7.4：加文字标签，药丸高度 56 → 68。
       expect(kPillNavWidth, 288.0);
       expect(kPillNavHeight, 68.0);
@@ -27,18 +27,22 @@ void main() {
           ),
         ),
       );
-      // 288 宽药丸存在、四个图标都在，图标下方带文字标签。
+      // 288 宽药丸存在、五个图标都在，图标下方带文字标签。
       expect(find.byType(FrostedGlassNavBar), findsOneWidget);
       // v1.0.5：药丸内不再用 SafeArea垫空底色区，底部位置由调用方 Positioned 直接算。
       expect(find.byType(SafeArea), findsNothing);
-      expect(find.byType(BackdropFilter), findsOneWidget);
+      // v1.8.7：外层药丸 + 选中态玻璃各一层 BackdropFilter；
+      // 选中态单独强模糊才是真正的液态玻璃效果。
+      expect(find.byType(BackdropFilter), findsNWidgets(2));
       expect(find.byIcon(Icons.home), findsOneWidget);
       expect(find.byIcon(Icons.list_alt), findsOneWidget);
       expect(find.byIcon(Icons.person), findsOneWidget);
       expect(find.byIcon(Icons.sensors), findsOneWidget);
+      expect(find.byIcon(Icons.video_collection_outlined), findsOneWidget);
       expect(find.text('首页'), findsOneWidget);
       expect(find.text('设备'), findsOneWidget);
       expect(find.text('记录'), findsOneWidget);
+      expect(find.text('动态'), findsOneWidget);
       expect(find.text('我的'), findsOneWidget);
       // 无任何放大动画组件：滚动放大 AnimatedScale、切换拉伸 TweenAnimationBuilder、
       // 选中弹簧放大 AnimatedScale 均已删除。
@@ -48,7 +52,7 @@ void main() {
       // 高光会画到页面 Material 上，透过玻璃看就是一圈灰白底框。
       // 每个槽必须用透明 Material + 全透明高光色。
       final inks = tester.widgetList<InkWell>(find.byType(InkWell)).toList();
-      expect(inks, hasLength(4));
+      expect(inks, hasLength(5));
       for (final ink in inks) {
         expect(ink.splashColor, Colors.transparent);
         expect(ink.highlightColor, Colors.transparent);
@@ -63,6 +67,98 @@ void main() {
       expect(selected, 1);
     },
   );
+
+  testWidgets('v1.8.5-test71 nav: white icons + capsule selected button', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FrostedGlassNavBar(selectedIndex: 0, onTap: (_) {}),
+        ),
+      ),
+    );
+    await tester.pump();
+    // TEST68 视觉回退：选中/未选中都是白色系，不再用主题蓝图标。
+    final themeAccent = Theme.of(
+      tester.element(find.byType(FrostedGlassNavBar)),
+    ).colorScheme.primary;
+    final icons = tester.widgetList<Icon>(find.byType(Icon)).toList();
+    for (final ico in icons) {
+      expect(ico.color, isNot(themeAccent));
+      expect(
+        ico.color,
+        anyOf(Colors.white, Colors.white.withValues(alpha: 0.72)),
+      );
+    }
+    // TEST71：选中态是与药丸同曲率的胶囊（半高全圆角），不是圆弧边方形。
+    expect(kNavSelectedRadius, closeTo((kPillNavHeight - 16) / 2, 0.01));
+    // 选中块以 ShapeDecoration + StadiumBorder 绘制（胶囊 / 椭圆）。
+    final capsule = find.descendant(
+      of: find.byKey(const Key('nav-selection-indicator')),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is ShapeDecoration &&
+            (w.decoration as ShapeDecoration).shape is StadiumBorder,
+      ),
+    );
+    expect(capsule, findsOneWidget);
+  });
+
+  testWidgets('test72: tap slides the selected pill smoothly; bar stays still', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var selected = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => FrostedGlassNavBar(
+              selectedIndex: selected,
+              onTap: (i) => setState(() => selected = i),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final before = tester.getCenter(
+      find.byKey(const Key('nav-selection-indicator')),
+    );
+    final barBefore = tester.getCenter(find.byType(FrostedGlassNavBar));
+    // 点击第 5 项：选中块平滑滑过去，不是瞬移“跳一下”。
+    await tester.tap(find.byIcon(Icons.person));
+    await tester.pump();
+    expect(selected, 4);
+    final mid = tester.getCenter(
+      find.byKey(const Key('nav-selection-indicator')),
+    );
+    await tester.pump(const Duration(milliseconds: 160));
+    final later = tester.getCenter(
+      find.byKey(const Key('nav-selection-indicator')),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    final settled = tester.getCenter(
+      find.byKey(const Key('nav-selection-indicator')),
+    );
+    // 点击触发滑行：起点不瞬移，之后逐帧移动，最终精准落到第 5 槽。
+    expect((mid.dx - before.dx).abs(), lessThan(1));
+    expect((later.dx - mid.dx).abs(), greaterThan(10));
+    expect((settled.dx - before.dx).abs(), greaterThan(100));
+    expect((settled.dx - later.dx).abs(), greaterThan(1));
+    // 外层导航栏容器不抬起、不位移。
+    final barAfter = tester.getCenter(find.byType(FrostedGlassNavBar));
+    expect((barAfter.dy - barBefore.dy).abs(), lessThan(0.5));
+  });
 
   test('navSelectionLeft puts the 48px circle on each slot center', () {
     const width = 288.0;
@@ -79,7 +175,13 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    const icons = [Icons.home, Icons.sensors, Icons.list_alt, Icons.person];
+    const icons = [
+      Icons.home,
+      Icons.sensors,
+      Icons.list_alt,
+      Icons.video_collection_outlined,
+      Icons.person,
+    ];
     for (var i = 0; i < icons.length; i++) {
       await tester.pumpWidget(
         MaterialApp(

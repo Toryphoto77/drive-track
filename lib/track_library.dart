@@ -36,25 +36,41 @@ import 'track_timing.dart';
 
 /// 赛道库 manifest 地址（公开拉取，随仓库 main 分支走）。
 ///
-/// 更新源双链路（v1.2.11）：主用 jsDelivr，备用 GitHub raw。
-/// 清单里各包 url 字段写的是 raw 地址，走 jsDelivr 源时须把包地址
-/// 按同一源重写为 cdn 前缀（见 rewriteManifestPackageUrls），不能
-/// 清单走 CDN、包还走 raw；走 raw 源时用清单原地址。
-/// 注意：jsDelivr 对 GitHub 新提交有几分钟缓存，刚推的包可能要等
-/// 几分钟才在 CDN 上可见，属正常现象（不等就走 raw 回落兜底）。
-/// 单源超时 10 秒，两源串行总等待约 20 秒。
+/// 更新源三链路（国内优先）：
+/// 1. [kTrackLibraryManifestUrlMirror]：国内可达的 jsDelivr 镜像，
+///    默认主源（国内网络下 jsDelivr 常见不可达/很慢）；
+/// 2. [kTrackLibraryManifestUrlCdn]：jsDelivr 官方 CDN；
+/// 3. [kTrackLibraryManifestUrl]：GitHub raw 兜底。
+/// 清单里各包 url 字段写的是 raw 地址，走镜像 / CDN 源时须把包地址
+/// 按同一源重写（见 rewriteTrackPackageUrlFor），不能清单走镜像、
+/// 包还走 raw。
+/// 注意：镜像与 CDN 对 GitHub 新提交有几分钟缓存，刚推的包可能要等
+/// 几分钟才可见，属正常现象（不等就继续往下回落）。
+/// 单源超时 10 秒，三源串行总等待约 30 秒。
+const String kTrackLibraryManifestUrlMirror =
+    'https://cdn.jsdmirror.com/gh/Toryphoto77/drive-track@main/data/tracks-manifest.json';
+
 const String kTrackLibraryManifestUrlCdn =
     'https://cdn.jsdelivr.net/gh/Toryphoto77/drive-track@main/data/tracks-manifest.json';
 
-/// GitHub raw 备用源（jsDelivr 失败时回落）。
+/// GitHub raw 备用源（前两源失败时回落）。
 const String kTrackLibraryManifestUrl =
     'https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/tracks-manifest.json';
 
-/// 清单包地址的 raw 前缀（与 cdn 前缀一一对应，仅用于源重写）。
+/// 清单包地址的 raw 前缀（与镜像 / CDN 前缀一一对应，仅用于源重写）。
 const String kTrackPackageRawPrefix =
     'https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/';
 const String kTrackPackageCdnPrefix =
     'https://cdn.jsdelivr.net/gh/Toryphoto77/drive-track@main/data/packages/';
+const String kTrackPackageMirrorPrefix =
+    'https://cdn.jsdmirror.com/gh/Toryphoto77/drive-track@main/data/packages/';
+
+/// 更新源顺序（国内镜像 → jsDelivr → GitHub raw）。
+const List<String> kTrackManifestSources = [
+  kTrackLibraryManifestUrlMirror,
+  kTrackLibraryManifestUrlCdn,
+  kTrackLibraryManifestUrl,
+];
 
 /// 单个更新源的超时（连接与响应各 10 秒）。
 
@@ -448,9 +464,27 @@ class ManifestPackage {
 /// 别的源）原样不动；走 raw 源时不调用本函数，用清单原地址。
 String rewriteTrackPackageUrl(String url, {required bool useCdn}) {
   if (!useCdn) return url;
+  return rewriteTrackPackageUrlFor(url, TrackUpdateSource.jsdelivr);
+}
+
+/// 更新源枚举（与 [kTrackManifestSources] 顺序一致）。
+enum TrackUpdateSource { domestic, jsdelivr, raw }
+
+/// 按指定源重写单个包地址（纯函数）：
+/// - raw：清单原地址；
+/// - jsdelivr：raw ↔ cdn 前缀互换；
+/// - domestic：raw / cdn → 国内镜像前缀。
+String rewriteTrackPackageUrlFor(String url, TrackUpdateSource source) {
+  if (source == TrackUpdateSource.raw) return url;
+  final target = source == TrackUpdateSource.domestic
+      ? kTrackPackageMirrorPrefix
+      : kTrackPackageCdnPrefix;
   if (url.startsWith(kTrackPackageRawPrefix)) {
-    return kTrackPackageCdnPrefix +
-        url.substring(kTrackPackageRawPrefix.length);
+    return target + url.substring(kTrackPackageRawPrefix.length);
+  }
+  if (source == TrackUpdateSource.domestic &&
+      url.startsWith(kTrackPackageCdnPrefix)) {
+    return target + url.substring(kTrackPackageCdnPrefix.length);
   }
   return url;
 }
@@ -459,15 +493,24 @@ String rewriteTrackPackageUrl(String url, {required bool useCdn}) {
 TrackLibraryManifest rewriteManifestPackageUrls(
   TrackLibraryManifest manifest, {
   required bool useCdn,
-}) {
-  if (!useCdn) return manifest;
+}) => rewriteManifestPackageUrlsFor(
+  manifest,
+  useCdn ? TrackUpdateSource.jsdelivr : TrackUpdateSource.raw,
+);
+
+/// 整份 manifest 的包地址按 [source] 重写（纯函数）。
+TrackLibraryManifest rewriteManifestPackageUrlsFor(
+  TrackLibraryManifest manifest,
+  TrackUpdateSource source,
+) {
+  if (source == TrackUpdateSource.raw) return manifest;
   return TrackLibraryManifest(
     dataVersion: manifest.dataVersion,
     updatedAt: manifest.updatedAt,
     attribution: manifest.attribution,
     packages: manifest.packages
         .map(
-          (p) => p.copyWith(url: rewriteTrackPackageUrl(p.url, useCdn: true)),
+          (p) => p.copyWith(url: rewriteTrackPackageUrlFor(p.url, source)),
         )
         .toList(),
   );
@@ -737,7 +780,7 @@ class TrackLibraryService {
   static final TrackLibraryService instance = TrackLibraryService._();
   TrackLibraryService._();
 
-  /// v1.8.3：内置种子包的读取结果缓存。
+  /// 内置种子包的读取结果缓存。
   ///
   /// bundledPackages 每次都要 rootBundle 读几十个 JSON，原来每次打开
   /// 赛道库都重读一遍，慢机型上首屏能卡几百毫秒。种子包随 assets 打包、
@@ -848,10 +891,10 @@ class TrackLibraryService {
       bundled: bundled,
       overrides: local.overrides,
     );
-    var dataVersion = local.dataVersion;
-    if (dataVersion.isEmpty) {
-      dataVersion = await bundledDataVersion();
-    }
+    // 展示版本取本地缓存与 APK 内置 manifest 中较新者：升级 APK 换了
+    // bundle（新包已加载）但本地版本串还停在旧值时，显示仍能对齐最新。
+    final bundledVersion = await bundledDataVersion();
+    var dataVersion = pickDisplayVersion(local.dataVersion, bundledVersion);
     if (dataVersion.isEmpty) {
       // 无任何 manifest 时的本地示意基线（非远端版本，不得冒充）。
       dataVersion = '0.1（本地示意）';
@@ -927,25 +970,56 @@ class TrackLibraryService {
     return path;
   }
 
+  /// 导入他人分享的赛道包：作为“我的赛道”落库，核对状态强制待核，
+  /// 不继承原包的“已核对”标记（来源不是本机核实过的）。
+  Future<TrackPackage> importPackage(TrackPackage pkg) async {
+    final imported = pkg.copyWith(
+      isUserTrack: true,
+      userModified: true,
+      verification: TrackPackageVerification.pending,
+      verificationNote:
+          '导入的赛道包（他人分享）：来源未在本机核实，分段 / 弯角以包内说明为准',
+    );
+    await savePackage(imported);
+    return imported;
+  }
+
+  /// 导入分享码文本；格式不对返回 null，不抛错。
+  Future<TrackPackage?> importShareCode(String code) async {
+    final pkg = decodeTrackShareCode(code);
+    if (pkg == null) return null;
+    return importPackage(pkg);
+  }
+
+  /// 导入 JSON 文本（单包 / 多包导出文件）；无可导入包时返回空列表。
+  Future<List<TrackPackage>> importJson(String text) async {
+    final out = <TrackPackage>[];
+    for (final pkg in parseImportedPackages(text)) {
+      out.add(await importPackage(pkg));
+    }
+    return out;
+  }
+
   /// 检查更新：拉 manifest → 按条比对版本。失败时返回 error 状态，
   /// 绝不改动本地数据。
   ///
-  /// 双源串行（v1.2.11）：先 jsDelivr，失败再回落 GitHub raw；单源
-  /// 超时 10 秒，两源总等待约 20 秒。任一源拉到的 manifest 为空
+  /// 三源串行（国内优先）：国内镜像 → jsDelivr → GitHub raw；
+  /// 单源超时 10 秒，三源总等待约 30 秒。任一源拉到的 manifest 为空
   /// （dataVersion 与 packages 双空）视为该源失败，继续试下一源；
-  /// 两源都失败才报网络问题。清单走哪个源，包地址就按同一源重写
-  /// （jsDelivr 源时包走 cdn 前缀，raw 源时用清单原地址）。
+  /// 三源都失败才报网络问题。清单走哪个源，包地址就按同一源重写。
+  ///
+  /// CDN 缓存：国内镜像对 GitHub 新提交有几分钟缓存，可能先返回旧清单
+  /// （比对结果是「已是最新」）。此时不能就此认定没更新——继续试下一源，
+  /// 只要任一源有更新就立即返回；全部源都「已是最新」才返回 upToDate。
   Future<UpdateCheckResult> checkForUpdates({
     TrackLibraryFetcher? fetcher,
   }) async {
     final snap = await loadAll();
     final fetch = fetcher ?? _defaultFetcher;
     var sawEmptyManifest = false;
-    for (final entry in [
-      (kTrackLibraryManifestUrlCdn, true),
-      (kTrackLibraryManifestUrl, false),
-    ]) {
-      final (manifestUrl, useCdn) = entry;
+    UpdateCheckResult? lastUpToDate;
+    for (final source in TrackUpdateSource.values) {
+      final manifestUrl = kTrackManifestSources[source.index];
       try {
         final body = await fetch(Uri.parse(manifestUrl))
             .timeout(const Duration(seconds: 10));
@@ -956,13 +1030,19 @@ class TrackLibraryService {
           sawEmptyManifest = true;
           continue;
         }
-        final sourced = rewriteManifestPackageUrls(manifest, useCdn: useCdn);
-        return diffUpdates(localOfficial: snap.official, manifest: sourced);
+        final sourced = rewriteManifestPackageUrlsFor(manifest, source);
+        final result = diffUpdates(localOfficial: snap.official, manifest: sourced);
+        if (result.status == UpdateCheckStatus.available) {
+          return result;
+        }
+        // 该源「已是最新」：可能是 CDN 缓存旧清单，继续试下一源。
+        lastUpToDate = result;
       } catch (_) {
-        // 该源失败，继续试下一源；两源都失败才在循环后统一报错。
+        // 该源失败，继续试下一源；全部失败才在循环后统一报错。
         continue;
       }
     }
+    if (lastUpToDate != null) return lastUpToDate;
     if (sawEmptyManifest) {
       return const UpdateCheckResult(
         status: UpdateCheckStatus.error,
@@ -1033,6 +1113,128 @@ class TrackLibraryService {
       ),
     );
     return ApplyResult(appliedIds: applied, skippedReasons: skipped);
+  }
+}
+
+/// 从形如 `V1.4.1` / `1.8.5` 的版本串里取数字段，用于比较新旧。
+/// 非数字前缀与中文后缀都被忽略；无法解析时返回 null。
+List<int>? _versionNumbers(String v) {
+  final core = v.trim().replaceFirst(RegExp(r'^[vV]'), '');
+  final match = RegExp(r'^\d+(\.\d+)*').firstMatch(core);
+  if (match == null) return null;
+  return match.group(0)!.split('.').map(int.tryParse).whereType<int>().toList();
+}
+
+/// 比较两个版本串：a 更新返回正数，b 更新返回负数，相等返回 0。
+/// 都不可解析时按字典序回落，保证结果稳定。
+int compareDataVersion(String a, String b) {
+  final na = _versionNumbers(a);
+  final nb = _versionNumbers(b);
+  if (na != null && nb != null) {
+    final n = na.length > nb.length ? na.length : nb.length;
+    for (var i = 0; i < n; i++) {
+      final x = i < na.length ? na[i] : 0;
+      final y = i < nb.length ? nb[i] : 0;
+      if (x != y) return x > y ? 1 : -1;
+    }
+    return 0;
+  }
+  return a.compareTo(b);
+}
+
+/// 展示用版本：取本地缓存与 APK 内置 manifest 中较新者。
+///
+/// 背景：APP 内顶部版本取 `local.dataVersion`，而赛道包列表来自 APK 内置
+/// bundle + 在线覆盖。用户升级 APK 后 bundle 已是 V1.4.1（包数随之增加），
+/// 但本地 `track_library.json` 里缓存的版本串还停在 V1.4.0，于是出现
+/// “版本 1.4.0 / 包数却涨到 454”的不一致。取两者较新者即可让显示版本
+/// 与实际加载的数据对齐；在线更新到更高版本时 local 更高、照样生效。
+String pickDisplayVersion(String local, String bundled) {
+  if (local.isEmpty) return bundled;
+  if (bundled.isEmpty) return local;
+  return compareDataVersion(local, bundled) >= 0 ? local : bundled;
+}
+
+/// ---------------------------------------------------------------------------
+/// 分享码：把整包 JSON 压成一段可粘贴文本（离线互传，不依赖服务器）。
+///
+/// 格式：`DTTRK1-<base64url(JSON)>-<8 位校验和>`。校验和用于识别
+/// 粘贴被截断 / 改字，不用于安全目的。解码失败一律返回 null，
+/// 不抛错、不猜内容。
+const String kTrackShareCodePrefix = 'DTTRK1';
+
+String _shareChecksum(List<int> bytes) {
+  var h = 0;
+  for (final b in bytes) {
+    h = (h * 31 + b) & 0xFFFFFFFF;
+  }
+  return h.toRadixString(16).padLeft(8, '0');
+}
+
+/// 包 → 分享码。
+String encodeTrackShareCode(TrackPackage pkg) {
+  final raw = utf8.encode(jsonEncode(pkg.toJson()));
+  final body = base64Url.encode(raw).replaceAll('=', '');
+  return '$kTrackShareCodePrefix-$body-${_shareChecksum(raw)}';
+}
+
+/// 分享码 → 包；格式不对、校验和不符、必需字段缺失时返回 null。
+TrackPackage? decodeTrackShareCode(String code) {
+  final text = code.trim().replaceAll(RegExp(r'\s+'), '');
+  // base64url 的字符集里本身含 '-'，因此不能直接 split('-' )；
+  // 用前缀 + 最后一个 '-' 切出校验和。
+  if (!text.startsWith('$kTrackShareCodePrefix-')) return null;
+  final rest = text.substring(kTrackShareCodePrefix.length + 1);
+  final sep = rest.lastIndexOf('-');
+  if (sep <= 0 || sep >= rest.length - 1) return null;
+  final body = rest.substring(0, sep);
+  final sum = rest.substring(sep + 1);
+  try {
+    final pad = (4 - body.length % 4) % 4;
+    final raw = base64Url.decode(body + '=' * pad);
+    if (_shareChecksum(raw) != sum.toLowerCase()) return null;
+    final j = jsonDecode(utf8.decode(raw));
+    if (j is! Map<String, dynamic>) return null;
+    final pkg = TrackPackage.fromJson(j);
+    if (pkg.id.isEmpty || pkg.nameCn.isEmpty) return null;
+    if (!pkg.hasCenterline && pkg.start == null) return null;
+    return pkg;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// 解析导入的 JSON 文本（单包或 {packages:[...]} 导出文件）。
+/// 返回可导入的包列表；解析失败返回空列表。
+List<TrackPackage> parseImportedPackages(String text) {
+  try {
+    final j = jsonDecode(text);
+    final list = <TrackPackage>[];
+    void add(dynamic v) {
+      if (v is! Map<String, dynamic>) return;
+      final pkg = TrackPackage.fromJson(v);
+      if (pkg.id.isEmpty || pkg.nameCn.isEmpty) return;
+      if (!pkg.hasCenterline && pkg.start == null) return;
+      list.add(pkg);
+    }
+
+    if (j is Map<String, dynamic>) {
+      final pkgs = j['packages'];
+      if (pkgs is List) {
+        for (final p in pkgs) {
+          add(p);
+        }
+      } else {
+        add(j);
+      }
+    } else if (j is List) {
+      for (final p in j) {
+        add(p);
+      }
+    }
+    return list;
+  } catch (_) {
+    return const [];
   }
 }
 

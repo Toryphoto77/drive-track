@@ -95,10 +95,23 @@ void main() {
       expect(c.apexIndex, lessThanOrEqualTo(c.exitIndex));
     });
 
-    test('未标定传感器时横向 G 为 null，不冒充 0', () {
+    test('未标定传感器时横向 G 用 GPS 估算并标注，不当 0', () {
       final corners = analyzeCorners(_circle());
       expect(corners, isNotEmpty);
-      expect(corners.first.maxLateralG, isNull);
+      final c = corners.first;
+      // 无标定不再直接给 null：按 v·ω 估算，并标记为估算值。
+      expect(c.lateralGEstimated, isTrue);
+      expect(c.maxLateralG, isNotNull);
+      expect(c.maxLateralG, greaterThan(0));
+    });
+
+    test('直道未标定也不编横向 G', () {
+      final pts = List.generate(
+        30,
+        (i) => _p(lat: 30.0 + i * 0.0001, lon: 120.0, timeMs: i * 1000),
+      );
+      // 直道没有弯角，自然不会产生任何横向 G。
+      expect(analyzeCorners(pts), isEmpty);
     });
   });
 

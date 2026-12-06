@@ -56,7 +56,9 @@ double satelliteTileX(double lon, int z) => (lon + 180) / 360 * math.pow(2, z);
 
 double satelliteTileY(double lat, int z) {
   final r = lat.clamp(-85.0511, 85.0511) * math.pi / 180;
-  return (1 - math.log(math.tan(r) + 1 / math.cos(r)) / math.pi) / 2 * math.pow(2, z);
+  return (1 - math.log(math.tan(r) + 1 / math.cos(r)) / math.pi) /
+      2 *
+      math.pow(2, z);
 }
 
 /// 瓦片西边经度 / 北边纬度（瓦片角点反算）。
@@ -75,7 +77,8 @@ int satelliteZoomForMetersPerPixel(double metersPerPixel, double latitude) {
     return satelliteMinZoom;
   }
   final cosLat = math.cos(latitude * math.pi / 180).abs().clamp(0.01, 1.0);
-  final z = (math.log(156543.03392 * cosLat / metersPerPixel) / math.ln2).ceil();
+  final z = (math.log(156543.03392 * cosLat / metersPerPixel) / math.ln2)
+      .ceil();
   return z.clamp(satelliteMinZoom, satelliteMaxZoom);
 }
 

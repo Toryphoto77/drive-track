@@ -81,12 +81,15 @@ void main() {
     testWidgets('点选卡片立即更新选中态并保留原选择回调', (tester) async {
       VehicleMarkerSelection? selected;
       await _pumpSection(tester, onChanged: (value) => selected = value);
-      final sport = find.byKey(const Key('vehicle-marker-option-car-sport'));
-      await tester.tap(sport);
+      final pista = find.byKey(
+        const Key('vehicle-marker-option-car-ferrari488Pista'),
+      );
+      await tester.tap(pista);
       await tester.pump();
-      expect(selected?.car, CarMarkerStyle.sport);
+      expect(selected?.streetCar, CarMarkerStyle.ferrari488Pista);
+      expect(selected?.toJson()['vehicleMarkerStreetCar'], 'ferrari488Pista');
       expect(
-        find.descendant(of: sport, matching: find.byIcon(Icons.check_circle)),
+        find.descendant(of: pista, matching: find.byIcon(Icons.check_circle)),
         findsOneWidget,
       );
     });
@@ -139,6 +142,7 @@ void main() {
       );
       expect(selection.toJson(), {
         'vehicleMarkerCar': 'offroad',
+        'vehicleMarkerStreetCar': 'porsche911',
         'vehicleMarkerMoto': 'honda',
         'vehicleMarkerBike': 'city',
       });

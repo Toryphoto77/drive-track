@@ -7,6 +7,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.pm.ServiceInfo
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
@@ -63,6 +64,9 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import android.view.View
 import android.widget.VideoView
 import io.flutter.plugin.common.BinaryMessenger
@@ -78,6 +82,12 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.nio.charset.StandardCharsets
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
 import java.util.UUID
 
@@ -93,13 +103,27 @@ import java.util.UUID
 class TrackService : Service(), LocationListener {
     companion object {
         @Volatile var recordingActive: Boolean = false
+        @Volatile var videoRecordingActive: Boolean = false
+        @Volatile var videoStartedAtMs: Long = 0L
+        @Volatile private var runningInstance: TrackService? = null
         const val NATIVE_POINTS_FILE = "recording_native_points.ndjson"
+        private const val CHANNEL_ID = "drivetrack_recording"
         private const val PREF = "track_service"
         private const val PREF_RECORDING = "recording_active"
         // 原生采点文件上限：1Hz 约 200B/点，8MB 足够 10 小时以上；
         // 超出后只保留最近 2MB，防止长期不结束把存储写满。
         private const val MAX_POINTS_BYTES = 8L * 1024 * 1024
         private const val KEEP_POINTS_BYTES = 2L * 1024 * 1024
+
+        /** 相机链路只在真实开始/停止时调用，通知不跟随开关预先亮起。 */
+        fun updateVideoRecordingState(context: Context, active: Boolean) {
+            if (active && !videoRecordingActive) {
+                videoStartedAtMs = System.currentTimeMillis()
+            }
+            if (!active) videoStartedAtMs = 0L
+            videoRecordingActive = active
+            runningInstance?.refreshNotification()
+        }
     }
 
     private var locationManager: LocationManager? = null
@@ -120,6 +144,60 @@ class TrackService : Service(), LocationListener {
         false
     }
 
+    private fun ensureNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val ch = NotificationChannel(
+            CHANNEL_ID, "驰迹记录", NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            setShowBadge(false)
+            enableVibration(false)
+            enableLights(false)
+            setSound(null, null)
+        }
+        nm.createNotificationChannel(ch)
+    }
+
+    private fun buildNotification(): Notification {
+        ensureNotificationChannel()
+        val pi = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle(
+                if (videoRecordingActive) "● REC · 驰迹视频记录中" else "驰迹记录中"
+            )
+            .setContentText(
+                if (videoRecordingActive) "轨迹与视频正在记录 · 强停可能中断，未完成行程可恢复"
+                else "轨迹正在记录 · 强停可能中断，未完成行程可恢复"
+            )
+            .setSmallIcon(
+                if (videoRecordingActive) android.R.drawable.ic_media_play
+                else android.R.drawable.ic_dialog_info
+            )
+            .setContentIntent(pi)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setWhen(if (videoRecordingActive) videoStartedAtMs else 0L)
+            .setShowWhen(videoRecordingActive)
+            .setUsesChronometer(videoRecordingActive)
+            .build()
+    }
+
+    private fun refreshNotification() {
+        if (!recordingActive) return
+        try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(1, buildNotification())
+        } catch (e: Exception) {
+            CrashLogger.log("TrackService.refreshNotification", e)
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -130,27 +208,18 @@ class TrackService : Service(), LocationListener {
             stopSelf()
             return START_NOT_STICKY
         }
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val n: Notification
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val ch = NotificationChannel(
-                    "drivetrack", "驰迹记录", NotificationManager.IMPORTANCE_LOW
-                )
-                nm.createNotificationChannel(ch)
+            n = buildNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                var serviceType = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && videoRecordingActive) {
+                    serviceType = serviceType or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+                }
+                startForeground(1, n, serviceType)
+            } else {
+                startForeground(1, n)
             }
-            val pi = PendingIntent.getActivity(
-                this, 0, Intent(this, MainActivity::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            n = NotificationCompat.Builder(this, "drivetrack")
-                .setContentTitle("驰迹记录中")
-                .setContentText("Recording active. Force-stop may interrupt; unfinished trips can be recovered on next open.")
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentIntent(pi)
-                .setOngoing(true)
-                .build()
-            startForeground(1, n)
         } catch (e: Exception) {
             // Android 12+ 后台启动 / Android 14+ 缺定位型 FGS 权限都会
             // 在这里抛异常；服务内抛出的异常若不管同样是 FATAL。
@@ -161,6 +230,7 @@ class TrackService : Service(), LocationListener {
             return START_NOT_STICKY
         }
         recordingActive = true
+        runningInstance = this
         setRecordingFlag(true)
         if (!startServiceLocation()) {
             // 没有定位权限时服务活着也采不到点，直接自停并清标志，
@@ -176,6 +246,9 @@ class TrackService : Service(), LocationListener {
 
     override fun onDestroy() {
         recordingActive = false
+        videoRecordingActive = false
+        videoStartedAtMs = 0L
+        if (runningInstance === this) runningInstance = null
         setRecordingFlag(false)
         stopServiceLocation()
         try {
@@ -310,6 +383,88 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
     private var pendingReadResult: MethodChannel.Result? = null
     private var pendingReadUuid: String? = null
     private var pendingRssiResult: MethodChannel.Result? = null
+    // GATT 写必须等 onCharacteristicWrite 回调再回 MethodChannel：Android 同一
+    // 连接同时只允许一笔 writeCharacteristic，提前返回会让 OTA 下一帧拿到
+    // false（App 侧表现为 “Bad state: 固件数据写入失败”）。
+    private var pendingWriteResult: MethodChannel.Result? = null
+    private var pendingWriteUuid: String? = null
+
+    companion object {
+        private const val SECURE_KEY_ALIAS = "drivetrack_secure_v1"
+    }
+
+    // 云端会话等敏感小数据的安全存储：AES/GCM 密钥由 Android Keystore
+    // 保管，密文与 IV 写私有 SharedPreferences。Dart 侧只走 MethodChannel，
+    // 不落明文文件；原生缺实现会导致 session 每次启动都丢失。
+    private val securePrefs by lazy {
+        getSharedPreferences("drivetrack_secure", Context.MODE_PRIVATE)
+    }
+
+    private fun secureKey(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore")
+        ks.load(null as java.security.KeyStore.LoadStoreParameter?)
+        (ks.getKey(SECURE_KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val spec = KeyGenParameterSpec.Builder(
+            SECURE_KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        val generator = KeyGenerator.getInstance(
+            KeyProperties.KEY_ALGORITHM_AES,
+            "AndroidKeyStore",
+        )
+        generator.init(spec)
+        return generator.generateKey()
+    }
+
+    private fun secureWriteValue(key: String, value: String): Boolean {
+        if (key.isEmpty()) return false
+        return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, secureKey())
+            val iv = cipher.iv
+            val cipherText = cipher.doFinal(value.toByteArray(StandardCharsets.UTF_8))
+            val packed = Base64.encodeToString(iv, Base64.NO_WRAP) + "." +
+                Base64.encodeToString(cipherText, Base64.NO_WRAP)
+            securePrefs.edit().putString(key, packed).apply()
+            true
+        } catch (e: Exception) {
+            CrashLogger.log("secureWrite", e)
+            false
+        }
+    }
+
+    private fun secureReadValue(key: String): String? {
+        if (key.isEmpty()) return null
+        val packed = securePrefs.getString(key, null) ?: return null
+        val sep = packed.indexOf('.')
+        if (sep <= 0) return null
+        return try {
+            val iv = Base64.decode(packed.substring(0, sep), Base64.NO_WRAP)
+            val cipherText = Base64.decode(packed.substring(sep + 1), Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                secureKey(),
+                GCMParameterSpec(128, iv),
+            )
+            String(cipher.doFinal(cipherText), StandardCharsets.UTF_8)
+        } catch (e: Exception) {
+            CrashLogger.log("secureRead", e)
+            null
+        }
+    }
+
+    private fun secureDeleteValue(key: String) {
+        if (key.isEmpty()) return
+        try {
+            securePrefs.edit().remove(key).apply()
+        } catch (e: Exception) {
+            CrashLogger.log("secureDelete", e)
+        }
+    }
 
     private lateinit var sensorManager: SensorManager
     private lateinit var locationManager: LocationManager
@@ -364,6 +519,36 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
     // v0.1.9：用户在引擎选择器里选中的 TTS 引擎包名；null = 系统默认引擎。
     private var ttsEngineOverride: String? = null
     private var customAudioPlayer: MediaPlayer? = null
+
+    // 实车反馈：赛道播报常被音乐盖住。TTS / 云 TTS 回放都走
+    // STREAM_MUSIC，申请短暂音频焦点（MAY_DUCK）让音乐侧自动降低音量，
+    // 播完即归还；不暂停音乐、不改系统音量设置。焦点申请失败时照常播报。
+    private var voiceFocusHeld = false
+    private val voiceFocusListener = AudioManager.OnAudioFocusChangeListener { _ -> }
+    private fun requestVoiceFocus() {
+        if (voiceFocusHeld) return
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val r = am.requestAudioFocus(
+                voiceFocusListener,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK,
+            )
+            voiceFocusHeld = r == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        } catch (_: Exception) {
+            voiceFocusHeld = false
+        }
+    }
+    private fun abandonVoiceFocus() {
+        if (!voiceFocusHeld) return
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            am.abandonAudioFocus(voiceFocusListener)
+        } catch (_: Exception) {
+        }
+        voiceFocusHeld = false
+    }
+
     private var locationActive = false
     private var directSatelliteMode = false
     private var lastGnssUsed = -1
@@ -443,7 +628,10 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                 }
                 gatt.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                emitOnMain { bleDataSink?.success(mapOf("type" to "disconnected")) }
+                emitOnMain {
+                    failPendingWrite("disconnected")
+                    bleDataSink?.success(mapOf("type" to "disconnected"))
+                }
                 if (autoReconnect && lastBleAddress != null && reconnectAttempts < 6) {
                     reconnectAttempts++
                     handler.postDelayed({
@@ -480,6 +668,19 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
             emitOnMain {
                 bleDataSink?.success(mapOf("type" to "servicesDiscovered", "uuids" to uuids))
             }
+            // 私有协议写命令必须走大 MTU：默认 ATT MTU=23 时单次写有效载荷只有
+            // 20 字节，而 {"cmd":"info","id":1} 已 21 字节、{"cmd":"status","id":1}
+            // 23 字节，会被截断成非法 JSON；固件 cJSON_Parse 失败直接 return 不应答，
+            // App 侧表现为 readStatus / probeDevice 一直 timeout。
+            // 服务发现与订阅描述符写入完成后再协商，延时避开 GATT 操作并发窗口。
+            handler.postDelayed({ gatt.requestMtu(247) }, 300)
+        }
+
+        override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
+            // 只回传事实，不影响现有连接流程；Dart 侧可按需展示诊断。
+            emitOnMain {
+                bleDataSink?.success(mapOf("type" to "mtu", "value" to mtu, "status" to status))
+            }
         }
 
         override fun onCharacteristicChanged(gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray) {
@@ -495,6 +696,15 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
             emitOnMain { parseBle(uuid, bytes) }
         }
 
+        @Deprecated("Deprecated in Java")
+        override fun onCharacteristicWrite(
+            gatt: BluetoothGatt,
+            ch: BluetoothGattCharacteristic,
+            status: Int
+        ) {
+            emitOnMain { handleCharacteristicWrite(ch.uuid.toString(), status) }
+        }
+
         override fun onCharacteristicRead(gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
             val bytes = value.copyOf()
             emitOnMain { handleCharacteristicRead(ch.uuid.toString(), bytes, status) }
@@ -506,6 +716,26 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
             val bytes = (ch.value ?: ByteArray(0)).copyOf()
             emitOnMain { handleCharacteristicRead(ch.uuid.toString(), bytes, status) }
         }
+    }
+
+    // 写完回调才完成 MethodChannel 结果，保证 Dart 侧串行写入真正排队等 GATT。
+    private fun handleCharacteristicWrite(uuid: String, status: Int) {
+        val pending = pendingWriteResult ?: return
+        if (pendingWriteUuid != uuid) return
+        pendingWriteResult = null
+        pendingWriteUuid = null
+        if (status == BluetoothGatt.GATT_SUCCESS) {
+            pending.success(mapOf("ok" to true))
+        } else {
+            pending.success(mapOf("ok" to false, "error" to "gatt_status_$status"))
+        }
+    }
+
+    private fun failPendingWrite(error: String) {
+        val pending = pendingWriteResult ?: return
+        pendingWriteResult = null
+        pendingWriteUuid = null
+        pending.success(mapOf("ok" to false, "error" to error))
     }
 
     // 主线程上统一处理特征读结果（新旧两个回调共用）：电量上报 +
@@ -947,9 +1177,19 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                             val mp = MediaPlayer()
                             customAudioPlayer = mp
                             mp.setDataSource(path)
-                            mp.setOnCompletionListener { it.release(); customAudioPlayer = null }
-                            mp.setOnErrorListener { player, _, _ -> player.release(); customAudioPlayer = null; true }
+                            mp.setOnCompletionListener {
+                                abandonVoiceFocus()
+                                it.release()
+                                customAudioPlayer = null
+                            }
+                            mp.setOnErrorListener { player, _, _ ->
+                                abandonVoiceFocus()
+                                player.release()
+                                customAudioPlayer = null
+                                true
+                            }
                             mp.prepare()
+                            requestVoiceFocus()
                             mp.start()
                             result.success(mapOf("ok" to true))
                         } catch (_: Exception) {
@@ -1086,7 +1326,15 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                         val addr = call.argument<String>("address")
                         val svc = call.argument<String>("serviceUuid") ?: ""
                         val chr = call.argument<String>("characteristicUuid") ?: ""
-                        val bytes = (call.argument<List<Int>>("bytes") ?: emptyList()).map { it.toByte() }.toByteArray()
+                        // Dart 侧 List<int> 实际是 Uint8List（utf8.encode 的返回），
+                        // StandardMessageCodec 会编成 byte[]；普通 List 则编成
+                        // java.util.List。两种都要接，否则 ClassCastException 会让
+                        // info / status / OTA 所有写命令一条都发不出去。
+                        val bytes = when (val raw = call.argument<Any>("bytes")) {
+                            is ByteArray -> raw
+                            is List<*> -> raw.map { (it as Number).toByte() }.toByteArray()
+                            else -> ByteArray(0)
+                        }
                         val withResp = call.argument<Boolean>("withResponse") ?: true
                         val g = gatt
                         if (g == null || addr == null || g.device.address != addr) {
@@ -1095,12 +1343,28 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                             val ch = findCharacteristic(svc, chr)
                             if (ch == null) {
                                 result.success(mapOf("ok" to false, "error" to "characteristic_not_found"))
+                            } else if (withResp && pendingWriteResult != null) {
+                                // 上一笔带回执的写还没收到回调；Android 会拒绝并发写。
+                                result.success(mapOf("ok" to false, "error" to "write_busy"))
                             } else {
                                 ch.writeType = if (withResp) BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
                                     else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
                                 ch.value = bytes
                                 val ok = g.writeCharacteristic(ch)
-                                result.success(mapOf("ok" to ok))
+                                if (!withResp) {
+                                    result.success(mapOf("ok" to ok))
+                                } else if (!ok) {
+                                    result.success(mapOf("ok" to false, "error" to "write_call_failed"))
+                                } else {
+                                    pendingWriteResult = result
+                                    pendingWriteUuid = ch.uuid.toString()
+                                    // 设备断连/协议栈卡死时回调可能永远不来，超时放掉结果。
+                                    handler.postDelayed({
+                                        if (pendingWriteResult === result) {
+                                            failPendingWrite("write_timeout")
+                                        }
+                                    }, 3000)
+                                }
                             }
                         }
                     }
@@ -1582,6 +1846,21 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                             result.error("INSTALL_FAILED", e.message, null)
                         }
                     }
+                    // 云端登录会话：Dart 调用安全存储；Keystore + AES/GCM。
+                    "secureWrite" -> {
+                        val key = call.argument<String>("key") ?: ""
+                        val value = call.argument<String>("value") ?: ""
+                        result.success(secureWriteValue(key, value))
+                    }
+                    "secureRead" -> {
+                        val key = call.argument<String>("key") ?: ""
+                        result.success(secureReadValue(key))
+                    }
+                    "secureDelete" -> {
+                        val key = call.argument<String>("key") ?: ""
+                        secureDeleteValue(key)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -1921,6 +2200,7 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
         override fun onStart(utteranceId: String?) {}
         override fun onDone(utteranceId: String?) {
             runOnUiThread {
+                abandonVoiceFocus()
                 ttsSink?.success(mapOf("type" to "done", "utteranceId" to (utteranceId ?: "")))
             }
         }
@@ -1928,6 +2208,7 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
         @Deprecated("Deprecated in Java")
         override fun onError(utteranceId: String?) {
             runOnUiThread {
+                abandonVoiceFocus()
                 ttsSink?.success(mapOf("type" to "error", "utteranceId" to (utteranceId ?: ""), "errorCode" to -1))
             }
         }
@@ -1937,6 +2218,7 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
             // v1.2.1：把原生错误码随事件回给 Dart，试听失败时不再
             // 只有一句笼统的 tts_speak_error。
             runOnUiThread {
+                abandonVoiceFocus()
                 ttsSink?.success(mapOf("type" to "error", "utteranceId" to (utteranceId ?: ""), "errorCode" to errorCode))
             }
         }
@@ -1951,6 +2233,7 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
             try {
                 val params = android.os.Bundle()
                 params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, ttsVolume)
+                requestVoiceFocus()
                 val code = tts?.speak(text, TextToSpeech.QUEUE_ADD, params, utteranceId)
                 if (code == TextToSpeech.SUCCESS) {
                     result.success(mapOf("ok" to true, "utteranceId" to utteranceId))
@@ -2238,9 +2521,15 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
         return File(dir, "trip_${System.currentTimeMillis()}.mp4")
     }
 
-    private fun createVideoSession() {
-        val cam = cameraDevice ?: return
-        val rec = mediaRecorder ?: return
+    private fun createVideoSession(onStarted: ((Boolean) -> Unit)? = null) {
+        val cam = cameraDevice
+        val rec = mediaRecorder
+        if (cam == null || rec == null) {
+            videoRecording = false
+            updateVideoRecordingState(false)
+            onStarted?.invoke(false)
+            return
+        }
         try {
             val surface = rec.surface
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -2255,10 +2544,21 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                                 val req = cam.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
                                     .apply { addTarget(surface) }.build()
                                 session.setRepeatingRequest(req, null, Handler(Looper.getMainLooper()))
-                            } catch (_: Exception) {}
+                                // 只有 MediaRecorder 真正开始后才允许对外显示 REC。
+                                rec.start()
+                                onStarted?.invoke(true)
+                            } catch (_: Exception) {
+                                videoRecording = false
+                                updateVideoRecordingState(false)
+                                onStarted?.invoke(false)
+                            }
                         }
 
-                        override fun onConfigureFailed(session: CameraCaptureSession) {}
+                        override fun onConfigureFailed(session: CameraCaptureSession) {
+                            videoRecording = false
+                            updateVideoRecordingState(false)
+                            onStarted?.invoke(false)
+                        }
                     }
                 )
                 cam.createCaptureSession(config)
@@ -2273,15 +2573,29 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                                 val req = cam.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
                                     .apply { addTarget(surface) }.build()
                                 session.setRepeatingRequest(req, null, Handler(Looper.getMainLooper()))
-                            } catch (_: Exception) {}
+                                rec.start()
+                                onStarted?.invoke(true)
+                            } catch (_: Exception) {
+                                videoRecording = false
+                                updateVideoRecordingState(false)
+                                onStarted?.invoke(false)
+                            }
                         }
 
-                        override fun onConfigureFailed(session: CameraCaptureSession) {}
+                        override fun onConfigureFailed(session: CameraCaptureSession) {
+                            videoRecording = false
+                            updateVideoRecordingState(false)
+                            onStarted?.invoke(false)
+                        }
                     },
                     Handler(Looper.getMainLooper())
                 )
             }
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+            videoRecording = false
+            updateVideoRecordingState(false)
+            onStarted?.invoke(false)
+        }
     }
 
     private fun restartVideoSegment() {
@@ -2292,10 +2606,20 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
         try { mediaRecorder?.release() } catch (_: Exception) {}
         mediaRecorder = null
         val file = newVideoFile()
-        val rec = buildRecorder(file) ?: return
+        val rec = buildRecorder(file)
+        if (rec == null) {
+            videoRecording = false
+            updateVideoRecordingState(false)
+            return
+        }
         mediaRecorder = rec
         videoSegments.add(file.absolutePath)
         createVideoSession()
+    }
+
+    private fun updateVideoRecordingState(active: Boolean) {
+        TrackService.updateVideoRecordingState(this, active)
+        nativeChannel?.invokeMethod("videoRecordingState", mapOf("active" to active))
     }
 
     private fun startVideoRecording(result: MethodChannel.Result) {
@@ -2324,22 +2648,40 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
             cm.openCamera(backId, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
                     cameraDevice = camera
-                    createVideoSession()
-                    if (!sent) {
-                        sent = true
-                        result.success(mapOf("ok" to true, "path" to file.absolutePath))
-                    }
+                    createVideoSession(onStarted = { started ->
+                        if (started) {
+                            updateVideoRecordingState(true)
+                            if (!sent) {
+                                sent = true
+                                result.success(mapOf("ok" to true, "path" to file.absolutePath))
+                            }
+                        } else {
+                            camera.close()
+                            if (cameraDevice === camera) cameraDevice = null
+                            if (!sent) {
+                                sent = true
+                                result.success(mapOf("ok" to false, "error" to "相机会话或录像编码器启动失败"))
+                            }
+                        }
+                    })
                 }
 
                 override fun onDisconnected(camera: CameraDevice) {
                     camera.close()
                     cameraDevice = null
+                    videoRecording = false
+                    updateVideoRecordingState(false)
+                    if (!sent) {
+                        sent = true
+                        result.success(mapOf("ok" to false, "error" to "相机连接已断开"))
+                    }
                 }
 
                 override fun onError(camera: CameraDevice, error: Int) {
                     camera.close()
                     cameraDevice = null
                     videoRecording = false
+                    updateVideoRecordingState(false)
                     if (!sent) {
                         sent = true
                         result.success(mapOf("ok" to false, "error" to "相机打开失败（错误码 $error），该设备可能不支持无预览录制"))
@@ -2348,6 +2690,7 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
             }, Handler(Looper.getMainLooper()))
         } catch (e: Exception) {
             videoRecording = false
+            updateVideoRecordingState(false)
             if (!sent) result.success(mapOf("ok" to false, "error" to (e.message ?: "相机打开失败")))
         }
     }
@@ -2359,6 +2702,7 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
     /** 停止并释放录像资源，返回保留的非空分段路径（不经 MethodChannel）。 */
     private fun releaseVideoRecording(): List<String> {
         videoRecording = false
+        updateVideoRecordingState(false)
         try { captureSession?.close() } catch (_: Exception) {}
         captureSession = null
         try { mediaRecorder?.stop() } catch (_: Exception) {}

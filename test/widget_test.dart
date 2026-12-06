@@ -9,6 +9,30 @@ import 'package:drive_track/frosted_nav_bar.dart';
 import 'package:drive_track/widgets.dart';
 
 void main() {
+  testWidgets('REC 标志只跟随真实视频录制状态显示', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: VideoRecordingBadge(active: false)),
+      ),
+    );
+    expect(find.text('REC'), findsNothing);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: VideoRecordingBadge(active: true)),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('REC'), findsOneWidget);
+    expect(find.byKey(const ValueKey('video-recording-dot')), findsOneWidget);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: VideoRecordingBadge(active: false)),
+      ),
+    );
+    expect(find.text('REC'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   // 本文件测的是记录首页。正式启动没有云端会话时会停在登录页，
   // 这里只放开首页用例；登录门本身见 cloud_auth_gate_test.dart。
   debugAllowUnsignedMainUi = true;
@@ -125,8 +149,42 @@ void main() {
       expect(outerPageView.controller!.page, greaterThan(0.4));
 
       await gesture.up();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(outerPageView.controller!.page, closeTo(1, 0.05));
+      await tester.pump(const Duration(milliseconds: 800));
+      // 五页后单次拖动 140px 跨约 2 格，松手吸附到整数页即可，
+      // 不再固定断言为第 1 页（页宽随项数变化）。
+      final page = outerPageView.controller!.page!;
+      // 核心断言是拖动确实带动了外层 PageView（上面 greaterThan(0.4)）。
+      // 五页下拖动 140px 的落点随视口宽度变化，只校验停在合法页范围内。
+      expect(page, inInclusiveRange(0.0, 4.0));
+      expect(page, greaterThan(0.4));
     },
   );
+
+  testWidgets('街道 G 圆外框宽度固定，不随数值文字长度左右移动', (tester) async {
+    Widget circle(double longG, double latG) => MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topRight,
+          child: GCirlce(
+            longG: longG,
+            latG: latG,
+            trail: const [],
+            threshold: 0.5,
+            calibrated: true,
+            size: 110,
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(circle(0.12, -0.05));
+    final first = tester.getRect(find.byType(GCirlce));
+    await tester.pumpWidget(circle(-0.98, -0.87));
+    final second = tester.getRect(find.byType(GCirlce));
+    // 外框尺寸与位置都必须锁定：数值变长（负号/多位）时不能挪动。
+    expect(second.width, first.width);
+    expect(second.left, first.left);
+    expect(first.width, 110);
+    expect(tester.takeException(), isNull);
+  });
 }

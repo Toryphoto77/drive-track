@@ -39,9 +39,8 @@ const String goproWifiApPowerUuid = 'b5f90004-aa8d-11e3-9046-0002a5d5c51b';
 /// 注意：DriveTrack 现有原生扫描只过滤 1818/1816/180d，GoPro 不会出现在
 /// 现有扫描结果里；原生补齐扫描过滤前，本函数只用于“识别已拿到的广播”，
 /// 不代表本机扫描已能发现 GoPro。
-bool isGoProAdvertisement(List<String> serviceUuids) => serviceUuids.any(
-      (u) => u.toLowerCase().contains('fea6'),
-    );
+bool isGoProAdvertisement(List<String> serviceUuids) =>
+    serviceUuids.any((u) => u.toLowerCase().contains('fea6'));
 
 /// 通用 TLV 命令构造：[总长度, 命令 ID, 参数长度, 参数…]。
 /// 例：快门命令 ID=0x01、参数单字节 0x01/0x00 时，得到
@@ -104,12 +103,12 @@ GoProCommandResponse parseGoProCommandResponse(
   int? expectedCommandId,
 }) {
   GoProCommandResponse fail(String reason) => GoProCommandResponse(
-        commandId: bytes.length >= 2 ? bytes[1] : -1,
-        status: bytes.length >= 3 ? bytes[2] : -1,
-        payload: const [],
-        raw: List<int>.unmodifiable(bytes),
-        error: reason,
-      );
+    commandId: bytes.length >= 2 ? bytes[1] : -1,
+    status: bytes.length >= 3 ? bytes[2] : -1,
+    payload: const [],
+    raw: List<int>.unmodifiable(bytes),
+    error: reason,
+  );
   if (bytes.length < 3) return fail('响应过短');
   if (bytes[0] != bytes.length - 1) {
     return fail('响应长度不符');

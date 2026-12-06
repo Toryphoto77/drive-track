@@ -12,6 +12,7 @@
 ///   （需要 Web 服务 Key）。都取不到图就只显示列表——不编造地图。
 /// - 分类：赛道包没有类型字段，按中英文名里的关键词归类（卡丁/kart、
 ///   摩托/moto/superbike 等），其余算汽车赛道。列表里会注明“按名称归类”。
+import 'app_locale.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -31,10 +32,10 @@ enum TrackKind { kart, moto, car }
 
 extension TrackKindLabel on TrackKind {
   String get label => switch (this) {
-        TrackKind.kart => '卡丁车',
-        TrackKind.moto => '摩托',
-        TrackKind.car => '汽车',
-      };
+    TrackKind.kart => '卡丁车',
+    TrackKind.moto => '摩托',
+    TrackKind.car => '汽车',
+  };
 }
 
 /// 按赛道名称归类：赛道包目前没有类型字段，只能从名称关键词判断。
@@ -164,9 +165,9 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
 
   /// 当前筛选下最近的 9 个赛道锚点（WGS-84）。
   List<(double lat, double lon)> _anchors() => [
-        for (final h in _hits.where((h) => h.anchor != null).take(9))
-          (h.anchor!.lat, h.anchor!.lon),
-      ];
+    for (final h in _hits.where((h) => h.anchor != null).take(9))
+      (h.anchor!.lat, h.anchor!.lon),
+  ];
 
   /// 地图中心与层级：选中赛道时聚焦它，否则取「当前位置 + 前 9 个赛道」
   /// 的平均点，并按最远点距离粗估 zoom（10km 13 / 30km 12 / 100km 11 / 其余 10）。
@@ -191,12 +192,12 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
     final zoom = anchors.isEmpty
         ? 14.0
         : maxD < 10000
-            ? 13.0
-            : maxD < 30000
-                ? 12.0
-                : maxD < 100000
-                    ? 11.0
-                    : 10.0;
+        ? 13.0
+        : maxD < 30000
+        ? 12.0
+        : maxD < 100000
+        ? 11.0
+        : 10.0;
     return (lat: center.$1, lon: center.$2, zoom: zoom);
   }
 
@@ -208,8 +209,11 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
     final marks = _anchors();
     if (marks.isEmpty) return;
     setState(() => _mapLoading = true);
-    final bytes = await fetchNearbyStaticMap((view.lat, view.lon),
-        zoom: view.zoom.round(), marks: marks);
+    final bytes = await fetchNearbyStaticMap(
+      (view.lat, view.lon),
+      zoom: view.zoom.round(),
+      marks: marks,
+    );
     if (!mounted) return;
     setState(() {
       _mapBytes = bytes;
@@ -237,7 +241,7 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
     return Scaffold(
       backgroundColor: const Color(0xFF121212),
       extendBodyBehindAppBar: true,
-      appBar: DtAppBar(title: const Text('附近的赛道')),
+      appBar: DtAppBar(title: Text(S.of(context).t('附近的赛道', 'Nearby tracks'))),
       body: ListView(
         padding: withAppBarTopInset(
           context,
@@ -266,8 +270,7 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              '地图标注：白色 A 为定位中心，数字与下方列表序号对应',
+            Text('地图标注：白色 A 为定位中心，数字与下方列表序号对应',
               style: TextStyle(color: Colors.white38, fontSize: 11),
             ),
             const SizedBox(height: 12),
@@ -280,16 +283,14 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
-            '分类：赛道包暂无类型字段，按中文/英文名称关键词归类',
+          Text('分类：赛道包暂无类型字段，按中文/英文名称关键词归类',
             style: TextStyle(color: Colors.white38, fontSize: 11),
           ),
           const SizedBox(height: 10),
           if (hits.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
-              child: Text(
-                '该分类下暂无赛道',
+              child: Text('该分类下暂无赛道',
                 style: TextStyle(color: Colors.white54, fontSize: 13),
               ),
             )
@@ -313,18 +314,20 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
     for (var i = 0; i < hits.length; i++) {
       final a = hits[i].anchor;
       if (a == null) continue;
-      markers.add(NearbyMapMarker(
-        index: i + 1,
-        name: hits[i].pkg.nameCn,
-        lat: a.lat,
-        lon: a.lon,
-        selected: _selected == i + 1,
-      ));
+      markers.add(
+        NearbyMapMarker(
+          index: i + 1,
+          name: hits[i].pkg.nameCn,
+          lat: a.lat,
+          lon: a.lon,
+          selected: _selected == i + 1,
+        ),
+      );
     }
     return Scaffold(
       backgroundColor: const Color(0xFF0B0B0C),
       extendBodyBehindAppBar: true,
-      appBar: DtAppBar(title: const Text('附近的赛道')),
+      appBar: DtAppBar(title: Text(S.of(context).t('附近的赛道', 'Nearby tracks'))),
       body: Stack(
         children: [
           Positioned.fill(
@@ -388,8 +391,8 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
     final text = _locating
         ? '正在定位…'
         : _pos == null
-            ? '未定位 · 点击重试'
-            : '已定位';
+        ? '未定位 · 点击重试'
+        : '已定位';
     return GestureDetector(
       onTap: _locating ? null : _locate,
       child: Container(
@@ -408,7 +411,10 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
               color: _locating ? Colors.orange : const Color(0xFF22C55E),
             ),
             const SizedBox(width: 6),
-            Text(text, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+            Text(
+              text,
+              style: const TextStyle(color: Colors.white70, fontSize: 11),
+            ),
           ],
         ),
       ),
@@ -516,8 +522,7 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
             child: Row(
               children: [
-                Text(
-                  '附近 ${hits.length} 条赛道',
+                Text('附近 ${hits.length} 条赛道',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 13,
@@ -525,8 +530,7 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
                   ),
                 ),
                 const Spacer(),
-                const Text(
-                  '按直线距离排序 · © 高德地图',
+                Text('按直线距离排序 · © 高德地图',
                   style: TextStyle(color: Colors.white38, fontSize: 10),
                 ),
               ],
@@ -535,8 +539,7 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
           Expanded(
             child: hits.isEmpty
                 ? const Center(
-                    child: Text(
-                      '该分类下暂无赛道',
+                    child: Text('该分类下暂无赛道',
                       style: TextStyle(color: Colors.white54, fontSize: 13),
                     ),
                   )
@@ -574,14 +577,14 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
               _locating
                   ? '正在定位…'
                   : pos == null
-                      ? (_locError ?? '未定位')
-                      : '已定位 ${pos.$1.toStringAsFixed(4)}, ${pos.$2.toStringAsFixed(4)}',
+                  ? (_locError ?? '未定位')
+                  : '已定位 ${pos.$1.toStringAsFixed(4)}, ${pos.$2.toStringAsFixed(4)}',
               style: const TextStyle(color: Colors.white70, fontSize: 12),
             ),
           ),
           TextButton(
             onPressed: _locating ? null : _locate,
-            child: const Text('重新定位'),
+            child: Text(S.of(context).t('重新定位', 'Relocate')),
           ),
         ],
       ),
@@ -652,11 +655,74 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
           ].join(' · '),
           style: const TextStyle(color: Colors.white54, fontSize: 11),
         ),
-        trailing: Text(
-          _distLabel(hit.distanceM),
-          style: const TextStyle(color: Colors.white70, fontSize: 12),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // v1.8.5 test24：选中态显示"导航到这里"按钮，调起系统地图 App。
+            // 未选中只显示距离，保持列表简洁。
+            if (selected && hit.anchor != null) ...[
+              InkWell(
+                onTap: () => _navigateTo(hit),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary
+                        .withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.navigation,
+                        size: 13,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text('导航',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Text(
+              _distLabel(hit.distanceM),
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  /// v1.8.5 test24：调起系统地图 App 导航到赛道锚点。
+  /// 用 geo: URI + ACTION_VIEW，系统弹出已安装的地图 App 选择器。
+  /// 设备没装任何地图 App 时给个轻提示。
+  Future<void> _navigateTo(NearbyTrackHit hit) async {
+    final a = hit.anchor;
+    if (a == null) return;
+    final ok = await Native.startNavigation(
+      lat: a.lat,
+      lon: a.lon,
+      name: hit.pkg.nameCn,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(S.current.t('设备未安装任何地图 App，无法导航', 'No map app installed'))));
+    }
   }
 }

@@ -1,6 +1,10 @@
+import 'app_locale.dart';
+import 'crash_log.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 
 import 'app_bar_style.dart';
@@ -11,8 +15,9 @@ import 'native.dart';
 import 'store.dart';
 import 'track_library.dart';
 import 'track_timing.dart';
+import 'trip_export_tasks.dart';
 
-/// 数据导出 / 备份页（v0.1.5：侧拉菜单“数据导出/备份”的落点）。
+/// 数据导出 / 备份页（侧拉菜单“数据导出/备份”的落点）。
 ///
 /// 不是重复页：此前导出只在单个行程详情页里（分享 GPX/CSV），
 /// 没有一个集中导出入口。本页只复用 Store 已有的 toGpx/toCsv
@@ -22,7 +27,7 @@ import 'track_timing.dart';
 /// “备份”即把文件经系统分享发出去保存，本机不设云备份，
 /// 不宣称有云端备份。
 ///
-/// v1.0.0 新增“设置备份”区（顶部，行程为空时也显示）：
+/// 新增“设置备份”区（顶部，行程为空时也显示）：
 /// - 导出：把 filesDir 下已存在的设置文件读出，打包成一个 JSON
 ///   （{"format":"drivetrack-settings-backup-v1","files":{文件名: 内容字符串}}），
 ///   写到 cacheDir 后经 Native.shareFiles 分享出去，用户自行存到
@@ -92,7 +97,7 @@ class _DataExportPageState extends State<DataExportPage> {
       final trip = await widget.store.loadTrip(meta.id);
       if (trip == null) return;
       final dir = await widget.store.cacheDir();
-      // v1.2.18：赛道包只查一次，GPX 航点与 CSV 分段门控共用。
+      // 赛道包只查一次，GPX 航点与 CSV 分段门控共用。
       // 注：TrackPackage 无 startFinish 字段，起终线取 pkg.start
       //（与计时接线 _buildLapTimer 同口径），缺失时回落 pkg.finish。
       GeoPoint? startFinish;
@@ -100,8 +105,9 @@ class _DataExportPageState extends State<DataExportPage> {
       bool? hasSectorPoints;
       final trackId = trip.trackId;
       if (trip.isTrackMode && trackId != null && trackId.isNotEmpty) {
-        final pkg = (await TrackLibraryService.instance.loadAll())
-            .packageById(trackId);
+        final pkg = (await TrackLibraryService.instance.loadAll()).packageById(
+          trackId,
+        );
         if (pkg != null) {
           hasSectorPoints = pkg.hasSectors;
           if (pkg.hasSectors || pkg.start != null || pkg.finish != null) {
@@ -114,24 +120,60 @@ class _DataExportPageState extends State<DataExportPage> {
         final path = '$dir/trip_${trip.id}.gpx';
         // 赛道行程且赛道包有起终点/分段点时，GPX 加分段航点（写在
         // <trk> 之前）；查不到包或包无分段点时不传参数（老行为不变）。
-        await File(path).writeAsString(widget.store.toGpx(trip,
-            trimmed: trip.trimPrivacy,
-            startFinish: startFinish,
-            sectorPoints: sectorPoints));
-        await Native.shareFiles([path], 'application/gpx+xml', '驰迹 GPX（${trip.trimPrivacy ? '已截掉首尾' : '完整轨迹'}）');
+        // 大文本拼装走后台 isolate，参数只用 Map / List / 基本类型。
+        final text = await compute(exportGpxTask, <String, Object?>{
+          'trip': trip.toJson(),
+          'trimmed': trip.trimPrivacy,
+          'startFinish': startFinish == null
+              ? null
+              : [startFinish.lat, startFinish.lon],
+          'sectorPoints': sectorPoints.map((p) => [p.lat, p.lon]).toList(),
+        });
+        await File(path).writeAsString(text);
+        await Native.shareFiles(
+          [path],
+          'application/gpx+xml',
+          '驰迹 GPX（${trip.trimPrivacy ? '已截掉首尾' : '完整轨迹'}）',
+        );
       } else if (kind == 'vbo') {
         // VBO（Racelogic VBOX 文本）：RaceChrono / dragy 均原生支持，
         // 与 CSV 一样为完整数据（不截首尾）。
         final path = '$dir/trip_${trip.id}.vbo';
-        await File(path)
-            .writeAsString(widget.store.toVbo(trip, trimmed: false));
-        await Native.shareFiles([path], 'application/octet-stream',
-            '驰迹 VBO（完整数据，可导入 RaceChrono / dragy）');
+        final text = await compute(exportVboTask, <String, Object?>{
+          'trip': trip.toJson(),
+          'trimmed': false,
+        });
+        await File(path).writeAsString(text);
+        await Native.shareFiles(
+          [path],
+          'application/octet-stream',
+          '驰迹 VBO（完整数据，可导入 RaceChrono / dragy）',
+        );
       } else {
+        // 逐点 CSV 只保留一种列结构；赛道圈速放独立文件，
+        // 否则 Excel / pandas / 车机软件会把第二段当脏数据。
         final path = '$dir/trip_${trip.id}.csv';
-        await File(path).writeAsString(widget.store.toCsv(trip,
-            trimmed: false, hasSectorPoints: hasSectorPoints));
-        await Native.shareFiles([path], 'text/csv', '驰迹 CSV（完整数据）');
+        final text = await compute(exportCsvTask, <String, Object?>{
+          'trip': trip.toJson(),
+          'trimmed': false,
+          'hasSectorPoints': hasSectorPoints,
+        });
+        await File(path).writeAsString(text);
+        final files = <String>[path];
+        final laps = await compute(exportLapsCsvTask, <String, Object?>{
+          'trip': trip.toJson(),
+          'hasSectorPoints': hasSectorPoints,
+        });
+        if (laps.isNotEmpty) {
+          final lapsPath = '$dir/trip_${trip.id}_laps.csv';
+          await File(lapsPath).writeAsString(laps);
+          files.add(lapsPath);
+        }
+        await Native.shareFiles(
+          files,
+          'text/csv',
+          '驰迹 CSV（完整数据${files.length > 1 ? ' + 圈速表' : ''}）',
+        );
       }
     } finally {
       if (mounted) setState(() => _busyId = null);
@@ -158,13 +200,13 @@ class _DataExportPageState extends State<DataExportPage> {
       }
       final cache = await widget.store.cacheDir();
       final path = '$cache/drivetrack-settings-backup.json';
-      await File(path).writeAsString(jsonEncode({
-        'format': _settingsBackupFormat,
-        'files': files,
-      }));
+      await File(path).writeAsString(
+        jsonEncode({'format': _settingsBackupFormat, 'files': files}),
+      );
       await Native.shareFiles([path], 'application/json', '驰迹设置备份');
-      setState(() => _settingsMsg =
-          '已导出 ${files.length} 个设置文件，请存到微信 / 网盘 / 文件里。');
+      setState(
+        () => _settingsMsg = '已导出 ${files.length} 个设置文件，请存到微信 / 网盘 / 文件里。',
+      );
     } catch (_) {
       setState(() => _settingsMsg = '导出失败，请重试。');
     } finally {
@@ -189,7 +231,9 @@ class _DataExportPageState extends State<DataExportPage> {
       if (picked.split('/').last == 'custom_font.ttf') {
         try {
           await File(picked).delete();
-        } catch (_) {}
+        } catch (e, st) {
+          CrashLog.ignore(e, st);
+        }
       }
       final decoded = jsonDecode(raw);
       if (decoded is! Map<String, dynamic> ||
@@ -215,9 +259,11 @@ class _DataExportPageState extends State<DataExportPage> {
         await File('$dir/$name').writeAsString(content);
         restored++;
       }
-      setState(() => _settingsMsg = restored > 0
-          ? '已恢复 $restored 个设置文件，重启 App 后生效。传感器校准零偏不在备份里，重装后需重新校零。'
-          : '备份里没有可恢复的设置文件，未恢复任何设置。');
+      setState(
+        () => _settingsMsg = restored > 0
+            ? '已恢复 $restored 个设置文件，重启 App 后生效。传感器校准零偏不在备份里，重装后需重新校零。'
+            : '备份里没有可恢复的设置文件，未恢复任何设置。',
+      );
     } catch (_) {
       setState(() => _settingsMsg = '恢复失败：文件无法读取或不是有效的备份 JSON，未恢复任何设置。');
     } finally {
@@ -225,7 +271,7 @@ class _DataExportPageState extends State<DataExportPage> {
     }
   }
 
-  // v1.0.2：只换 UI 为统一导入画风（ImportCard / 蓝色主按钮 /
+  // 只换 UI 为统一导入画风（ImportCard / 蓝色主按钮 /
   // ImportNotice）；导出、恢复、白名单、备份格式一律未动。
   Widget _settingsBackupSection() {
     return ImportCard(
@@ -233,10 +279,11 @@ class _DataExportPageState extends State<DataExportPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('设置备份', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Text('设置备份',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 8),
-          const Text(
-            '备份本机设置文件，经系统分享存到微信 / 网盘 / 文件里，不上传服务器。'
+          Text('备份本机设置文件，经系统分享存到微信 / 网盘 / 文件里，不上传服务器。'
             '恢复后需重启 App 才生效。传感器校准零偏不在备份里，重装后需重新校零。',
             style: TextStyle(color: Colors.white70, fontSize: 13),
           ),
@@ -271,47 +318,60 @@ class _DataExportPageState extends State<DataExportPage> {
       extendBodyBehindAppBar: true,
       appBar: DtAppBar(
         leading: GlassButton.back(onPressed: () => Navigator.pop(context)),
-        title: const Text('数据导出 / 备份'),
+        title: Text(S.of(context).t('数据导出 / 备份', 'Export / backup')),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: withAppBarTopInset(
-                  context, const EdgeInsets.only(bottom: 24)),
+                context,
+                const EdgeInsets.only(bottom: 24),
+              ),
               children: [
                 _settingsBackupSection(),
                 const Padding(
                   padding: EdgeInsets.all(16),
-                  child: Text(
-                    '导出走系统分享，数据仅存本机，不上传。GPX 默认截掉首尾；CSV / VBO 为完整数据，请注意隐私。VBO 可导入 RaceChrono / dragy。',
+                  child: Text('导出走系统分享，数据仅存本机。GPX 1.1 默认截掉首尾；CSV 为单一轨迹表（赛道圈速另存 *_laps.csv）；VBO 按 Racelogic 标准空格分隔，可导入 RaceChrono / Circuit Tools。CSV / VBO 为完整数据，请注意隐私。',
                     style: TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                 ),
                 if (_metas.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('暂无行程可导出\n先去首页开始一次记录'),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(S.current.t('暂无行程可导出\n先去首页开始一次记录', 'No trips to export\nStart recording on Home first')),
                   )
                 else
                   for (final m in _metas)
                     ImportCard(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: ListTile(
-                        title: Text('${m.mode.label} · ${(m.distanceM / 1000).toStringAsFixed(2)} km'),
-                        subtitle: Text(DateTime.fromMillisecondsSinceEpoch(m.startMs).toString().substring(0, 16)),
+                        title: Text(
+                          '${m.mode.label} · ${(m.distanceM / 1000).toStringAsFixed(2)} km',
+                        ),
+                        subtitle: Text(
+                          DateTime.fromMillisecondsSinceEpoch(m.startMs)
+                              .toString()
+                              .substring(0, 16),
+                        ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             TextButton(
-                              onPressed: _busyId == '${m.id}:gpx' ? null : () => _export(m, 'gpx'),
+                              onPressed: _busyId == '${m.id}:gpx'
+                                  ? null
+                                  : () => _export(m, 'gpx'),
                               child: const Text('GPX'),
                             ),
                             TextButton(
-                              onPressed: _busyId == '${m.id}:csv' ? null : () => _export(m, 'csv'),
+                              onPressed: _busyId == '${m.id}:csv'
+                                  ? null
+                                  : () => _export(m, 'csv'),
                               child: const Text('CSV'),
                             ),
                             TextButton(
-                              onPressed: _busyId == '${m.id}:vbo' ? null : () => _export(m, 'vbo'),
+                              onPressed: _busyId == '${m.id}:vbo'
+                                  ? null
+                                  : () => _export(m, 'vbo'),
                               child: const Text('VBO'),
                             ),
                           ],

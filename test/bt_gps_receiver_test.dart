@@ -8,7 +8,8 @@ void main() {
   group('GGA 解析', () {
     test('正常 N/E 句：经纬度 / 质量 / 卫星 / HDOP / 海拔', () {
       final gga = parseGga(
-          r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47');
+        r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47',
+      );
       expect(gga, isNotNull);
       expect(gga!.lat, closeTo(48.1173, 0.0001));
       expect(gga.lon, closeTo(11.5167, 0.0001));
@@ -20,7 +21,8 @@ void main() {
 
     test('南纬 / 西经取负值', () {
       final gga = parseGga(
-          r'$GPGGA,123519,3351.123,S,15112.456,W,1,07,1.2,100.0,M,10.0,M,,*41');
+        r'$GPGGA,123519,3351.123,S,15112.456,W,1,07,1.2,100.0,M,10.0,M,,*41',
+      );
       expect(gga, isNotNull);
       expect(gga!.lat, closeTo(-33.85205, 0.0001));
       expect(gga.lon, closeTo(-151.2076, 0.0001));
@@ -28,16 +30,20 @@ void main() {
 
     test('质量 0（无效定位）→ null，不造点', () {
       expect(
-          parseGga(
-              r'$GPGGA,123519,4807.038,N,01131.000,E,0,00,99.9,0.0,M,0.0,M,,*45'),
-          isNull);
+        parseGga(
+          r'$GPGGA,123519,4807.038,N,01131.000,E,0,00,99.9,0.0,M,0.0,M,,*45',
+        ),
+        isNull,
+      );
     });
 
     test('坏校验和 → null', () {
       expect(
-          parseGga(
-              r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*00'),
-          isNull);
+        parseGga(
+          r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*00',
+        ),
+        isNull,
+      );
     });
 
     test('残缺句（字段不足）→ null', () {
@@ -48,20 +54,22 @@ void main() {
   group('RMC 解析', () {
     test('正常句：节→m/s、航向、UTC 时间戳', () {
       final rmc = parseRmc(
-          r'$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A');
+        r'$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A',
+      );
       expect(rmc, isNotNull);
       expect(rmc!.lat, closeTo(48.1173, 0.0001));
       expect(rmc.lon, closeTo(11.5167, 0.0001));
       expect(rmc.speedMps, closeTo(22.4 * 0.514444, 0.001));
       expect(rmc.bearingDeg, closeTo(84.4, 0.001));
       // 现有解析器按 2000+yy 映射两位年（既有约定，不在本任务改动）：
-      // '94' → 2094，月日时分秒与语句一致即可。
-      expect(rmc.timestampUtc, DateTime.utc(2094, 3, 23, 12, 35, 19));
+      // NMEA 两位年份：'94' → 1994（80–99 归 19xx）。
+      expect(rmc.timestampUtc, DateTime.utc(1994, 3, 23, 12, 35, 19));
     });
 
     test('南纬 / 西经取负值', () {
       final rmc = parseRmc(
-          r'$GPRMC,123519,A,3351.123,S,15112.456,W,010.0,180.0,230394,003.1,W*66');
+        r'$GPRMC,123519,A,3351.123,S,15112.456,W,010.0,180.0,230394,003.1,W*66',
+      );
       expect(rmc, isNotNull);
       expect(rmc!.lat, closeTo(-33.85205, 0.0001));
       expect(rmc.lon, closeTo(-151.2076, 0.0001));
@@ -71,14 +79,17 @@ void main() {
 
     test('状态 V → null，不造点', () {
       expect(
-          parseRmc(
-              r'$GPRMC,123519,V,3351.123,S,15112.456,W,010.0,180.0,230394,003.1,W*71'),
-          isNull);
+        parseRmc(
+          r'$GPRMC,123519,V,3351.123,S,15112.456,W,010.0,180.0,230394,003.1,W*71',
+        ),
+        isNull,
+      );
     });
 
     test('13 字段变体能解析', () {
       final rmc = parseRmc(
-          r'$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W,A*07');
+        r'$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W,A*07',
+      );
       expect(rmc, isNotNull);
       expect(rmc!.speedMps, closeTo(22.4 * 0.514444, 0.001));
       expect(rmc.bearingDeg, closeTo(84.4, 0.001));
@@ -87,8 +98,7 @@ void main() {
 
   group('VTG 解析', () {
     test('km/h 换算 + 真北方向优先于磁北', () {
-      final vtg =
-          parseVtg(r'$GPVTG,054.7,T,034.4,M,005.5,N,010.2,K*48');
+      final vtg = parseVtg(r'$GPVTG,054.7,T,034.4,M,005.5,N,010.2,K*48');
       expect(vtg, isNotNull);
       expect(vtg!.bearingDeg, closeTo(54.7, 0.001));
       expect(vtg.speedMps, closeTo(10.2 / 3.6, 0.001));
@@ -106,15 +116,13 @@ void main() {
     });
 
     test('坏校验和 → null', () {
-      expect(parseVtg(r'$GPVTG,054.7,T,034.4,M,005.5,N,010.2,K*00'),
-          isNull);
+      expect(parseVtg(r'$GPVTG,054.7,T,034.4,M,005.5,N,010.2,K*00'), isNull);
     });
   });
 
   group('GSA 解析', () {
     test('3D：模式 3、已用 5 颗、PDOP/HDOP/VDOP', () {
-      final gsa = parseGsa(
-          r'$GPGSA,A,3,04,05,09,12,24,,,,,,,,2.5,1.3,2.1*39');
+      final gsa = parseGsa(r'$GPGSA,A,3,04,05,09,12,24,,,,,,,,2.5,1.3,2.1*39');
       expect(gsa, isNotNull);
       expect(gsa!.fixType, 3);
       expect(gsa.usedSatellites, 5);
@@ -124,16 +132,14 @@ void main() {
     });
 
     test('模式 1：无定位、0 颗星', () {
-      final gsa = parseGsa(
-          r'$GPGSA,A,1,,,,,,,,,,,,,2.5,1.3,2.1*36');
+      final gsa = parseGsa(r'$GPGSA,A,1,,,,,,,,,,,,,2.5,1.3,2.1*36');
       expect(gsa, isNotNull);
       expect(gsa!.fixType, 1);
       expect(gsa.usedSatellites, 0);
     });
 
     test('VDOP 缺失（17 字段）容忍为 null', () {
-      final gsa = parseGsa(
-          r'$GPGSA,A,3,04,05,09,12,24,,,,,,,,2.5,1.3*38');
+      final gsa = parseGsa(r'$GPGSA,A,3,04,05,09,12,24,,,,,,,,2.5,1.3*38');
       expect(gsa, isNotNull);
       expect(gsa!.fixType, 3);
       expect(gsa.usedSatellites, 5);
@@ -142,9 +148,9 @@ void main() {
 
     test('坏校验和 → null', () {
       expect(
-          parseGsa(
-              r'$GPGSA,A,3,04,05,09,12,24,,,,,,,,2.5,1.3,2.1*00'),
-          isNull);
+        parseGsa(r'$GPGSA,A,3,04,05,09,12,24,,,,,,,,2.5,1.3,2.1*00'),
+        isNull,
+      );
     });
 
     test('残缺句（字段 <15）→ null', () {
@@ -156,7 +162,8 @@ void main() {
     test('GSA 先到只记模式 / 星数，不造点、不计 accepted', () {
       final feed = BleDiyGpsFeed();
       final out = feed.feedLine(
-          r'$GPGSA,A,3,04,05,09,12,24,,,,,,,,2.5,1.3,2.1*39');
+        r'$GPGSA,A,3,04,05,09,12,24,,,,,,,,2.5,1.3,2.1*39',
+      );
       expect(out, isNull);
       expect(feed.latest, isNull);
       expect(feed.acceptedCount, 0);
@@ -165,10 +172,10 @@ void main() {
 
     test('GSA 后 GGA：模式 / 星数 / 质量带入定位', () {
       final feed = BleDiyGpsFeed();
-      feed.feedLine(
-          r'$GPGSA,A,3,04,05,09,12,24,,,,,,,,2.5,1.3,2.1*39');
+      feed.feedLine(r'$GPGSA,A,3,04,05,09,12,24,,,,,,,,2.5,1.3,2.1*39');
       final fix = feed.feedLine(
-          r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47');
+        r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47',
+      );
       expect(fix, isNotNull);
       expect(fix!.fixMode, 3);
       expect(fix.usedSatellites, 5);
@@ -178,10 +185,10 @@ void main() {
 
     test('RMC 沿用 GSA 模式 / 星数', () {
       final feed = BleDiyGpsFeed();
-      feed.feedLine(
-          r'$GPGSA,A,3,04,05,09,12,24,,,,,,,,2.5,1.3,2.1*39');
+      feed.feedLine(r'$GPGSA,A,3,04,05,09,12,24,,,,,,,,2.5,1.3,2.1*39');
       final fix = feed.feedLine(
-          r'$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A');
+        r'$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A',
+      );
       expect(fix, isNotNull);
       expect(fix!.fixMode, 3);
       expect(fix.usedSatellites, 5);
@@ -189,23 +196,73 @@ void main() {
 
     test('VTG 先于位置只暂存，首个位置合并暂存速度', () {
       final feed = BleDiyGpsFeed();
-      expect(feed.feedLine(r'$GPVTG,054.7,T,034.4,M,005.5,N,010.2,K*48'),
-          isNull);
+      expect(
+        feed.feedLine(r'$GPVTG,054.7,T,034.4,M,005.5,N,010.2,K*48'),
+        isNull,
+      );
       final fix = feed.feedLine(
-          r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47');
+        r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47',
+      );
       expect(fix, isNotNull);
       expect(fix!.speedMps, closeTo(10.2 / 3.6, 0.001));
       expect(fix.bearingDeg, closeTo(54.7, 0.001));
     });
 
+    test('GGA 带上 UTC 时刻（日期取最近 RMC）', () {
+      final feed = BleDiyGpsFeed();
+      feed.feedLine(
+        r'$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A',
+      );
+      final fix = feed.feedLine(
+        r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47',
+      );
+      expect(fix, isNotNull);
+      expect(fix!.timestampUtc, DateTime.utc(1994, 3, 23, 12, 35, 19));
+      expect(fix.sampleTimeMs, isNotNull);
+    });
+
+    test('GGA 合并上一周期 RMC 速度/航向', () {
+      final feed = BleDiyGpsFeed();
+      feed.feedLine(
+        r'$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A',
+      );
+      final gga = feed.feedLine(
+        r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47',
+      );
+      expect(gga, isNotNull);
+      expect(gga!.speedMps, closeTo(22.4 * 0.514444, 0.01));
+      expect(gga.bearingDeg, closeTo(84.4, 0.01));
+    });
+
+    test('同周期 GGA+RMC+VTG 只产生一个点（不把 25Hz 翻倍）', () {
+      final feed = BleDiyGpsFeed();
+      feed.feedLine(
+        r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47',
+      );
+      feed.feedLine(
+        r'$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A',
+      );
+      expect(feed.feedLine(r'$GPVTG,054.7,T,034.4,M,005.5,N,010.2,K*48'), isNull);
+      expect(feed.acceptedCount, 1);
+      // 后续 VTG 的速度在下一周期 GGA 生效。
+      final next = feed.feedLine(
+        r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47',
+      );
+      expect(next, isNotNull);
+      expect(next!.speedMps, closeTo(10.2 / 3.6, 0.001));
+    });
+
     test('坏句计 dropped，不改最新定位', () {
       final feed = BleDiyGpsFeed();
       feed.feedLine(
-          r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47');
+        r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47',
+      );
       expect(
-          feed.feedLine(
-              r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*00'),
-          isNull);
+        feed.feedLine(
+          r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*00',
+        ),
+        isNull,
+      );
       expect(feed.droppedCount, 1);
       expect(feed.latest!.lat, closeTo(48.1173, 0.0001));
     });
@@ -222,13 +279,14 @@ void main() {
     test('短提示词按整词匹配，不误判子串', () {
       expect(btGpsNameMatches('AudioD1x', ['d1']), isFalse);
       expect(btGpsNameMatches('MyGloBall', ['glo']), isFalse);
-      expect(btGpsNameMatches('JBL Flip', ['dexian', 'd1', 'garmin', 'glo']),
-          isFalse);
+      expect(
+        btGpsNameMatches('JBL Flip', ['dexian', 'd1', 'garmin', 'glo']),
+        isFalse,
+      );
     });
 
     test('D1 官方广播名模式：dexian D1-XXXX，大小写不敏感', () {
-      final pattern =
-          RegExp(dexianBroadcastNamePattern, caseSensitive: false);
+      final pattern = RegExp(dexianBroadcastNamePattern, caseSensitive: false);
       expect(pattern.hasMatch('dexian D1-AB12'), isTrue);
       expect(pattern.hasMatch('DEXIAN D1-ab12'), isTrue);
       expect(pattern.hasMatch('dexian D1'), isFalse);
@@ -244,8 +302,9 @@ void main() {
     });
 
     test('Dexian D1：服务 UUID 已验证（官方 App 拆包）、二进制协议、包格式待实测', () {
-      final dexian = externalGpsProfiles
-          .firstWhere((p) => p.kind == ExternalGpsKind.dexian);
+      final dexian = externalGpsProfiles.firstWhere(
+        (p) => p.kind == ExternalGpsKind.dexian,
+      );
       expect(dexian.serviceUuid, dexianServiceUuid);
       expect(dexian.txUuid, isNull);
       expect(dexian.hasNmeaPath, isFalse);
@@ -256,8 +315,9 @@ void main() {
     });
 
     test('Dragy：无硬编 UUID、私有协议 stub', () {
-      final dragy = externalGpsProfiles
-          .firstWhere((p) => p.kind == ExternalGpsKind.dragy);
+      final dragy = externalGpsProfiles.firstWhere(
+        (p) => p.kind == ExternalGpsKind.dragy,
+      );
       expect(dragy.serviceUuid, isNull);
       expect(dragy.txUuid, isNull);
       expect(dragy.hasNmeaPath, isFalse);
@@ -266,8 +326,9 @@ void main() {
     });
 
     test('RaceBox：公开文档 NMEA UART UUID（固件 3.3+）', () {
-      final rb = externalGpsProfiles
-          .firstWhere((p) => p.kind == ExternalGpsKind.racebox);
+      final rb = externalGpsProfiles.firstWhere(
+        (p) => p.kind == ExternalGpsKind.racebox,
+      );
       expect(rb.serviceUuid, raceboxNmeaServiceUuid);
       expect(rb.txUuid, raceboxNmeaTxUuid);
       expect(rb.hasNmeaPath, isTrue);
@@ -290,21 +351,29 @@ void main() {
     test('各档质量 + 2D/3D 后缀', () {
       expect(btGpsFixStatusLabel(null), '无定位');
       expect(
-          btGpsFixStatusLabel(
-              const ExternalGpsFix(lat: 1, lon: 2, fixQuality: 1, fixMode: 3)),
-          'GPS 定位 · 3D');
+        btGpsFixStatusLabel(
+          const ExternalGpsFix(lat: 1, lon: 2, fixQuality: 1, fixMode: 3),
+        ),
+        'GPS 定位 · 3D',
+      );
       expect(
-          btGpsFixStatusLabel(
-              const ExternalGpsFix(lat: 1, lon: 2, fixQuality: 4, fixMode: 2)),
-          'RTK 固定 · 2D');
+        btGpsFixStatusLabel(
+          const ExternalGpsFix(lat: 1, lon: 2, fixQuality: 4, fixMode: 2),
+        ),
+        'RTK 固定 · 2D',
+      );
       expect(
-          btGpsFixStatusLabel(
-              const ExternalGpsFix(lat: 1, lon: 2, fixQuality: 0)),
-          '无效定位');
+        btGpsFixStatusLabel(
+          const ExternalGpsFix(lat: 1, lon: 2, fixQuality: 0),
+        ),
+        '无效定位',
+      );
       expect(
-          btGpsFixStatusLabel(
-              const ExternalGpsFix(lat: 1, lon: 2, fixQuality: 5)),
-          'RTK 浮动');
+        btGpsFixStatusLabel(
+          const ExternalGpsFix(lat: 1, lon: 2, fixQuality: 5),
+        ),
+        'RTK 浮动',
+      );
     });
   });
 
@@ -320,6 +389,58 @@ void main() {
     });
   });
 
+  group('外置 GPS 精度传递', () {
+    test('GGA HDOP 换算成 hAcc（米级近似）', () {
+      final feed = BleDiyGpsFeed();
+      final fix = feed.feedLine(
+        r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47',
+      );
+      expect(fix, isNotNull);
+      // HDOP=0.9 → hAcc ≈ 0.9 × 2.5 = 2.25m
+      expect(fix!.hdop, closeTo(0.9, 0.001));
+      expect(fix.hAcc, closeTo(2.25, 0.05));
+    });
+
+    test('RTK 固定 fixQuality=4 时 hAcc 更紧', () {
+      final feed = BleDiyGpsFeed();
+      // HDOP=0.3 时 hAcc ≈ 0.75m（去掉校验段避免测试卡在校验上）
+      final fix = feed.feedLine(
+        r'$GNGGA,123519,4807.038,N,01131.000,E,4,15,0.3,545.4,M,46.9,M,,',
+      );
+      expect(fix, isNotNull);
+      expect(fix!.fixQuality, 4);
+      expect(fix.hAcc, closeTo(0.75, 0.05));
+    });
+
+    test('无 HDOP 时 hAcc 为 null，不编造精度', () {
+      final feed = BleDiyGpsFeed();
+      // HDOP=99.9 是无效占位，解析器拿到后应返回 null 精度
+      final fix = feed.feedLine(
+        r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,99.9,545.4,M,46.9,M,,',
+      );
+      expect(fix, isNotNull);
+      expect(fix!.hAcc, isNull);
+    });
+
+    test('Recorder.onExternalFix 接收精度并写入 TrackPoint', () {
+      final rec = Recorder();
+      rec.state = RecState.recording;
+      final now = 1700000000000;
+      // 模拟外置 GPS 传递 hAcc=2.5m
+      rec.onExternalFix(31.0, 121.0, 12.0, 90, now, hAccM: 2.5);
+      expect(rec.points.length, 1);
+      expect(rec.points.last.hAcc, closeTo(2.5, 0.01));
+    });
+
+    test('Recorder.onExternalFix 无精度时回退 999（显示为 —）', () {
+      final rec = Recorder();
+      rec.state = RecState.recording;
+      final now = 1700000000000;
+      rec.onExternalFix(31.0, 121.0, 12.0, 90, now);
+      expect(rec.points.last.hAcc, 999);
+    });
+  });
+
   group('Hz 计次（按定位周期，不按语句数）', () {
     const gga =
         r'$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47';
@@ -332,8 +453,7 @@ void main() {
       final base = DateTime.now();
       for (var i = 0; i < 25; i++) {
         feed.feedLine(gga, now: base.add(Duration(milliseconds: i * 40)));
-        feed.feedLine(rmc,
-            now: base.add(Duration(milliseconds: i * 40 + 5)));
+        feed.feedLine(rmc, now: base.add(Duration(milliseconds: i * 40 + 5)));
       }
       expect(feed.hz, 25);
     });
@@ -361,10 +481,8 @@ void main() {
       final base = DateTime.now();
       for (var i = 0; i < 10; i++) {
         feed.feedLine(gga, now: base.add(Duration(milliseconds: i * 50)));
-        feed.feedLine(rmc,
-            now: base.add(Duration(milliseconds: i * 50 + 5)));
-        feed.feedLine(vtg,
-            now: base.add(Duration(milliseconds: i * 50 + 10)));
+        feed.feedLine(rmc, now: base.add(Duration(milliseconds: i * 50 + 5)));
+        feed.feedLine(vtg, now: base.add(Duration(milliseconds: i * 50 + 10)));
       }
       expect(feed.hz, 10);
     });
@@ -375,12 +493,14 @@ void main() {
     test('gps 帧有定位 → 输出经纬度 / 速度 / 星数', () {
       final feed = BleDiyGpsFeed();
       final fix = feed.feedLine(
-          '{"t":"gps","fix":1,"sats":12,"lat":31.2304,"lon":121.4737,'
-          '"alt":4.2,"spd":12.5,"cog":90.0,"hdop":0.8}');
+        '{"t":"gps","fix":1,"sats":12,"lat":31.2304,"lon":121.4737,'
+        '"alt":4.2,"spd":12.5,"cog":90.0,"hdop":0.8}',
+      );
       expect(fix, isNotNull);
       expect(fix!.lat, closeTo(31.2304, 1e-6));
       expect(fix.lon, closeTo(121.4737, 1e-6));
-      expect(fix.speedMps, closeTo(12.5, 1e-6));
+      // 固件 "spd" 单位是 km/h，App 内部统一 m/s。
+      expect(fix.speedMps, closeTo(12.5 / 3.6, 1e-6));
       expect(fix.bearingDeg, closeTo(90.0, 1e-6));
       expect(fix.satellites, 12);
       expect(feed.satelliteCount, 12);

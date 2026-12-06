@@ -1,17 +1,29 @@
+import 'dart:async';
 
-import 'dart:convert';
-import 'dart:io';
-
+import 'package:drive_track/ble_device_link.dart';
 import 'package:drive_track/device_hardware_card.dart';
 import 'package:drive_track/firmware_update_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _RealHttpOverrides extends HttpOverrides {
+class _FakeChannel implements DeviceBleChannel {
+  _FakeChannel(this.onRequest);
+
+  final Future<Map<String, dynamic>?> Function(Map<String, dynamic>) onRequest;
+  final List<Map<String, dynamic>> commands = [];
+
   @override
-  HttpClient createHttpClient(SecurityContext? context) =>
-      super.createHttpClient(context);
+  Future<Map<String, dynamic>?> request(
+    Map<String, dynamic> command, {
+    Duration timeout = const Duration(seconds: 5),
+  }) {
+    commands.add(command);
+    return onRequest(command);
+  }
+
+  @override
+  Future<void> writeRaw(List<int> bytes) async {}
 }
 
 class _RateService extends FirmwareUpdateService {
@@ -20,11 +32,8 @@ class _RateService extends FirmwareUpdateService {
   @override
   Future<FirmwareDeviceInfo?> probeDevice({
     Duration timeout = const Duration(seconds: 4),
-  }) async => const FirmwareDeviceInfo(
-    model: 'DT-BOX-1',
-    version: '0.4.2',
-    build: 12,
-  );
+  }) async =>
+      const FirmwareDeviceInfo(model: 'DT-BOX-1', version: '0.4.2', build: 12);
 
   @override
   Future<DeviceRuntimeStatus?> readStatus({
@@ -47,11 +56,8 @@ class _PartialStorageService extends FirmwareUpdateService {
   @override
   Future<FirmwareDeviceInfo?> probeDevice({
     Duration timeout = const Duration(seconds: 4),
-  }) async => const FirmwareDeviceInfo(
-    model: 'DT-BOX-1',
-    version: '0.4.1',
-    build: 11,
-  );
+  }) async =>
+      const FirmwareDeviceInfo(model: 'DT-BOX-1', version: '0.4.1', build: 11);
 
   @override
   Future<DeviceRuntimeStatus?> readStatus({
@@ -61,6 +67,45 @@ class _PartialStorageService extends FirmwareUpdateService {
     'sdState': 'ok',
     'sdTotalKb': 30515200,
   });
+}
+
+class _JitterBatteryService extends FirmwareUpdateService {
+  final List<int> percentages;
+  var _index = 0;
+
+  _JitterBatteryService(this.percentages);
+
+  @override
+  Future<FirmwareDeviceInfo?> probeDevice({
+    Duration timeout = const Duration(seconds: 4),
+  }) async =>
+      const FirmwareDeviceInfo(model: 'DT-BOX-1', version: '0.5.1', build: 13);
+
+  @override
+  Future<DeviceRuntimeStatus?> readStatus({
+    Duration timeout = const Duration(seconds: 3),
+  }) async => DeviceRuntimeStatus.fromJson({
+    'battery': percentages[_index++ % percentages.length],
+  });
+}
+
+class _SlowPollService extends FirmwareUpdateService {
+  final probeCompleter = Completer<FirmwareDeviceInfo?>();
+  final statusCompleter = Completer<DeviceRuntimeStatus?>();
+  int probeCalls = 0;
+
+  @override
+  Future<FirmwareDeviceInfo?> probeDevice({
+    Duration timeout = const Duration(seconds: 4),
+  }) {
+    probeCalls++;
+    return probeCompleter.future;
+  }
+
+  @override
+  Future<DeviceRuntimeStatus?> readStatus({
+    Duration timeout = const Duration(seconds: 3),
+  }) => statusCompleter.future;
 }
 
 void main() {
@@ -127,33 +172,14 @@ void main() {
       expect(parseGnssRateHz(null), isNull);
     });
 
-    test('设置频率通过 HTTP 真正下发到设备', () async {
-      await HttpOverrides.runWithHttpOverrides(() async {
-        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-        String? path;
-        Map<String, dynamic>? payload;
-        final sub = server.listen((request) async {
-          path = request.uri.path;
-          payload = jsonDecode(await utf8.decoder.bind(request).join())
-              as Map<String, dynamic>;
-          request.response.headers.contentType = ContentType.json;
-          request.response.write(jsonEncode({'ok': true, 'hz': payload!['hz']}));
-          await request.response.close();
-        });
-        final service = FirmwareUpdateService(
-          host: '127.0.0.1:${server.port}',
-        );
-        try {
-          await service.setGnssRate(25);
-          expect(path, '/api/gnss-rate');
-          expect(payload, {'hz': 25});
-          await expectLater(service.setGnssRate(15), throwsArgumentError);
-        } finally {
-          service.close();
-          await sub.cancel();
-          await server.close(force: true);
-        }
-      }, _RealHttpOverrides());
+    test('设置频率经 BLE 真正下发到设备', () async {
+      final channel = _FakeChannel(
+        (cmd) async => {'t': 'gnss', 'ok': 1, 'hz': cmd['hz']},
+      );
+      final service = FirmwareUpdateService(channel: channel);
+      await service.setGnssRate(25);
+      expect(channel.commands.single, {'cmd': 'gnss', 'hz': 25});
+      await expectLater(service.setGnssRate(15), throwsArgumentError);
     });
 
     testWidgets('设备详情可切换 10 / 20 / 25 Hz 并调用设备接口', (tester) async {
@@ -189,8 +215,8 @@ void main() {
     });
   });
 
-  group('设备热点自动连接', () {
-    testWidgets('没搜到时退避重试，连上后自动重连蓝牙', (tester) async {
+  group('纯 BLE 设备管理', () {
+    testWidgets('进入设备详情不会发起任何 Wi-Fi / 热点调用', (tester) async {
       tester.view.physicalSize = const Size(800, 3600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -199,28 +225,10 @@ void main() {
       const channel = MethodChannel('drivetrack/native');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      var attempts = 0;
-      var hotspotUp = false;
-      var bleConnected = false;
+      final calls = <String>[];
       messenger.setMockMethodCallHandler(channel, (call) async {
-        switch (call.method) {
-          case 'getConnectedWifiSsid':
-            return null;
-          case 'connectDeviceHotspot':
-            attempts++;
-            // 第一次模拟“设备热点还没起来”，退避后再连成功。
-            if (attempts == 1) {
-              return {'ok': false, 'reason': 'unavailable'};
-            }
-            hotspotUp = true;
-            return {'ok': true};
-          case 'getDeviceHotspotStatus':
-            return {'connected': hotspotUp};
-          case 'disconnectDeviceHotspot':
-            return true;
-          default:
-            return null;
-        }
+        calls.add(call.method);
+        return null;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
@@ -232,23 +240,23 @@ void main() {
             deviceType: '外接GPS',
             service: _RateService(),
             pollInterval: const Duration(hours: 1),
-            onConnect: () async => bleConnected = true,
           ),
         ),
       );
       await tester.pump();
       await tester.pump();
-      await tester.pump();
-      expect(attempts, 1);
-      expect(bleConnected, isFalse);
-
-      // 5 秒退避后第二次请求成功，热点与蓝牙都应自动就绪。
       await tester.pump(const Duration(seconds: 5));
       await tester.pump();
-      await tester.pump();
-      expect(attempts, 2);
-      expect(bleConnected, isTrue);
-      expect(find.text('已连接（自动）'), findsOneWidget);
+
+      expect(
+        calls.where(
+          (m) =>
+              m == 'connectDeviceHotspot' ||
+              m == 'disconnectDeviceHotspot' ||
+              m == 'isDeviceHotspotConnected',
+        ),
+        isEmpty,
+      );
     });
   });
 
@@ -390,6 +398,87 @@ void main() {
     });
   });
 
+  testWidgets('慢刷新期间不重叠轮询，旧响应不能覆盖新电量', (tester) async {
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = _SlowPollService();
+    addTearDown(() async {
+      if (!service.probeCompleter.isCompleted) {
+        service.probeCompleter.complete(
+          const FirmwareDeviceInfo(
+            model: 'DT-BOX-1',
+            version: '0.5.1',
+            build: 13,
+          ),
+        );
+      }
+      if (!service.statusCompleter.isCompleted) {
+        service.statusCompleter.complete(
+          DeviceRuntimeStatus.fromJson({'battery': 64}),
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DeviceHardwareCard(
+            service: service,
+            pollInterval: const Duration(seconds: 1),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(service.probeCalls, 1);
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(service.probeCalls, 1);
+  });
+
+  testWidgets('电量在 ±1 抖动时保持稳定，不随每次轮询来回跳', (tester) async {
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DeviceHardwareCard(
+            service: _JitterBatteryService(const [50, 51, 50, 51]),
+            pollInterval: const Duration(hours: 1),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final refreshButton = find.ancestor(
+      of: find.byIcon(Icons.refresh),
+      matching: find.byType(IconButton),
+    );
+    expect(tester.widget<IconButton>(refreshButton).onPressed, isNotNull);
+    expect(find.text('50%'), findsOneWidget);
+
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(refreshButton);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('50%'), findsOneWidget);
+    expect(find.text('51%'), findsNothing);
+  });
+
   testWidgets('存储容量缺字段时显示占位符，不伪造成 0 KB', (tester) async {
     tester.view.physicalSize = const Size(800, 2600);
     tester.view.devicePixelRatio = 1.0;
@@ -415,5 +504,39 @@ void main() {
     expect(find.text('已用空间'), findsOneWidget);
     expect(find.text('可用空间'), findsOneWidget);
     expect(find.text('0 KB'), findsNothing);
+  });
+
+  testWidgets('设备管理页 UUID 默认星号缩略为一行，点按展开完整值；电源为图标', (tester) async {
+    tester.view.physicalSize = const Size(800, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: DeviceManagementPage(
+          deviceName: 'DriveTrack-56F6',
+          address: 'AA:BB:CC:DD:56:F6',
+          deviceType: '外接GPS',
+          serviceUuid: '0000ffe0-0000-1000-8000-00805f9b34fb',
+          characteristicUuid: '0000ffe1-0000-1000-8000-00805f9b34fb',
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // 第 3 项：默认星号缩略，完整 UUID 不直接出现在页面上。
+    expect(find.text('UUID'), findsOneWidget);
+    expect(find.text('•••• •••• ••••'), findsOneWidget);
+    expect(find.textContaining('0000ffe1'), findsNothing);
+    // 第 4 项：电源开关做成首卡图标，不再单独占一段「电源管理」。
+    expect(find.byIcon(Icons.power_settings_new), findsOneWidget);
+    expect(find.text('电源管理'), findsNothing);
+
+    await tester.tap(find.text('UUID'));
+    await tester.pump();
+    expect(find.text('0000ffe0-0000-1000-8000-00805f9b34fb'), findsOneWidget);
+    expect(find.text('0000ffe1-0000-1000-8000-00805f9b34fb'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'native.dart';
 
-/// AI 分析配置（v1.7.0）：OpenAI 兼容接口。
+/// AI 分析配置：OpenAI 兼容接口。
 ///
 /// 安全约定：
 /// - API Key 只存本机 filesDir/ai_settings.json，不上传云端、不写日志、
@@ -103,18 +103,183 @@ class AiAnalysisException implements Exception {
   String toString() => message;
 }
 
+String _fmtLapMs(int ms) {
+  if (ms <= 0) return '—';
+  final m = ms ~/ 60000;
+  final sec = (ms % 60000) / 1000.0;
+  return m > 0
+      ? '$m:${sec.toStringAsFixed(3).padLeft(6, '0')}'
+      : sec.toStringAsFixed(3);
+}
+
+/// 本地分析：没配置 AI 时的兜底，只依据传入的实测事实生成要点，
+/// 不联网、不补数，缺失通道一律写“无数据”。返回纯文本，供卡片直接展示。
+String localAnalysis(String factsJson, {required bool zh}) {
+  Map<String, dynamic> f = const {};
+  try {
+    final decoded = jsonDecode(factsJson);
+    if (decoded is Map) f = decoded.cast<String, dynamic>();
+  } catch (_) {
+    // 解析失败时按空数据给出提示，不抛异常。
+  }
+  final session = (f['session'] as Map?)?.cast<String, dynamic>() ?? const {};
+  final lap = (f['analyzedLap'] as Map?)?.cast<String, dynamic>();
+  final ref = (f['referenceLap'] as Map?)?.cast<String, dynamic>();
+  final delta = (f['speedDelta'] as Map?)?.cast<String, dynamic>();
+  final corners = (f['corners'] as List?) ?? const [];
+  final track = (f['track'] as String?)?.trim() ?? '';
+  final mode = (f['mode'] as String?)?.trim() ?? '';
+  final lapCount = (session['lapCount'] as num?)?.toInt() ?? 0;
+  final bestMs = (session['bestLapMs'] as num?)?.toInt() ?? 0;
+
+  final lines = <String>[];
+  if (zh) {
+    lines.add('【本地分析】基于本页实测数据生成，未经 AI 服务。');
+    final head = <String>[
+      if (mode.isNotEmpty) '模式 $mode',
+      if (track.isNotEmpty) '赛道 $track',
+      '有效圈 $lapCount',
+      if (bestMs > 0) '最快圈 ${_fmtLapMs(bestMs)}',
+    ];
+    lines.add('1) 本次表现：${head.join(' · ')}。');
+    if (lap != null) {
+      final t = (lap['durationMs'] as num?)?.toInt() ?? 0;
+      final maxK = (lap['maxSpeedKmh'] as num?)?.round();
+      final avgK = (lap['avgSpeedKmh'] as num?)?.round();
+      final latG = (lap['maxLateralG'] as num?);
+      final brakeG = (lap['maxBrakeG'] as num?);
+      final parts = <String>[
+        if (t > 0) '分析圈 ${lap['number'] ?? '—'} 用时 ${_fmtLapMs(t)}',
+        if (maxK != null) '最高 $maxK km/h',
+        if (avgK != null) '平均 $avgK km/h',
+        if (latG != null) '最大侧向 ${latG.toStringAsFixed(2)} G',
+        if (brakeG != null) '最大制动 ${brakeG.toStringAsFixed(2)} G',
+      ];
+      if (parts.isNotEmpty) lines.add('2) 单圈数据：${parts.join(' · ')}。');
+    }
+    if (delta != null) {
+      final avg = (delta['avgDeltaKmh'] as num?)?.toStringAsFixed(1);
+      final gain = (delta['maxGainKmh'] as num?)?.round();
+      final gainAt = (delta['maxGainAtPercent'] as num?)?.round();
+      final loss = (delta['maxLossKmh'] as num?)?.round();
+      final lossAt = (delta['maxLossAtPercent'] as num?)?.round();
+      final bits = <String>[
+        if (avg != null) '平均速度差 $avg km/h',
+        if (gain != null) '最大领先 $gain km/h（$gainAt% 处）',
+        if (loss != null) '最大落后 $loss km/h（$lossAt% 处）',
+      ];
+      if (bits.isNotEmpty) lines.add('3) 相对参照圈：${bits.join(' · ')}。');
+    } else if (ref != null) {
+      final rt = (ref['durationMs'] as num?)?.toInt() ?? 0;
+      if (rt > 0) lines.add('3) 参照圈 ${ref['number'] ?? '—'}：${_fmtLapMs(rt)}。');
+    }
+    if (corners.isNotEmpty) {
+      final slow = [...corners]
+        ..sort((a, b) {
+          final am = ((a as Map)['minKmh'] as num?)?.toDouble() ?? 999;
+          final bm = ((b as Map)['minKmh'] as num?)?.toDouble() ?? 999;
+          return am.compareTo(bm);
+        });
+      final worst = slow
+          .take(3)
+          .map((c) {
+            final m = c as Map;
+            final idx = m['index'];
+            final minK = (m['minKmh'] as num?)?.round();
+            final exitK = (m['exitKmh'] as num?)?.round();
+            return 'T$idx 最低 $minK km/h / 出弯 $exitK km/h';
+          })
+          .join('；');
+      lines.add('4) 弯角：共 ${corners.length} 个，最慢三处为 $worst。');
+      lines.add(
+        '5) 改进建议：优先在 T${(slow.first as Map)['index']} 前更晚制动、'
+        '出弯更早开油，把最低速提起来；其余弯角按同样顺序检查入弯刹车点。',
+      );
+    } else {
+      lines.add('4) 弯角：本圈未识别到弯角数据。');
+    }
+    lines.add(
+      '6) 数据局限：转向角、油门、刹车踏板、转速、水温、胎温、赛道限界、'
+      '其他车手成绩均未接入，以上结论只基于位置与速度/G 数据。',
+    );
+  } else {
+    lines.add(
+      '[Local analysis] Generated from measured data on this page, no AI service.',
+    );
+    final head = <String>[
+      if (mode.isNotEmpty) 'mode $mode',
+      if (track.isNotEmpty) 'track $track',
+      'counted laps $lapCount',
+      if (bestMs > 0) 'best ${_fmtLapMs(bestMs)}',
+    ];
+    lines.add('1) Session: ${head.join(' · ')}.');
+    if (lap != null) {
+      final t = (lap['durationMs'] as num?)?.toInt() ?? 0;
+      final maxK = (lap['maxSpeedKmh'] as num?)?.round();
+      final avgK = (lap['avgSpeedKmh'] as num?)?.round();
+      final latG = (lap['maxLateralG'] as num?);
+      final brakeG = (lap['maxBrakeG'] as num?);
+      final parts = <String>[
+        if (t > 0) 'lap ${lap['number'] ?? '—'} ${_fmtLapMs(t)}',
+        if (maxK != null) 'max $maxK km/h',
+        if (avgK != null) 'avg $avgK km/h',
+        if (latG != null) 'max lateral ${latG.toStringAsFixed(2)} G',
+        if (brakeG != null) 'max brake ${brakeG.toStringAsFixed(2)} G',
+      ];
+      if (parts.isNotEmpty) lines.add('2) Lap: ${parts.join(' · ')}.');
+    }
+    if (delta != null) {
+      final avg = (delta['avgDeltaKmh'] as num?)?.toStringAsFixed(1);
+      final gain = (delta['maxGainKmh'] as num?)?.round();
+      final loss = (delta['maxLossKmh'] as num?)?.round();
+      final bits = <String>[
+        if (avg != null) 'avg delta $avg km/h',
+        if (gain != null) 'max gain $gain km/h',
+        if (loss != null) 'max loss $loss km/h',
+      ];
+      if (bits.isNotEmpty) lines.add('3) vs reference: ${bits.join(' · ')}.');
+    }
+    if (corners.isNotEmpty) {
+      lines.add('4) Corners: ${corners.length} detected.');
+      lines.add(
+        '5) Improvement: brake later and open the throttle earlier at the '
+        'slowest corner first; check the rest in the same order.',
+      );
+    } else {
+      lines.add('4) Corners: none detected.');
+    }
+    lines.add(
+      '6) Data limits: steering, throttle, brake pedal, RPM, coolant, tyre '
+      'temperature, track limits and other drivers are not connected.',
+    );
+  }
+  return lines.join('\n');
+}
+
 /// OpenAI 兼容 chat/completions 调用。只做一次请求，失败给出人话原因。
 class AiAnalysisService {
-  AiAnalysisService({HttpClient? client}) : _client = client ?? HttpClient();
+  AiAnalysisService({HttpClient? client}) : _client = client ?? HttpClient() {
+    // 连接超时独立于整体超时：DNS / TCP 卡住时能尽快给出人话原因，
+    // 不用等满 60 秒。
+    _client.connectionTimeout = const Duration(seconds: 20);
+  }
 
   final HttpClient _client;
 
   /// 把用户填写的 Base URL 归一成 chat/completions 端点：
-  /// 已以 /chat/completions 结尾就原样用，否则补上。
+  /// - 已以 /chat/completions 结尾：原样用；
+  /// - 路径为空（如 https://api.deepseek.com）：自动补 /v1 再补路径；
+  /// - 其余（已带 /v1 或自定义路径）：只补 /chat/completions。
+  /// 之前只补 /chat/completions，用户漏填 /v1 时直接 404，是
+  /// “AI 用不了”的常见原因之一。
   static String endpointFor(String baseUrl) {
-    final base = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    var base = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     if (base.isEmpty) return '';
     if (base.endsWith('/chat/completions')) return base;
+    final uri = Uri.tryParse(base);
+    final path = (uri?.path ?? '').replaceAll(RegExp(r'/+$'), '');
+    final hasVersion = RegExp(r'/v\d+($|/)').hasMatch(path);
+    if (!hasVersion && path.isEmpty) base = '$base/v1';
     return '$base/chat/completions';
   }
 
@@ -185,7 +350,7 @@ class AiAnalysisService {
           .timeout(timeout);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw AiAnalysisException(
-          'AI 服务返回 HTTP ${response.statusCode}：${_shortBody(text)}',
+          _httpErrorText(response.statusCode, text),
         );
       }
       final decoded = jsonDecode(text);
@@ -196,9 +361,7 @@ class AiAnalysisService {
                 ? ((decoded['choices'] as List).first as Map)['message']
                 : null
           : null;
-      final result = content is Map
-          ? content['content']?.toString().trim()
-          : null;
+      final result = content is Map ? _contentText(content['content']) : null;
       if (result == null || result.isEmpty) {
         throw AiAnalysisException('AI 返回内容为空，请检查模型名是否支持 chat/completions。');
       }
@@ -209,12 +372,107 @@ class AiAnalysisService {
       throw AiAnalysisException('AI 请求超时，请检查网络后重试。');
     } on SocketException {
       throw AiAnalysisException('无法连接 AI 服务，请检查 Base URL 与网络。');
+    } on HandshakeException {
+      throw AiAnalysisException('HTTPS 证书校验失败，请检查 Base URL 的域名与系统时间。');
     } on FormatException {
       throw AiAnalysisException('AI 返回格式无法解析（不是 OpenAI 兼容响应）。');
     } catch (e) {
       // 不把 Key 或请求头带进错误文案。
       throw AiAnalysisException('AI 请求失败：$e');
     }
+  }
+
+  /// 连通性自检：用最小请求确认 Base URL / Key / 模型三者可用。
+  /// 返回一句话结果说明；失败抛 [AiAnalysisException]（含人话原因）。
+  Future<String> testConnection({
+    required AiSettings settings,
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    if (!settings.usable) {
+      throw AiAnalysisException('AI 未配置：请填写 Base URL、API Key 与模型。');
+    }
+    final endpoint = endpointFor(settings.baseUrl);
+    final uri = Uri.tryParse(endpoint);
+    if (uri == null || !(uri.isScheme('http') || uri.isScheme('https'))) {
+      throw AiAnalysisException('Base URL 不正确，需要 http(s):// 开头的地址。');
+    }
+    final payload = <String, dynamic>{
+      'model': settings.model.trim(),
+      'max_tokens': 1,
+      'messages': [
+        {'role': 'user', 'content': 'ping'},
+      ],
+    };
+    try {
+      final request = await _client.postUrl(uri).timeout(timeout);
+      request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      request.headers.set(
+        HttpHeaders.authorizationHeader,
+        'Bearer ${settings.apiKey.trim()}',
+      );
+      final body = utf8.encode(jsonEncode(payload));
+      request.contentLength = body.length;
+      request.add(body);
+      final response = await request.close().timeout(timeout);
+      final text = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw AiAnalysisException(_httpErrorText(response.statusCode, text));
+      }
+      return '连接成功 · ${uri.host}${uri.path} · 模型 ${settings.model.trim()}';
+    } on AiAnalysisException {
+      rethrow;
+    } on TimeoutException {
+      throw AiAnalysisException('连接超时：服务无响应，请检查 Base URL 与网络。');
+    } on SocketException {
+      throw AiAnalysisException('无法连接：域名解析或网络不可达，请检查 Base URL。');
+    } on HandshakeException {
+      throw AiAnalysisException('HTTPS 证书校验失败，请检查域名与系统时间。');
+    } catch (e) {
+      throw AiAnalysisException('连接失败：$e');
+    }
+  }
+
+  /// 把 HTTP 状态码翻译成可操作的原因（不带 Key / 请求头）。
+  static String _httpErrorText(int status, String body) {
+    final short = _shortBody(body);
+    return switch (status) {
+      401 => '鉴权失败（HTTP 401）：API Key 无效或已过期。$short',
+      403 => '无权限（HTTP 403）：该 Key 不能访问此模型或接口。$short',
+      404 => '接口不存在（HTTP 404）：请检查 Base URL 是否需要以 /v1 结尾。$short',
+      429 => '请求受限（HTTP 429）：额度不足或频率超限，请稍后重试。$short',
+      >= 500 => 'AI 服务暂时不可用（HTTP $status）。$short',
+      _ => 'AI 服务返回 HTTP $status：$short',
+    };
+  }
+
+  /// message.content 兼容两种形态：字符串，或分段数组
+  /// （[{type:text,text:...}]，部分兼容服务会这样返回）。
+  static String? _contentText(Object? content) {
+    if (content is String) {
+      final t = content.trim();
+      return t.isEmpty ? null : t;
+    }
+    if (content is List) {
+      final buf = StringBuffer();
+      for (final part in content) {
+        if (part is Map) {
+          final t = part['text'];
+          if (t is String && t.trim().isNotEmpty) {
+            if (buf.isNotEmpty) buf.write('\n');
+            buf.write(t.trim());
+          }
+        } else if (part is String && part.trim().isNotEmpty) {
+          if (buf.isNotEmpty) buf.write('\n');
+          buf.write(part.trim());
+        }
+      }
+      final out = buf.toString().trim();
+      return out.isEmpty ? null : out;
+    }
+    return null;
   }
 
   static String _shortBody(String body) {

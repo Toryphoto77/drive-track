@@ -1,5 +1,7 @@
+import 'app_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import 'app_bar_style.dart';
 
 /// Insta360 与 DJI 的向导式连接说明数据与页面。
@@ -41,7 +43,8 @@ const Map<CameraGuideBrand, CameraGuide> cameraGuides = {
     brand: CameraGuideBrand.insta360,
     displayName: 'Insta360',
     brandAppName: 'Insta360 App',
-    connectionSummary: '向导式连接：相机开 Wi-Fi 热点 → 手机连上该热点 → '
+    connectionSummary:
+        '向导式连接：相机开 Wi-Fi 热点 → 手机连上该热点 → '
         '在 Insta360 App 内完成连接。本 App 目前不直连相机。',
     wifiSteps: [
       '1. 相机开机，在相机设置里打开 Wi-Fi。',
@@ -68,7 +71,8 @@ const Map<CameraGuideBrand, CameraGuide> cameraGuides = {
     brand: CameraGuideBrand.dji,
     displayName: 'DJI',
     brandAppName: 'DJI Mimo App（运动相机）',
-    connectionSummary: '向导式连接：相机开 Wi-Fi 热点 → 手机连上该热点 → '
+    connectionSummary:
+        '向导式连接：相机开 Wi-Fi 热点 → 手机连上该热点 → '
         '在 DJI Mimo App 内完成连接。本 App 目前不直连相机。',
     wifiSteps: [
       '1. 相机开机，在相机设置里打开 Wi-Fi。',
@@ -142,7 +146,8 @@ class _CameraGuidePageState extends State<CameraGuidePage> {
           onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
         ),
         title: Text('${guide.displayName} 连接向导',
-            style: const TextStyle(color: Colors.white)),
+          style: const TextStyle(color: Colors.white),
+        ),
       ),
       body: ListView(
         padding: withAppBarTopInset(context, const EdgeInsets.all(16)),
@@ -154,29 +159,35 @@ class _CameraGuidePageState extends State<CameraGuidePage> {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: accent.withValues(alpha: 0.5)),
             ),
-            child: const Text(
-              '本页不显示已连接状态。连接是否成功以系统 Wi-Fi '
+            child: Text('本页不显示已连接状态。连接是否成功以系统 Wi-Fi '
               '实际连接与品牌 App 内显示为准。',
               style: TextStyle(color: Colors.white, fontSize: 13),
             ),
           ),
           const SizedBox(height: 12),
-          Text(guide.connectionSummary,
-              style: const TextStyle(color: Colors.white70, fontSize: 13)),
+          Text(
+            guide.connectionSummary,
+            style: const TextStyle(color: Colors.white70, fontSize: 13),
+          ),
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _tryDetectWifi,
             icon: const Icon(Icons.wifi_find, size: 18),
-            label: const Text('检测当前 Wi-Fi'),
+            label: Text(S.current.t('检测当前 Wi-Fi', 'Check Wi-Fi')),
           ),
           if (_detectNote != null) ...[
             const SizedBox(height: 8),
-            Text(_detectNote!,
-                style: const TextStyle(color: Colors.white60, fontSize: 12)),
+            Text(
+              _detectNote!,
+              style: const TextStyle(color: Colors.white60, fontSize: 12),
+            ),
           ],
           const SizedBox(height: 16),
           _Section(title: '一、连接相机 Wi-Fi 热点', lines: guide.wifiSteps),
-          _Section(title: '二、在品牌 App 内连接（${guide.brandAppName}）', lines: guide.appSteps),
+          _Section(
+            title: '二、在品牌 App 内连接（${guide.brandAppName}）',
+            lines: guide.appSteps,
+          ),
           _Section(title: '三、行程结束后同步', lines: guide.tripSyncNotes),
           _Section(title: '限制', lines: guide.limitations),
         ],
@@ -197,17 +208,22 @@ class _Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold)),
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 6),
           for (final line in lines)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Text(line,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13)),
+              child: Text(
+                line,
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
+              ),
             ),
         ],
       ),
