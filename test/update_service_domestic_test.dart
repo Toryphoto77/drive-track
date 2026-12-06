@@ -59,14 +59,29 @@ void main() {
       final file = File('update-manifest.json');
       expect(file.existsSync(), isTrue);
       final json = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
-      expect(json['versionName'], '1.8.4');
-      expect(json['versionCode'], 5004);
+      // 版本从 pubspec 单一来源读：发版时清单在门禁之后生成，写死版本号
+      // 会在下一次构建时误报（1.8.6 通用包补发时就踩到过）。
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final m = RegExp(r'^version:\s*([^+]*)\+(\d+)', multiLine: true)
+          .firstMatch(pubspec)!;
+      final name = m.group(1)!;
+      final code = int.parse(m.group(2)!);
+      expect(json['versionName'], name);
+      expect(json['versionCode'], code);
       final apkUrl = json['apkUrl'] as String;
-      expect(apkUrl, contains('/apk/1.8.4/'));
-      expect(apkUrl, endsWith('DriveTrack-v1.8.4-release-arm64-v8a.apk'));
+      expect(apkUrl, contains('/apk/$name/'));
+      expect(apkUrl, endsWith('.apk'));
       final apks = json['apks'] as Map<String, dynamic>;
-      expect(apks['arm64-v8a']['url'],
-          'https://github.com/Toryphoto77/drive-track/releases/download/v1.8.4/DriveTrack-v1.8.4-release-arm64-v8a.apk');
+      // 三个 ABI 都要有可安装包；通用包模式下它们指向同一个文件，
+      // 分架构模式下各指向自己的文件，两种都算合法。
+      final urls = <String>{};
+      for (final abi in const ['arm64-v8a', 'armeabi-v7a', 'x86_64']) {
+        final url = apks[abi]['url'] as String;
+        expect(url, contains('/download/v$name/'));
+        urls.add(url);
+      }
+      expect(urls.length, anyOf(1, 3),
+          reason: '要么三个 ABI 共享一个通用包，要么各有分架构包');
       expect(json['notes'], isA<String>());
     });
   });
