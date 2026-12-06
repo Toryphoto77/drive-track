@@ -57,9 +57,11 @@ void main() {
     expect(kAppVersionCode, code);
   });
 
-  test('6 个 build-apk*.sh 都注入 APP_VERSION 且不再用旧正则', () {
+  test('build-apk*.sh 都注入 APP_VERSION 且不再用旧正则', () {
     final scripts = _buildScripts();
-    expect(scripts.length, 6, reason: '根目录应有 6 个 build-apk*.sh');
+    // 原有 6 个脚本必有；新增 build-apk-universal-release.sh 通用包入口后为 7 个。
+    expect(scripts.length, greaterThanOrEqualTo(6),
+        reason: '根目录至少应有 6 个 build-apk*.sh，实际 ${scripts.length}');
     for (final path in scripts) {
       final content = File(path).readAsStringSync();
       expect(content.contains('--dart-define=APP_VERSION='), isTrue,

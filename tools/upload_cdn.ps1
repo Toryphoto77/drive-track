@@ -34,7 +34,8 @@ param(
   [switch]$Discover,
   [switch]$WriteManifest,
   [switch]$Purge,
-  [switch]$DryRun
+  [switch]$DryRun,
+  [switch]$Universal
 )
 
 $ErrorActionPreference = "Stop"
@@ -264,14 +265,16 @@ function Test-Url([string]$url) {
 $abis = @("arm64-v8a", "armeabi-v7a", "x86_64")
 $results = @{}
 
-foreach ($abi in $abis) {
-  $name = "DriveTrack-v$Version-release-$abi.apk"
+if ($Universal) {
+  # 通用包：只传一个 APK（含三套 so），三个 ABI 共享同一个 CDN 地址，
+  # 避免清单 SHA 是通用包、CDN 却下发分架构包导致安装校验失败。
+  $name = "DriveTrack-v$Version-release-universal.apk"
   $path = Join-Path $root $name
-  if (!(Test-Path $path)) { Fail "找不到 $name，请先构建并把包放到工程根目录。" }
+  if (!(Test-Path $path)) { Fail "找不到 $name，请先跑 build-apk-universal-release.sh。" }
   $sizeMb = [math]::Round((Get-Item $path).Length / 1MB, 1)
   $key = "$Prefix/$Version/$name"
   $url = "$publicBase/$key"
-  Write-Host "[$abi] $name ($sizeMb MB) -> $key"
+  Write-Host "[universal] $name ($sizeMb MB) -> $key"
 
   if ($DryRun) {
     $auth = New-CosAuthorization "put" "/$key" "host=$hostName&x-cos-acl=public-read" "host;x-cos-acl"
@@ -280,12 +283,36 @@ foreach ($abi in $abis) {
     } else {
       Fail "签名自检失败"
     }
-    continue
+    exit 0
   }
 
   $uploaded = Send-CosObject $path $key
-  if (!$uploaded) { Fail "$abi 上传失败，清单未改动。" }
-  $results[$abi] = $uploaded
+  if (!$uploaded) { Fail "universal 上传失败，清单未改动。" }
+  foreach ($abi in $abis) { $results[$abi] = $uploaded }
+} else {
+  foreach ($abi in $abis) {
+    $name = "DriveTrack-v$Version-release-$abi.apk"
+    $path = Join-Path $root $name
+    if (!(Test-Path $path)) { Fail "找不到 $name，请先构建并把包放到工程根目录。" }
+    $sizeMb = [math]::Round((Get-Item $path).Length / 1MB, 1)
+    $key = "$Prefix/$Version/$name"
+    $url = "$publicBase/$key"
+    Write-Host "[$abi] $name ($sizeMb MB) -> $key"
+
+    if ($DryRun) {
+      $auth = New-CosAuthorization "put" "/$key" "host=$hostName&x-cos-acl=public-read" "host;x-cos-acl"
+      if ($auth -match "q-signature=[0-9a-f]{40}") {
+        Write-Host "  签名自检通过（未上传）" -ForegroundColor Green
+      } else {
+        Fail "签名自检失败"
+      }
+      continue
+    }
+
+    $uploaded = Send-CosObject $path $key
+    if (!$uploaded) { Fail "$abi 上传失败，清单未改动。" }
+    $results[$abi] = $uploaded
+  }
 }
 
 if ($DryRun) {
@@ -319,8 +346,12 @@ if ($WriteManifest) {
     }
     $mf.apks.$abi | Add-Member -NotePropertyName cdnUrl -NotePropertyValue $results[$abi] -Force
   }
-  # 旧客户端只读顶层 apkUrl：指向 arm64 的国内地址，GitHub 地址留在 apks.url 兜底。
+  # 旧客户端只读顶层 apkUrl：通用包模式指向同一个 universal 国内地址；
+  # 分架构模式指向 arm64 国内地址，GitHub 地址留在 apks.url 兜底。
   $mf.apkUrl = $results["arm64-v8a"]
+  if ($Universal) {
+    $mf.cdnUrl = $results["arm64-v8a"]
+  }
 
   $json = $mf | ConvertTo-Json -Depth 8
   [System.IO.File]::WriteAllText($manifestPath, $json, (New-Object System.Text.UTF8Encoding($false)))

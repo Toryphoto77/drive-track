@@ -29,8 +29,10 @@ for f in build-apk*.sh; do
   [ -e "$f" ] || continue
   SCRIPTS+=("$f")
 done
-if [ "${#SCRIPTS[@]}" -ne 6 ]; then
-  echo "[release_gate] FAIL: 期望 6 个 build-apk*.sh，实际 ${#SCRIPTS[@]}" >&2
+# 至少要有原来的 6 个构建脚本；新增通用包脚本（build-apk-universal-release.sh）
+# 属于合法扩展，不再把数量写死为 6，否则每加一个构建入口都会误拦发版。
+if [ "${#SCRIPTS[@]}" -lt 6 ]; then
+  echo "[release_gate] FAIL: 至少需要 6 个 build-apk*.sh，实际 ${#SCRIPTS[@]}" >&2
   exit 1
 fi
 for f in "${SCRIPTS[@]}"; do
