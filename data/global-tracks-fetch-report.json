@@ -1,0 +1,18 @@
+{
+ "date": "2026-12-07",
+ "total": 2,
+ "fetched": [],
+ "failed": [
+  {
+   "name": "Sirius Autodrom",
+   "reason": "no_valid_geometry",
+   "endpoint": "https://overpass.osm.ch/api/interpreter"
+  },
+  {
+   "name": "Sochi Autodrom",
+   "reason": "no_valid_geometry",
+   "endpoint": "https://overpass-api.de/api/interpreter"
+  }
+ ],
+ "duplicates": []
+}
