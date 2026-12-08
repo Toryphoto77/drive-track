@@ -32,6 +32,9 @@ class FeedCloudPost {
   final bool isTrackMode;
   final String trackName;
   final String startPlace;
+  /// 发布者公开资料里的座驾型号（车型名优先；没有则回退品牌）。
+  final String vehicleBrand;
+  final String vehicleModel;
 
   const FeedCloudPost({
     required this.id,
@@ -47,6 +50,8 @@ class FeedCloudPost {
     this.isTrackMode = false,
     this.trackName = '',
     this.startPlace = '',
+    this.vehicleBrand = '',
+    this.vehicleModel = '',
   });
 }
 
@@ -408,14 +413,15 @@ class _FeedPageState extends State<FeedPage> {
         }
       }
     }
-    final vehicleText = boundVehicle == null
-        ? ''
-        : [
-            if (boundVehicle.brand?.trim().isNotEmpty == true)
-              boundVehicle.brand!.trim(),
-            if (boundVehicle.model?.trim().isNotEmpty == true)
-              boundVehicle.model!.trim(),
-          ].join(' ');
+    // 车型显示口径：用户名正下方只放车型名；没填车型才退回品牌，
+    // 避免"品牌 车型 地点"挤成一行看不清。
+    final boundModel = boundVehicle?.model?.trim() ?? '';
+    final vehicleText = boundModel.isNotEmpty
+        ? boundModel
+        : (boundVehicle?.brand?.trim() ?? '');
+    final baseLine = place.isEmpty || place == title
+        ? title
+        : '$place · $title';
     final avatarPath = widget.avatarPath;
     final hasAvatar = avatarPath != null && File(avatarPath).existsSync();
     final followed = t.liked;
@@ -456,7 +462,7 @@ class _FeedPageState extends State<FeedPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            place.isEmpty ? author : '$author  $place',
+                            author,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -467,7 +473,7 @@ class _FeedPageState extends State<FeedPage> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            vehicleText.isEmpty ? title : vehicleText,
+                            vehicleText.isEmpty ? baseLine : vehicleText,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -475,6 +481,19 @@ class _FeedPageState extends State<FeedPage> {
                               fontSize: 12,
                             ),
                           ),
+                          if (vehicleText.isNotEmpty && baseLine.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Text(
+                                baseLine,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.38),
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -692,6 +711,14 @@ class _FeedPageState extends State<FeedPage> {
     final avatar = p.avatarBytes;
     final hasAvatar = avatar != null && avatar.isNotEmpty;
     final author = p.authorName.trim().isEmpty ? s.t('车友', 'Rider') : p.authorName.trim();
+    // 云端动态同样在用户名下方显示车型（公开资料里的座驾字段）。
+    final cloudModel = p.vehicleModel.trim();
+    final vehicleText = cloudModel.isNotEmpty
+        ? cloudModel
+        : p.vehicleBrand.trim();
+    final baseLine = p.startPlace.isEmpty || p.startPlace == title
+        ? title
+        : '${p.startPlace} · $title';
     return RepaintBoundary(
       child: Material(
         color: Colors.transparent,
@@ -729,9 +756,7 @@ class _FeedPageState extends State<FeedPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            p.startPlace.isEmpty
-                                ? author
-                                : '$author  ${p.startPlace}',
+                            author,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -742,7 +767,7 @@ class _FeedPageState extends State<FeedPage> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            title,
+                            vehicleText.isEmpty ? baseLine : vehicleText,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -750,6 +775,19 @@ class _FeedPageState extends State<FeedPage> {
                               fontSize: 12,
                             ),
                           ),
+                          if (vehicleText.isNotEmpty && baseLine.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Text(
+                                baseLine,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.38),
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),

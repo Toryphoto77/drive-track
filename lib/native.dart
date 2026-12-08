@@ -234,6 +234,32 @@ class Native {
 
   static Future<void> secureDelete(String key) =>
       _m.invokeMethod('secureDelete', {'key': key});
+
+  /// v1.9.0 安全加固：读取 App 签名完整性与运行环境检测结果。
+  /// 返回字段：signatureSha256 / signatureTrusted / rooted /
+  /// debuggable / debuggerConnected / fridaDetected。
+  /// 原生不可用时返回 signatureTrusted=false，调用方不得据此阻断
+  /// 本地核心功能（本地记录不依赖云端）。
+  static Future<Map<String, dynamic>> getAppIntegrity() async {
+    try {
+      final r = await _m.invokeMethod('getAppIntegrity');
+      return Map<String, dynamic>.from(r as Map);
+    } catch (_) {
+      return const {'signatureTrusted': false, 'nativeUnavailable': true};
+    }
+  }
+
+  /// v1.9.0 证书锁定（TOFU）：校验云端网关 SPKI，域名不符或首次连接
+  /// 由原生处理；变更（status=changed）应记录安全事件并提示用户。
+  static Future<Map<String, dynamic>> checkCloudCertPin(String host) async {
+    try {
+      final r = await _m.invokeMethod('checkCloudCertPin', {'host': host});
+      return Map<String, dynamic>.from(r as Map);
+    } catch (_) {
+      return const {'status': 'error'};
+    }
+  }
+
   static Future<void> startSensors() => _m.invokeMethod('startSensors');
   static Future<void> stopSensors() => _m.invokeMethod('stopSensors');
   static Future<void> startBleScan() => _m.invokeMethod('startBleScan');

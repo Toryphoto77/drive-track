@@ -1,16 +1,13 @@
 /// 赛道库页：数据包管理器，不是信息浏览器。
 ///
 /// - 只列赛道数据包：每行显示赛道名、数据包版本、来源、更新状态，
-///   附操作（检查更新 / 更新 / 删除 / 导出 / 编辑）。
+///   附操作（检查更新 / 更新 / 删除 / 编辑）。
 /// - 本页不显示赛道图、历史、最快圈等任何浏览信息（浏览收进
 ///   选赛道列表的 ⓘ 简介页）。
 /// - 顶部版本卡片显示赛道库数据总版本；每条包自带自己的版本；更新按条进行。
 /// - 提交入口必须隐藏：连点当前版本文本 7 次才解锁策展模式，常规界面
-///   绝不出现它；本轮策展模式含包导出，完整发布流（应用内直发仓库）
-///   暂未接入，见策展区说明。
-
-import 'dart:convert';
-import 'dart:io';
+///   绝不出现它；策展模式不提供赛道包导出，资源改动走仓库发布流，
+///   见策展区说明。
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -22,7 +19,6 @@ import 'app_notice.dart';
 import 'card_style.dart';
 import 'dt_page_route.dart';
 import 'models.dart';
-import 'native.dart';
 import 'nearby_tracks_page.dart';
 import 'store.dart';
 import 'track_library.dart';
@@ -276,59 +272,6 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
           ? AppNoticeKind.success
           : AppNoticeKind.warning,
     );
-  }
-
-  Future<void> _export(TrackPackage pkg) async {
-    final s = S.of(context);
-    try {
-      final path = await _service.exportPackage(pkg);
-      await Native.shareFiles(
-        [path],
-        'application/json',
-        s.t(
-          '赛道数据包 ${pkg.nameCn} v${pkg.version}',
-          'Track package ${pkg.nameCn} v${pkg.version}',
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      showAppNotice(
-        context,
-        s.t('导出失败：$e', 'Export failed: $e'),
-        AppNoticeKind.error,
-      );
-    }
-  }
-
-  Future<void> _exportAll() async {
-    final snap = _snap;
-    if (snap == null) return;
-    final s = S.of(context);
-    try {
-      final dir = await Native.getFilesDir();
-      final path = '$dir/track_library_export_all.json';
-      final doc = {
-        'dataVersion': snap.dataVersion,
-        'packages': [
-          ...snap.official.map((p) => p.toJson()),
-          ...snap.userTracks.map((p) => p.toJson()),
-        ],
-      };
-      await File(path)
-          .writeAsString(const JsonEncoder.withIndent('  ').convert(doc));
-      await Native.shareFiles(
-        [path],
-        'application/json',
-        s.t('赛道库全部数据包', 'All track packages'),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      showAppNotice(
-        context,
-        s.t('导出失败：$e', 'Export failed: $e'),
-        AppNoticeKind.error,
-      );
-    }
   }
 
   /// 导入他人的赛道包：分享码或 JSON 文本二选一粘贴。
@@ -853,29 +796,18 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
                         const SizedBox(height: 6),
                         Text(
                           s.t(
-                            '发布流（当前）：导出包 JSON → 提交到仓库 data/packages/ → '
+                            '发布流（当前）：编辑赛道包 → 提交到仓库 data/packages/ → '
                                 '更新 data/tracks-manifest.json（dataVersion 升一档，如 V1.0.1 → V1.0.2；包版本 +1）→ '
-                                '用户在库页检查更新即收到。应用内直发仓库需 GitHub 凭证，暂未接入，'
-                                '不得伪装已发布。',
-                            'Publishing flow (current): export package JSON → commit to data/packages/ in the repo → '
+                                '用户在库页检查更新即收到。应用内不提供赛道包导出，赛道资源不在本机明文摊开。',
+                            'Publishing flow (current): edit the track package → commit to data/packages/ in the repo → '
                                 'update data/tracks-manifest.json (bump dataVersion, e.g. V1.0.1 → V1.0.2; package version +1) → '
-                                'users receive it via check-for-updates. Direct publishing from the app needs GitHub credentials and is not wired up yet; '
-                                'never pretend it has been published.',
+                                'users receive it via check-for-updates. Track package export is intentionally unavailable in the app.',
                           ),
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 13,
                             height: 1.4,
                           ),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            FilledButton(
-                              onPressed: _exportAll,
-                              child: Text(s.t('导出全部包', 'Export all packages')),
-                            ),
-                          ],
                         ),
                       ],
                     ),
@@ -1237,9 +1169,6 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
           case 'edit':
             _edit(p);
             break;
-          case 'export':
-            _export(p);
-            break;
           case 'shareCode':
             _copyShareCode(p);
             break;
@@ -1255,7 +1184,6 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
         if (update != null)
           PopupMenuItem(value: 'update', child: Text(s.t('更新', 'Update'))),
         PopupMenuItem(value: 'edit', child: Text(s.t('编辑', 'Edit'))),
-        PopupMenuItem(value: 'export', child: Text(s.t('导出', 'Export'))),
         PopupMenuItem(
           value: 'shareCode',
           child: Text(s.t('复制分享码', 'Copy share code')),

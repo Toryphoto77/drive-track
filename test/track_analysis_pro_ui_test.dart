@@ -93,6 +93,8 @@ void main() {
     expect(find.byKey(const ValueKey('proVideoCompare')), findsOneWidget);
     expect(find.text('对齐轴'), findsOneWidget);
     expect(find.text('走线热力图 · 理想圈'), findsOneWidget);
+    expect(find.text('走线分析 · 赛道坐标'), findsOneWidget);
+    expect(find.textContaining('弯道参考'), findsWidgets);
     expect(find.text('区间测量'), findsOneWidget);
     expect(find.text('分段方式'), findsOneWidget);
   });

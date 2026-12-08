@@ -42,7 +42,7 @@ TrackPackage _pkg({
 
 void main() {
   group('数据模型', () {
-    test('包 JSON 往返（含弯角 / 分段 / 起终点 / 龙门架 / 空值）', () {
+    test('包 JSON 往返（含弯角 / 分段 / 起终点 / 空值）', () {
       final pkg = TrackPackage(
         id: 'shanghai',
         nameCn: '上海国际赛车场',
@@ -72,7 +72,6 @@ void main() {
         cornerSource: 'osm-derived',
         sectorPoints: const [GeoPoint(31.3385, 121.2240)],
         sectorNote: '分段点待核',
-        gantry: const GeoPoint(31.3370, 121.2210),
         start: const GeoPoint(31.3373, 121.2206),
         finish: const GeoPoint(31.3373, 121.2206),
         startNote: 'OSM start 节点',
@@ -91,7 +90,6 @@ void main() {
       expect(back.corners.first.direction, 'left');
       expect(back.cornerSource, 'osm-derived');
       expect(back.sectorPoints.length, 1);
-      expect(back.gantry, isNotNull);
       expect(back.start, isNotNull);
       expect(back.finish, isNotNull);
       expect(back.hasCenterline, isTrue);
@@ -124,7 +122,6 @@ void main() {
   "lengthM": 5516, "publishedLengthM": 5543,
   "corners": [], "cornerSource": null,
   "sectorPoints": [], "sectorNote": "分段点待核",
-  "gantry": null,
   "start": {"lat": 2.76, "lon": 101.73},
   "finish": {"lat": 2.76, "lon": 101.73},
   "startNote": "OSM start 节点",
@@ -135,7 +132,6 @@ void main() {
       expect(pkg.id, 'sepang');
       expect(pkg.isVerified, isTrue);
       expect(pkg.centerline.length, 2);
-      expect(pkg.gantry, isNull);
       expect(pkg.cornerSource, isNull);
     });
   });
@@ -301,7 +297,6 @@ void main() {
         expect(p.centerline, isEmpty, reason: p.id);
         expect(p.start, isNull, reason: p.id);
         expect(p.finish, isNull, reason: p.id);
-        expect(p.gantry, isNull, reason: p.id);
         expect(p.sectorPoints, isEmpty, reason: p.id);
       }
       // 21 条 curated + F1 核实的 Sochi 有长度；其余名录补充条目长度待核。

@@ -26,6 +26,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -84,6 +85,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
+import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -391,6 +393,15 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
 
     companion object {
         private const val SECURE_KEY_ALIAS = "drivetrack_secure_v1"
+
+        // 签名白名单：release（DriveTrack 专属密钥）与本机 debug。
+        // release SHA-256 = 5ba8fb8fdb0cd7bfe9058c550e5d1f80f1fe7bb17b6a82079a5021e7b7cd6114
+        // debug  SHA-256 = 44fa2ac13c3c1a5b8c7e312571c235e456bdc8cc2712730b228ce4bf316
+        // 换签名密钥时必须同步更新这里，否则 integrity 校验会判定为不可信。
+        private val TRUSTED_SIGNATURES = setOf(
+            "5ba8fb8fdb0cd7bfe9058c550e5d1f80f1fe7bb17b6a82079a5021e7b7cd6114",
+            "44fa2ac13c3c1a5b8c7e312571c235e456bdc8cc2712730b228ce4bf316",
+        )
     }
 
     // 云端会话等敏感小数据的安全存储：AES/GCM 密钥由 Android Keystore
@@ -463,6 +474,136 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
             securePrefs.edit().remove(key).apply()
         } catch (e: Exception) {
             CrashLogger.log("secureDelete", e)
+        }
+    }
+
+    // ---- 应用完整性 / 运行环境检测（v1.9.0 安全加固）----
+    // 设计原则：检测只上报、不私自杀进程。是否阻断由 Dart 侧决定，
+    // 避免误判（如部分定制 ROM 自带 su 路径）导致用户完全打不开 App。
+
+    /** 当前签名证书 SHA-256，小写十六进制。 */
+    private fun currentSignatureSha256(): String? {
+        return try {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                packageManager.getPackageInfo(
+                    packageName,
+                    PackageManager.GET_SIGNING_CERTIFICATES,
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+            }
+            val signs: Array<out Signature> =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    info.signingInfo?.apkContentsSigners ?: emptyArray()
+                } else {
+                    @Suppress("DEPRECATION")
+                    info.signatures ?: emptyArray()
+                }
+            if (signs.isEmpty()) return null
+            val md = MessageDigest.getInstance("SHA-256")
+            signs.joinToString("") { sig ->
+                md.digest(sig.toByteArray()).joinToString("") { b ->
+                    "%02x".format(b.toInt() and 0xff)
+                }
+            }
+        } catch (e: Exception) {
+            CrashLogger.log("signature", e)
+            null
+        }
+    }
+
+    /** 签名是否被信任：release 与 debug 两个指纹都在白名单内。 */
+    private fun isSignatureTrusted(): Boolean {
+        val digest = currentSignatureSha256()?.lowercase() ?: return false
+        return digest in TRUSTED_SIGNATURES
+    }
+
+    /** Root 检测：多重信号，任一命中即视为已 root。 */
+    private fun isDeviceRooted(): Boolean {
+        val suPaths = arrayOf(
+            "/system/app/Superuser.apk", "/system/bin/su", "/system/xbin/su",
+            "/sbin/su", "/su/bin/su", "/data/local/bin/su", "/data/local/xbin/su",
+            "/data/su", "/vendor/bin/su", "/magisk/.core/bin/su",
+        )
+        if (suPaths.any { File(it).exists() }) return true
+        val rootApps = arrayOf(
+            "com.noshufou.android.su", "com.thirdparty.superuser",
+            "eu.chainfire.supersu", "com.topjohnwu.magisk", "io.tarun.root",
+        )
+        if (rootApps.any { hasPackage(it) }) return true
+        return try {
+            val tags = android.os.Build.TAGS ?: ""
+            tags.contains("test-keys")
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun hasPackage(pkg: String): Boolean = try {
+        @Suppress("DEPRECATION")
+        packageManager.getPackageInfo(pkg, 0)
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    /** 调试器 / 可调试标志 / Frida 常见特征。 */
+    private fun detectDebugAndHooks(): Map<String, Boolean> {
+        val debuggable = try {
+            (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        } catch (e: Exception) {
+            false
+        }
+        val debuggerConnected = android.os.Debug.isDebuggerConnected() ||
+            android.os.Debug.waitingForDebugger()
+        val frida = arrayOf(
+            "/data/local/tmp/frida-server", "/data/local/tmp/frida-server64",
+            "/data/local/tmp/re.frida.server", "/data/local/tmp/frida-gadget",
+        ).any { File(it).exists() } || hasPackage("re.frida.server")
+        return mapOf(
+            "debuggable" to debuggable,
+            "debuggerConnected" to debuggerConnected,
+            "fridaDetected" to frida,
+        )
+    }
+
+    /**
+     * 证书锁定（TOFU：Trust On First Use）。
+     * 首次连接云端网关时记下 SPKI SHA-256，之后如变化则判定为可疑，
+     * 只上报不阻断赛道更新。用 Keystore 加密的 securePrefs 存指纹，
+     * 不落明文。
+     */
+    private fun checkCloudCertPin(host: String): Map<String, Any?> {
+        if (!host.endsWith(".api.tcloudbasegateway.com")) {
+            return mapOf("skipped" to true, "reason" to "host not cloud gateway")
+        }
+        return try {
+            val url = java.net.URL("https://$host/")
+            val conn = url.openConnection() as javax.net.ssl.HttpsURLConnection
+            conn.connectTimeout = 8000
+            conn.readTimeout = 8000
+            conn.connect()
+            val cert = conn.serverCertificates[0] as java.security.cert.X509Certificate
+            val spkiSha256 = MessageDigest.getInstance("SHA-256")
+                .digest(cert.publicKey.encoded)
+                .joinToString("") { b -> "%02x".format(b.toInt() and 0xff) }
+            val key = "certpin.$host"
+            val saved = securePrefs.getString(key, null)
+            if (saved == null) {
+                securePrefs.edit().putString(key, spkiSha256).apply()
+                mapOf("status" to "new", "host" to host, "pin" to spkiSha256)
+            } else if (saved.equals(spkiSha256, ignoreCase = true)) {
+                mapOf("status" to "ok", "host" to host)
+            } else {
+                mapOf(
+                    "status" to "changed", "host" to host,
+                    "expected" to saved, "actual" to spkiSha256,
+                )
+            }
+        } catch (e: Exception) {
+            CrashLogger.log("certpin", e)
+            mapOf("status" to "error", "host" to host, "error" to (e.message ?: "unknown"))
         }
     }
 
@@ -1029,6 +1170,63 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
         }
     }
 
+    /// 附近赛道导航：按优先级显式拉起已安装的地图 App（高德/百度/腾讯/Google），
+    /// 多个都装了就交给系统选择器；都没装再用通用 geo: URI 兜底并把结果回给 Dart。
+    /// 坐标统一是 WGS-84：高德 dev=0、百度 coord_type=wgs84、Google 直接接受。
+    /// Android 11+ 必须在 Manifest <queries> 声明这些包名，否则 resolveActivity
+    /// 会误判"未安装"，按钮表现为点了没反应。
+    private fun startMapNavigation(lat: Double, lon: Double, name: String): Boolean {
+        val latS = lat.toString()
+        val lonS = lon.toString()
+        val label = Uri.encode(name.ifBlank { "赛道" })
+        val candidates = LinkedHashMap<String, Intent>()
+
+        fun addCandidate(pkg: String, uri: String) {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
+                setPackage(pkg)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (packageManager.resolveActivity(intent, 0) != null) candidates[pkg] = intent
+        }
+
+        addCandidate(
+            "com.autonavi.minimap",
+            "amapuri://route/plan/?sourceApplication=drivetrack&dlat=$latS&dlon=$lonS&dname=$label&dev=0&t=0"
+        )
+        addCandidate(
+            "com.baidu.BaiduMap",
+            "baidumap://map/direction?destination=lat:$latS,lon:$lonS&coord_type=wgs84&mode=driving&src=drivetrack"
+        )
+        addCandidate(
+            "com.tencent.map",
+            "qqmap://map/routeplan?type=drive&to=$label&tocoord=$latS,$lonS&coord_type=wgs84&referer=drivetrack"
+        )
+        addCandidate(
+            "com.google.android.apps.maps",
+            "https://www.google.com/maps/dir/?api=1&destination=$latS,$lonS&travelmode=driving"
+        )
+
+        // 兜底：其他能处理 geo: 的地图 App（含系统地图），同样进选择器。
+        val generic = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("geo:$latS,$lonS?q=$latS,$lonS($label)")
+        ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        if (packageManager.resolveActivity(generic, 0) != null) candidates["geo"] = generic
+
+        if (candidates.isEmpty()) return false
+        val intents = candidates.values.toList()
+        val launch = if (intents.size == 1) {
+            intents.first()
+        } else {
+            Intent.createChooser(intents.first(), "选择地图导航").apply {
+                putExtra(Intent.EXTRA_INITIAL_INTENTS, intents.drop(1).toTypedArray())
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        startActivity(launch)
+        return true
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // 原生崩溃落盘：后台闪退后至少能在设置页导出堆栈。
@@ -1394,6 +1592,19 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                         }
                         startActivity(intent)
                         result.success(null)
+                    }
+                    // v1.8.5 test24 附近赛道：之前只有 Dart 调用、原生没有分支，
+                    // 点击必然 MissingPluginException（表现为"点了没反应"）。
+                    "startNavigation" -> {
+                        try {
+                            val lat = call.argument<Double>("lat") ?: 0.0
+                            val lon = call.argument<Double>("lon") ?: 0.0
+                            val name = call.argument<String>("name") ?: ""
+                            result.success(startMapNavigation(lat, lon, name))
+                        } catch (e: Exception) {
+                            CrashLogger.log("startNavigation", e)
+                            result.success(false)
+                        }
                     }
                     // 残留调用兼容：旧名只走 foreground 一步，不再打包后台/通知/蓝牙。
                     // 打包是 v0.1.0 的 bug 根因（见 requestStep 注释），切勿恢复打包逻辑。
@@ -2036,6 +2247,21 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                         val key = call.argument<String>("key") ?: ""
                         secureDeleteValue(key)
                         result.success(null)
+                    }
+                    // v1.9.0 安全加固：签名完整性 + 运行环境检测。
+                    "getAppIntegrity" -> {
+                        result.success(
+                            mapOf(
+                                "signatureSha256" to currentSignatureSha256(),
+                                "signatureTrusted" to isSignatureTrusted(),
+                                "rooted" to isDeviceRooted(),
+                            ) + detectDebugAndHooks()
+                        )
+                    }
+                    // 证书锁定（TOFU）：只认云端网关域名，变更只上报不阻断。
+                    "checkCloudCertPin" -> {
+                        val host = call.argument<String>("host") ?: ""
+                        result.success(checkCloudCertPin(host))
                     }
                     else -> result.notImplemented()
                 }

@@ -60,7 +60,7 @@ Future<void> main() async {
       onCloudPostTap: (id) => tapped = id,
     )));
     await tester.pump();
-    expect(find.text('张三  测试地点'), findsOneWidget);
+    expect(find.text('张三'), findsOneWidget);
     expect(find.text('云端'), findsOneWidget);
     await tester.tap(find.text('云端'));
     await tester.pump();
@@ -99,8 +99,8 @@ Future<void> main() async {
     // 切到"赛道"标签（第 2 个）。
     await tester.tap(find.text('赛道'));
     await tester.pumpAndSettle();
-    expect(find.text('赛道用户  测试地点'), findsOneWidget);
-    expect(find.text('街道用户  测试地点'), findsNothing);
+    expect(find.text('赛道用户'), findsOneWidget);
+    expect(find.text('街道用户'), findsNothing);
   });
 
   testWidgets('街道标签只显示街道类别动态', (tester) async {
@@ -113,8 +113,8 @@ Future<void> main() async {
     await tester.pump();
     await tester.tap(find.text('街道'));
     await tester.pumpAndSettle();
-    expect(find.text('街道用户  测试地点'), findsOneWidget);
-    expect(find.text('赛道用户  测试地点'), findsNothing);
+    expect(find.text('街道用户'), findsOneWidget);
+    expect(find.text('赛道用户'), findsNothing);
   });
 
   testWidgets('顶部板块支持左右滑动切换', (tester) async {
@@ -132,8 +132,8 @@ Future<void> main() async {
       800,
     );
     await tester.pumpAndSettle();
-    expect(find.text('赛道用户  测试地点'), findsOneWidget);
-    expect(find.text('街道用户  测试地点'), findsNothing);
+    expect(find.text('赛道用户'), findsOneWidget);
+    expect(find.text('街道用户'), findsNothing);
     // 赛道 → 推荐（右滑），两条都回来。
     await tester.fling(
       find.text('赛道'),
@@ -141,8 +141,8 @@ Future<void> main() async {
       800,
     );
     await tester.pumpAndSettle();
-    expect(find.text('赛道用户  测试地点'), findsOneWidget);
-    expect(find.text('街道用户  测试地点'), findsOneWidget);
+    expect(find.text('赛道用户'), findsOneWidget);
+    expect(find.text('街道用户'), findsOneWidget);
   });
 
   testWidgets('无本机无云端时显示空态', (tester) async {

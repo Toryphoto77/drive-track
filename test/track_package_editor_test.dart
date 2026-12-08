@@ -307,8 +307,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // 五张工具卡片。
-      for (final label in ['起点', '终点', '龙门架', '分段点', '轮廓点']) {
+      // 四张工具卡片。
+      for (final label in ['起点', '终点', '分段点', '轮廓点']) {
         expect(find.text(label), findsWidgets);
       }
       expect(find.text('100%'), findsOneWidget);
@@ -341,6 +341,39 @@ void main() {
       await tester.pump();
       // 切换后仍在页内、无报错；分段工具卡片高亮（红边框容器存在）。
       expect(find.text('分段点'), findsWidgets);
+    });
+  });
+
+  group('点位互吸', () {
+    test('近邻点精确吸附，超出半径不吸附', () {
+      const anchor = GeoPoint(31.2000, 121.4050);
+      final near = nudgeGeoPoint(anchor, northM: 4, eastM: 3);
+      expect(snapPointToNeighbor(near, [anchor]), anchor);
+      final far = nudgeGeoPoint(anchor, northM: 40, eastM: 0);
+      expect(snapPointToNeighbor(far, [anchor]), far);
+      expect(pointsOverlap(near, anchor), isTrue);
+      expect(pointsOverlap(far, anchor), isFalse);
+    });
+
+    test('分开邻近点：沿中心线偏移到互吸半径之外', () {
+      const start = GeoPoint(31.2000, 121.4000);
+      final moved = detachPointFromNeighbors(
+        start,
+        const [start],
+        centerline: _squareLine(),
+      );
+      expect(polylineLengthM([moved, start]), greaterThan(editorPointSnapRadiusM));
+    });
+
+    testWidgets('编辑页提供分开邻近点入口', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TrackPackageEditorPage(package: _pkg(), onSave: (_) {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('separateOverlap')), findsOneWidget);
+      expect(find.text('分开邻近点'), findsOneWidget);
     });
   });
 

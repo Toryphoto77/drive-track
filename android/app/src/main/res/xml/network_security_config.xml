@@ -17,6 +17,10 @@
         <!-- 常见本地热点网关（DriveTrack 设备 / Android 热点 / iPhone 热点） -->
         <domain includeSubdomains="false">192.168.4.1</domain>
         <domain includeSubdomains="false">192.168.43.1</domain>
+        <!-- DJI Osmo Action 相机 AP：BLE 配对后走 192.168.2.1 下载原片 -->
+        <domain includeSubdomains="false">192.168.2.1</domain>
+        <!-- GoPro 相机 AP 常见网关 -->
+        <domain includeSubdomains="false">10.5.5.1</domain>
         <domain includeSubdomains="false">172.20.10.1</domain>
     </domain-config>
 </network-security-config>

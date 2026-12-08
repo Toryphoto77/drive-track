@@ -34,7 +34,6 @@ TrackPackage _pkg({
     lengthM: 5000,
     start: const GeoPoint(31.3376, 121.2223),
     finish: const GeoPoint(31.3376, 121.2223),
-    gantry: const GeoPoint(31.3378, 121.2226),
     pitIn: pitIn,
     pitOut: pitOut,
     sectorPoints: sectors,
@@ -120,7 +119,7 @@ void main() {
         // 工具卡片与点列表各出现一次。
         expect(find.text(label), findsWidgets);
       }
-      // 起点/终点/龙门架已设，维修区两行未设置。
+      // 起点/终点已设，维修区两行未设置。
       expect(find.text('未设置'), findsNWidgets(2));
     });
 

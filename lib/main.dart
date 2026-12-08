@@ -1064,6 +1064,24 @@ class _HomePageState extends State<HomePage>
         '${t.currentCompletedSectorsMs.length}';
   }
 
+  /// 分段「个人最佳」参照（ms/段）：历史行程最佳 与 本次会话已完成
+  /// 计入圈最佳的较小值。分段卡片刷紫与地图轮廓刷色共用此口径。
+  ///
+  /// 修复（用户实测）：紫色原本只比历史行程最佳（_trackSectorBests，
+  /// 行程保存后才刷新），本次会话刚跑出的最快圈不在其中。于是第 4 圈
+  /// 即使明显放慢，只要仍快于旧的历史最佳就被刷成紫色，与卡片底部
+  /// “紫 = 个人最佳分段”的描述不符。把本次会话已完成圈的最佳并入
+  /// 参照后，慢于会话最快圈的分段会正确降级为黄 / 绿。
+  /// 当前正在跑的圈（number >= currentLapNumber）不参与，避免自比。
+  List<int> _mergedSectorBests(String trackKey) {
+    final timer = liveLapTimer;
+    return mergedSectorBests(
+      _trackSectorBests[trackKey] ?? const <int>[],
+      timer?.laps ?? const <Lap>[],
+      timer?.currentLapNumber ?? 0,
+    );
+  }
+
   /// 逐点分段刷色（紫 = 快于该赛道历史最佳分段；绿 = 快于上一计入圈；
   /// 黄 = 慢于上一计入圈；null = 无可比数据，沿用速度色）。
   ///
@@ -1084,7 +1102,7 @@ class _HomePageState extends State<HomePage>
         : (st.id.isNotEmpty ? st.id : 'name:${st.nameCn}');
     final bestRaw = trackKey.isEmpty
         ? const <int>[]
-        : (_trackSectorBests[trackKey] ?? const <int>[]);
+        : _mergedSectorBests(trackKey);
     final currentNo = timer.currentLapNumber;
     final completed = timer.currentCompletedSectorsMs;
 
@@ -1410,6 +1428,9 @@ class _HomePageState extends State<HomePage>
           durationS: r.durationS,
           maxSpeedKmh: r.maxSpeedKmh,
           isTrackMode: false,
+          // 用户名下方显示车型：优先车型名，没填车型时退回品牌。
+          vehicleBrand: profile?.vehicleBrand ?? '',
+          vehicleModel: profile?.vehicleModel ?? '',
         ));
       }
       if (mounted) setState(() => _feedCloudPosts = posts);
@@ -2248,6 +2269,41 @@ class _HomePageState extends State<HomePage>
     return curMs - ref.lap.durationMs;
   }
 
+  /// 赛中实时 Delta（按赛道位置的连续 delta，v1.9.1）：
+  /// 当前圈跑到此刻的已用时长 − 参照圈跑到同一赛道进度的已用时长。
+  /// 负值 = 此刻比参照圈快，正值 = 慢；每个定位点都会更新。
+  ///
+  /// 与旧的 liveDeltaMsFor（预测圈 − 最佳圈，分段级、段内常数）不同：
+  /// 这是用户要的“此刻这个位置我比参照圈快/慢”。参照圈用
+  /// _trackReference 的设置口径（本节最佳 / 历史最佳 / 指定圈），
+  /// 点集必须是参照圈那一圈（lapSliceFrom 切出），不是整节轨迹。
+  /// 有中心线才算得出进度；算不出返回 null，由调用方回退分段级 Delta。
+  int? _livePositionDeltaMs() {
+    final timer = liveLapTimer;
+    final pkg = selectedPackage;
+    if (timer == null || pkg == null || !pkg.hasCenterline || pkg.start == null) {
+      return null;
+    }
+    final ref = _trackReference();
+    if (ref.lap == null || ref.points.length < 2) return null;
+    final lapStart = timer.currentLapStartMs;
+    if (lapStart == null) return null;
+    final now = rec.lastFixTimeMs > 0 ? rec.lastFixTimeMs : lapStart;
+    final currentPoints = rec.points
+        .where((p) => p.timeMs >= lapStart && p.timeMs <= now)
+        .toList();
+    if (currentPoints.length < 2) return null;
+    final referencePoints = lapSliceFrom(ref.points, ref.lap!);
+    if (referencePoints.length < 2) return null;
+    return positionDeltaMs(
+      centerline: pkg.centerline,
+      start: pkg.start!,
+      currentPoints: currentPoints,
+      referencePoints: referencePoints,
+      reversed: timer.centerlineReversed,
+    );
+  }
+
   /// 当前分段相对 ghost 参照圈的 delta（ms）。
   int? _currentSectorDeltaVsGhost() {
     final ref = _effectiveGhostRef();
@@ -2506,15 +2562,16 @@ class _HomePageState extends State<HomePage>
     // 中心线传入逻辑不动（仍走 lapTimerCenterlineForPackage）。
     GeoPoint? pitIn;
     GeoPoint? pitOut;
-    if (pkg != null && pkg.start != null && rec.points.isNotEmpty) {
+    final packageStart = pkg?.start;
+    if (pkg != null && packageStart != null && rec.points.isNotEmpty) {
       final d = haversineM(
-        pkg.start!.lat,
-        pkg.start!.lon,
+        packageStart.lat,
+        packageStart.lon,
         rec.points.first.lat,
         rec.points.first.lon,
       );
       if (d < 500) {
-        startFinish = pkg.start!;
+        startFinish = packageStart;
         sectors = ts.sectorMode == TrackSectorMode.threeSegment
             ? pkg.sectorPoints
             : const <GeoPoint>[];
@@ -8116,8 +8173,11 @@ class _HomePageState extends State<HomePage>
                   final laps = timer?.laps ?? const <Lap>[];
                   final bestMs = timer?.bestLap?.durationMs;
                   // F1 式分段刷色数据（见 track_session_display.dart）：
-                  // - 紫 = 快于本赛道个人历史最佳分段：只取历史行程，
-                  //   不含正在跑的本次（_trackSectorBests 在保存后才刷新）；
+                  // - 紫 = 快于个人最佳分段：历史行程最佳 与 本次会话
+                  //   已完成计入圈最佳的较小值（_mergedSectorBests）。
+                  //   v1.9.1 修复：原只比历史行程（保存后才刷新），导致
+                  //   放慢圈仍被旧历史最佳刷成紫；纳入会话最佳后，慢于
+                  //   会话最快圈的分段正确降级为黄 / 绿。
                   // - 绿/黄 = 快于 / 慢于上一计入成绩的圈：出场圈、无效圈
                   //   不参与比较，否则第 2 圈会被慢速出场圈刷成一片绿。
                   final st = selectedTrack;
@@ -8126,7 +8186,7 @@ class _HomePageState extends State<HomePage>
                       : (st.id.isNotEmpty ? st.id : 'name:${st.nameCn}');
                   final bestSectorsRaw = trackKey.isEmpty
                       ? const <int>[]
-                      : (_trackSectorBests[trackKey] ?? const <int>[]);
+                      : _mergedSectorBests(trackKey);
                   final sectorBestTimesMs = <int?>[
                     for (final v in bestSectorsRaw) v > 0 ? v : null,
                   ];
@@ -8157,11 +8217,14 @@ class _HomePageState extends State<HomePage>
                   final predictedMs = timer?.predictedLapMsVs(
                     _trackReference().lap,
                   );
-                  final liveDelta = liveDeltaMsFor(
-                    predictedLapMs: predictedMs,
-                    bestLapMs: _trackReference().lap?.durationMs,
-                    hasSectorPoints: hasSectorPoints,
-                  );
+                  // v1.9.1：优先按赛道位置逐点算实时 Delta（此刻快慢），
+                  // 有中心线且进度可算时用它；否则回退分段级 Delta。
+                  final liveDelta = _livePositionDeltaMs() ??
+                      liveDeltaMsFor(
+                        predictedLapMs: predictedMs,
+                        bestLapMs: _trackReference().lap?.durationMs,
+                        hasSectorPoints: hasSectorPoints,
+                      );
                   final currentSectorIndex =
                       hasSectorPoints && completedTimes.length < labels.length
                       ? completedTimes.length
@@ -8184,6 +8247,7 @@ class _HomePageState extends State<HomePage>
                             rec.state == RecState.paused,
                         sectorDeltasMs: sectorDeltasMs,
                         showDelta: _showTrackDelta,
+                        deltaSensitivity: _trackSettings.deltaSensitivity,
                         // 卡丁车用精简档（大数字 + Delta 边缘条）。
                         compact: rec.mode == TripMode.kart,
                         sectorTimesMs: completedTimes,
@@ -8653,11 +8717,12 @@ class _HomePageState extends State<HomePage>
           : (timer.sectorPoints.length >= 2
                 ? const ['S1', 'S2', 'S3']
                 : const ['S1', 'S2']);
-      final liveDelta = liveDeltaMsFor(
-        predictedLapMs: timer?.predictedLapMsVs(_trackReference().lap),
-        bestLapMs: _trackReference().lap?.durationMs,
-        hasSectorPoints: hasSectorPoints,
-      );
+      final liveDelta = _livePositionDeltaMs() ??
+          liveDeltaMsFor(
+            predictedLapMs: timer?.predictedLapMsVs(_trackReference().lap),
+            bestLapMs: _trackReference().lap?.durationMs,
+            hasSectorPoints: hasSectorPoints,
+          );
       final timerPaused =
           (timer?.isPaused ?? false) || rec.state == RecState.paused;
       final map = RecordingMapPage(
@@ -8807,11 +8872,12 @@ class _HomePageState extends State<HomePage>
     final bestMs = timer?.bestLap?.durationMs;
     final reference = _trackReference().lap;
     final hasSectorPoints = timer != null && timer.sectorPoints.isNotEmpty;
-    final liveDelta = liveDeltaMsFor(
-      predictedLapMs: timer?.predictedLapMsVs(reference),
-      bestLapMs: reference?.durationMs,
-      hasSectorPoints: hasSectorPoints,
-    );
+    final liveDelta = _livePositionDeltaMs() ??
+        liveDeltaMsFor(
+          predictedLapMs: timer?.predictedLapMsVs(reference),
+          bestLapMs: reference?.durationMs,
+          hasSectorPoints: hasSectorPoints,
+        );
     final combinedG = math.sqrt(
       rec.smoothLong * rec.smoothLong + rec.smoothLat * rec.smoothLat,
     );

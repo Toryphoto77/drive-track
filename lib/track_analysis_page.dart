@@ -76,6 +76,7 @@ import 'track_analysis_geo.dart';
 import 'track_analysis_pro_page.dart';
 import 'track_day_log.dart';
 import 'track_day_summary_page.dart';
+import 'track_library.dart';
 import 'trip_detail_modules.dart';
 import 'track_catalog.dart';
 import 'track_sector_data.dart';
@@ -385,6 +386,10 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   List<SectorEvidence> _evidence = const [];
   TrackSectorData? _resolvedSector;
 
+  /// 赛道包：弯角号 / 分段点的唯一权威来源，异步读入。
+  /// 没有包或包里没有弯角表时，走线图不自动编号，避免假弯号。
+  TrackPackage? _package;
+
   /// 本节 setup 快照（胎压 / 油量 / 天气），异步读入。
   SessionSetup? _setup;
 
@@ -427,6 +432,16 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   /// 读本机分段证据与本节 setup 快照（都不阻塞首帧；失败保持空）。
   Future<void> _loadSessionExtras() async {
     final trackId = widget.trip.trackId;
+    // 赛道包单独读：包损坏不能连累分段证据。
+    if (trackId != null) {
+      try {
+        final pkg = (await TrackLibraryService.instance.loadAll())
+            .packageById(trackId);
+        if (mounted) setState(() => _package = pkg);
+      } catch (_) {
+        // 没有包/包损坏时只影响地图标注，不影响圈速统计。
+      }
+    }
     try {
       final setup = await TrackDayLogService.instance.loadFor(widget.trip.id);
       if (mounted && setup != null) setState(() => _setup = setup);
@@ -1967,10 +1982,14 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     // 走线卡补充：弯角号 / 分段起点标注。优先用分析圈（单圈）算，
     // 无圈时用整节轨迹算（同一弯在整节上按像素距离去重，只标一次）；
     // 分段分数只在单圈切片上有意义，无分析圈时不画，避免错位。
-    final markSlice = replaySlice ?? wholeSlice;
-    final marks = <_TrackMark>[
-      if (markSlice != null) ..._cornerMarksFor(markSlice),
-      if (replaySlice != null) ..._sectorMarksFor(replaySlice, _sectorData),
+    // 弯号 / 分段点只认赛道包：包里没有弯角表就不标弯号，
+    // 避免把轨迹抖动识别成的“弯”冒充官方编号。
+    final packageMarks = analysisMarksForPackage(_package);
+    final hasPackageSectors = packageMarks.any((m) => !m.corner);
+    final marks = <AnalysisTrackMark>[
+      ...packageMarks,
+      if (!hasPackageSectors && replaySlice != null)
+        ..._sectorMarksFor(replaySlice, _sectorData),
     ];
     // 走线卡补充：弯段坡度复用“赛道高差剖面”同一算法。
     final cornerGrades = pts.length >= 2
@@ -2137,12 +2156,22 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                       ),
                   ],
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  s.t(
+                    '弯号 / 分段起点取自赛道包；包里没有弯角表时不自动编号，'
+                    '没有分段点时只显示已核证据分界。',
+                    'Corner numbers and sector starts come from the track package. '
+                    'No auto-numbering when the package has no corner table.',
+                  ),
+                  style: const TextStyle(color: Colors.white38, fontSize: 10),
+                ),
                 if (cornerGrades.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
                     s.t(
-                      '弯段坡度（同高差剖面口径）',
-                      'Corner grades (same as elevation profile)',
+                      '弯段坡度（轨迹识别段，非官方弯号）',
+                      'Detected bend grades (not official corner numbers)',
                     ),
                     style: const TextStyle(
                       color: Colors.white70,
@@ -2157,7 +2186,7 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                     children: [
                       for (final g in cornerGrades.take(6))
                         Text(
-                          '${s.t('弯', 'C')}${g.cornerIndex} '
+                          '${s.t('识别段', 'Seg')}${g.cornerIndex} '
                           '${_signedPct(g.gradePct)}',
                           style: TextStyle(
                             color: g.gradePct >= 0
@@ -4841,7 +4870,7 @@ class _SeriesPainter extends CustomPainter {
 
 /// 走线图标注点（弯角号 / 分段起点）：地理坐标由调用方按分析圈算好，
 /// 卫星底图与示意走线共用同一批点，避免两种画法各算一遍、位置对不上。
-class _TrackMark {
+class AnalysisTrackMark {
   final double lat;
   final double lon;
   final String label;
@@ -4849,30 +4878,33 @@ class _TrackMark {
   /// true = 弯角号（橙底白字圆点）；false = 分段起点（黄色菱形）。
   final bool corner;
 
-  const _TrackMark(this.lat, this.lon, this.label, {required this.corner});
+  const AnalysisTrackMark(this.lat, this.lon, this.label, {required this.corner});
 }
 
-/// 弯角号标记：取分析圈实测点的弯心位置，按出现顺序编号（1..N）。
-/// 点不足 5 个时 [analyzeCorners] 返回空表，这里同样不编造。
-List<_TrackMark> _cornerMarksFor(_LapSlice slice) {
-  if (slice.points.length < 5) return const [];
-  final out = <_TrackMark>[];
-  for (final c in analyzeCorners(slice.points)) {
-    if (c.apexIndex < 0 || c.apexIndex >= slice.points.length) continue;
-    final p = slice.points[c.apexIndex];
-    out.add(_TrackMark(p.lat, p.lon, '${c.index}', corner: true));
+/// 赛道包标记：弯号取包里的 corners.number，分段起点取 sectorPoints
+/// （编辑器里是 S1 / S2）。包里没有就留空，不用轨迹识别结果冒充。
+List<AnalysisTrackMark> analysisMarksForPackage(TrackPackage? pkg) {
+  if (pkg == null) return const [];
+  final out = <AnalysisTrackMark>[];
+  for (final c in pkg.corners) {
+    if (c.number <= 0) continue;
+    out.add(AnalysisTrackMark(c.point.lat, c.point.lon, '${c.number}', corner: true));
+  }
+  for (var i = 0; i < pkg.sectorPoints.length && i < 2; i++) {
+    final p = pkg.sectorPoints[i];
+    out.add(AnalysisTrackMark(p.lat, p.lon, 'S${i + 1}', corner: false));
   }
   return out;
 }
 
-/// 分段起点标记：按圈距离分数在实测走线上取最近点，标签 S2/S3
-/// （第一个分界点是 S2 的起点，第二个是 S3 的起点）。无分界点
-/// （扇区待核）时返回空表，不硬标 S1/S2/S3。
-List<_TrackMark> _sectorMarksFor(_LapSlice slice, TrackSectorData? data) {
+/// 无赛道包分段点时的兜底：按圈距离分数在实测走线上取最近点，
+/// 标签与编辑器一致用 S1/S2（表示第 1 / 第 2 个分界点）。
+/// 无分界点时返回空表，不硬标分段。
+List<AnalysisTrackMark> _sectorMarksFor(_LapSlice slice, TrackSectorData? data) {
   if (data == null || !data.hasBoundaries || slice.totalDistance <= 0) {
     return const [];
   }
-  final out = <_TrackMark>[];
+  final out = <AnalysisTrackMark>[];
   for (var i = 0; i < data.boundaries.length; i++) {
     final target = data.boundaries[i] * slice.totalDistance;
     var idx = 0;
@@ -4885,7 +4917,7 @@ List<_TrackMark> _sectorMarksFor(_LapSlice slice, TrackSectorData? data) {
       }
     }
     final p = slice.points[idx];
-    out.add(_TrackMark(p.lat, p.lon, 'S${i + 2}', corner: false));
+    out.add(AnalysisTrackMark(p.lat, p.lon, 'S${i + 1}', corner: false));
   }
   return out;
 }
@@ -4986,7 +5018,7 @@ class _TrackLineDiagram extends StatefulWidget {
   final List<OutlinePoint>? catalogOutline;
 
   /// 弯角号 / 分段起点标注；空列表时不画。
-  final List<_TrackMark> marks;
+  final List<AnalysisTrackMark> marks;
 
   /// 是否开启缩放 / 拖动交互（分析页主示意开启；每圈小卡片关闭）。
   final bool interactive;
@@ -5148,7 +5180,7 @@ class _TrackLinePainter extends CustomPainter {
   final int scrubIndex;
   final _LapSlice? referenceSlice;
   final List<OutlinePoint>? catalogOutline;
-  final List<_TrackMark> marks;
+  final List<AnalysisTrackMark> marks;
   final bool useGcj;
   final double scale;
   final Offset translate;
@@ -5418,7 +5450,7 @@ class _SatelliteTrackMap extends StatefulWidget {
   final double height;
 
   /// 弯角号 / 分段起点标注（与示意走线共用同一批地理点）。
-  final List<_TrackMark> marks;
+  final List<AnalysisTrackMark> marks;
 
   const _SatelliteTrackMap({
     required this.slice,

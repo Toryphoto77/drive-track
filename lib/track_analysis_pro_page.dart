@@ -19,6 +19,7 @@ import 'models.dart';
 import 'native.dart';
 import 'store.dart';
 import 'track_analysis_pro_data.dart';
+import 'track_frame.dart';
 import 'track_library.dart';
 import 'track_sector_data.dart';
 import 'track_sector_evidence.dart';
@@ -153,6 +154,101 @@ class _TracePainter extends CustomPainter {
   bool shouldRepaint(covariant _TracePainter old) => true;
 }
 
+/// 横向走线带：中部为多圈均值，半透明带为 ±1 标准差，细线为单圈走线。
+class _LateralBandPainter extends CustomPainter {
+  final List<LateralBucket> buckets;
+  final List<List<({double progress, double lateralM})>> lapLines;
+  final List<Color> colors;
+  final double maxAbsM;
+  final double cursor;
+
+  _LateralBandPainter({
+    required this.buckets,
+    required this.lapLines,
+    required this.colors,
+    required this.maxAbsM,
+    required this.cursor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF17171A),
+    );
+    final mid = size.height / 2;
+    final half = size.height / 2 - 12;
+    final span = maxAbsM <= 0 ? 1.0 : maxAbsM;
+    final grid = Paint()
+      ..color = const Color(0xFF2B2B30)
+      ..strokeWidth = 0.5;
+    for (final f in const [0.25, 0.5, 0.75]) {
+      canvas.drawLine(Offset(0, size.height * f), Offset(size.width, size.height * f), grid);
+    }
+    canvas.drawLine(
+      Offset(0, mid),
+      Offset(size.width, mid),
+      Paint()
+        ..color = const Color(0xFF5A5A62)
+        ..strokeWidth = 1,
+    );
+
+    double y(double d) => mid - (d / span).clamp(-1.0, 1.0) * half;
+
+    if (buckets.length >= 2) {
+      final sorted = [...buckets]
+        ..sort((a, b) => a.progress.compareTo(b.progress));
+      final band = Path();
+      band.moveTo(sorted.first.progress * size.width,
+          y(sorted.first.meanM + sorted.first.stdM));
+      for (final b in sorted) {
+        band.lineTo(b.progress * size.width, y(b.meanM + b.stdM));
+      }
+      for (final b in sorted.reversed) {
+        band.lineTo(b.progress * size.width, y(b.meanM - b.stdM));
+      }
+      band.close();
+      canvas.drawPath(band, Paint()..color = const Color(0x334DD0E1));
+      final mean = Paint()
+        ..color = const Color(0xFF4DD0E1)
+        ..strokeWidth = 2;
+      for (var i = 1; i < sorted.length; i++) {
+        canvas.drawLine(
+          Offset(sorted[i - 1].progress * size.width, y(sorted[i - 1].meanM)),
+          Offset(sorted[i].progress * size.width, y(sorted[i].meanM)),
+          mean,
+        );
+      }
+    }
+
+    canvas.drawLine(
+      Offset(cursor * size.width, 0),
+      Offset(cursor * size.width, size.height),
+      Paint()
+        ..color = const Color(0xFFFFFFFF)
+        ..strokeWidth = 1,
+    );
+
+    for (var li = 0; li < lapLines.length; li++) {
+      final line = lapLines[li];
+      if (line.length < 2) continue;
+      final paint = Paint()
+        ..color = colors[li % colors.length]
+        ..strokeWidth = 1.4;
+      for (var i = 1; i < line.length; i++) {
+        canvas.drawLine(
+          Offset(line[i - 1].progress * size.width, y(line[i - 1].lateralM)),
+          Offset(line[i].progress * size.width, y(line[i].lateralM)),
+          paint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LateralBandPainter old) => true;
+}
+
 class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
   /// 进阶页只用于对比/展示，超过这个点数会对单圈等距抽样。
   /// 原始 Trip.points 不改动，VBO 导出和成绩统计仍用全量点。
@@ -179,6 +275,7 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
   int _channel = 0;
   double _measureFrom = 0.15;
   double _measureTo = 0.85;
+  double _lineCursor = 0.5;
   int _sectorMode = 0;
   TrackSectorData? _customSector;
   bool _loading = false;
@@ -190,6 +287,30 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
   IdealLapTrace? _idealCache;
 
   List<GeoPoint> _centerline = const [];
+
+  TrackFrameProjector? _frameProjector;
+  int _frameRevision = -1;
+  List<DetectedCorner>? _cornerCache;
+  int _cornerRevision = -1;
+
+  /// 赛道坐标投影层：只在中心线变化时重建，避免每帧重复扫全部分段。
+  TrackFrameProjector? get _frame {
+    if (_frameRevision != _centerlineRevision) {
+      _frameProjector = _centerline.length >= 2
+          ? TrackFrameProjector(centerline: _centerline)
+          : null;
+      _frameRevision = _centerlineRevision;
+    }
+    return _frameProjector;
+  }
+
+  List<DetectedCorner> get _corners {
+    if (_cornerRevision != _centerlineRevision) {
+      _cornerCache = detectCornersByCurvature(_centerline);
+      _cornerRevision = _centerlineRevision;
+    }
+    return _cornerCache ?? const [];
+  }
 
   Future<void> _loadCenterline() async {
     final id = widget.trip.trackId;
@@ -430,6 +551,16 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
         return slice.points.map((p) => p.alt).toList();
       case 4:
         return delta.map((d) => d / 1000).toList();
+      case 5:
+        final frame = _frame;
+        if (frame == null) {
+          return List<double>.filled(slice.points.length, 0);
+        }
+        return slice.points
+            .map(
+              (p) => frame.project(GeoPoint(p.lat, p.lon))?.lateralM ?? 0.0,
+            )
+            .toList();
       default:
         return slice.points.map((p) => p.speed * 3.6).toList();
     }
@@ -441,6 +572,7 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
     '纵向 G',
     '海拔 m',
     'Delta s',
+    '横向偏差 m',
   ][_channel];
 
   ({double min, double max}) _range(
@@ -633,6 +765,60 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
       _idealCache = ideal;
     }
 
+    // 走线分析：先投影到赛道坐标 (s, d)，再做一致性与事件统计。
+    final lineFrame = _frame;
+    final lapPointLists = [
+      for (final ref in selectedRefs) slices[ref.key]!.points,
+    ];
+    final lateralSeries = lineFrame == null
+        ? <List<({double progress, double lateralM})>>[]
+        : [
+            for (final points in lapPointLists)
+              [
+                for (final s in lineFrame.projectPoints(points))
+                  (
+                    progress: s.frame.progress,
+                    lateralM: s.frame.lateralM,
+                  ),
+              ],
+          ];
+    final lateralBands = lineFrame == null
+        ? const <LateralBucket>[]
+        : lateralBuckets(lineFrame, lapPointLists, bins: 40);
+    final consistency = lineFrame == null
+        ? null
+        : lineConsistencyScore(lineFrame, lapPointLists, bins: 40);
+    var lateralSpan = 3.0;
+    for (final band in lateralBands) {
+      lateralSpan = math.max(lateralSpan, (band.meanM + band.stdM).abs());
+    }
+    for (final line in lateralSeries) {
+      for (final s in line) {
+        lateralSpan = math.max(lateralSpan, s.lateralM.abs());
+      }
+    }
+    final brakeEvents = lineFrame == null
+        ? const <BrakeEvent>[]
+        : detectBrakeEvents(lineFrame, slices[base.key]!.points);
+    final cursorLabels = <String>[];
+    for (var i = 0; i < lateralSeries.length && i < selectedRefs.length; i++) {
+      var bestDelta = double.infinity;
+      var bestLateral = 0.0;
+      for (final s in lateralSeries[i]) {
+        final d = (s.progress - _lineCursor).abs();
+        if (d < bestDelta) {
+          bestDelta = d;
+          bestLateral = s.lateralM;
+        }
+      }
+      if (bestDelta.isFinite) {
+        cursorLabels.add(
+          '${selectedRefs[i].label} ${bestLateral >= 0 ? '+' : ''}'
+          '${bestLateral.toStringAsFixed(1)}m',
+        );
+      }
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFF121212),
       appBar: DtAppBar(title: const Text('进阶赛道分析')),
@@ -736,11 +922,18 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
                   Wrap(
                     spacing: 6,
                     children: [
-                      for (var i = 0; i < 5; i++)
+                      for (var i = 0; i < 6; i++)
                         ChoiceChip(
                           key: ValueKey('proChannel-$i'),
                           label: Text(
-                            const ['速度', '横向G', '纵向G', '海拔', 'Delta'][i],
+                            const [
+                              '速度',
+                              '横向G',
+                              '纵向G',
+                              '海拔',
+                              'Delta',
+                              '横向偏差',
+                            ][i],
                             style: const TextStyle(fontSize: 11),
                           ),
                           selected: _channel == i,
@@ -806,6 +999,97 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
                       '分段来自第 ${ideal.sourceLaps.join(' / ')} 圈；'
                       '为真实片段拼接，非连续跑圈。',
                       style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _card(
+              title: '走线分析 · 赛道坐标',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    lineFrame == null
+                        ? '当前记录没有可用赛道中心线，走线分析不可用。'
+                        : consistency == null
+                            ? '走线一致性：样本不足（至少 2 圈）。'
+                            : '走线一致性 ${consistency.toStringAsFixed(0)}/100 · '
+                                '横向带宽 ±1σ · 至少 2 圈才评分。',
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                  const SizedBox(height: 8),
+                  if (lineFrame != null && lateralBands.isNotEmpty)
+                    SizedBox(
+                      height: 160,
+                      child: LayoutBuilder(
+                        builder: (ctx, constraints) => RepaintBoundary(
+                          child: CustomPaint(
+                            painter: _LateralBandPainter(
+                              buckets: lateralBands,
+                              lapLines: lateralSeries,
+                              colors: _palette,
+                              maxAbsM: lateralSpan,
+                              cursor: _lineCursor,
+                            ),
+                            size: constraints.biggest,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox(
+                      height: 64,
+                      child: Center(
+                        child: Text(
+                          '中心线不足或全部点离场，未生成走线带',
+                          style: TextStyle(color: Colors.white38, fontSize: 12),
+                        ),
+                      ),
+                    ),
+                  Slider(
+                    key: const ValueKey('proLineCursor'),
+                    value: _lineCursor,
+                    min: 0,
+                    max: 1,
+                    divisions: 100,
+                    label: '${(_lineCursor * 100).toStringAsFixed(0)}%',
+                    onChanged: (v) => setState(() => _lineCursor = v),
+                  ),
+                  if (cursorLabels.isNotEmpty)
+                    Text(
+                      '${(_lineCursor * 100).toStringAsFixed(0)}% · '
+                      '${cursorLabels.join(' / ')}',
+                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '横轴 = 赛道进度，纵轴 = 相对中心线横向偏移（米）；'
+                    '正值在行进方向左侧。此图为赛道相对分析，不是经纬度绝对精度。',
+                    style: const TextStyle(color: Colors.white38, fontSize: 11),
+                  ),
+                  if (brakeEvents.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '重刹车事件（参照圈 ${base.label}）：',
+                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        for (final e in brakeEvents.take(12))
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(
+                              '${(e.progress * 100).toStringAsFixed(0)}% · '
+                              '${e.peakDecel.toStringAsFixed(1)} m/s²',
+                              style: const TextStyle(fontSize: 10),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ],
@@ -890,6 +1174,34 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
                     ),
                   const SizedBox(height: 8),
                   _sectorPreview(),
+                  const SizedBox(height: 10),
+                  Text(
+                    _corners.isEmpty
+                        ? '弯道参考：中心线不足或过稀，未识别到曲率弯道。'
+                        : '弯道参考（曲率识别，仅显示，不改变计时分段）：'
+                            ' ${_corners.length} 处',
+                    style: const TextStyle(color: Colors.white54, fontSize: 11),
+                  ),
+                  if (_corners.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          for (var i = 0; i < _corners.length && i < 16; i++)
+                            Chip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text(
+                                'T${i + 1} ${(_corners[i].startProgress * 100).toStringAsFixed(0)}%'
+                                ' · R${_corners[i].radiusM.toStringAsFixed(0)}m'
+                                ' · ${_corners[i].right ? '右' : '左'}',
+                                style: const TextStyle(fontSize: 10),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),

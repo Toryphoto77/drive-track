@@ -1,7 +1,7 @@
 name: drive_track
 description: "驰迹 DriveTrack：极简风轨迹记录 App（汽车 / 摩托 / 卡丁车）"
 publish_to: 'none'
-version: 1.8.8-test104+7111
+version: 1.8.9+7117
 
 environment:
   sdk: ^3.13.7
@@ -35,9 +35,9 @@ flutter:
     # 已从 assets 删除。桌面 alias 用的 mipmap 仍保留。
     - assets/app_icon_steering.png
     - assets/app_icon_checkered.png
-    # 赛道库种子数据（manifest + 包 JSON，随仓库走；缺失时库页回落内置迁移包）。
-    - data/tracks-manifest.json
-    - data/packages/
+    # 赛道库内置种子：加密二进制包（由 tools/build_tracks_bundle.py 从
+    # data/ 生成），不再把 manifest / 包 JSON 明文打进 APK。
+    - assets/tracks/tracks_bundle.dat
     - assets/fonts/Orbitron-OFL.txt
     - assets/fonts/RacingSansOne-OFL.txt
     # 工程师实时遥测台（赛道录制时由本机 HttpServer 提供给同网段电脑）。

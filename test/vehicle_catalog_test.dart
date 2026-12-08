@@ -120,11 +120,15 @@ void main() {
             trim.tankCapacityL,
             trim.consumptionLPer100Km,
           ];
-          expect(
-            numericValues.any((value) => value != null),
-            isTrue,
-            reason: '${trim.id} 至少应有一项真实参数',
-          );
+          // 新增车系只先落名录，参数待逐条核对；未核实配置项允许全空，
+          // 但标记为已核实的配置必须至少有一项真实参数。
+          if (trim.dataVerified) {
+            expect(
+              numericValues.any((value) => value != null),
+              isTrue,
+              reason: '${trim.id} 已核实配置至少应有一项真实参数',
+            );
+          }
           for (final value in numericValues) {
             expect(value == null || value > 0, isTrue, reason: trim.id);
           }
@@ -187,16 +191,19 @@ void main() {
     expect(model3.powerKw, greaterThan(0));
     for (final model in vehicleModelsForBrand('tesla')) {
       for (final trim in model.trims) {
+        // 新增车系参数待核实；已核实的纯电配置才要求功率到位。
+        if (!trim.dataVerified) continue;
         expect(trim.displacementCc, isNull, reason: trim.id);
         expect(trim.powerKw, isNotNull, reason: trim.id);
       }
     }
   });
 
-  test('纯电品牌配置均保留功率且排量留空', () {
+  test('纯电品牌已核实配置保留功率且排量留空', () {
     for (final brandId in ['byd', 'tesla', 'nio', 'xpeng', 'xiaomi']) {
       for (final model in vehicleModelsForBrand(brandId)) {
         for (final trim in model.trims) {
+          if (!trim.dataVerified) continue;
           expect(trim.displacementCc, isNull, reason: trim.id);
           expect(trim.powerKw, isA<double>(), reason: trim.id);
           expect(trim.powerKw, greaterThan(0), reason: trim.id);

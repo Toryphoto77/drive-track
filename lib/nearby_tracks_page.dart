@@ -658,41 +658,30 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // v1.8.5 test24：选中态显示"导航到这里"按钮，调起系统地图 App。
+            // 选中态显示纯箭头导航图标（无文字），调起系统地图 App。
             // 未选中只显示距离，保持列表简洁。
             if (selected && hit.anchor != null) ...[
-              InkWell(
-                onTap: () => _navigateTo(hit),
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary
-                        .withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.navigation,
-                        size: 13,
+              Tooltip(
+                message: S.of(context).t('导航到这里', 'Navigate here'),
+                child: InkWell(
+                  onTap: () => _navigateTo(hit),
+                  borderRadius: BorderRadius.circular(18),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary
+                          .withValues(alpha: 0.2),
+                      shape: BoxShape.circle,
+                      border: Border.all(
                         color: Theme.of(context).colorScheme.primary,
                       ),
-                      const SizedBox(width: 4),
-                      Text('导航',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                    ],
+                    ),
+                    child: Icon(
+                      Icons.navigation,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
                 ),
               ),
@@ -714,15 +703,25 @@ class _NearbyTracksPageState extends State<NearbyTracksPage> {
   Future<void> _navigateTo(NearbyTrackHit hit) async {
     final a = hit.anchor;
     if (a == null) return;
-    final ok = await Native.startNavigation(
-      lat: a.lat,
-      lon: a.lon,
-      name: hit.pkg.nameCn,
-    );
+    bool ok;
+    try {
+      ok = await Native.startNavigation(
+        lat: a.lat,
+        lon: a.lon,
+        name: hit.pkg.nameCn,
+      );
+    } catch (_) {
+      ok = false;
+    }
     if (!mounted) return;
     if (!ok) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.current.t('设备未安装任何地图 App，无法导航', 'No map app installed'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            S.of(context).t('设备未安装任何地图 App，无法导航', 'No map app installed'),
+          ),
+        ),
+      );
     }
   }
 }

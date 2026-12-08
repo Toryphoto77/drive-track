@@ -185,3 +185,51 @@ int? referenceElapsedMsAtProgress({
   }
   return null;
 }
+
+/// 按赛道位置的实时 Delta（ms）——赛中 Delta 的正确口径。
+///
+/// 含义：当前圈跑到「当前赛道进度」时已用时长，减去参照圈跑到
+/// **同一赛道进度**的已用时长。负值 = 此刻比参照圈快，正值 = 慢。
+/// 每个定位点都会更新，因为进度随点变化，不再是分段点才跳变。
+///
+/// 与分段级 Delta（预测圈 − 最佳圈）的区别：那个只在过 S1/S2 时
+/// 变化，段内是常数；本函数逐点连续，回答用户“此刻这个位置我比
+/// 上一圈快还是慢”。
+///
+/// [currentPoints] 当前圈的点（时间递增，至少 2 点）；
+/// [referencePoints] 参照圈已切好的单圈点（时间递增，至少 2 点）；
+/// 两者都投影到同一条 [centerline]，用 [start] 归一化起点。
+/// 任一环节算不出进度（中心线不足 / 投影失败 / 点数不足）返回 null，
+/// 调用方须回退到分段级 Delta 或显示占位，绝不编造。
+int? positionDeltaMs({
+  required List<GeoPoint> centerline,
+  required GeoPoint start,
+  required List<TrackPoint> currentPoints,
+  required List<TrackPoint> referencePoints,
+  bool reversed = false,
+}) {
+  if (centerline.length < 2 ||
+      currentPoints.length < 2 ||
+      referencePoints.length < 2) {
+    return null;
+  }
+  final curSeries = trackProgressSeries(
+    centerline: centerline,
+    start: start,
+    points: currentPoints,
+    reversed: reversed,
+  );
+  if (curSeries.length < 2) return null;
+  final progress = curSeries.last.progress;
+  final curT0 = curSeries.first.point.timeMs;
+  final curElapsed = (curSeries.last.point.timeMs - curT0).round();
+  final refElapsed = referenceElapsedMsAtProgress(
+    centerline: centerline,
+    start: start,
+    referencePoints: referencePoints,
+    progress: progress,
+    reversed: reversed,
+  );
+  if (refElapsed == null) return null;
+  return curElapsed - refElapsed;
+}

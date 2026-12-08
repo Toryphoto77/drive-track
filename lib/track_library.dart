@@ -15,7 +15,7 @@
 ///   2. 远端包仅当版本号高于本地同 id 包时才覆盖；
 ///   3. 远端 manifest 里没有的本地包（用户赛道、本地改动）原样保留；
 ///   4. 用户赛道（isUserTrack）与官方包分开存放，官方更新永不触碰。
-/// - 坐标空间严格区分：包里的 centerline / start / finish / gantry /
+/// - 坐标空间严格区分：包里的 centerline / start / finish /
 ///   sectorPoints 一律是经纬度（GeoPoint）；旧目录的归一化 0~1 示意
 ///   点列绝不换算成经纬度写入包里（否则计时错圈）。
 /// - 来源红线：只用 OSM（ODbL，库页署名 © OpenStreetMap contributors）
@@ -24,6 +24,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
 
@@ -74,8 +75,18 @@ const List<String> kTrackManifestSources = [
 
 /// 单个更新源的超时（连接与响应各 10 秒）。
 
-/// 随 App 打包的种子 manifest（工程 data/ 目录，进 assets）。
-const String kBundledManifestAsset = 'data/tracks-manifest.json';
+/// 随 App 打包的赛道种子包（二进制加密包）。
+/// 源码仓库的 data/ 目录仍是资源真源，但不再作为 Flutter asset 打进 APK，
+/// 避免拆包直接拿到明文赛道 JSON。
+const String kBundledTrackBundleAsset = 'assets/tracks/tracks_bundle.dat';
+
+/// 与 tools/build_tracks_bundle.py 完全一致的混淆密钥。
+/// 注意：客户端内密钥必然可被逆向，这层只挡静态拆包白拿，不是绝对加密。
+const List<int> _kTrackBundleKey = [
+  68, 114, 105, 118, 101, 84, 114, 97, 99, 107, 45, 84, 114, 97, 99, 107,
+  86, 97, 117, 108, 116, 45, 86, 49, 45, 50, 48, 50, 54,
+];
+const String _kTrackBundleMagic = 'DTTRKENC';
 
 /// OSM 署名（ODbL 要求保留，库页与关于页展示）。
 const String kOsmAttribution = '© OpenStreetMap contributors，ODbL';
@@ -225,9 +236,6 @@ class TrackPackage {
   final List<GeoPoint> sectorPoints;
   final String sectorNote;
 
-  /// 龙门架位置（经纬度；null = 待核）。
-  final GeoPoint? gantry;
-
   /// 起点 / 终点（经纬度；赛道起终线通常同点；null = 待核）。
   final GeoPoint? start;
   final GeoPoint? finish;
@@ -260,7 +268,6 @@ class TrackPackage {
     this.cornerSource,
     this.sectorPoints = const [],
     this.sectorNote = '',
-    this.gantry,
     this.start,
     this.finish,
     this.startNote = '',
@@ -309,7 +316,6 @@ class TrackPackage {
     String? cornerSource,
     List<GeoPoint>? sectorPoints,
     String? sectorNote,
-    GeoPoint? gantry,
     GeoPoint? start,
     GeoPoint? finish,
     String? startNote,
@@ -335,7 +341,6 @@ class TrackPackage {
       cornerSource: cornerSource ?? this.cornerSource,
       sectorPoints: sectorPoints ?? this.sectorPoints,
       sectorNote: sectorNote ?? this.sectorNote,
-      gantry: gantry ?? this.gantry,
       start: start ?? this.start,
       finish: finish ?? this.finish,
       startNote: startNote ?? this.startNote,
@@ -370,9 +375,6 @@ class TrackPackage {
     cornerSource: j['cornerSource'] as String?,
     sectorPoints: _geoListFromJson(j['sectorPoints']),
     sectorNote: (j['sectorNote'] as String?) ?? '',
-    gantry: j['gantry'] is Map<String, dynamic>
-        ? _geoFromJson(j['gantry'] as Map<String, dynamic>)
-        : null,
     start: j['start'] is Map<String, dynamic>
         ? _geoFromJson(j['start'] as Map<String, dynamic>)
         : null,
@@ -409,7 +411,6 @@ class TrackPackage {
         .map((p) => {'lat': p.lat, 'lon': p.lon})
         .toList(),
     'sectorNote': sectorNote,
-    'gantry': _geoToJson(gantry),
     'start': _geoToJson(start),
     'finish': _geoToJson(finish),
     'startNote': startNote,
@@ -784,6 +785,77 @@ class _LocalLibrary {
 }
 
 /// 赛道库服务：打包种子 + 本地覆盖层 + 用户赛道的合并与持久化。
+/// 解密后的内置种子包；只在内存里存在，不落明文文件。
+class _TrackBundle {
+  const _TrackBundle(this.dataVersion, this.packages);
+  final String dataVersion;
+  final List<TrackPackage> packages;
+}
+
+_TrackBundle? _trackBundleCache;
+
+/// 校验并解开内置混淆包。失败时返回 null，库页优雅回落内置迁移包。
+Uint8List _decodeTrackBundle(Uint8List raw) {
+  if (raw.length < 16) throw const FormatException('track bundle too short');
+  final magic = String.fromCharCodes(raw.getRange(0, 8));
+  if (magic != _kTrackBundleMagic) {
+    throw const FormatException('track bundle magic mismatch');
+  }
+  final header = ByteData.sublistView(raw, 0, 16);
+  final length = header.getUint32(8, Endian.little);
+  final expectedChecksum = header.getUint32(12, Endian.little);
+  final payload = Uint8List.sublistView(raw, 16);
+  if (payload.length != length) {
+    throw const FormatException('track bundle length mismatch');
+  }
+  final out = Uint8List(length);
+  for (var i = 0; i < length; i++) {
+    out[i] = payload[i] ^
+        _kTrackBundleKey[i % _kTrackBundleKey.length] ^
+        ((i * 31) & 0xFF);
+  }
+  var h = 0x811C9DC5;
+  for (final b in out) {
+    h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF;
+  }
+  if (h != expectedChecksum) {
+    throw const FormatException('track bundle checksum mismatch');
+  }
+  return out;
+}
+
+Future<_TrackBundle?> _loadTrackBundle() async {
+  final cached = _trackBundleCache;
+  if (cached != null) return cached;
+  try {
+    final data = await rootBundle.load(kBundledTrackBundleAsset);
+    final plain = _decodeTrackBundle(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
+    final doc = jsonDecode(utf8.decode(plain)) as Map<String, dynamic>;
+    final packages = <TrackPackage>[];
+    final rawPackages = doc['packages'] as List<dynamic>?;
+    for (final item in rawPackages ?? const <dynamic>[]) {
+      if (item is! Map<String, dynamic>) continue;
+      final raw = item['json'];
+      if (raw is! Map<String, dynamic>) continue;
+      try {
+        packages.add(TrackPackage.fromJson(raw));
+      } catch (_) {
+        // 单包结构异常只跳过该包，不拖垮整库。
+      }
+    }
+    final bundle = _TrackBundle(
+      (doc['dataVersion'] as String?) ?? '',
+      List.unmodifiable(packages),
+    );
+    _trackBundleCache = bundle;
+    return bundle;
+  } catch (_) {
+    return null;
+  }
+}
+
 class TrackLibraryService {
   static final TrackLibraryService instance = TrackLibraryService._();
   TrackLibraryService._();
@@ -847,47 +919,20 @@ class TrackLibraryService {
     );
   }
 
-  /// 打包的种子包（assets data/；缺失时回落为空，不抛错）。
+  /// 打包的种子包：从加密二进制包读出，不再读 APK 内的明文 JSON。
   Future<List<TrackPackage>> bundledPackages() async {
     final cached = _bundledCache;
     if (cached != null) return cached;
-    try {
-      final manifestJson = await rootBundle.loadString(kBundledManifestAsset);
-      final manifest = TrackLibraryManifest.fromJson(
-        jsonDecode(manifestJson) as Map<String, dynamic>,
-      );
-      final out = <TrackPackage>[];
-      for (final m in manifest.packages) {
-        try {
-          final pkgJson = await rootBundle.loadString(
-            'data/packages/${m.id}.json',
-          );
-          out.add(
-            TrackPackage.fromJson(jsonDecode(pkgJson) as Map<String, dynamic>),
-          );
-        } catch (_) {
-          // 单个包缺失时跳过，不影响其他包。
-          continue;
-        }
-      }
-      if (out.isNotEmpty) _bundledCache = List.unmodifiable(out);
-      return out;
-    } catch (_) {
-      return const [];
-    }
+    final bundle = await _loadTrackBundle();
+    if (bundle == null || bundle.packages.isEmpty) return const [];
+    _bundledCache = List.unmodifiable(bundle.packages);
+    return _bundledCache!;
   }
 
-  /// 打包 manifest 的数据总版本（缺失时为空）。
+  /// 打包种子的数据总版本（缺失或校验失败时为空）。
   Future<String> bundledDataVersion() async {
-    try {
-      final manifestJson = await rootBundle.loadString(kBundledManifestAsset);
-      final manifest = TrackLibraryManifest.fromJson(
-        jsonDecode(manifestJson) as Map<String, dynamic>,
-      );
-      return manifest.dataVersion;
-    } catch (_) {
-      return '';
-    }
+    final bundle = await _loadTrackBundle();
+    return bundle?.dataVersion ?? '';
   }
 
   /// 合并后的完整快照（内置迁移 + 打包种子 + 本地覆盖 + 用户赛道）。
@@ -966,16 +1011,6 @@ class TrackLibraryService {
         userTracks: local.userTracks,
       ),
     );
-  }
-
-  /// 导出包 JSON 到本机文件，返回文件路径（调用方走系统分享）。
-  Future<String> exportPackage(TrackPackage pkg) async {
-    final dir = await Native.getFilesDir();
-    final path = '$dir/track_package_export_${pkg.id}.json';
-    await File(
-      path,
-    ).writeAsString(const JsonEncoder.withIndent('  ').convert(pkg.toJson()));
-    return path;
   }
 
   /// 导入他人分享的赛道包：作为“我的赛道”落库，核对状态强制待核，
@@ -1250,7 +1285,7 @@ List<TrackPackage> parseImportedPackages(String text) {
 /// 迁移：现有 21 条原样保留为示意包（版本 0，低于种子包版本 1）。
 /// - 来源标估算；摩纳哥 / 雪邦 / 巴瑟斯特 3 条 OSM 真实轮廓标 OSM
 ///   （但轮廓仍是归一化示意，非经纬度，故核对状态一律待核）。
-/// - 绝不凭空编造任何新坐标：中心线 / 起终点 / 龙门架 / 经纬度分段点
+/// - 绝不凭空编造任何新坐标：中心线 / 起终点 / 经纬度分段点
 ///   全部留空标待核；分段沿用原 sectorDataFor 的估算 / 待核口径。
 /// ---------------------------------------------------------------------------
 
@@ -1480,7 +1515,7 @@ TrackPackage? packageFromTrip(Trip trip, {String? name}) {
     source: TrackPackageSource.user,
     sourceDetail: '用户行程导入（GPS 实测轨迹）',
     verification: TrackPackageVerification.pending,
-    verificationNote: '用户行程导入：轮廓与起终点取轨迹实测点，弯角 / 分段 / 龙门架待编辑器补录',
+    verificationNote: '用户行程导入：轮廓与起终点取轨迹实测点，弯角 / 分段待编辑器补录',
     centerline: centerline,
     lengthM: polylineLengthM(centerline).round(),
     publishedLengthM: null,

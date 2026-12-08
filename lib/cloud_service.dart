@@ -229,6 +229,31 @@ class _CloudBaseHttp {
   final HttpClient _http = HttpClient()
     ..connectionTimeout = const Duration(seconds: 30);
 
+  /// v1.9.0 证书锁定（TOFU）：每个网关 host 一次性后台校验 SPKI，
+  /// 变更（status=changed）写安全日志。绝不阻断请求——系统 TLS 校验
+  /// 仍是第一道闸门，TOFU 只做额外检测，网络异常时静默跳过。
+  static final Set<String> _pinnedHosts = <String>{};
+
+  Future<void> _pinHostIfNeeded() async {
+    if (_baseUrlOverride != null) return; // 测试/联调自定义网关跳过
+    final uri = Uri.parse(_baseUrl);
+    final host = uri.host;
+    if (host.isEmpty || !_pinnedHosts.add(host)) return;
+    try {
+      final r = await Native.checkCloudCertPin(host);
+      final status = r['status'];
+      if (status == 'changed') {
+        CrashLog.record(
+          'certPinChanged $host expected=${r['expected']} actual=${r['actual']}',
+          StackTrace.current,
+          tag: 'security',
+        );
+      }
+    } catch (_) {
+      // 证书锁定为旁路检测，失败不影响云端功能。
+    }
+  }
+
   _CloudSession? session;
 
   /// 401 时换票的回调（由后端注入，避免循环依赖）。
@@ -304,6 +329,8 @@ class _CloudBaseHttp {
     bool auth = true,
     bool allowRetry = true,
   }) async {
+    // 证书锁定旁路校验：不 await，不阻断请求。
+    unawaited(_pinHostIfNeeded());
     final uri = Uri.parse('$_baseUrl$path')
         .replace(queryParameters: {'client_id': envId, ...?query});
     final deviceId = await _deviceIdValue();

@@ -45,6 +45,11 @@ class VehicleTrim {
   final double? tankCapacityL;
   final double? consumptionLPer100Km;
 
+  /// 参数是否已经逐项核对过来源。默认 false：只有车系名/来源链接、
+  /// 或参数来自"参考"推断的条目都不得当真值参与计算。
+  /// 只有核对过汽车之家/懂车帝/官方页面的具体年款后才置 true。
+  final bool dataVerified;
+
   const VehicleTrim({
     required this.id,
     required this.name,
@@ -59,6 +64,7 @@ class VehicleTrim {
     this.fuelGrade,
     this.tankCapacityL,
     this.consumptionLPer100Km,
+    this.dataVerified = false,
   });
 }
 
@@ -6662,6 +6668,5413 @@ const List<VehicleModel> _vehicleModels = [
       ),
     ],
   ),
+  // 汽车之家 / 懂车帝公开车型库常见车系补充。只补车系与来源，
+  // 未核实的参数一律留空，不冒充官方精确参数。
+  VehicleModel(
+    id: 'toyota-extra-001',
+    brandId: 'toyota',
+    name: '卡罗拉锐放',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'toyota-extra-001-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%8D%A1%E7%BD%97%E6%8B%89%E9%94%90%E6%94%BE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'toyota-extra-002',
+    brandId: 'toyota',
+    name: '雷凌',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'toyota-extra-002-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%9B%B7%E5%87%8C',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'toyota-extra-003',
+    brandId: 'toyota',
+    name: '亚洲龙',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'toyota-extra-003-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E4%BA%9A%E6%B4%B2%E9%BE%99',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'toyota-extra-004',
+    brandId: 'toyota',
+    name: '亚洲狮',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'toyota-extra-004-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E4%BA%9A%E6%B4%B2%E7%8B%AE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'toyota-extra-005',
+    brandId: 'toyota',
+    name: 'RAV4荣放',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'toyota-extra-005-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=RAV4%E8%8D%A3%E6%94%BE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'toyota-extra-006',
+    brandId: 'toyota',
+    name: '威兰达',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'toyota-extra-006-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%A8%81%E5%85%B0%E8%BE%BE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'toyota-extra-007',
+    brandId: 'toyota',
+    name: '汉兰达',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'toyota-extra-007-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%B1%89%E5%85%B0%E8%BE%BE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'toyota-extra-008',
+    brandId: 'toyota',
+    name: '皇冠陆放',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'toyota-extra-008-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%9A%87%E5%86%A0%E9%99%86%E6%94%BE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'toyota-extra-009',
+    brandId: 'toyota',
+    name: '赛那',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'toyota-extra-009-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%B5%9B%E9%82%A3',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'toyota-extra-010',
+    brandId: 'toyota',
+    name: '格瑞维亚',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'toyota-extra-010-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%A0%BC%E7%91%9E%E7%BB%B4%E4%BA%9A',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'toyota-extra-011',
+    brandId: 'toyota',
+    name: '锋兰达',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'toyota-extra-011-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%94%8B%E5%85%B0%E8%BE%BE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'toyota-extra-012',
+    brandId: 'toyota',
+    name: '凌尚',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'toyota-extra-012-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%87%8C%E5%B0%9A',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'toyota-extra-013',
+    brandId: 'toyota',
+    name: '普锐斯',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'toyota-extra-013-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%99%AE%E9%94%90%E6%96%AF',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'toyota-extra-014',
+    brandId: 'toyota',
+    name: '铂智3X',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'toyota-extra-014-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%93%82%E6%99%BA3X',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volkswagen-extra-015',
+    brandId: 'volkswagen',
+    name: '朗逸',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volkswagen-extra-015-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%9C%97%E9%80%B8',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volkswagen-extra-016',
+    brandId: 'volkswagen',
+    name: '帕萨特',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volkswagen-extra-016-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%B8%95%E8%90%A8%E7%89%B9',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volkswagen-extra-017',
+    brandId: 'volkswagen',
+    name: '迈腾',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volkswagen-extra-017-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%BF%88%E8%85%BE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volkswagen-extra-018',
+    brandId: 'volkswagen',
+    name: '宝来',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volkswagen-extra-018-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%AE%9D%E6%9D%A5',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volkswagen-extra-019',
+    brandId: 'volkswagen',
+    name: '凌渡L',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volkswagen-extra-019-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%87%8C%E6%B8%A1L',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volkswagen-extra-020',
+    brandId: 'volkswagen',
+    name: '途观L',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volkswagen-extra-020-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%80%94%E8%A7%82L',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volkswagen-extra-021',
+    brandId: 'volkswagen',
+    name: '探岳',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volkswagen-extra-021-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%8E%A2%E5%B2%B3',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volkswagen-extra-022',
+    brandId: 'volkswagen',
+    name: '探歌',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volkswagen-extra-022-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%8E%A2%E6%AD%8C',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volkswagen-extra-023',
+    brandId: 'volkswagen',
+    name: '途昂',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volkswagen-extra-023-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%80%94%E6%98%82',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volkswagen-extra-024',
+    brandId: 'volkswagen',
+    name: '威然',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volkswagen-extra-024-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%A8%81%E7%84%B6',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volkswagen-extra-025',
+    brandId: 'volkswagen',
+    name: 'ID.4 CROZZ',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volkswagen-extra-025-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=ID.4%20CROZZ',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volkswagen-extra-026',
+    brandId: 'volkswagen',
+    name: 'ID.6 CROZZ',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volkswagen-extra-026-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=ID.6%20CROZZ',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volkswagen-extra-027',
+    brandId: 'volkswagen',
+    name: '揽境',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volkswagen-extra-027-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%8F%BD%E5%A2%83',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volkswagen-extra-028',
+    brandId: 'volkswagen',
+    name: 'Arteon',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volkswagen-extra-028-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Arteon',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-extra-029',
+    brandId: 'honda',
+    name: '皓影',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'honda-extra-029-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%9A%93%E5%BD%B1',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-extra-030',
+    brandId: 'honda',
+    name: '冠道',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'honda-extra-030-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%86%A0%E9%81%93',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-extra-031',
+    brandId: 'honda',
+    name: '缤智',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'honda-extra-031-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%BC%A4%E6%99%BA',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-extra-032',
+    brandId: 'honda',
+    name: 'XR-V',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'honda-extra-032-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=XR-V',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-extra-033',
+    brandId: 'honda',
+    name: '型格',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'honda-extra-033-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%9E%8B%E6%A0%BC',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-extra-034',
+    brandId: 'honda',
+    name: '飞度',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'honda-extra-034-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%A3%9E%E5%BA%A6',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-extra-035',
+    brandId: 'honda',
+    name: '奥德赛',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'honda-extra-035-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%A5%A5%E5%BE%B7%E8%B5%9B',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-extra-036',
+    brandId: 'honda',
+    name: '艾力绅',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'honda-extra-036-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%89%BE%E5%8A%9B%E7%BB%85',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-extra-037',
+    brandId: 'honda',
+    name: 'e:NP1极湃1',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'honda-extra-037-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=e%3ANP1%E6%9E%81%E6%B9%831',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-extra-038',
+    brandId: 'honda',
+    name: 'ZR-V致在',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'honda-extra-038-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=ZR-V%E8%87%B4%E5%9C%A8',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'nissan-extra-039',
+    brandId: 'nissan',
+    name: '天籁',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'nissan-extra-039-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%A4%A9%E7%B1%81',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'nissan-extra-040',
+    brandId: 'nissan',
+    name: '奇骏',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'nissan-extra-040-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%A5%87%E9%AA%8F',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'nissan-extra-041',
+    brandId: 'nissan',
+    name: '逍客',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'nissan-extra-041-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%80%8D%E5%AE%A2',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'nissan-extra-042',
+    brandId: 'nissan',
+    name: '劲客',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'nissan-extra-042-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%8A%B2%E5%AE%A2',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'nissan-extra-043',
+    brandId: 'nissan',
+    name: '楼兰',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'nissan-extra-043-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%A5%BC%E5%85%B0',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'nissan-extra-044',
+    brandId: 'nissan',
+    name: '途达',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'nissan-extra-044-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%80%94%E8%BE%BE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'nissan-extra-045',
+    brandId: 'nissan',
+    name: '骐达',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'nissan-extra-045-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%AA%90%E8%BE%BE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'nissan-extra-046',
+    brandId: 'nissan',
+    name: '蓝鸟',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'nissan-extra-046-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%93%9D%E9%B8%9F',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mazda-extra-047',
+    brandId: 'mazda',
+    name: '阿特兹',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mazda-extra-047-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%98%BF%E7%89%B9%E5%85%B9',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mazda-extra-048',
+    brandId: 'mazda',
+    name: 'CX-4',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mazda-extra-048-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=CX-4',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mazda-extra-049',
+    brandId: 'mazda',
+    name: 'CX-5',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mazda-extra-049-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=CX-5',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mazda-extra-050',
+    brandId: 'mazda',
+    name: 'CX-50行也',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mazda-extra-050-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=CX-50%E8%A1%8C%E4%B9%9F',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mazda-extra-051',
+    brandId: 'mazda',
+    name: 'CX-8',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mazda-extra-051-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=CX-8',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mazda-extra-052',
+    brandId: 'mazda',
+    name: 'MX-30',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mazda-extra-052-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=MX-30',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'subaru-extra-053',
+    brandId: 'subaru',
+    name: '傲虎',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'subaru-extra-053-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%82%B2%E8%99%8E',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'subaru-extra-054',
+    brandId: 'subaru',
+    name: '力狮',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'subaru-extra-054-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%8A%9B%E7%8B%AE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'subaru-extra-055',
+    brandId: 'subaru',
+    name: 'XV',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'subaru-extra-055-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=XV',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'subaru-extra-056',
+    brandId: 'subaru',
+    name: '旭豹',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'subaru-extra-056-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%97%AD%E8%B1%B9',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-057',
+    brandId: 'byd',
+    name: '秦PLUS DM-i',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-057-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%A7%A6PLUS%20DM-i',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-058',
+    brandId: 'byd',
+    name: '秦L DM-i',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-058-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%A7%A6L%20DM-i',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-059',
+    brandId: 'byd',
+    name: '宋PLUS DM-i',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-059-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%AE%8BPLUS%20DM-i',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-060',
+    brandId: 'byd',
+    name: '宋Pro DM-i',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-060-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%AE%8BPro%20DM-i',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-061',
+    brandId: 'byd',
+    name: '宋L DM-i',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-061-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%AE%8BL%20DM-i',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-062',
+    brandId: 'byd',
+    name: '唐DM-i',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-062-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%94%90DM-i',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-063',
+    brandId: 'byd',
+    name: '元PLUS',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-063-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%85%83PLUS',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-064',
+    brandId: 'byd',
+    name: '海豚',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-064-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%B5%B7%E8%B1%9A',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-065',
+    brandId: 'byd',
+    name: '海鸥',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-065-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%B5%B7%E9%B8%A5',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-066',
+    brandId: 'byd',
+    name: '海豹06 DM-i',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-066-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%B5%B7%E8%B1%B906%20DM-i',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-067',
+    brandId: 'byd',
+    name: '腾势D9',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-067-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%85%BE%E5%8A%BFD9',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-068',
+    brandId: 'byd',
+    name: '腾势N7',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-068-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%85%BE%E5%8A%BFN7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-069',
+    brandId: 'byd',
+    name: '仰望U8',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-069-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E4%BB%B0%E6%9C%9BU8',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-070',
+    brandId: 'byd',
+    name: '方程豹豹5',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-070-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%96%B9%E7%A8%8B%E8%B1%B9%E8%B1%B95',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'byd-extra-071',
+    brandId: 'byd',
+    name: '方程豹豹8',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'byd-extra-071-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%96%B9%E7%A8%8B%E8%B1%B9%E8%B1%B98',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'geely-extra-072',
+    brandId: 'geely',
+    name: '帝豪',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'geely-extra-072-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%B8%9D%E8%B1%AA',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'geely-extra-073',
+    brandId: 'geely',
+    name: '帝豪L',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'geely-extra-073-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%B8%9D%E8%B1%AAL',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'geely-extra-074',
+    brandId: 'geely',
+    name: '远景X6',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'geely-extra-074-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%BF%9C%E6%99%AFX6',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'geely-extra-075',
+    brandId: 'geely',
+    name: '缤越',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'geely-extra-075-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%BC%A4%E8%B6%8A',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'geely-extra-076',
+    brandId: 'geely',
+    name: '博越',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'geely-extra-076-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%8D%9A%E8%B6%8A',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'geely-extra-077',
+    brandId: 'geely',
+    name: '博越L',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'geely-extra-077-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%8D%9A%E8%B6%8AL',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'geely-extra-078',
+    brandId: 'geely',
+    name: '银河E8',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'geely-extra-078-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%93%B6%E6%B2%B3E8',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'geely-extra-079',
+    brandId: 'geely',
+    name: '银河L6',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'geely-extra-079-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%93%B6%E6%B2%B3L6',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'geely-extra-080',
+    brandId: 'geely',
+    name: '银河L7',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'geely-extra-080-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%93%B6%E6%B2%B3L7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'geely-extra-081',
+    brandId: 'geely',
+    name: '银河E5',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'geely-extra-081-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%93%B6%E6%B2%B3E5',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'geely-extra-082',
+    brandId: 'geely',
+    name: '熊猫mini',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'geely-extra-082-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%86%8A%E7%8C%ABmini',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'changan-extra-083',
+    brandId: 'changan',
+    name: 'CS75PLUS',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'changan-extra-083-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=CS75PLUS',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'changan-extra-084',
+    brandId: 'changan',
+    name: 'CS55PLUS',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'changan-extra-084-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=CS55PLUS',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'changan-extra-085',
+    brandId: 'changan',
+    name: 'UNI-T',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'changan-extra-085-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=UNI-T',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'changan-extra-086',
+    brandId: 'changan',
+    name: 'UNI-K',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'changan-extra-086-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=UNI-K',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'changan-extra-087',
+    brandId: 'changan',
+    name: 'UNI-V iDD',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'changan-extra-087-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=UNI-V%20iDD',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'changan-extra-088',
+    brandId: 'changan',
+    name: '深蓝SL03',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'changan-extra-088-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%B7%B1%E8%93%9DSL03',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'changan-extra-089',
+    brandId: 'changan',
+    name: '深蓝S7',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'changan-extra-089-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%B7%B1%E8%93%9DS7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'changan-extra-090',
+    brandId: 'changan',
+    name: '阿维塔11',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'changan-extra-090-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%98%BF%E7%BB%B4%E5%A1%9411',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'changan-extra-091',
+    brandId: 'changan',
+    name: '阿维塔12',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'changan-extra-091-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%98%BF%E7%BB%B4%E5%A1%9412',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'changan-extra-092',
+    brandId: 'changan',
+    name: '启源A07',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'changan-extra-092-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%90%AF%E6%BA%90A07',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'changan-extra-093',
+    brandId: 'changan',
+    name: '启源Q05',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'changan-extra-093-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%90%AF%E6%BA%90Q05',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chery-extra-094',
+    brandId: 'chery',
+    name: '瑞虎5x',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chery-extra-094-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%91%9E%E8%99%8E5x',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chery-extra-095',
+    brandId: 'chery',
+    name: '瑞虎7 PLUS',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chery-extra-095-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%91%9E%E8%99%8E7%20PLUS',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chery-extra-096',
+    brandId: 'chery',
+    name: '瑞虎8 PRO',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chery-extra-096-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%91%9E%E8%99%8E8%20PRO',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chery-extra-097',
+    brandId: 'chery',
+    name: '瑞虎9',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chery-extra-097-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%91%9E%E8%99%8E9',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chery-extra-098',
+    brandId: 'chery',
+    name: '艾瑞泽5',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chery-extra-098-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%89%BE%E7%91%9E%E6%B3%BD5',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chery-extra-099',
+    brandId: 'chery',
+    name: '艾瑞泽8 PRO',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chery-extra-099-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%89%BE%E7%91%9E%E6%B3%BD8%20PRO',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chery-extra-100',
+    brandId: 'chery',
+    name: '探索06',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chery-extra-100-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%8E%A2%E7%B4%A206',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chery-extra-101',
+    brandId: 'chery',
+    name: '星途瑶光',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chery-extra-101-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%98%9F%E9%80%94%E7%91%B6%E5%85%89',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chery-extra-102',
+    brandId: 'chery',
+    name: '星途揽月',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chery-extra-102-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%98%9F%E9%80%94%E6%8F%BD%E6%9C%88',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chery-extra-103',
+    brandId: 'chery',
+    name: 'iCAR 03',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chery-extra-103-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=iCAR%2003',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'great-wall-extra-104',
+    brandId: 'great-wall',
+    name: '哈弗大狗',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'great-wall-extra-104-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%93%88%E5%BC%97%E5%A4%A7%E7%8B%97',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'great-wall-extra-105',
+    brandId: 'great-wall',
+    name: '哈弗猛龙',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'great-wall-extra-105-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%93%88%E5%BC%97%E7%8C%9B%E9%BE%99',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'great-wall-extra-106',
+    brandId: 'great-wall',
+    name: '哈弗枭龙MAX',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'great-wall-extra-106-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%93%88%E5%BC%97%E6%9E%AD%E9%BE%99MAX',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'great-wall-extra-107',
+    brandId: 'great-wall',
+    name: '坦克400 Hi4-T',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'great-wall-extra-107-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%9D%A6%E5%85%8B400%20Hi4-T',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'great-wall-extra-108',
+    brandId: 'great-wall',
+    name: '坦克500 Hi4-T',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'great-wall-extra-108-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%9D%A6%E5%85%8B500%20Hi4-T',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'great-wall-extra-109',
+    brandId: 'great-wall',
+    name: '坦克700',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'great-wall-extra-109-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%9D%A6%E5%85%8B700',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'great-wall-extra-110',
+    brandId: 'great-wall',
+    name: '长城炮',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'great-wall-extra-110-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%95%BF%E5%9F%8E%E7%82%AE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'great-wall-extra-111',
+    brandId: 'great-wall',
+    name: '风骏7',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'great-wall-extra-111-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%A3%8E%E9%AA%8F7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'great-wall-extra-112',
+    brandId: 'great-wall',
+    name: '欧拉好猫',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'great-wall-extra-112-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%AC%A7%E6%8B%89%E5%A5%BD%E7%8C%AB',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'great-wall-extra-113',
+    brandId: 'great-wall',
+    name: '欧拉闪电猫',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'great-wall-extra-113-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%AC%A7%E6%8B%89%E9%97%AA%E7%94%B5%E7%8C%AB',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'tesla-extra-114',
+    brandId: 'tesla',
+    name: 'Model Y',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'tesla-extra-114-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Model%20Y',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'tesla-extra-115',
+    brandId: 'tesla',
+    name: 'Model 3 长续航',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'tesla-extra-115-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Model%203%20%E9%95%BF%E7%BB%AD%E8%88%AA',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'tesla-extra-116',
+    brandId: 'tesla',
+    name: 'Model S Plaid',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'tesla-extra-116-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Model%20S%20Plaid',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'tesla-extra-117',
+    brandId: 'tesla',
+    name: 'Model X',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'tesla-extra-117-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Model%20X',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'tesla-extra-118',
+    brandId: 'tesla',
+    name: 'Cybertruck',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'tesla-extra-118-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Cybertruck',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'li-auto-extra-119',
+    brandId: 'li-auto',
+    name: 'L6',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'li-auto-extra-119-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=L6',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'li-auto-extra-120',
+    brandId: 'li-auto',
+    name: 'L7',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'li-auto-extra-120-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=L7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'li-auto-extra-121',
+    brandId: 'li-auto',
+    name: 'MEGA',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'li-auto-extra-121-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=MEGA',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'xpeng-extra-122',
+    brandId: 'xpeng',
+    name: 'P5',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'xpeng-extra-122-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=P5',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'xpeng-extra-123',
+    brandId: 'xpeng',
+    name: 'P7+',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'xpeng-extra-123-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=P7%2B',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'xpeng-extra-124',
+    brandId: 'xpeng',
+    name: 'X9',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'xpeng-extra-124-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=X9',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'xpeng-extra-125',
+    brandId: 'xpeng',
+    name: 'MONA M03',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'xpeng-extra-125-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=MONA%20M03',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'nio-extra-126',
+    brandId: 'nio',
+    name: 'ES6',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'nio-extra-126-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=ES6',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'nio-extra-127',
+    brandId: 'nio',
+    name: 'ES8',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'nio-extra-127-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=ES8',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'nio-extra-128',
+    brandId: 'nio',
+    name: 'EC6',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'nio-extra-128-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=EC6',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'nio-extra-129',
+    brandId: 'nio',
+    name: 'EC7',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'nio-extra-129-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=EC7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'nio-extra-130',
+    brandId: 'nio',
+    name: 'ET9',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'nio-extra-130-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=ET9',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'zeekr-extra-131',
+    brandId: 'zeekr',
+    name: '007',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'zeekr-extra-131-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=007',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'zeekr-extra-132',
+    brandId: 'zeekr',
+    name: '009',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'zeekr-extra-132-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=009',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'zeekr-extra-133',
+    brandId: 'zeekr',
+    name: '7X',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'zeekr-extra-133-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=7X',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'zeekr-extra-134',
+    brandId: 'zeekr',
+    name: 'MIX',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'zeekr-extra-134-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=MIX',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'zeekr-extra-135',
+    brandId: 'zeekr',
+    name: '001 FR',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'zeekr-extra-135-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=001%20FR',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'aito-extra-136',
+    brandId: 'aito',
+    name: 'M8',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'aito-extra-136-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=M8',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'aito-extra-137',
+    brandId: 'aito',
+    name: 'M9',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'aito-extra-137-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=M9',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'aito-extra-138',
+    brandId: 'aito',
+    name: 'M5 EV',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'aito-extra-138-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=M5%20EV',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'voyah-extra-139',
+    brandId: 'voyah',
+    name: '追光',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'voyah-extra-139-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%BF%BD%E5%85%89',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'voyah-extra-140',
+    brandId: 'voyah',
+    name: '知音',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'voyah-extra-140-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%9F%A5%E9%9F%B3',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'voyah-extra-141',
+    brandId: 'voyah',
+    name: 'FREE+',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'voyah-extra-141-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=FREE%2B',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'leapmotor-extra-142',
+    brandId: 'leapmotor',
+    name: 'C10',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'leapmotor-extra-142-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=C10',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'leapmotor-extra-143',
+    brandId: 'leapmotor',
+    name: 'C16',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'leapmotor-extra-143-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=C16',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'leapmotor-extra-144',
+    brandId: 'leapmotor',
+    name: 'B10',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'leapmotor-extra-144-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=B10',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'leapmotor-extra-145',
+    brandId: 'leapmotor',
+    name: 'C01',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'leapmotor-extra-145-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=C01',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'neta-extra-146',
+    brandId: 'neta',
+    name: 'GT',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'neta-extra-146-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=GT',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'neta-extra-147',
+    brandId: 'neta',
+    name: 'U',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'neta-extra-147-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=U',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'neta-extra-148',
+    brandId: 'neta',
+    name: 'AYA',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'neta-extra-148-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=AYA',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'im-extra-149',
+    brandId: 'im',
+    name: 'L6',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'im-extra-149-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=L6',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'im-extra-150',
+    brandId: 'im',
+    name: 'LS6',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'im-extra-150-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=LS6',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'hyundai-extra-151',
+    brandId: 'hyundai',
+    name: '途胜L',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'hyundai-extra-151-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%80%94%E8%83%9CL',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'hyundai-extra-152',
+    brandId: 'hyundai',
+    name: '胜达',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'hyundai-extra-152-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%83%9C%E8%BE%BE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'hyundai-extra-153',
+    brandId: 'hyundai',
+    name: '帕里斯帝',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'hyundai-extra-153-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%B8%95%E9%87%8C%E6%96%AF%E5%B8%9D',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'hyundai-extra-154',
+    brandId: 'hyundai',
+    name: '库斯途',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'hyundai-extra-154-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%BA%93%E6%96%AF%E9%80%94',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'hyundai-extra-155',
+    brandId: 'hyundai',
+    name: '伊兰特 N',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'hyundai-extra-155-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E4%BC%8A%E5%85%B0%E7%89%B9%20N',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'hyundai-extra-156',
+    brandId: 'hyundai',
+    name: 'IONIQ 5',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'hyundai-extra-156-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=IONIQ%205',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'hyundai-extra-157',
+    brandId: 'hyundai',
+    name: 'IONIQ 6',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'hyundai-extra-157-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=IONIQ%206',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kia-extra-158',
+    brandId: 'kia',
+    name: '狮铂拓界',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'kia-extra-158-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%8B%AE%E9%93%82%E6%8B%93%E7%95%8C',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kia-extra-159',
+    brandId: 'kia',
+    name: '赛图斯',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'kia-extra-159-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%B5%9B%E5%9B%BE%E6%96%AF',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kia-extra-160',
+    brandId: 'kia',
+    name: '嘉华',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'kia-extra-160-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%98%89%E5%8D%8E',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kia-extra-161',
+    brandId: 'kia',
+    name: 'EV5',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'kia-extra-161-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=EV5',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kia-extra-162',
+    brandId: 'kia',
+    name: 'EV6',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'kia-extra-162-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=EV6',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ford-extra-163',
+    brandId: 'ford',
+    name: '蒙迪欧',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'ford-extra-163-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%92%99%E8%BF%AA%E6%AC%A7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ford-extra-164',
+    brandId: 'ford',
+    name: '锐界L',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'ford-extra-164-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%94%90%E7%95%8CL',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ford-extra-165',
+    brandId: 'ford',
+    name: '探险者',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'ford-extra-165-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%8E%A2%E9%99%A9%E8%80%85',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ford-extra-166',
+    brandId: 'ford',
+    name: '领睿',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'ford-extra-166-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%A2%86%E7%9D%BF',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ford-extra-167',
+    brandId: 'ford',
+    name: '烈马',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'ford-extra-167-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%83%88%E9%A9%AC',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ford-extra-168',
+    brandId: 'ford',
+    name: 'F-150 Raptor',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'ford-extra-168-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=F-150%20Raptor',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ford-extra-169',
+    brandId: 'ford',
+    name: 'Mustang Mach-E',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'ford-extra-169-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Mustang%20Mach-E',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chevrolet-extra-170',
+    brandId: 'chevrolet',
+    name: '迈锐宝XL',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chevrolet-extra-170-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%BF%88%E9%94%90%E5%AE%9DXL',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chevrolet-extra-171',
+    brandId: 'chevrolet',
+    name: '探界者',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chevrolet-extra-171-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%8E%A2%E7%95%8C%E8%80%85',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chevrolet-extra-172',
+    brandId: 'chevrolet',
+    name: '开拓者',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chevrolet-extra-172-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%BC%80%E6%8B%93%E8%80%85',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chevrolet-extra-173',
+    brandId: 'chevrolet',
+    name: '创酷',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chevrolet-extra-173-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%88%9B%E9%85%B7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chevrolet-extra-174',
+    brandId: 'chevrolet',
+    name: 'Equinox EV',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chevrolet-extra-174-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Equinox%20EV',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chevrolet-extra-175',
+    brandId: 'chevrolet',
+    name: 'Blazer EV',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chevrolet-extra-175-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Blazer%20EV',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'chevrolet-extra-176',
+    brandId: 'chevrolet',
+    name: 'Silverado EV',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'chevrolet-extra-176-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Silverado%20EV',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'cadillac-extra-177',
+    brandId: 'cadillac',
+    name: 'XT4',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'cadillac-extra-177-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=XT4',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'cadillac-extra-178',
+    brandId: 'cadillac',
+    name: 'XT5',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'cadillac-extra-178-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=XT5',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'cadillac-extra-179',
+    brandId: 'cadillac',
+    name: 'XT6',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'cadillac-extra-179-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=XT6',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'cadillac-extra-180',
+    brandId: 'cadillac',
+    name: 'Escalade',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'cadillac-extra-180-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Escalade',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'cadillac-extra-181',
+    brandId: 'cadillac',
+    name: 'Optiq',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'cadillac-extra-181-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Optiq',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'lexus-extra-182',
+    brandId: 'lexus',
+    name: 'ES 200',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'lexus-extra-182-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=ES%20200',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'lexus-extra-183',
+    brandId: 'lexus',
+    name: 'RX 350h',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'lexus-extra-183-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=RX%20350h',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'lexus-extra-184',
+    brandId: 'lexus',
+    name: 'NX 260',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'lexus-extra-184-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=NX%20260',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'lexus-extra-185',
+    brandId: 'lexus',
+    name: 'UX 250h',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'lexus-extra-185-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=UX%20250h',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'lexus-extra-186',
+    brandId: 'lexus',
+    name: 'LM 300h',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'lexus-extra-186-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=LM%20300h',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'lexus-extra-187',
+    brandId: 'lexus',
+    name: 'RZ',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'lexus-extra-187-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=RZ',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volvo-extra-188',
+    brandId: 'volvo',
+    name: 'S90',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volvo-extra-188-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=S90',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volvo-extra-189',
+    brandId: 'volvo',
+    name: 'XC40',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volvo-extra-189-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=XC40',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volvo-extra-190',
+    brandId: 'volvo',
+    name: 'V60',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volvo-extra-190-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=V60',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'volvo-extra-191',
+    brandId: 'volvo',
+    name: 'EM90',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'volvo-extra-191-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=EM90',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-extra-192',
+    brandId: 'bmw',
+    name: '2系',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-extra-192-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=2%E7%B3%BB',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-extra-193',
+    brandId: 'bmw',
+    name: '5系',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-extra-193-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=5%E7%B3%BB',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-extra-194',
+    brandId: 'bmw',
+    name: '7系',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-extra-194-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=7%E7%B3%BB',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-extra-195',
+    brandId: 'bmw',
+    name: 'X1',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-extra-195-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=X1',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-extra-196',
+    brandId: 'bmw',
+    name: 'X2',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-extra-196-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=X2',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-extra-197',
+    brandId: 'bmw',
+    name: 'X3',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-extra-197-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=X3',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-extra-198',
+    brandId: 'bmw',
+    name: 'X7',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-extra-198-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=X7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-extra-199',
+    brandId: 'bmw',
+    name: 'iX',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-extra-199-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=iX',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-extra-200',
+    brandId: 'bmw',
+    name: 'i3',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-extra-200-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=i3',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-extra-201',
+    brandId: 'bmw',
+    name: 'M4 CSL',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-extra-201-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=M4%20CSL',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mercedes-benz-extra-202',
+    brandId: 'mercedes-benz',
+    name: 'A级',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mercedes-benz-extra-202-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=A%E7%BA%A7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mercedes-benz-extra-203',
+    brandId: 'mercedes-benz',
+    name: 'E级',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mercedes-benz-extra-203-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=E%E7%BA%A7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mercedes-benz-extra-204',
+    brandId: 'mercedes-benz',
+    name: 'S级',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mercedes-benz-extra-204-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=S%E7%BA%A7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mercedes-benz-extra-205',
+    brandId: 'mercedes-benz',
+    name: 'GLC',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mercedes-benz-extra-205-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=GLC',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mercedes-benz-extra-206',
+    brandId: 'mercedes-benz',
+    name: 'GLE',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mercedes-benz-extra-206-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=GLE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mercedes-benz-extra-207',
+    brandId: 'mercedes-benz',
+    name: 'G级',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mercedes-benz-extra-207-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=G%E7%BA%A7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mercedes-benz-extra-208',
+    brandId: 'mercedes-benz',
+    name: 'EQA',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mercedes-benz-extra-208-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=EQA',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mercedes-benz-extra-209',
+    brandId: 'mercedes-benz',
+    name: 'EQB',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mercedes-benz-extra-209-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=EQB',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mercedes-benz-extra-210',
+    brandId: 'mercedes-benz',
+    name: 'EQC',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mercedes-benz-extra-210-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=EQC',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mercedes-benz-extra-211',
+    brandId: 'mercedes-benz',
+    name: 'AMG GT 63',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mercedes-benz-extra-211-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=AMG%20GT%2063',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'audi-extra-212',
+    brandId: 'audi',
+    name: 'A3',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'audi-extra-212-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=A3',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'audi-extra-213',
+    brandId: 'audi',
+    name: 'A6L',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'audi-extra-213-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=A6L',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'audi-extra-214',
+    brandId: 'audi',
+    name: 'A8L',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'audi-extra-214-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=A8L',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'audi-extra-215',
+    brandId: 'audi',
+    name: 'Q3',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'audi-extra-215-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Q3',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'audi-extra-216',
+    brandId: 'audi',
+    name: 'Q4 e-tron',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'audi-extra-216-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Q4%20e-tron',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'audi-extra-217',
+    brandId: 'audi',
+    name: 'Q5L',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'audi-extra-217-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Q5L',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'audi-extra-218',
+    brandId: 'audi',
+    name: 'Q7',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'audi-extra-218-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Q7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'audi-extra-219',
+    brandId: 'audi',
+    name: 'Q8',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'audi-extra-219-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Q8',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'audi-extra-220',
+    brandId: 'audi',
+    name: 'e-tron GT',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'audi-extra-220-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=e-tron%20GT',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'audi-extra-221',
+    brandId: 'audi',
+    name: 'RS Q8',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'audi-extra-221-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=RS%20Q8',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'porsche-extra-222',
+    brandId: 'porsche',
+    name: 'Macan',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'porsche-extra-222-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Macan',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'porsche-extra-223',
+    brandId: 'porsche',
+    name: 'Cayenne',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'porsche-extra-223-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Cayenne',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'porsche-extra-224',
+    brandId: 'porsche',
+    name: 'Panamera',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'porsche-extra-224-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Panamera',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'porsche-extra-225',
+    brandId: 'porsche',
+    name: '911 GT3',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'porsche-extra-225-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=911%20GT3',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'porsche-extra-226',
+    brandId: 'porsche',
+    name: 'Taycan 4S',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'porsche-extra-226-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Taycan%204S',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'porsche-extra-227',
+    brandId: 'porsche',
+    name: '718 Spyder',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'porsche-extra-227-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=718%20Spyder',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ferrari-extra-228',
+    brandId: 'ferrari',
+    name: 'Roma Spider',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'ferrari-extra-228-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Roma%20Spider',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ferrari-extra-229',
+    brandId: 'ferrari',
+    name: '296 GTS',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'ferrari-extra-229-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=296%20GTS',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ferrari-extra-230',
+    brandId: 'ferrari',
+    name: 'Purosangue',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'ferrari-extra-230-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Purosangue',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ferrari-extra-231',
+    brandId: 'ferrari',
+    name: 'F80',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'ferrari-extra-231-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=F80',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'lamborghini-extra-232',
+    brandId: 'lamborghini',
+    name: 'Urus SE',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'lamborghini-extra-232-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Urus%20SE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'lamborghini-extra-233',
+    brandId: 'lamborghini',
+    name: 'Huracán Tecnica',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'lamborghini-extra-233-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Hurac%C3%A1n%20Tecnica',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'maserati-extra-234',
+    brandId: 'maserati',
+    name: 'Ghibli',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'maserati-extra-234-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Ghibli',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'maserati-extra-235',
+    brandId: 'maserati',
+    name: 'Quattroporte',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'maserati-extra-235-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Quattroporte',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'maserati-extra-236',
+    brandId: 'maserati',
+    name: 'MC20 Cielo',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'maserati-extra-236-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=MC20%20Cielo',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bentley-extra-237',
+    brandId: 'bentley',
+    name: 'Continental GT Azure',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bentley-extra-237-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Continental%20GT%20Azure',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bentley-extra-238',
+    brandId: 'bentley',
+    name: 'Bentayga EWB',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bentley-extra-238-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Bentayga%20EWB',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bentley-extra-239',
+    brandId: 'bentley',
+    name: 'Flying Spur Azure',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bentley-extra-239-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Flying%20Spur%20Azure',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'jaguar-land-rover-extra-240',
+    brandId: 'jaguar-land-rover',
+    name: '揽胜极光L',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'jaguar-land-rover-extra-240-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%8F%BD%E8%83%9C%E6%9E%81%E5%85%89L',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'jaguar-land-rover-extra-241',
+    brandId: 'jaguar-land-rover',
+    name: '发现运动',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'jaguar-land-rover-extra-241-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%8F%91%E7%8E%B0%E8%BF%90%E5%8A%A8',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'jaguar-land-rover-extra-242',
+    brandId: 'jaguar-land-rover',
+    name: '卫士90',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'jaguar-land-rover-extra-242-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%8D%AB%E5%A3%AB90',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'jaguar-land-rover-extra-243',
+    brandId: 'jaguar-land-rover',
+    name: '卫士130',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'jaguar-land-rover-extra-243-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%8D%AB%E5%A3%AB130',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'jaguar-land-rover-extra-244',
+    brandId: 'jaguar-land-rover',
+    name: 'Range Rover Sport',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'jaguar-land-rover-extra-244-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Range%20Rover%20Sport',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'jaguar-land-rover-extra-245',
+    brandId: 'jaguar-land-rover',
+    name: '捷豹XFL',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'jaguar-land-rover-extra-245-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%8D%B7%E8%B1%B9XFL',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'jeep-extra-246',
+    brandId: 'jeep',
+    name: '牧马人 4xe',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'jeep-extra-246-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E7%89%A7%E9%A9%AC%E4%BA%BA%204xe',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'jeep-extra-247',
+    brandId: 'jeep',
+    name: '大切诺基 4xe',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'jeep-extra-247-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%A4%A7%E5%88%87%E8%AF%BA%E5%9F%BA%204xe',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'jeep-extra-248',
+    brandId: 'jeep',
+    name: '指南者',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'jeep-extra-248-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%8C%87%E5%8D%97%E8%80%85',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'jeep-extra-249',
+    brandId: 'jeep',
+    name: '角斗士',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'jeep-extra-249-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E8%A7%92%E6%96%97%E5%A3%AB',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mini-extra-250',
+    brandId: 'mini',
+    name: 'Cooper',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mini-extra-250-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Cooper',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mini-extra-251',
+    brandId: 'mini',
+    name: 'Countryman',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mini-extra-251-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Countryman',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mini-extra-252',
+    brandId: 'mini',
+    name: 'Clubman',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mini-extra-252-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Clubman',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'smart-extra-253',
+    brandId: 'smart',
+    name: 'smart #1 BRABUS',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'smart-extra-253-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=smart%20%231%20BRABUS',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'smart-extra-254',
+    brandId: 'smart',
+    name: 'smart #5',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'smart-extra-254-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=smart%20%235',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'polestar-extra-255',
+    brandId: 'polestar',
+    name: 'Polestar 4',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'polestar-extra-255-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Polestar%204',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'polestar-extra-256',
+    brandId: 'polestar',
+    name: 'Polestar 5',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'polestar-extra-256-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Polestar%205',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'genesis-extra-257',
+    brandId: 'genesis',
+    name: 'GV60',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'genesis-extra-257-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=GV60',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'genesis-extra-258',
+    brandId: 'genesis',
+    name: 'GV70',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'genesis-extra-258-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=GV70',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'genesis-extra-259',
+    brandId: 'genesis',
+    name: 'GV80',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'genesis-extra-259-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=GV80',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'infiniti-extra-260',
+    brandId: 'infiniti',
+    name: 'Q50L',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'infiniti-extra-260-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Q50L',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'infiniti-extra-261',
+    brandId: 'infiniti',
+    name: 'QX60',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'infiniti-extra-261-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=QX60',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'infiniti-extra-262',
+    brandId: 'infiniti',
+    name: 'QX80',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'infiniti-extra-262-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=QX80',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'acura-extra-263',
+    brandId: 'acura',
+    name: 'CDX',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'acura-extra-263-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=CDX',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'acura-extra-264',
+    brandId: 'acura',
+    name: 'TLX',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'acura-extra-264-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=TLX',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'acura-extra-265',
+    brandId: 'acura',
+    name: 'MDX',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'acura-extra-265-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=MDX',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mitsubishi-extra-266',
+    brandId: 'mitsubishi',
+    name: '欧蓝德',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mitsubishi-extra-266-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%AC%A7%E8%93%9D%E5%BE%B7',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mitsubishi-extra-267',
+    brandId: 'mitsubishi',
+    name: '劲炫ASX',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mitsubishi-extra-267-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%8A%B2%E7%82%ABASX',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mitsubishi-extra-268',
+    brandId: 'mitsubishi',
+    name: '帕杰罗',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mitsubishi-extra-268-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%B8%95%E6%9D%B0%E7%BD%97',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'peugeot-extra-269',
+    brandId: 'peugeot',
+    name: '4008',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'peugeot-extra-269-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=4008',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'peugeot-extra-270',
+    brandId: 'peugeot',
+    name: '5008',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'peugeot-extra-270-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=5008',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'peugeot-extra-271',
+    brandId: 'peugeot',
+    name: '408X',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'peugeot-extra-271-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=408X',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'citroen-extra-272',
+    brandId: 'citroen',
+    name: '天逸 C5 AIRCROSS',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'citroen-extra-272-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%A4%A9%E9%80%B8%20C5%20AIRCROSS',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'citroen-extra-273',
+    brandId: 'citroen',
+    name: '凡尔赛C5 X',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'citroen-extra-273-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E5%87%A1%E5%B0%94%E8%B5%9BC5%20X',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'citroen-extra-274',
+    brandId: 'citroen',
+    name: 'C6',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'citroen-extra-274-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=C6',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'renault-extra-275',
+    brandId: 'renault',
+    name: 'Clio V',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'renault-extra-275-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Clio%20V',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'renault-extra-276',
+    brandId: 'renault',
+    name: 'Captur',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'renault-extra-276-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Captur',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'renault-extra-277',
+    brandId: 'renault',
+    name: 'Megane E-Tech',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'renault-extra-277-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Megane%20E-Tech',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'opel-extra-278',
+    brandId: 'opel',
+    name: 'Grandland',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'opel-extra-278-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Grandland',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'opel-extra-279',
+    brandId: 'opel',
+    name: 'Mokka',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'opel-extra-279-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Mokka',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'skoda-extra-280',
+    brandId: 'skoda',
+    name: '明锐',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'skoda-extra-280-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%98%8E%E9%94%90',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'skoda-extra-281',
+    brandId: 'skoda',
+    name: '柯迪亚克GT',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'skoda-extra-281-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E6%9F%AF%E8%BF%AA%E4%BA%9A%E5%85%8BGT',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'skoda-extra-282',
+    brandId: 'skoda',
+    name: '速派',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'skoda-extra-282-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=%E9%80%9F%E6%B4%BE',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'fiat-extra-283',
+    brandId: 'fiat',
+    name: '500e',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'fiat-extra-283-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=500e',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'fiat-extra-284',
+    brandId: 'fiat',
+    name: '500X',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'fiat-extra-284-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=500X',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'alpha-romeo-extra-285',
+    brandId: 'alpha-romeo',
+    name: 'Giulia Quadrifoglio',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'alpha-romeo-extra-285-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Giulia%20Quadrifoglio',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'alpha-romeo-extra-286',
+    brandId: 'alpha-romeo',
+    name: 'Stelvio Quadrifoglio',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'alpha-romeo-extra-286-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Stelvio%20Quadrifoglio',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'lotus-extra-287',
+    brandId: 'lotus',
+    name: 'Evora',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'lotus-extra-287-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Evora',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'lotus-extra-288',
+    brandId: 'lotus',
+    name: 'Exige',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'lotus-extra-288-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Exige',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'lotus-extra-289',
+    brandId: 'lotus',
+    name: 'Eletre',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'lotus-extra-289-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Eletre',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mclaren-extra-290',
+    brandId: 'mclaren',
+    name: 'GTS',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mclaren-extra-290-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=GTS',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'mclaren-extra-291',
+    brandId: 'mclaren',
+    name: '750S',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'mclaren-extra-291-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=750S',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'aston-martin-extra-292',
+    brandId: 'aston-martin',
+    name: 'DB12',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'aston-martin-extra-292-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=DB12',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'aston-martin-extra-293',
+    brandId: 'aston-martin',
+    name: 'DBX',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'aston-martin-extra-293-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=DBX',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'rolls-royce-extra-294',
+    brandId: 'rolls-royce',
+    name: 'Phantom EWB',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'rolls-royce-extra-294-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Phantom%20EWB',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'rolls-royce-extra-295',
+    brandId: 'rolls-royce',
+    name: 'Cullinan Black Badge',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'rolls-royce-extra-295-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Cullinan%20Black%20Badge',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'rolls-royce-extra-296',
+    brandId: 'rolls-royce',
+    name: 'Spectre',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'rolls-royce-extra-296-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Spectre',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bugatti-extra-297',
+    brandId: 'bugatti',
+    name: 'W16 Mistral',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bugatti-extra-297-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=W16%20Mistral',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bugatti-extra-298',
+    brandId: 'bugatti',
+    name: 'La Voiture Noire',
+    mode: VehicleMode.car,
+    trims: [
+      VehicleTrim(
+        id: 'bugatti-extra-298-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=La%20Voiture%20Noire',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'harley-davidson-extra-001',
+    brandId: 'harley-davidson',
+    name: 'Fat Boy',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'harley-davidson-extra-001-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Fat%20Boy',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'harley-davidson-extra-002',
+    brandId: 'harley-davidson',
+    name: 'Heritage Classic',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'harley-davidson-extra-002-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Heritage%20Classic',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'harley-davidson-extra-003',
+    brandId: 'harley-davidson',
+    name: 'Road King',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'harley-davidson-extra-003-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Road%20King',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'harley-davidson-extra-004',
+    brandId: 'harley-davidson',
+    name: 'Sportster S',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'harley-davidson-extra-004-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Sportster%20S',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'harley-davidson-extra-005',
+    brandId: 'harley-davidson',
+    name: 'Pan America 1250',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'harley-davidson-extra-005-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Pan%20America%201250',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'harley-davidson-extra-006',
+    brandId: 'harley-davidson',
+    name: 'Low Rider S',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'harley-davidson-extra-006-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Low%20Rider%20S',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-motorrad-extra-007',
+    brandId: 'bmw-motorrad',
+    name: 'R 1300 GS',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-motorrad-extra-007-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=R%201300%20GS',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-motorrad-extra-008',
+    brandId: 'bmw-motorrad',
+    name: 'S 1000 XR',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-motorrad-extra-008-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=S%201000%20XR',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-motorrad-extra-009',
+    brandId: 'bmw-motorrad',
+    name: 'M 1000 RR',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-motorrad-extra-009-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=M%201000%20RR',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-motorrad-extra-010',
+    brandId: 'bmw-motorrad',
+    name: 'G 310 R',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-motorrad-extra-010-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=G%20310%20R',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-motorrad-extra-011',
+    brandId: 'bmw-motorrad',
+    name: 'C 400 GT',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-motorrad-extra-011-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=C%20400%20GT',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-motorrad-extra-012',
+    brandId: 'bmw-motorrad',
+    name: 'F 900 XR',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-motorrad-extra-012-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=F%20900%20XR',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'bmw-motorrad-extra-013',
+    brandId: 'bmw-motorrad',
+    name: 'R 18',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'bmw-motorrad-extra-013-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=R%2018',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-motorrad-extra-014',
+    brandId: 'honda-motorrad',
+    name: 'Gold Wing',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'honda-motorrad-extra-014-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Gold%20Wing',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-motorrad-extra-015',
+    brandId: 'honda-motorrad',
+    name: 'Africa Twin',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'honda-motorrad-extra-015-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Africa%20Twin',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-motorrad-extra-016',
+    brandId: 'honda-motorrad',
+    name: 'Rebel 1100',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'honda-motorrad-extra-016-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Rebel%201100',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-motorrad-extra-017',
+    brandId: 'honda-motorrad',
+    name: 'CB750 Hornet',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'honda-motorrad-extra-017-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=CB750%20Hornet',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-motorrad-extra-018',
+    brandId: 'honda-motorrad',
+    name: 'XL750 Transalp',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'honda-motorrad-extra-018-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=XL750%20Transalp',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-motorrad-extra-019',
+    brandId: 'honda-motorrad',
+    name: 'PCX 160',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'honda-motorrad-extra-019-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=PCX%20160',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-motorrad-extra-020',
+    brandId: 'honda-motorrad',
+    name: 'NSS350',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'honda-motorrad-extra-020-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=NSS350',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kawasaki-extra-021',
+    brandId: 'kawasaki',
+    name: 'Ninja H2',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'kawasaki-extra-021-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Ninja%20H2',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kawasaki-extra-022',
+    brandId: 'kawasaki',
+    name: 'ZX-4R',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'kawasaki-extra-022-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=ZX-4R',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kawasaki-extra-023',
+    brandId: 'kawasaki',
+    name: 'Z400',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'kawasaki-extra-023-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Z400',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kawasaki-extra-024',
+    brandId: 'kawasaki',
+    name: 'Vulcan S',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'kawasaki-extra-024-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Vulcan%20S',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kawasaki-extra-025',
+    brandId: 'kawasaki',
+    name: 'KLR 650',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'kawasaki-extra-025-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=KLR%20650',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kawasaki-extra-026',
+    brandId: 'kawasaki',
+    name: 'Ninja ZX-6R',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'kawasaki-extra-026-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Ninja%20ZX-6R',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kawasaki-extra-027',
+    brandId: 'kawasaki',
+    name: 'W800',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'kawasaki-extra-027-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=W800',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'yamaha-extra-028',
+    brandId: 'yamaha',
+    name: 'YZF-R1',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'yamaha-extra-028-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=YZF-R1',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'yamaha-extra-029',
+    brandId: 'yamaha',
+    name: 'YZF-R6',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'yamaha-extra-029-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=YZF-R6',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'yamaha-extra-030',
+    brandId: 'yamaha',
+    name: 'MT-03',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'yamaha-extra-030-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=MT-03',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'yamaha-extra-031',
+    brandId: 'yamaha',
+    name: 'XSR900',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'yamaha-extra-031-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=XSR900',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'yamaha-extra-032',
+    brandId: 'yamaha',
+    name: 'T-Max 560',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'yamaha-extra-032-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=T-Max%20560',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'yamaha-extra-033',
+    brandId: 'yamaha',
+    name: 'Tracer 9 GT',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'yamaha-extra-033-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Tracer%209%20GT',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'yamaha-extra-034',
+    brandId: 'yamaha',
+    name: 'WR155',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'yamaha-extra-034-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=WR155',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ducati-extra-035',
+    brandId: 'ducati',
+    name: 'Streetfighter V4',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'ducati-extra-035-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Streetfighter%20V4',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ducati-extra-036',
+    brandId: 'ducati',
+    name: 'Diavel V4',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'ducati-extra-036-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Diavel%20V4',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ducati-extra-037',
+    brandId: 'ducati',
+    name: 'Desert X',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'ducati-extra-037-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Desert%20X',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ducati-extra-038',
+    brandId: 'ducati',
+    name: 'Monster SP',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'ducati-extra-038-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Monster%20SP',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ducati-extra-039',
+    brandId: 'ducati',
+    name: 'Panigale V2',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'ducati-extra-039-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Panigale%20V2',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ducati-extra-040',
+    brandId: 'ducati',
+    name: 'Superquadro Monster',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'ducati-extra-040-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Superquadro%20Monster',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ktm-extra-041',
+    brandId: 'ktm',
+    name: '890 Duke R',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'ktm-extra-041-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=890%20Duke%20R',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ktm-extra-042',
+    brandId: 'ktm',
+    name: '1290 Super Adventure',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'ktm-extra-042-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=1290%20Super%20Adventure',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ktm-extra-043',
+    brandId: 'ktm',
+    name: '250 Duke',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'ktm-extra-043-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=250%20Duke',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ktm-extra-044',
+    brandId: 'ktm',
+    name: 'RC 390',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'ktm-extra-044-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=RC%20390',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ktm-extra-045',
+    brandId: 'ktm',
+    name: 'EXC 300',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'ktm-extra-045-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=EXC%20300',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'ktm-extra-046',
+    brandId: 'ktm',
+    name: '390 Adventure',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'ktm-extra-046-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=390%20Adventure',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'aprilia-extra-047',
+    brandId: 'aprilia',
+    name: 'RSV4',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'aprilia-extra-047-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=RSV4',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'aprilia-extra-048',
+    brandId: 'aprilia',
+    name: 'Tuareg 660',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'aprilia-extra-048-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Tuareg%20660',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'aprilia-extra-049',
+    brandId: 'aprilia',
+    name: 'SR GT 200',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'aprilia-extra-049-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=SR%20GT%20200',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'aprilia-extra-050',
+    brandId: 'aprilia',
+    name: 'Shiver 900',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'aprilia-extra-050-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Shiver%20900',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'cfmoto-extra-051',
+    brandId: 'cfmoto',
+    name: '450CL-C',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'cfmoto-extra-051-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=450CL-C',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'cfmoto-extra-052',
+    brandId: 'cfmoto',
+    name: '800X',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'cfmoto-extra-052-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=800X',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'cfmoto-extra-053',
+    brandId: 'cfmoto',
+    name: '650NK',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'cfmoto-extra-053-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=650NK',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'cfmoto-extra-054',
+    brandId: 'cfmoto',
+    name: '300SR',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'cfmoto-extra-054-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=300SR',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'cfmoto-extra-055',
+    brandId: 'cfmoto',
+    name: 'XO PAPIO',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'cfmoto-extra-055-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=XO%20PAPIO',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'cfmoto-extra-056',
+    brandId: 'cfmoto',
+    name: '450MT',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'cfmoto-extra-056-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=450MT',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'royal-enfield-extra-057',
+    brandId: 'royal-enfield',
+    name: 'Himalayan 450',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'royal-enfield-extra-057-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Himalayan%20450',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'royal-enfield-extra-058',
+    brandId: 'royal-enfield',
+    name: 'Bullet 350',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'royal-enfield-extra-058-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Bullet%20350',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'royal-enfield-extra-059',
+    brandId: 'royal-enfield',
+    name: 'Meteor 350',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'royal-enfield-extra-059-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Meteor%20350',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'vespa-extra-060',
+    brandId: 'vespa',
+    name: 'PX 150',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'vespa-extra-060-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=PX%20150',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'vespa-extra-061',
+    brandId: 'vespa',
+    name: 'GTS 250',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'vespa-extra-061-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=GTS%20250',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'vespa-extra-062',
+    brandId: 'vespa',
+    name: 'Sprint 150',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'vespa-extra-062-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Sprint%20150',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'vespa-extra-063',
+    brandId: 'vespa',
+    name: 'Primavera 125',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'vespa-extra-063-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Primavera%20125',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kymco-extra-064',
+    brandId: 'kymco',
+    name: 'Xciting 400',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'kymco-extra-064-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Xciting%20400',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kymco-extra-065',
+    brandId: 'kymco',
+    name: 'CT300',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'kymco-extra-065-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=CT300',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kymco-extra-066',
+    brandId: 'kymco',
+    name: 'Like 125',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'kymco-extra-066-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Like%20125',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'kymco-extra-067',
+    brandId: 'kymco',
+    name: 'AK550 Premium',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'kymco-extra-067-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=AK550%20Premium',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'sym-extra-068',
+    brandId: 'sym',
+    name: 'DRG 158',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'sym-extra-068-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=DRG%20158',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'sym-extra-069',
+    brandId: 'sym',
+    name: 'Maxsym TL 508',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'sym-extra-069-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Maxsym%20TL%20508',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'sym-extra-070',
+    brandId: 'sym',
+    name: 'KRV 180',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'sym-extra-070-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=KRV%20180',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'sym-extra-071',
+    brandId: 'sym',
+    name: 'Jet S 125',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'sym-extra-071-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Jet%20S%20125',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'suzuki-extra-072',
+    brandId: 'suzuki',
+    name: 'GSX-R750',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'suzuki-extra-072-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=GSX-R750',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'suzuki-extra-073',
+    brandId: 'suzuki',
+    name: 'Hayabusa',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'suzuki-extra-073-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Hayabusa',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'suzuki-extra-074',
+    brandId: 'suzuki',
+    name: 'DR-Z400SM',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'suzuki-extra-074-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=DR-Z400SM',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'suzuki-extra-075',
+    brandId: 'suzuki',
+    name: 'Burgman 400',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'suzuki-extra-075-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Burgman%20400',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'suzuki-extra-076',
+    brandId: 'suzuki',
+    name: 'GSX-8S',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'suzuki-extra-076-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=GSX-8S',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'motoguzzi-extra-077',
+    brandId: 'motoguzzi',
+    name: 'V9 Bobber',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'motoguzzi-extra-077-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=V9%20Bobber',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'motoguzzi-extra-078',
+    brandId: 'motoguzzi',
+    name: 'V100 Mandello',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'motoguzzi-extra-078-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=V100%20Mandello',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'triumph-extra-079',
+    brandId: 'triumph',
+    name: 'Bonneville T120',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'triumph-extra-079-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Bonneville%20T120',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'triumph-extra-080',
+    brandId: 'triumph',
+    name: 'Tiger 900',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'triumph-extra-080-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Tiger%20900',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'triumph-extra-081',
+    brandId: 'triumph',
+    name: 'Rocket 3',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'triumph-extra-081-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Rocket%203',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'triumph-extra-082',
+    brandId: 'triumph',
+    name: 'Trident 660',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'triumph-extra-082-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Trident%20660',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'triumph-extra-083',
+    brandId: 'triumph',
+    name: 'Daytona 675',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'triumph-extra-083-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Daytona%20675',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'peugeot-scooter-extra-084',
+    brandId: 'peugeot-scooter',
+    name: 'Tweet 125',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'peugeot-scooter-extra-084-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Tweet%20125',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'peugeot-scooter-extra-085',
+    brandId: 'peugeot-scooter',
+    name: 'Django 150',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'peugeot-scooter-extra-085-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Django%20150',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'peugeot-scooter-extra-086',
+    brandId: 'peugeot-scooter',
+    name: 'Metropolis 400',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'peugeot-scooter-extra-086-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=Metropolis%20400',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-racing-extra-087',
+    brandId: 'honda-racing',
+    name: 'CRF450R',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'honda-racing-extra-087-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=CRF450R',
+      ),
+    ],
+  ),
+  VehicleModel(
+    id: 'honda-racing-extra-088',
+    brandId: 'honda-racing',
+    name: 'CRF250R',
+    mode: VehicleMode.moto,
+    trims: [
+      VehicleTrim(
+        id: 'honda-racing-extra-088-base',
+        name: '2026 款 · 车系参考',
+        year: '2026',
+        sourceUrl: 'https://www.dongchedi.com/search?q=CRF250R',
+      ),
+    ],
+  ),
+
 ];
 
 /// 常见年款：老车也应有对应年份可选，而不是只能选资料库里
@@ -6716,6 +12129,8 @@ List<VehicleModel> _expandCatalogYears() {
                   fuelGrade: model.trims.first.fuelGrade,
                   tankCapacityL: model.trims.first.tankCapacityL,
                   consumptionLPer100Km: model.trims.first.consumptionLPer100Km,
+                  // 按年款外推的配置一律未核实，不能继承基准配置的可信度。
+                  dataVerified: false,
                 ),
         ],
       ),

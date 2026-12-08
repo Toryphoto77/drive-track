@@ -449,6 +449,8 @@ class _VehicleCatalogPageState extends State<VehicleCatalogPage> {
       if (trim.powerKw != null) '${_num(trim.powerKw!)} kW',
       if (trim.torqueNm != null) '${_num(trim.torqueNm!)} N·m',
       if (trim.drivetrain != null) trim.drivetrain!,
+      // 未逐项核对来源的参数不当真值展示：宁可明示待核实，也不冒充官方数据。
+      if (!trim.dataVerified) '参数待核实',
     ].join(' · ');
   }
 
@@ -574,6 +576,23 @@ class _VehicleCatalogPageState extends State<VehicleCatalogPage> {
           ),
         ),
         const SizedBox(height: 14),
+        if (!trim.dataVerified)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.orange.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.orange.withValues(alpha: 0.40)),
+            ),
+            child: Text(
+              s.t(
+                '车系资料待核实：参数未逐项对照来源，不能当官方精确数据使用；可在车库里手动改正。',
+                'Model data pending verification: specs are not source-checked; edit them manually in the garage.',
+              ),
+              style: const TextStyle(color: Colors.orange, fontSize: 11),
+            ),
+          ),
+        if (!trim.dataVerified) const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, constraints) {
             final width = (constraints.maxWidth - 10) / 2;

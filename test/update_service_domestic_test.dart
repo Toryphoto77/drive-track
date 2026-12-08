@@ -66,10 +66,20 @@ void main() {
           .firstMatch(pubspec)!;
       final name = m.group(1)!;
       final code = int.parse(m.group(2)!);
-      expect(json['versionName'], name);
-      expect(json['versionCode'], code);
+      // TEST 自用版只递增本机版本号，不推公开更新清单；公开清单仍指向
+      // 最近一次正式版。此时要求清单版本更低，且包名与正式版基线一致。
+      final isTestBuild = name.contains('-test');
+      final publishedName = isTestBuild ? json['versionName'] as String : name;
+      if (isTestBuild) {
+        // TEST 版可能跨小版本迭代，公开清单只需是最近的正式版基线。
+        expect(publishedName, isNot(contains('-test')));
+        expect(code, greaterThan(json['versionCode'] as int));
+      } else {
+        expect(json['versionName'], name);
+        expect(json['versionCode'], code);
+      }
       final apkUrl = json['apkUrl'] as String;
-      expect(apkUrl, contains('/apk/$name/'));
+      expect(apkUrl, contains('/apk/$publishedName/'));
       expect(apkUrl, endsWith('.apk'));
       final apks = json['apks'] as Map<String, dynamic>;
       // 三个 ABI 都要有可安装包；通用包模式下它们指向同一个文件，
@@ -77,7 +87,7 @@ void main() {
       final urls = <String>{};
       for (final abi in const ['arm64-v8a', 'armeabi-v7a', 'x86_64']) {
         final url = apks[abi]['url'] as String;
-        expect(url, contains('/download/v$name/'));
+        expect(url, contains('/download/v$publishedName/'));
         urls.add(url);
       }
       expect(urls.length, anyOf(1, 3),

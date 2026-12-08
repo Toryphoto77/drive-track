@@ -48,6 +48,35 @@ import 'live_lap_timer_text.dart';
 import 'track_live_g.dart';
 import 'track_timing.dart';
 
+/// 分段「个人最佳」参照（ms/段）：历史行程最佳 与 本次会话已完成
+/// 计入圈最佳的较小值。分段卡片刷紫与地图轮廓刷色共用此口径。
+///
+/// 纯函数，便于单测。修复：紫色原本只比历史行程最佳（保存后才刷新），
+/// 本次会话刚跑出的最快圈不在其中；于是放慢圈只要仍快于旧的历史最佳
+/// 就被刷成紫色，与“紫 = 个人最佳分段”的描述不符。纳入会话最佳后，
+/// 慢于会话最快圈的分段会正确降级为黄 / 绿。
+///
+/// [historical] 历史行程各段最佳（0 表示该段无数据）；
+/// [sessionLaps] 本次会话已完成的圈；[currentLapNumber] 当前正在跑的圈号
+/// （number >= 此值的圈不参与，避免当前圈自比）。
+List<int> mergedSectorBests(
+  List<int> historical,
+  List<Lap> sessionLaps,
+  int currentLapNumber,
+) {
+  final out = <int>[...historical];
+  for (final l in sessionLaps) {
+    if (!l.counted || l.number >= currentLapNumber) continue;
+    for (var i = 0; i < l.sectorsMs.length; i++) {
+      final v = l.sectorsMs[i];
+      if (v <= 0) continue;
+      while (out.length <= i) out.add(0);
+      if (out[i] == 0 || v < out[i]) out[i] = v;
+    }
+  }
+  return out;
+}
+
 const Color _kCard = Color(0xFF141414);
 const Color _kBorder = Color(0xFF2A2A2A);
 const Color _kGreen = Color(0xFF22C55E);
@@ -128,10 +157,19 @@ int? liveDeltaMsFor({
 ///   条的一小截，大失误才顶满，两者量级一眼可分；
 /// - 条只作方向与量级提示：精确值以条上方的 Delta 数字为准，
 ///   不得只看条读数。null 或 0 时返回 0，只画底条与中心刻度。
-double deltaBarFraction(int? deltaMs) {
+double deltaBarFraction(
+  int? deltaMs, {
+  int sensitivity = 3,
+}) {
   if (deltaMs == null || deltaMs == 0) return 0;
-  const tauMs = 500.0;
-  const fullScaleMs = 10000.0;
+  // 灵敏度 1~5：越高 τ 与满格越小，小 delta 占比越大。
+  // 档位 3 保持原口径（τ=500ms，满格 10s），向后兼容。
+  const baseTau = 500.0;
+  const baseFull = 10000.0;
+  final level = sensitivity.clamp(1, 5);
+  final scale = math.pow(0.6, level - 3).toDouble();
+  final tauMs = baseTau * scale;
+  final fullScaleMs = baseFull * scale;
   final frac =
       math.log(1 + deltaMs.abs() / tauMs) / math.log(1 + fullScaleMs / tauMs);
   return frac.clamp(0.0, 1.0);
@@ -142,7 +180,8 @@ double deltaBarFraction(int? deltaMs) {
 /// null 或 0 时只画底条与中心刻度。
 class _DeltaBar extends StatelessWidget {
   final int? deltaMs;
-  const _DeltaBar(this.deltaMs);
+  final int sensitivity;
+  const _DeltaBar(this.deltaMs, {this.sensitivity = 3});
 
   @override
   Widget build(BuildContext context) {
@@ -150,9 +189,12 @@ class _DeltaBar extends StatelessWidget {
       builder: (context, constraints) {
         final w = constraints.maxWidth;
         final d = deltaMs;
-        final frac = deltaBarFraction(d);
+        final frac = deltaBarFraction(d, sensitivity: sensitivity);
         final half = w / 2;
-        final fillW = half * frac;
+        // 只要有非零 delta 就给最小可见宽度，避免负值小到只剩一条横线。
+        final fillW = (d == null || d == 0)
+            ? 0.0
+            : math.max(half * frac, 14.0).clamp(0.0, half);
         return SizedBox(
           height: 6,
           child: Stack(
@@ -246,6 +288,10 @@ class TrackSessionDisplay extends StatelessWidget {
   /// （专业软件“相对时间/绝对时间”切换的同款机制），默认 true。
   final bool showDelta;
 
+  /// Delta 条灵敏度（1~5，默认 3）：越高，小 delta 在条上越明显。
+  /// 对应赛道设置页“Delta 灵敏度”。不改变 delta 数值本身。
+  final int deltaSensitivity;
+
   /// 分段标签；默认 S1/S2/S3。扇区待核的赛道调用方应传
   /// [] 或通用标签并配 [sectorSourceNote]，不得硬标 S1/S2/S3。
   final List<String> sectorLabels;
@@ -303,6 +349,7 @@ class TrackSessionDisplay extends StatelessWidget {
     this.currentSectorIndex,
     this.liveDeltaMs,
     this.showDelta = true,
+    this.deltaSensitivity = 3,
     this.sectorLabels = const ['S1', 'S2', 'S3'],
     required this.bestLapMs,
     required this.predictedLapMs,
@@ -392,7 +439,7 @@ class TrackSessionDisplay extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          _DeltaBar(showDelta ? liveDeltaMs : null),
+          _DeltaBar(showDelta ? liveDeltaMs : null, sensitivity: deltaSensitivity),
           const SizedBox(height: 10),
           // 实时 G 值行（G 圆 + 纵向/横向数值 + 本节峰值）：放在主角
           // 区（大计时 + Delta）下方、分段块上方，驾驶中一抬眼就能

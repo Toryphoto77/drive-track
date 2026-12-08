@@ -124,6 +124,10 @@ class TrackSettings {
   final bool countOutLaps;
   final bool countInLaps;
   final bool showDelta;
+
+  /// Delta 显示灵敏度（1~5，默认 3）：越高，越小的时间差也能在
+  /// Delta 条上明显看出。只影响条的刻度，不改变 delta 数值本身。
+  final int deltaSensitivity;
   final TrackDeltaReference deltaReference;
   final int referenceLapNumber;
   final int? targetLapMs;
@@ -156,7 +160,8 @@ class TrackSettings {
     required this.countFirstLap,
     required this.countOutLaps,
     required this.countInLaps,
-    required this.showDelta,
+    required     this.showDelta,
+    this.deltaSensitivity = 3,
     required this.deltaReference,
     required this.referenceLapNumber,
     required this.targetLapMs,
@@ -187,6 +192,7 @@ class TrackSettings {
     countOutLaps: true,
     countInLaps: true,
     showDelta: true,
+    deltaSensitivity: 3,
     deltaReference: TrackDeltaReference.sessionBest,
     referenceLapNumber: 1,
     targetLapMs: null,
@@ -215,6 +221,7 @@ class TrackSettings {
     bool? countOutLaps,
     bool? countInLaps,
     bool? showDelta,
+    int? deltaSensitivity,
     TrackDeltaReference? deltaReference,
     int? referenceLapNumber,
     int? targetLapMs,
@@ -248,6 +255,7 @@ class TrackSettings {
     countOutLaps: countOutLaps ?? this.countOutLaps,
     countInLaps: countInLaps ?? this.countInLaps,
     showDelta: showDelta ?? this.showDelta,
+    deltaSensitivity: (deltaSensitivity ?? this.deltaSensitivity).clamp(1, 5),
     deltaReference: deltaReference ?? this.deltaReference,
     referenceLapNumber: (referenceLapNumber ?? this.referenceLapNumber).clamp(
       1,
@@ -286,6 +294,7 @@ class TrackSettings {
     'count_out_laps': countOutLaps,
     'count_in_laps': countInLaps,
     'show_delta': showDelta,
+    'delta_sensitivity': deltaSensitivity,
     'delta_reference': deltaReference.name,
     'reference_lap_number': referenceLapNumber,
     'target_lap_ms': targetLapMs,
@@ -337,6 +346,10 @@ class TrackSettings {
     countOutLaps: (j['count_out_laps'] as bool?) ?? true,
     countInLaps: (j['count_in_laps'] as bool?) ?? true,
     showDelta: (j['show_delta'] as bool?) ?? true,
+    deltaSensitivity: ((j['delta_sensitivity'] as num?)?.toInt() ?? 3).clamp(
+      1,
+      5,
+    ),
     deltaReference: _enumFromName(
       TrackDeltaReference.values,
       j['delta_reference'] as String?,
@@ -844,6 +857,28 @@ class _TrackSettingsPageState extends State<TrackSettingsPage> {
                   value: _s.showDelta,
                   onChanged: (v) => _apply(_s.copyWith(showDelta: v)),
                 ),
+                if (_s.showDelta)
+                  ListTile(
+                    title: Text(s.t('Delta 灵敏度', 'Delta sensitivity')),
+                    subtitle: Text(
+                      s.t(
+                        '越高，越小的时间差也越容易在 Delta 条上看出（当前 ${_s.deltaSensitivity}/5）',
+                        'Higher makes smaller time gaps visible on the delta bar (now ${_s.deltaSensitivity}/5)',
+                      ),
+                    ),
+                    trailing: SizedBox(
+                      width: 120,
+                      child: Slider(
+                        value: _s.deltaSensitivity.toDouble(),
+                        min: 1,
+                        max: 5,
+                        divisions: 4,
+                        label: '${_s.deltaSensitivity}',
+                        onChanged: (v) =>
+                            _apply(_s.copyWith(deltaSensitivity: v.round())),
+                      ),
+                    ),
+                  ),
                 RadioGroup<TrackDeltaReference>(
                   groupValue: _s.deltaReference,
                   onChanged: (v) {

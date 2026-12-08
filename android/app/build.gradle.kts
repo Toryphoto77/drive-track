@@ -49,6 +49,15 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
+            // v1.9.0 安全加固：字节码混淆 + 资源压缩，提高静态逆向门槛。
+            // 保留规则见 proguard-rules.pro（Flutter 引擎 / 四大组件 /
+            // PlatformView 工厂必须保留，否则运行期找不到类）。
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 

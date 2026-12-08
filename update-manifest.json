@@ -1,26 +1,26 @@
 {
     "_comment":  "DriveTrack 在线更新清单（国内优先通道）。每次发版必须同步 versionName / versionCode / apkUrl / notes；推到 main 后须刷新 jsDelivr 缓存：https://purge.jsdelivr.net/gh/Toryphoto77/drive-track@main/update-manifest.json。apkUrl 是旧版 App 读取的 arm64 下载地址，指向 CloudBase 国内 CDN；新客户端按 apks.\u003cabi\u003e 选择架构，cdnUrl 国内优先，url 保留 GitHub Release 兜底。每个包必须按实际 APK 计算 sha256。1.7.7 三 ABI 使用 apk/1.7.7/ 前缀，由 tools/upload_cdn.ps1 上传并验证。",
-    "versionName":  "1.8.7",
-    "versionCode":  7088,
-    "apkUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.8.7/DriveTrack-v1.8.7-release-universal.apk",
-    "sha256":  "363b2cc217abe80c5b920ea5ef0bbb68dd54fca694d55ebe5713bec99ada6934",
+    "versionName":  "1.8.9",
+    "versionCode":  7117,
+    "apkUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.8.9/DriveTrack-v1.8.9-release-universal.apk",
+    "sha256":  "ba969e30da2d1ac49fa43c205e6a32655c94da081eb4597e37b7aa669114e708",
     "apks":  {
                  "arm64-v8a":  {
-                                   "url":  "https://github.com/Toryphoto77/drive-track/releases/download/v1.8.7/DriveTrack-v1.8.7-release-universal.apk",
-                                   "sha256":  "363b2cc217abe80c5b920ea5ef0bbb68dd54fca694d55ebe5713bec99ada6934",
-                                   "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.8.7/DriveTrack-v1.8.7-release-universal.apk"
+                                   "url":  "https://github.com/Toryphoto77/drive-track/releases/download/v1.8.9/DriveTrack-v1.8.9-release-universal.apk",
+                                   "sha256":  "ba969e30da2d1ac49fa43c205e6a32655c94da081eb4597e37b7aa669114e708",
+                                   "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.8.9/DriveTrack-v1.8.9-release-universal.apk"
                                },
                  "armeabi-v7a":  {
-                                     "url":  "https://github.com/Toryphoto77/drive-track/releases/download/v1.8.7/DriveTrack-v1.8.7-release-universal.apk",
-                                     "sha256":  "363b2cc217abe80c5b920ea5ef0bbb68dd54fca694d55ebe5713bec99ada6934",
-                                     "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.8.7/DriveTrack-v1.8.7-release-universal.apk"
+                                     "url":  "https://github.com/Toryphoto77/drive-track/releases/download/v1.8.9/DriveTrack-v1.8.9-release-universal.apk",
+                                     "sha256":  "ba969e30da2d1ac49fa43c205e6a32655c94da081eb4597e37b7aa669114e708",
+                                     "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.8.9/DriveTrack-v1.8.9-release-universal.apk"
                                  },
                  "x86_64":  {
-                                "url":  "https://github.com/Toryphoto77/drive-track/releases/download/v1.8.7/DriveTrack-v1.8.7-release-universal.apk",
-                                "sha256":  "363b2cc217abe80c5b920ea5ef0bbb68dd54fca694d55ebe5713bec99ada6934",
-                                "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.8.7/DriveTrack-v1.8.7-release-universal.apk"
+                                "url":  "https://github.com/Toryphoto77/drive-track/releases/download/v1.8.9/DriveTrack-v1.8.9-release-universal.apk",
+                                "sha256":  "ba969e30da2d1ac49fa43c205e6a32655c94da081eb4597e37b7aa669114e708",
+                                "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.8.9/DriveTrack-v1.8.9-release-universal.apk"
                             }
              },
-    "notes":  "1.8.7：幽灵车与参考圈按赛道中心线进度（位置）对齐，走线/圈速不同的两圈也能同位置比较，Delta 改为同一位置的用时差；视频自动对齐采样提升到 4fps/250ms 并加置信度门控，低置信度提示手动微调。",
-    "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.8.7/DriveTrack-v1.8.7-release-universal.apk"
+    "notes":  "1.8.9：赛道分析新增赛道坐标系投影与走线一致性/横向偏差分析、圈对比曲率弯道参考；实时 Delta 改为按赛道位置的用时差并可调灵敏度，S1/S2/S3 着色与分段实时显示修正；分析页分段与弯角号统一读取赛道包标注，不再乱标；赛道编辑支持邻近点自动吸附与手动分开；车库扩充至 681 车系并在动态页显示车型；赛道资源加密内置、移除导出；全链路安全加固（HTTPS/签名校验/运行环境检测/证书锁定）。",
+    "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.8.9/DriveTrack-v1.8.9-release-universal.apk"
 }

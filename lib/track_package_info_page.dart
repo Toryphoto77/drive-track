@@ -2,7 +2,7 @@
 /// （主要是用户赛道；官方 21 条走 TrackDetailPage）。
 ///
 /// 内容：名称、长度、来源、核对状态、中心线示意图、弯角表、
-/// 分段、起终点 / 龙门架；无办赛历史与最快圈时明写待核，绝不编数。
+/// 分段、起终点；无办赛历史与最快圈时明写待核，绝不编数。
 
 import 'app_locale.dart';
 import 'package:flutter/material.dart';
@@ -134,7 +134,7 @@ class TrackPackageInfoPage extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 16),
-            _sectionTitle('分段 / 起终点 / 龙门架'),
+            _sectionTitle('分段 / 起终点'),
             const SizedBox(height: 8),
             Text(
               pkg.sectorNote.isNotEmpty ? pkg.sectorNote : '分段：待核',
@@ -152,13 +152,6 @@ class TrackPackageInfoPage extends StatelessWidget {
               pkg.finish != null
                   ? '终点：${pkg.finish!.lat.toStringAsFixed(5)}, ${pkg.finish!.lon.toStringAsFixed(5)}'
                   : '终点：待核',
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              pkg.gantry != null
-                  ? '龙门架：${pkg.gantry!.lat.toStringAsFixed(5)}, ${pkg.gantry!.lon.toStringAsFixed(5)}'
-                  : '龙门架：待核',
               style: const TextStyle(color: Colors.white, fontSize: 14),
             ),
             if (pkg.startNote.isNotEmpty) ...[

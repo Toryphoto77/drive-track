@@ -12,6 +12,8 @@ import 'package:drive_track/models.dart';
 import 'package:drive_track/satellite_tiles.dart';
 import 'package:drive_track/track_analysis_geo.dart';
 import 'package:drive_track/track_analysis_page.dart';
+import 'package:drive_track/track_library.dart';
+import 'package:drive_track/track_timing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -298,6 +300,51 @@ void main() {
       expect(find.text('关键数据'), findsOneWidget);
       expect(find.text('总里程'), findsOneWidget);
       expect(find.byKey(const ValueKey('hide-overview')), findsNothing);
+    });
+  });
+
+  group('赛道包标注源', () {
+    test('弯号与分段点只取赛道包，编号与编辑器一致', () {
+      final pkg = TrackPackage(
+        id: 'custom',
+        nameCn: '卡丁赛道',
+        nameEn: 'Kart',
+        region: '中国',
+        version: 1,
+        source: TrackPackageSource.user,
+        verification: TrackPackageVerification.pending,
+        corners: const [
+          TrackCorner(
+            number: 3,
+            direction: 'left',
+            radiusM: 20,
+            angleDeg: 90,
+            point: GeoPoint(31.2000, 121.4000),
+          ),
+        ],
+        sectorPoints: const [
+          GeoPoint(31.2100, 121.4100),
+          GeoPoint(31.2000, 121.4200),
+        ],
+      );
+      final marks = analysisMarksForPackage(pkg);
+      expect(marks.map((m) => m.label).toList(), ['3', 'S1', 'S2']);
+      expect(marks.map((m) => m.corner).toList(), [true, false, false]);
+      expect(analysisMarksForPackage(null), isEmpty);
+      expect(
+        analysisMarksForPackage(
+          TrackPackage(
+            id: 'empty',
+            nameCn: '空包',
+            nameEn: 'Empty',
+            region: '中国',
+            version: 1,
+            source: TrackPackageSource.user,
+            verification: TrackPackageVerification.pending,
+          ),
+        ),
+        isEmpty,
+      );
     });
   });
 }

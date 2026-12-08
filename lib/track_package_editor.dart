@@ -7,13 +7,13 @@
 /// - 捏合缩放（1×–12×）+ 双指平移 + “回到全景”；缩放/平移时已落点
 ///   与中心线跟随同一变换，不漂移；画布在可滚动区之外，单指拖动
 ///   不会与页面滚动抢手势。
-/// - 已落点（起点 / 终点 / 龙门架 / 维修区入口 / 维修区出口 / 分段点）可按住拖动微调；点列表
+/// - 已落点（起点 / 终点 / 维修区入口 / 维修区出口 / 分段点）可按住拖动微调；点列表
 ///   选中某点后可用方向键微调（步长 1 米 / 5 米可切）；轮廓点仍用
 ///   “删除末点 / 清空”维护，不参与拖动。
-/// - 吸附（默认开，可开关）：起点 / 终点 / 龙门架 / 维修区入口 / 维修区出口 / 分段点落点与拖
-///   动结束时自动吸到最近的中心线点；选中的分段点另有沿中心线的
-///   距离滑块微调。方向键微调不二次吸附（显式微调优先），手动输
-///   经纬度同样不吸附（输入值即为准）。
+/// - 吸附（默认开，可开关）：起点 / 终点 / 维修区入口 / 维修区出口 / 分段点落点与拖
+///   动结束时先吸到最近的中心线点，再吸到 12 m 内最近的已有落点
+///   （起终点可直接精确重合）；重合点可用“分开邻近点”显式偏移，
+///   方向键 / 手动经纬度输入不二次吸附（显式输入优先）。
 /// - 撤销：多步（上限 50 步），落点 / 拖动 / 微调 / 滑块 / 删除 /
 ///   清空前均压栈快照。
 /// - 卫星底图（默认关）：开关在工具区，开启后中心线与点位叠在 Esri
@@ -52,11 +52,15 @@ const double editorHitRadiusPx = 30.0;
 const double editorMinZoom = 1.0;
 const double editorMaxZoom = 12.0;
 
+/// 点位互吸半径（米）：起终点等落点在这个距离内会自动重合，
+/// 避免手工拖动永远差几米；需要分开时用“分开邻近点”显式偏移。
+const double editorPointSnapRadiusM = 12.0;
+
 // ---------- 卫星底图（Esri World Imagery，免 Key 公开影像瓦片） ----------
 //
 // 编辑页默认仍是示意图（离线可用）；开关打开后才在中心线下方叠一层
-// 卫星影像，供拖起点 / 终点 / 龙门架 / 维修区入口 / 维修区出口 /
-// 分段点时对照真实起跑线与龙门架。影像只做底图：缩放 / 平移 / 准星 / 吸附 / 拖动 / 点列表
+// 卫星影像，供拖起点 / 终点 / 维修区入口 / 维修区出口 /
+// 分段点时对照真实起跑线。影像只做底图：缩放 / 平移 / 准星 / 吸附 / 拖动 / 点列表
 // 逻辑一律不动，瓦片摆位复用同一 [EditorViewTransform]（瓦片角点
 // 经纬度 → transform.project → 屏幕矩形），不另写一套换算。
 // 瓦片源：Esri World Imagery（https://server.arcgisonline.com，
@@ -132,13 +136,12 @@ Rect satelliteTileScreenRect(
   return Rect.fromPoints(nw, se);
 }
 
-enum _EditTool { start, finish, gantry, pitIn, pitOut, sector, outline }
+enum _EditTool { start, finish, pitIn, pitOut, sector, outline }
 
 extension _EditToolLabel on _EditTool {
   String get label => switch (this) {
     _EditTool.start => '起点',
     _EditTool.finish => '终点',
-    _EditTool.gantry => '龙门架',
     _EditTool.pitIn => '维修区入口',
     _EditTool.pitOut => '维修区出口',
     _EditTool.sector => '分段点',
@@ -148,7 +151,6 @@ extension _EditToolLabel on _EditTool {
   IconData get icon => switch (this) {
     _EditTool.start => Icons.flag,
     _EditTool.finish => Icons.sports_score,
-    _EditTool.gantry => Icons.door_front_door,
     _EditTool.pitIn => Icons.login,
     _EditTool.pitOut => Icons.logout,
     _EditTool.sector => Icons.timeline,
@@ -222,6 +224,81 @@ NearestOnPolyline nearestOnPolyline(GeoPoint p, List<GeoPoint> line) {
 GeoPoint snapPointToCenterline(GeoPoint p, List<GeoPoint> line) {
   if (line.length < 2) return p;
   return nearestOnPolyline(p, line).point;
+}
+
+/// 把一点吸附到半径内最近的已有落点（起终点重合的关键）。
+/// 已有落点为空 / 全部超出 [radiusM] 时原样返回；同名旧点由调用方排除。
+GeoPoint snapPointToNeighbor(
+  GeoPoint p,
+  Iterable<GeoPoint> neighbors, {
+  double radiusM = editorPointSnapRadiusM,
+}) {
+  GeoPoint? best;
+  var bestD = radiusM;
+  for (final n in neighbors) {
+    final d = polylineLengthM([p, n]);
+    if (d < bestD) {
+      bestD = d;
+      best = n;
+    }
+  }
+  return best ?? p;
+}
+
+/// 两个落点是否近到需要提示“分开”。
+bool pointsOverlap(
+  GeoPoint a,
+  GeoPoint b, {
+  double radiusM = editorPointSnapRadiusM,
+}) => polylineLengthM([a, b]) < radiusM;
+
+/// 把与邻近点重合的落点显式分开。优先沿中心线前后各试 [distanceM]，
+/// 选离其他点更远的一侧；无中心线时按正北方向偏移。仍在半径内时
+/// 继续加大距离，确保“手动分开”真的分得开。
+GeoPoint detachPointFromNeighbors(
+  GeoPoint p,
+  Iterable<GeoPoint> neighbors, {
+  List<GeoPoint> centerline = const [],
+  double distanceM = 5.0,
+  double radiusM = editorPointSnapRadiusM,
+}) {
+  final others = neighbors.toList(growable: false);
+  if (others.isEmpty) return p;
+
+  double minDist(GeoPoint q) => others
+      .map((o) => polylineLengthM([q, o]))
+      .fold<double>(double.infinity, math.min);
+
+  if (minDist(p) >= radiusM) return p;
+
+  final candidates = <GeoPoint>[];
+  if (centerline.length >= 2) {
+    final near = nearestOnPolyline(p, centerline);
+    candidates.add(pointAtCenterlineDistance(centerline, near.alongM + distanceM));
+    candidates.add(pointAtCenterlineDistance(centerline, near.alongM - distanceM));
+  }
+  candidates.add(nudgeGeoPoint(p, northM: distanceM, eastM: 0));
+  candidates.add(nudgeGeoPoint(p, northM: -distanceM, eastM: 0));
+
+  GeoPoint? best;
+  var bestDist = minDist(p);
+  for (final c in candidates) {
+    final d = minDist(c);
+    if (d > bestDist) {
+      bestDist = d;
+      best = c;
+    }
+  }
+  // 中心线端点附近前后两点都可能仍重叠：再向外推一档。
+  if (best == null || bestDist < radiusM) {
+    final pushed = nudgeGeoPoint(
+      best ?? p,
+      northM: distanceM * 2,
+      eastM: distanceM,
+    );
+    if (minDist(pushed) > bestDist) return pushed;
+  }
+  return best ?? p;
 }
 
 /// 一点在中心线上的沿线距离（米，自线首累计；无中心线时为 0）。
@@ -334,7 +411,7 @@ class EditorUndoStack<T> {
   void clear() => _items.clear();
 }
 
-/// 画布上的一个可编辑点（起点 / 终点 / 龙门架 / 维修区入口 /
+/// 画布上的一个可编辑点（起点 / 终点 / 维修区入口 /
 /// 维修区出口 / 第 index 个分段点）。
 class _SelectedPoint {
   final _EditTool kind;
@@ -354,7 +431,6 @@ class _EditorSnapshot {
   final List<GeoPoint> centerline;
   final GeoPoint? start;
   final GeoPoint? finish;
-  final GeoPoint? gantry;
   final GeoPoint? pitIn;
   final GeoPoint? pitOut;
   final List<GeoPoint> sectors;
@@ -363,7 +439,6 @@ class _EditorSnapshot {
     required this.centerline,
     required this.start,
     required this.finish,
-    required this.gantry,
     required this.pitIn,
     required this.pitOut,
     required this.sectors,
@@ -395,7 +470,6 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
   late List<GeoPoint> _centerline;
   late GeoPoint? _start;
   late GeoPoint? _finish;
-  late GeoPoint? _gantry;
   late GeoPoint? _pitIn;
   late GeoPoint? _pitOut;
   late List<GeoPoint> _sectors;
@@ -464,7 +538,6 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
     _centerline = List.of(widget.package.centerline);
     _start = widget.package.start;
     _finish = widget.package.finish;
-    _gantry = widget.package.gantry;
     _pitIn = widget.package.pitIn;
     _pitOut = widget.package.pitOut;
     _sectors = List.of(widget.package.sectorPoints);
@@ -485,7 +558,6 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
         : <GeoPoint>[
             if (_start != null) _start!,
             if (_finish != null) _finish!,
-            if (_gantry != null) _gantry!,
             if (_pitIn != null) _pitIn!,
             if (_pitOut != null) _pitOut!,
             ..._sectors,
@@ -518,7 +590,6 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
     centerline: List.of(_centerline),
     start: _start,
     finish: _finish,
-    gantry: _gantry,
     pitIn: _pitIn,
     pitOut: _pitOut,
     sectors: List.of(_sectors),
@@ -530,7 +601,6 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
     _centerline = List.of(s.centerline);
     _start = s.start;
     _finish = s.finish;
-    _gantry = s.gantry;
     _pitIn = s.pitIn;
     _pitOut = s.pitOut;
     _sectors = List.of(s.sectors);
@@ -548,7 +618,6 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
   GeoPoint? _pointOf(_SelectedPoint sel) => switch (sel.kind) {
     _EditTool.start => _start,
     _EditTool.finish => _finish,
-    _EditTool.gantry => _gantry,
     _EditTool.pitIn => _pitIn,
     _EditTool.pitOut => _pitOut,
     _EditTool.sector =>
@@ -564,8 +633,6 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
         _start = p;
       case _EditTool.finish:
         _finish = p;
-      case _EditTool.gantry:
-        _gantry = p;
       case _EditTool.pitIn:
         _pitIn = p;
       case _EditTool.pitOut:
@@ -581,10 +648,60 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
 
   bool _isSnappable(_EditTool tool) => tool != _EditTool.outline;
 
-  /// 吸附：有中心线且开关开时，把 [p] 吸到最近的中心线点。
-  GeoPoint _maybeSnap(GeoPoint p, _EditTool tool) {
+  /// 除 [exclude] 外的全部已有落点，用于点位互吸。
+  List<GeoPoint> _otherPoints([_SelectedPoint? exclude]) {
+    final out = <GeoPoint>[];
+    void add(GeoPoint? p, _SelectedPoint sel) {
+      if (p != null && sel != exclude) out.add(p);
+    }
+
+    add(_start, const _SelectedPoint(_EditTool.start));
+    add(_finish, const _SelectedPoint(_EditTool.finish));
+    add(_pitIn, const _SelectedPoint(_EditTool.pitIn));
+    add(_pitOut, const _SelectedPoint(_EditTool.pitOut));
+    for (var i = 0; i < _sectors.length; i++) {
+      add(_sectors[i], _SelectedPoint(_EditTool.sector, i));
+    }
+    return out;
+  }
+
+  /// 吸附：先吸到中心线，再吸到半径内最近的已有落点。
+  /// 显式分离后的点不会因再次拖动而自动分开——分离按钮本身就是手工操作。
+  GeoPoint _maybeSnap(
+    GeoPoint p,
+    _EditTool tool, {
+    _SelectedPoint? exclude,
+  }) {
     if (!_snapEnabled || !_isSnappable(tool)) return p;
-    return snapPointToCenterline(p, _centerline);
+    final onLine = snapPointToCenterline(p, _centerline);
+    return snapPointToNeighbor(onLine, _otherPoints(exclude));
+  }
+
+  /// 当前选中点是否与别的落点近到需要“分开”。
+  bool _selectedOverlaps() {
+    final sel = _selected;
+    if (sel == null) return false;
+    final p = _pointOf(sel);
+    if (p == null) return false;
+    return _otherPoints(sel).any((o) => pointsOverlap(p, o));
+  }
+
+  void _separateSelected() {
+    final sel = _selected;
+    if (sel == null) return;
+    final p = _pointOf(sel);
+    if (p == null) return;
+    final moved = detachPointFromNeighbors(
+      p,
+      _otherPoints(sel),
+      centerline: _centerline,
+    );
+    if (identical(moved, p)) return;
+    _pushUndo();
+    setState(() {
+      _setPointOf(sel, moved);
+      _lastTap = moved;
+    });
   }
 
   /// 画布命中检测：返回 [pos] 附近（30px 内）最近的可拖动点。
@@ -604,7 +721,6 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
 
     consider(_start, const _SelectedPoint(_EditTool.start));
     consider(_finish, const _SelectedPoint(_EditTool.finish));
-    consider(_gantry, const _SelectedPoint(_EditTool.gantry));
     consider(_pitIn, const _SelectedPoint(_EditTool.pitIn));
     consider(_pitOut, const _SelectedPoint(_EditTool.pitOut));
     for (var i = 0; i < _sectors.length; i++) {
@@ -621,7 +737,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
     if (raw.lat < -90 || raw.lat > 90 || raw.lon < -180 || raw.lon > 180) {
       return null;
     }
-    return _maybeSnap(raw, tool);
+    return _maybeSnap(raw, tool, exclude: _selected);
   }
 
   void _onScaleStart(ScaleStartDetails d) {
@@ -690,7 +806,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
       if (raw.lat < -90 || raw.lat > 90 || raw.lon < -180 || raw.lon > 180) {
         showAppNotice(context, '落点超出经纬度范围，请点在赛道区域内', AppNoticeKind.warning);
       } else {
-        _commitDrop(_maybeSnap(raw, _tool));
+        _commitDrop(_maybeSnap(raw, _tool, exclude: _SelectedPoint(_tool)));
       }
     }
     // 拖动模式已在移动中实时写回并压过撤销快照，松手只需清状态。
@@ -712,9 +828,6 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
         case _EditTool.finish:
           _finish = p;
           _selected = const _SelectedPoint(_EditTool.finish);
-        case _EditTool.gantry:
-          _gantry = p;
-          _selected = const _SelectedPoint(_EditTool.gantry);
         case _EditTool.pitIn:
           _pitIn = p;
           _selected = const _SelectedPoint(_EditTool.pitIn);
@@ -768,9 +881,6 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
         case _EditTool.finish:
           _finish = GeoPoint(lat, lon);
           _selected = const _SelectedPoint(_EditTool.finish);
-        case _EditTool.gantry:
-          _gantry = GeoPoint(lat, lon);
-          _selected = const _SelectedPoint(_EditTool.gantry);
         case _EditTool.pitIn:
           _pitIn = GeoPoint(lat, lon);
           _selected = const _SelectedPoint(_EditTool.pitIn);
@@ -911,7 +1021,6 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
       centerline: _centerline,
       start: _start,
       finish: _finish,
-      gantry: _gantry,
       pitIn: _pitIn,
       pitOut: _pitOut,
       sectorPoints: _sectors,
@@ -1143,7 +1252,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                           child: Text(
                             _satelliteEnabled
                                 ? satelliteTileAttribution
-                                : '对照真实起跑线与龙门架',
+                                : '对照真实起跑线',
                             style: const TextStyle(
                               color: Colors.white54,
                               fontSize: 12,
@@ -1209,7 +1318,6 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                               centerline: _centerline,
                               start: _start,
                               finish: _finish,
-                              gantry: _gantry,
                               pitIn: _pitIn,
                               pitOut: _pitOut,
                               sectors: _sectors,
@@ -1302,20 +1410,6 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                         : () => setState(
                             () => _selected = const _SelectedPoint(
                               _EditTool.finish,
-                            ),
-                          ),
-                  ),
-                  _pointRow(
-                    color: Colors.orange,
-                    label: '龙门架',
-                    point: _gantry,
-                    selected:
-                        _selected == const _SelectedPoint(_EditTool.gantry),
-                    onTap: _gantry == null
-                        ? null
-                        : () => setState(
-                            () => _selected = const _SelectedPoint(
-                              _EditTool.gantry,
                             ),
                           ),
                   ),
@@ -1495,6 +1589,12 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                         child: Text(S.current.t('删除末分段点', 'Delete last sector point')),
                       ),
                       OutlinedButton.icon(
+                        key: const ValueKey('separateOverlap'),
+                        onPressed: _selectedOverlaps() ? _separateSelected : null,
+                        icon: const Icon(Icons.call_split, size: 18),
+                        label: const Text('分开邻近点'),
+                      ),
+                      OutlinedButton.icon(
                         key: const ValueKey('openSectorCandidates'),
                         onPressed: _openSectorCandidates,
                         icon: const Icon(Icons.auto_awesome_outlined, size: 18),
@@ -1613,7 +1713,6 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
   String _selectedLabel(_SelectedPoint sel) => switch (sel.kind) {
     _EditTool.start => '起点',
     _EditTool.finish => '终点',
-    _EditTool.gantry => '龙门架',
     _EditTool.pitIn => '维修区入口',
     _EditTool.pitOut => '维修区出口',
     _EditTool.sector => '分段 S${sel.index + 1}',
@@ -1738,7 +1837,6 @@ class _EditorPainter extends CustomPainter {
   final List<GeoPoint> centerline;
   final GeoPoint? start;
   final GeoPoint? finish;
-  final GeoPoint? gantry;
   final GeoPoint? pitIn;
   final GeoPoint? pitOut;
   final List<GeoPoint> sectors;
@@ -1756,7 +1854,6 @@ class _EditorPainter extends CustomPainter {
     required this.centerline,
     required this.start,
     required this.finish,
-    required this.gantry,
     required this.pitIn,
     required this.pitOut,
     required this.sectors,
@@ -1864,14 +1961,6 @@ class _EditorPainter extends CustomPainter {
         selected == _SelectedPoint(_EditTool.sector, i),
       );
     }
-    if (gantry != null) {
-      dot(
-        gantry!,
-        Colors.orange,
-        '门',
-        selected == const _SelectedPoint(_EditTool.gantry),
-      );
-    }
     if (pitIn != null) {
       dot(
         pitIn!,
@@ -1976,7 +2065,6 @@ class _EditorPainter extends CustomPainter {
       old.centerline != centerline ||
       old.start != start ||
       old.finish != finish ||
-      old.gantry != gantry ||
       old.pitIn != pitIn ||
       old.pitOut != pitOut ||
       old.sectors != sectors ||
