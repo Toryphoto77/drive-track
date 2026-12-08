@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'app_locale.dart';
+import 'app_notice.dart';
 import 'card_style.dart';
 import 'device_hardware_card.dart';
 
@@ -416,6 +417,7 @@ class ExternalGpsSection extends StatefulWidget {
     super.key,
     this.onPaired,
     this.autoStart = false,
+    this.compactStage = false,
   });
 
   /// 设备真正连上（BLE / SPP）时回调一次：把这次连接的服务 / 特征
@@ -426,6 +428,10 @@ class ExternalGpsSection extends StatefulWidget {
   /// 切到本页即自动开始扫描（与运动相机紧凑页一致，省掉再点一次）。
   /// 仅触发一次：已在扫描或已连接设备时不重复启动。
   final bool autoStart;
+
+  /// 匹配设备底部面板专用：扫描动画居中在页面中部，状态文字/按钮在动画
+  /// 正下方（与运动相机 compact 页同一套 DeviceScanStage 布局）。
+  final bool compactStage;
 
   @override
   State<ExternalGpsSection> createState() => _ExternalGpsSectionState();
@@ -1065,52 +1071,10 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
             '已扫 ${_scanned.length} 台，${adaptable.length} 台可连，点行即连。',
             'Scanned ${_scanned.length}. ${adaptable.length} ready. Tap a row.',
           );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // 动态匹配卡片：与相机页同一套共用组件（device_scan_card.dart），
-        // 只换外衣——扫描 / 去重 / 连接逻辑一律不动（见 _toggleAdaptScan /
-        // _connectAdaptable）。v1.7.0：连上自研硬件后本卡切换为硬件管理
-        // 界面（电量 / 固件 / 实时状态 / 圈速导入 / 关机），第三方 GPS
-        // 仍显示扫描卡。
-        if (_showHardwareCard)
-          DeviceHardwareCard(
-            address: _connectedAddress,
-            serviceUuid: _effectiveUuids?.service ?? '',
-            onConnect: _connectedAddress == null
-                ? null
-                : () => Native.connectBle(_connectedAddress!),
-          )
-        else
-          DeviceScanCard(
-            // 底部面板内嵌，去掉外层卡片框，避免卡片套卡片。
-            flat: true,
-            title: s.t('GPS模块', 'GPS module'),
-            description: Platform.isIOS
-                ? s.t(
-                    '点“扫描适配设备”扫描周围的 BLE GPS 设备，点列表里的设备即自动连接；iOS 不支持经典蓝牙 SPP。',
-                    'Scan nearby BLE GPS devices and tap one to connect. iOS does not support classic Bluetooth SPP.',
-                  )
-                : s.t(
-                    '点扫描后点设备即连。SPP 须先在系统蓝牙配对。',
-                    'Scan, then tap a device. Pair SPP in system Bluetooth first.',
-                  ),
-            icon: Icons.satellite_alt,
-            scanning: _adaptScanning,
-            scanLabel: s.t('扫描适配设备', 'Scan devices'),
-            stopLabel: s.t('停止扫描', 'Stop'),
-            onScanToggle: _toggleAdaptScan,
-            statusLine: scanStatusLine,
-            scanButtonIcon: Icons.bluetooth_searching,
-            permNotice: _permNotice,
-            onOpenSettings: () => Native.openAppSettings(),
-          ),
-        // 已连接状态行（v1.5.4）：绿点 + 已连设备名 + 断开连接按钮，
-        // 只在已连外接 GPS 时出现；样式沿用 OBD 区状态行（绿点 +
-        // 状态 + 断开按钮）。高级区删除后，这是页内唯一的 GPS
-        // 显式断开入口。
-        if (_connectedAddress != null)
-          Padding(
+    // 已连接状态行（v1.5.4）：绿点 + 已连设备名 + 断开连接按钮。
+    Widget connectedStrip() => _connectedAddress == null
+        ? const SizedBox.shrink()
+        : Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Row(
               children: [
@@ -1142,59 +1106,135 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
                 ),
               ],
             ),
+          );
+
+    List<Widget> deviceRows() => [
+      if (adaptable.isNotEmpty) const SizedBox(height: 12),
+      for (final dev in adaptable)
+        Builder(
+          builder: (context) {
+            final channels = (dev['channels'] as List? ?? <dynamic>[])
+                .map((e) => e.toString())
+                .toList();
+            final hasBle = channels.isEmpty || channels.contains('ble');
+            final hasSpp = channels.contains('spp');
+            final channelLabel = hasBle && hasSpp
+                ? 'BLE+SPP'
+                : hasSpp
+                ? 'SPP'
+                : 'BLE';
+            final addr = (dev['address'] ?? '').toString();
+            final isConnecting = _connectingAddress == addr;
+            final isConnected = _connectedAddress == addr;
+            final rssi = dev['rssi'];
+            final signal = rssi != null
+                ? '信号 $rssi'
+                : (dev['bonded'] == true ? '已配对' : '');
+            return DeviceScanRow(
+              title: (dev['name'] ?? '').toString().isEmpty
+                  ? '未命名设备'
+                  : (dev['name'] ?? '').toString(),
+              badgeLabel: channelLabel,
+              detail: _guessHint(dev),
+              meta: isConnected && fix != null
+                  ? '${btGpsFixStatusLabel(fix)} · '
+                        '卫星 ${fix.satellites ?? '—'} · '
+                        '更新率 ${fix.hz?.toStringAsFixed(0) ?? '—'} Hz'
+                        '${signal.isEmpty ? '' : ' · $signal'}'
+                  : (signal.isEmpty ? addr : '$signal · $addr'),
+              actionLabel: dev['bonded'] == true
+                  ? s.t('连接', 'Connect')
+                  : s.t('去配对', 'Pair first'),
+              actionIsOutline: dev['bonded'] != true,
+              connectingLabel: s.t('连接中', 'Connecting'),
+              isConnecting: isConnecting,
+              isConnected: isConnected,
+              onTap: () => _connectAdaptable(dev),
+            );
+          },
+        ),
+      if (!_adaptScanning && _notice != null && _notice != scanStatusLine)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text(
+            _notice!,
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
           ),
-        if (adaptable.isNotEmpty) const SizedBox(height: 12),
-        for (final dev in adaptable)
-          Builder(
-            builder: (context) {
-              final channels = (dev['channels'] as List? ?? <dynamic>[])
-                  .map((e) => e.toString())
-                  .toList();
-              final hasBle = channels.isEmpty || channels.contains('ble');
-              final hasSpp = channels.contains('spp');
-              final channelLabel = hasBle && hasSpp
-                  ? 'BLE+SPP'
-                  : hasSpp
-                  ? 'SPP'
-                  : 'BLE';
-              final addr = (dev['address'] ?? '').toString();
-              final isConnecting = _connectingAddress == addr;
-              final isConnected = _connectedAddress == addr;
-              final rssi = dev['rssi'];
-              final signal = rssi != null
-                  ? '信号 $rssi'
-                  : (dev['bonded'] == true ? '已配对' : '');
-              return DeviceScanRow(
-                title: (dev['name'] ?? '').toString().isEmpty
-                    ? '未命名设备'
-                    : (dev['name'] ?? '').toString(),
-                badgeLabel: channelLabel,
-                detail: _guessHint(dev),
-                meta: isConnected && fix != null
-                    ? '${btGpsFixStatusLabel(fix)} · '
-                          '卫星 ${fix.satellites ?? '—'} · '
-                          '更新率 ${fix.hz?.toStringAsFixed(0) ?? '—'} Hz'
-                          '${signal.isEmpty ? '' : ' · $signal'}'
-                    : (signal.isEmpty ? addr : '$signal · $addr'),
-                actionLabel: dev['bonded'] == true
-                    ? s.t('连接', 'Connect')
-                    : s.t('去配对', 'Pair first'),
-                actionIsOutline: dev['bonded'] != true,
-                connectingLabel: s.t('连接中', 'Connecting'),
-                isConnecting: isConnecting,
-                isConnected: isConnected,
-                onTap: () => _connectAdaptable(dev),
-              );
-            },
-          ),
-        if (!_adaptScanning && _notice != null && _notice != scanStatusLine)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text(
-              _notice!,
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
+        ),
+    ];
+
+    // 匹配设备底部面板：动画居中在页面中部，标题/状态/按钮在动画正下方，
+    // 扫到的设备行沉到底部列表（与运动相机 compact 页同一套布局）。
+    if (widget.compactStage && !_showHardwareCard) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: DeviceScanStage(
+              title: s.t('GPS模块', 'GPS module'),
+              statusLine: scanStatusLine,
+              icon: Icons.satellite_alt,
+              scanning: _adaptScanning,
+              scanLabel: s.t('扫描适配设备', 'Scan devices'),
+              stopLabel: s.t('停止扫描', 'Stop'),
+              onScanToggle: _toggleAdaptScan,
+              permNotice: _permNotice,
+              onOpenSettings: () => Native.openAppSettings(),
             ),
           ),
+          if (adaptable.isNotEmpty || _connectedAddress != null)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 200),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [connectedStrip(), ...deviceRows()],
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    // 独立 GPS 页 / 自研硬件管理卡：保留原有横向扫描卡布局。
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_showHardwareCard)
+          DeviceHardwareCard(
+            address: _connectedAddress,
+            serviceUuid: _effectiveUuids?.service ?? '',
+            onConnect: _connectedAddress == null
+                ? null
+                : () => Native.connectBle(_connectedAddress!),
+          )
+        else
+          DeviceScanCard(
+            flat: true,
+            heroRipple: true,
+            title: s.t('GPS模块', 'GPS module'),
+            description: Platform.isIOS
+                ? s.t(
+                    '点“扫描适配设备”扫描周围的 BLE GPS 设备，点列表里的设备即自动连接；iOS 不支持经典蓝牙 SPP。',
+                    'Scan nearby BLE GPS devices and tap one to connect. iOS does not support classic Bluetooth SPP.',
+                  )
+                : s.t(
+                    '点扫描后点设备即连。SPP 须先在系统蓝牙配对。',
+                    'Scan, then tap a device. Pair SPP in system Bluetooth first.',
+                  ),
+            icon: Icons.satellite_alt,
+            scanning: _adaptScanning,
+            scanLabel: s.t('扫描适配设备', 'Scan devices'),
+            stopLabel: s.t('停止扫描', 'Stop'),
+            onScanToggle: _toggleAdaptScan,
+            statusLine: scanStatusLine,
+            scanButtonIcon: Icons.bluetooth_searching,
+            permNotice: _permNotice,
+            onOpenSettings: () => Native.openAppSettings(),
+          ),
+        connectedStrip(),
+        ...deviceRows(),
       ],
     );
   }
@@ -2486,6 +2526,36 @@ class _DeviceMatchSheet extends StatefulWidget {
 
 class _DeviceMatchSheetState extends State<_DeviceMatchSheet> {
   bool _showCamera = true;
+  String? _notice;
+  AppNoticeKind _noticeKind = AppNoticeKind.info;
+  Timer? _noticeTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    // 底部面板打开期间，所有连接成功/失败提示改在面板内部显示。
+    setAppNoticeSink(_showSheetNotice);
+  }
+
+  @override
+  void dispose() {
+    setAppNoticeSink(null);
+    _noticeTimer?.cancel();
+    super.dispose();
+  }
+
+  void _showSheetNotice(String message, AppNoticeKind kind) {
+    if (!mounted) return;
+    _noticeTimer?.cancel();
+    setState(() {
+      _notice = message;
+      _noticeKind = kind;
+    });
+    _noticeTimer = Timer(const Duration(milliseconds: 2600), () {
+      if (!mounted) return;
+      setState(() => _notice = null);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2495,7 +2565,7 @@ class _DeviceMatchSheetState extends State<_DeviceMatchSheet> {
       initialChildSize: 0.82,
       minChildSize: 0.5,
       maxChildSize: 0.95,
-      builder: (ctx, controller) => Column(
+      builder: (ctx, _) => Column(
         children: [
           const _SheetHandle(),
           Padding(
@@ -2519,8 +2589,25 @@ class _DeviceMatchSheetState extends State<_DeviceMatchSheet> {
               ],
             ),
           ),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            transitionBuilder: (child, anim) => SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, -0.35),
+                end: Offset.zero,
+              ).animate(anim),
+              child: FadeTransition(opacity: anim, child: child),
+            ),
+            child: _notice == null
+                ? const SizedBox(height: 0, key: ValueKey('notice-empty'))
+                : _SheetNoticeBanner(
+                    key: ValueKey('notice-$_notice'),
+                    message: _notice!,
+                    kind: _noticeKind,
+                  ),
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
             child: Row(
               children: [
                 _typeButton(
@@ -2546,21 +2633,30 @@ class _DeviceMatchSheetState extends State<_DeviceMatchSheet> {
             ),
           ),
           Expanded(
-            child: _showCamera
-                ? const CameraConnectPage(
-                    key: ValueKey('camera-matcher'),
-                    compact: true,
-                  )
-                : SingleChildScrollView(
-                    key: const ValueKey('gps-matcher'),
-                    controller: controller,
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                    // 切到 GPS 页即自动开始扫描（同运动相机页交互）。
-                    child: ExternalGpsSection(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: Offset(_showCamera ? -0.04 : 0.04, 0),
+                    end: Offset.zero,
+                  ).animate(anim),
+                  child: child,
+                ),
+              ),
+              child: _showCamera
+                  ? const CameraConnectPage(
+                      key: ValueKey('camera-matcher'),
+                      compact: true,
+                    )
+                  : ExternalGpsSection(
+                      key: const ValueKey('gps-matcher'),
                       onPaired: widget.onPaired,
                       autoStart: true,
+                      compactStage: true,
                     ),
-                  ),
+            ),
           ),
         ],
       ),
@@ -2617,6 +2713,45 @@ class _DeviceMatchSheetState extends State<_DeviceMatchSheet> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 设备匹配面板内部的非模态提示条。
+/// 只替换顶部提示在本面板内的落点，文案与配色语义跟 app_notice 一致。
+class _SheetNoticeBanner extends StatelessWidget {
+  const _SheetNoticeBanner({
+    super.key,
+    required this.message,
+    required this.kind,
+  });
+
+  final String message;
+  final AppNoticeKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = appNoticeColor(kind);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xE61E1E1E),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withValues(alpha: 0.5)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(appNoticeIcon(kind), size: 18, color: color),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(message, style: TextStyle(color: color, fontSize: 13)),
+            ),
+          ],
         ),
       ),
     );

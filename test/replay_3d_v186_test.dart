@@ -1,7 +1,7 @@
 /// v1.8.6 3D 回放优化测试：
 /// - 相机航向平滑 replaySmoothHeading：小步收敛、大跳变限幅 ±10°、
 ///   跨 ±π 走最短角、不越过目标；
-/// - 去卫星化：3D 跟随与全程俯瞰均渲染赛道轮廓网格，不请求卫星瓦片；
+/// - 去卫星化：镜头跟随全览与固定全览均渲染深色网格，不请求卫星瓦片；
 ///   带弯道的轨迹在两种视角下都渲染不抛错。
 import 'dart:math' as math;
 
@@ -92,19 +92,22 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
       expect(find.byKey(const ValueKey('replay-3d-play-pause')), findsOneWidget);
-      // 右上角赛道轮廓徽标替代了原卫星徽标。
-      expect(find.textContaining('赛道轮廓'), findsWidgets);
+      // v1.8.7：右上角赛道轮廓小地图已移除（遮挡画面信息）。
+      expect(find.textContaining('赛道轮廓'), findsNothing);
+      expect(find.textContaining('第三人称'), findsNothing);
+      expect(find.textContaining('镜头跟随全览'), findsWidgets);
     });
 
-    testWidgets('切到全程俯瞰同样渲染不抛错且无卫星字样', (tester) async {
+    testWidgets('切到固定全览同样渲染不抛错且无卫星字样', (tester) async {
       await tester.pumpWidget(wrap(Replay3dView(points: _curvy())));
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('replay-3d-follow')));
       await tester.pump();
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('全程俯瞰 · 赛道轮廓'), findsOneWidget);
-      // 回放内部不再出现"卫星"字样（俯瞰 chip 文案也已改）。
+      expect(find.textContaining('固定全览'), findsWidgets);
+      // 回放内部不再出现"卫星"或"赛道轮廓"字样。
       expect(find.textContaining('卫星'), findsNothing);
+      expect(find.textContaining('赛道轮廓'), findsNothing);
     });
 
     testWidgets('弯道轨迹播放推进不抛错', (tester) async {

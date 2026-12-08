@@ -18,7 +18,7 @@ import 'dart:math' as math;
 
 import 'models.dart';
 
-/// 一个显示样本：位置 + 海拔 + 速度 + 原始时间戳。
+/// 一个显示样本：位置 + 海拔 + 速度 + 姿态 + 原始时间戳。
 class ReplaySample {
   final double lat;
   final double lon;
@@ -26,12 +26,17 @@ class ReplaySample {
   final double speedKmh;
   final int timeMs;
 
+  /// 车身横滚角（度，摩托=压弯角），来自 TrackPoint.roll。
+  /// 供 3D 回放车模过弯姿态使用；无效样本为 0。
+  final double rollDeg;
+
   const ReplaySample({
     required this.lat,
     required this.lon,
     required this.eleM,
     required this.speedKmh,
     required this.timeMs,
+    this.rollDeg = 0,
   });
 
   ReplaySample shifted({double? lat, double? lon}) => ReplaySample(
@@ -40,6 +45,7 @@ class ReplaySample {
     eleM: eleM,
     speedKmh: speedKmh,
     timeMs: timeMs,
+    rollDeg: rollDeg,
   );
 }
 
@@ -77,6 +83,7 @@ List<ReplaySample> buildReplaySamples(
         eleM: p.altValid && p.alt.isFinite ? p.alt : double.nan,
         speedKmh: p.speed.isFinite ? p.speed * 3.6 : 0,
         timeMs: p.timeMs,
+        rollDeg: p.roll.isFinite ? p.roll : 0,
       ),
   ];
   if (n < 3) return raw;
@@ -112,6 +119,9 @@ List<ReplaySample> buildReplaySamples(
   var lat = <double>[for (final s in raw) s.lat];
   var lon = <double>[for (final s in raw) s.lon];
   var spd = <double>[for (final s in raw) s.speedKmh];
+  // 压弯角单独平滑：GPS 重采样步长 6m，原始 roll 若有抖动会让车模
+  // 姿态一跳一跳，先做与轨迹同口径的 [1,2,1] 平滑再用。
+  var roll = <double>[for (final s in raw) s.rollDeg];
 
   // [1,2,1]/4 加权平滑，端点保持原值，避免轨迹整体偏移起点。
   List<double> blur(List<double> v) {
@@ -126,6 +136,7 @@ List<ReplaySample> buildReplaySamples(
     lat = blur(lat);
     lon = blur(lon);
     spd = blur(spd);
+    roll = blur(roll);
   }
 
   // Catmull-Rom（向心参数化，alpha = 0.5）：p1→p2 段，p0/p3 为前后
@@ -182,6 +193,7 @@ List<ReplaySample> buildReplaySamples(
       eleM: ele.first,
       speedKmh: raw.first.speedKmh,
       timeMs: raw.first.timeMs,
+      rollDeg: roll.first,
     ),
   ];
   for (var i = 0; i < n - 1; i++) {
@@ -215,6 +227,14 @@ List<ReplaySample> buildReplaySamples(
           eleM: ele[j0] + (ele[j1] - ele[j0]) * ft,
           // 速度沿用分段样条（与位置同参数），越界时钳到端点。
           speedKmh: _catmullRomScalar(spd[i0], spd[i1], spd[i2], spd[i3], t),
+          // 压弯角与位置同参数插值，车模姿态平滑跟住弯道。
+          rollDeg: _catmullRomScalar(
+            roll[i0],
+            roll[i1],
+            roll[i2],
+            roll[i3],
+            t,
+          ),
           timeMs:
               (raw[i1].timeMs +
                       (raw[i2].timeMs - raw[i1].timeMs) * t)

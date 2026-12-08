@@ -79,6 +79,12 @@ class FeedPage extends StatefulWidget {
   /// 点云端动态卡片进公开行程详情（传云端行 id）。
   final void Function(String cloudTripId)? onCloudPostTap;
 
+  /// 自己发布的动态（本机公开行程）管理：编辑标题 / 取消公开 / 删除。
+  /// 只在本机卡片显示「更多」菜单，云端条目是别人的动态，不提供删改。
+  final void Function(String tripId, String newTitle)? onEditTrip;
+  final void Function(String tripId)? onUnpublishTrip;
+  final void Function(String tripId)? onDeleteTrip;
+
   const FeedPage({
     super.key,
     this.trips = const [],
@@ -89,6 +95,9 @@ class FeedPage extends StatefulWidget {
     this.onToggleFollow,
     this.cloudPosts = const [],
     this.onCloudPostTap,
+    this.onEditTrip,
+    this.onUnpublishTrip,
+    this.onDeleteTrip,
   });
 
   @override
@@ -96,8 +105,20 @@ class FeedPage extends StatefulWidget {
 }
 
 class _FeedPageState extends State<FeedPage> {
-  /// 0 = 推荐，1 = 赛道，2 = 关注（本机点赞过），3 = 最近。
+  /// 顶部板块：0 = 推荐，1 = 赛道，2 = 街道，3 = 关注（本机点赞过）。
   int _filter = 0;
+
+  /// 左右滑动切换板块：左滑下一个、右滑上一个。只认足够快的水平手势，
+  /// 不影响卡片点按和纵向滚动。
+  void _onHorizontalDragEnd(DragEndDetails details) {
+    final vx = details.primaryVelocity ?? 0;
+    if (vx.abs() < 320) return;
+    if (vx < 0 && _filter < 3) {
+      setState(() => _filter++);
+    } else if (vx > 0 && _filter > 0) {
+      setState(() => _filter--);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -112,10 +133,10 @@ class _FeedPageState extends State<FeedPage> {
         shown = publicTrips.where((t) => t.isTrackMode).toList();
         break;
       case 2:
-        shown = publicTrips.where((t) => t.liked).toList();
+        shown = publicTrips.where((t) => !t.isTrackMode).toList();
         break;
       case 3:
-        shown = publicTrips.take(10).toList();
+        shown = publicTrips.where((t) => t.liked).toList();
         break;
       default:
         // 推荐不编造算法：公开行程按真实评分排，同分再按时间。
@@ -125,10 +146,14 @@ class _FeedPageState extends State<FeedPage> {
             return byScore != 0 ? byScore : b.startMs.compareTo(a.startMs);
           });
     }
-    // 云端公开流按同一口径过滤（赛道标签只看赛道），再按时间倒序。
-    final cloudShown = _filter == 1
-        ? widget.cloudPosts.where((p) => p.isTrackMode).toList()
-        : [...widget.cloudPosts];
+    // 云端公开流按同一口径过滤；关注只指本机点赞，云端没有好友关系
+    // 数据，不伪造关注流。
+    final cloudShown = switch (_filter) {
+      1 => widget.cloudPosts.where((p) => p.isTrackMode).toList(),
+      2 => widget.cloudPosts.where((p) => !p.isTrackMode).toList(),
+      3 => <FeedCloudPost>[],
+      _ => [...widget.cloudPosts],
+    };
     cloudShown.sort((a, b) => b.startMs.compareTo(a.startMs));
     // 本机行程已上传到云端的用摘要 id 去重：云端 storage_path 里带本机
     // trip id，调用方已在 [FeedCloudPost.id] 透出；这里按 id 集合过滤，
@@ -136,38 +161,42 @@ class _FeedPageState extends State<FeedPage> {
     final localIds = publicTrips.map((t) => t.id).toSet();
     cloudShown.removeWhere((p) => localIds.contains(p.id));
 
-    return SingleChildScrollView(
-      padding: withAppBarTopInset(
-        context,
-        EdgeInsets.fromLTRB(
-          0,
-          0,
-          0,
-          kPillNavHeight + 12 + MediaQuery.paddingOf(context).bottom + 16,
+    return GestureDetector(
+      behavior: HitTestBehavior.deferToChild,
+      onHorizontalDragEnd: _onHorizontalDragEnd,
+      child: SingleChildScrollView(
+        padding: withAppBarTopInset(
+          context,
+          EdgeInsets.fromLTRB(
+            0,
+            0,
+            0,
+            kPillNavHeight + 12 + MediaQuery.paddingOf(context).bottom + 16,
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 顶部标签栏：四个文字标签 + 主题色下划线指示条，无药丸背景。
-          _filterBar(s, accent),
-          const SizedBox(height: 8),
-          if (shown.isEmpty && cloudShown.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _emptyCard(s, publicTrips.isEmpty && widget.cloudPosts.isEmpty),
-            )
-          else ...[
-            for (final t in shown) ...[
-              _tripCard(context, t, accent),
-              const SizedBox(height: 6),
-            ],
-            for (final p in cloudShown) ...[
-              _cloudCard(context, p, accent),
-              const SizedBox(height: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 顶部标签栏：四个文字标签 + 主题色下划线指示条，无药丸背景。
+            _filterBar(s, accent),
+            const SizedBox(height: 8),
+            if (shown.isEmpty && cloudShown.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _emptyCard(s, publicTrips.isEmpty && widget.cloudPosts.isEmpty),
+              )
+            else ...[
+              for (final t in shown) ...[
+                _tripCard(context, t, accent),
+                const SizedBox(height: 6),
+              ],
+              for (final p in cloudShown) ...[
+                _cloudCard(context, p, accent),
+                const SizedBox(height: 6),
+              ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -179,8 +208,8 @@ class _FeedPageState extends State<FeedPage> {
     final labels = [
       s.t('推荐', 'For you'),
       s.t('赛道', 'Track'),
+      s.t('街道', 'Street'),
       s.t('关注', 'Followed'),
-      s.t('最近', 'Recent'),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -464,7 +493,7 @@ class _FeedPageState extends State<FeedPage> {
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
                         ),
                         child: Text(
                           followed ? s.t('已关注', 'Following') : s.t('关注', 'Follow'),
@@ -475,6 +504,61 @@ class _FeedPageState extends State<FeedPage> {
                         ),
                       ),
                     ),
+                    // 自己发布的动态（本机公开行程）管理入口。
+                    // 只有传了任一管理回调时才显示，云端卡片不显示。
+                    if (widget.onEditTrip != null ||
+                        widget.onUnpublishTrip != null ||
+                        widget.onDeleteTrip != null)
+                      PopupMenuButton<String>(
+                        tooltip: s.t('管理这条动态', 'Manage this post'),
+                        color: CardStyle.cardColor,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 160),
+                        onSelected: (action) =>
+                            _onManageAction(action, t, s),
+                        itemBuilder: (_) => [
+                          if (widget.onEditTrip != null)
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.edit_outlined, size: 18),
+                                  const SizedBox(width: 10),
+                                  Text(s.t('编辑标题', 'Edit title')),
+                                ],
+                              ),
+                            ),
+                          if (widget.onUnpublishTrip != null)
+                            PopupMenuItem(
+                              value: 'unpublish',
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.visibility_off_outlined, size: 18),
+                                  const SizedBox(width: 10),
+                                  Text(s.t('取消公开（下架）', 'Unpublish')),
+                                ],
+                              ),
+                            ),
+                          if (widget.onDeleteTrip != null)
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.delete_outline,
+                                      size: 18, color: Colors.red.shade400),
+                                  const SizedBox(width: 10),
+                                  Text(s.t('删除行程', 'Delete trip'),
+                                      style: TextStyle(color: Colors.red.shade400)),
+                                ],
+                              ),
+                            ),
+                        ],
+                        child: const SizedBox(
+                          height: 34,
+                          width: 30,
+                          child: Icon(Icons.more_vert, color: Colors.white70, size: 20),
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -522,6 +606,69 @@ class _FeedPageState extends State<FeedPage> {
         ),
       ),
     );
+  }
+
+  /// 自己发布的动态管理动作：编辑标题 / 取消公开 / 删除行程。
+  /// 删除是不可逆操作，必须二次确认；取消公开只从动态流下架，行程仍在。
+  Future<void> _onManageAction(String action, TripMeta t, S s) async {
+    if (action == 'edit') {
+      final title = t.trackName.isNotEmpty
+          ? t.trackName
+          : (t.startPlace.isNotEmpty ? t.startPlace : _modeLabel(s, t.mode));
+      final edited = await showDialog<String>(
+        context: context,
+        builder: (ctx) => _EditTitleDialog(initial: title, s: s),
+      );
+      if (edited != null && edited.trim().isNotEmpty && mounted) {
+        widget.onEditTrip?.call(t.id, edited.trim());
+      }
+      return;
+    }
+    if (action == 'unpublish') {
+      final ok = await _confirm(
+        s.t('取消公开？', 'Unpublish this post?'),
+        s.t(
+          '取消后这条动态将从动态页下架，行程数据仍保留在「记录」页。',
+          'The post will be removed from the feed; the trip data stays in Trips.',
+        ),
+        s,
+      );
+      if (ok && mounted) widget.onUnpublishTrip?.call(t.id);
+      return;
+    }
+    if (action == 'delete') {
+      final ok = await _confirm(
+        s.t('删除这条行程？', 'Delete this trip?'),
+        s.t(
+          '会同时删除本机行程数据，不可恢复。云端已公开副本不受影响。',
+          'This deletes the local trip permanently. Any published cloud copy is unaffected.',
+        ),
+        s,
+      );
+      if (ok && mounted) widget.onDeleteTrip?.call(t.id);
+    }
+  }
+
+  Future<bool> _confirm(String title, String body, S s) async {
+    final r = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(s.t('取消', 'Cancel')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(s.t('确定', 'Confirm')),
+          ),
+        ],
+      ),
+    );
+    return r ?? false;
   }
 
   /// 云端公开行程卡：用户行用公开资料昵称/头像，封面用数据封面（云端
@@ -740,4 +887,65 @@ class _FeedThumbnailState extends State<_FeedThumbnail> {
       color: widget.accent.withValues(alpha: 0.60),
     ),
   );
+}
+
+/// 编辑动态标题的小对话框：一个输入框 + 取消 / 保存。
+/// 标题只改本机行程的显示名（trackName），不改轨迹数据。
+class _EditTitleDialog extends StatefulWidget {
+  const _EditTitleDialog({required this.initial, required this.s});
+  final String initial;
+  final S s;
+
+  @override
+  State<_EditTitleDialog> createState() => _EditTitleDialogState();
+}
+
+class _EditTitleDialogState extends State<_EditTitleDialog> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initial);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    return AlertDialog(
+      title: Text(s.t('编辑标题', 'Edit title')),
+      content: TextField(
+        controller: _ctrl,
+        autofocus: true,
+        maxLines: 1,
+        maxLength: 40,
+        decoration: InputDecoration(
+          hintText: s.t('给这条动态起个标题', 'Give this post a title'),
+          border: const OutlineInputBorder(),
+        ),
+        onSubmitted: (v) {
+          if (v.trim().isNotEmpty) Navigator.of(context).pop(v.trim());
+        },
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(s.t('取消', 'Cancel')),
+        ),
+        FilledButton(
+          onPressed: () {
+            final v = _ctrl.text.trim();
+            if (v.isNotEmpty) Navigator.of(context).pop(v);
+          },
+          child: Text(s.t('保存', 'Save')),
+        ),
+      ],
+    );
+  }
 }

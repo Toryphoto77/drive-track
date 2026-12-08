@@ -255,10 +255,15 @@ class BtGpsManager(
         }
     }
 
-    /** 无过滤 BLE 扫描：按设备名发现不广播 NUS 的 GPS 设备。 */
+    /** 无过滤 BLE 扫描：按设备名发现不广播 NUS 的 GPS 设备，以及 DJI Osmo
+     *  等不广播过滤服务、只能靠全量广播发现的相机。
+     *  注意：Android 同一时刻只允许一个 BLE 扫描，startBleScan（页级过滤扫描）
+     *  可能已在运行；这里必须先停掉它，否则本次 startScan 会以
+     *  SCAN_FAILED_ALREADY_STARTED 失败，DJI 永远扫不到。 */
     fun startUnfilteredBleScan(): Boolean {
         return try {
             val scanner = adapter()?.bluetoothLeScanner ?: return false
+            try { scanner.stopScan(unfilteredScanCallback) } catch (_: Exception) {}
             val settings = ScanSettings.Builder()
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
                 .build()

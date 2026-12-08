@@ -14,10 +14,18 @@ import 'app_locale.dart';
 
 /// 扫描波纹由一个 CustomPaint 绘制，动画帧不再重建整棵圆环组件树。
 class DeviceScanRipple extends StatefulWidget {
-  const DeviceScanRipple({super.key, required this.icon, this.size = 132});
+  const DeviceScanRipple({
+    super.key,
+    required this.icon,
+    this.size = 132,
+    this.scanning = true,
+  });
 
   final IconData icon;
   final double size;
+
+  /// 扫描中波纹扩散；未扫描时只画静态光圈（中部聚焦台也常驻显示）。
+  final bool scanning;
 
   @override
   State<DeviceScanRipple> createState() => _DeviceScanRippleState();
@@ -51,7 +59,11 @@ class _DeviceScanRippleState extends State<DeviceScanRipple>
         width: size,
         height: size,
         child: CustomPaint(
-          painter: _DeviceScanRipplePainter(_ctrl, primary),
+          painter: _DeviceScanRipplePainter(
+            _ctrl,
+            primary,
+            scanning: widget.scanning,
+          ),
           child: Center(
             child: Icon(
               widget.icon,
@@ -66,11 +78,12 @@ class _DeviceScanRippleState extends State<DeviceScanRipple>
 }
 
 class _DeviceScanRipplePainter extends CustomPainter {
-  _DeviceScanRipplePainter(this.progress, this.color)
+  _DeviceScanRipplePainter(this.progress, this.color, {this.scanning = true})
     : super(repaint: progress);
 
   final Animation<double> progress;
   final Color color;
+  final bool scanning;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -78,20 +91,28 @@ class _DeviceScanRipplePainter extends CustomPainter {
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
-    for (var i = 0; i < 3; i++) {
-      final phase = (progress.value + i / 3) % 1.0;
-      line.color = color.withValues(alpha: 0.48 * (1 - phase));
-      canvas.drawCircle(
-        center,
-        size.shortestSide * (0.16 + 0.32 * phase),
-        line,
-      );
+    if (scanning) {
+      for (var i = 0; i < 3; i++) {
+        final phase = (progress.value + i / 3) % 1.0;
+        line.color = color.withValues(alpha: 0.48 * (1 - phase));
+        canvas.drawCircle(
+          center,
+          size.shortestSide * (0.16 + 0.32 * phase),
+          line,
+        );
+      }
+    } else {
+      // 静态弱光环：中心图标外一圈淡环，表示待扫描状态。
+      line.color = color.withValues(alpha: 0.22);
+      canvas.drawCircle(center, size.shortestSide * 0.30, line);
     }
   }
 
   @override
   bool shouldRepaint(covariant _DeviceScanRipplePainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.color != color;
+      oldDelegate.progress != progress ||
+      oldDelegate.color != color ||
+      oldDelegate.scanning != scanning;
 }
 
 /// 扫描条（极简）：标题 + 一行状态 + 扫描/停止，可选脚注与权限提示。
@@ -115,6 +136,7 @@ class DeviceScanCard extends StatelessWidget {
     this.permNotice,
     this.onOpenSettings,
     this.flat = false,
+    this.heroRipple = false,
   });
 
   final String title;
@@ -144,6 +166,10 @@ class DeviceScanCard extends StatelessWidget {
   /// 扁平模式：去掉外层卡片背景 / 圆角 / 边框（底部面板内嵌时用）。
   final bool flat;
 
+  /// 扫描波纹放卡片下方居中展示（匹配设备面板：避免和顶部两个类型按钮挤在一起）。
+  /// 顶部行始终用静态小图标；扫描中时下方显示 132px 居中的大波纹。
+  final bool heroRipple;
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
@@ -169,7 +195,7 @@ class DeviceScanCard extends StatelessWidget {
               SizedBox(
                 width: 48,
                 height: 48,
-                child: scanning
+                child: scanning && !heroRipple
                     ? DeviceScanRipple(icon: icon, size: 48)
                     : Container(
                         decoration: BoxDecoration(
@@ -250,6 +276,11 @@ class DeviceScanCard extends StatelessWidget {
                   ),
               ],
             ),
+          ],
+          if (heroRipple && scanning) ...[
+            const SizedBox(height: 18),
+            Center(child: DeviceScanRipple(icon: icon, size: 132)),
+            const SizedBox(height: 10),
           ],
         ],
       ),
@@ -418,6 +449,131 @@ class DeviceScanHint extends StatelessWidget {
       child: Text(
         text,
         style: const TextStyle(color: Colors.white38, fontSize: 11),
+      ),
+    );
+  }
+}
+
+/// 匹配设备面板专用的「中部聚焦扫描台」。
+///
+/// 布局用户定稿：动画常驻在页面中部居中，状态文字与操作按钮放在动画
+/// 正下方（自上而下：大波纹 → 标题 → 状态行 → 扫描/停止按钮）。不扫时
+/// 也显示静态大图标，扫描时波纹扩散；相机页与 GPS 页共用同一套样式，
+/// 避免两页各改各的。扫描 / 连接逻辑一律由调用方回调，本组件不碰。
+class DeviceScanStage extends StatelessWidget {
+  const DeviceScanStage({
+    super.key,
+    required this.title,
+    required this.statusLine,
+    required this.icon,
+    required this.scanning,
+    required this.scanLabel,
+    required this.stopLabel,
+    required this.onScanToggle,
+    this.footnote,
+    this.permNotice,
+    this.onOpenSettings,
+  });
+
+  final String title;
+  final String statusLine;
+  final IconData icon;
+  final bool scanning;
+  final String scanLabel;
+  final String stopLabel;
+  final VoidCallback onScanToggle;
+  final String? footnote;
+  final String? permNotice;
+  final VoidCallback? onOpenSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // 页面中部的大动画：扫描时波纹扩散，未扫描时静态图标 + 弱光环。
+          DeviceScanRipple(icon: icon, size: 148, scanning: scanning),
+          const SizedBox(height: 22),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 20),
+            child: Text(
+              statusLine,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              style: const TextStyle(color: Colors.white60, fontSize: 13),
+            ),
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: 200,
+            height: 44,
+            child: FilledButton(
+              onPressed: onScanToggle,
+              style: FilledButton.styleFrom(
+                backgroundColor: scanning
+                    ? Colors.white.withValues(alpha: 0.10)
+                    : primary,
+                foregroundColor: scanning ? Colors.white70 : Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  side: scanning
+                      ? BorderSide(color: Colors.white24)
+                      : BorderSide.none,
+                ),
+              ),
+              child: Text(scanning ? stopLabel : scanLabel),
+            ),
+          ),
+          if (footnote != null) ...[
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Text(
+                footnote!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white38, fontSize: 11),
+              ),
+            ),
+          ],
+          if (permNotice != null) ...[
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                children: [
+                  Text(
+                    permNotice!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.orangeAccent,
+                      fontSize: 12,
+                    ),
+                  ),
+                  if (onOpenSettings != null)
+                    TextButton(
+                      onPressed: onOpenSettings,
+                      child: Text(
+                        S.current.t('去系统设置', 'System settings'),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

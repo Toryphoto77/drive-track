@@ -141,6 +141,21 @@ void main() {
   });
 
   group('合并规则', () {
+    test('已下线的 rl_ 局部坐标包不回流到主列表（含本地残留覆盖层）', () {
+      final merged = mergePackages(
+        builtin: [_pkg(id: 'rl_argentina_autodromo_centenario', version: 1)],
+        bundled: [_pkg(id: 'rl_brazil_interlagos', version: 1)],
+        overrides: [
+          _pkg(id: 'rl_test_cached', version: 1, userModified: true),
+          _pkg(id: 'normal_track', version: 1),
+        ],
+      );
+      expect(merged.map((p) => p.id), isNot(contains('rl_argentina_autodromo_centenario')));
+      expect(merged.map((p) => p.id), isNot(contains('rl_brazil_interlagos')));
+      expect(merged.map((p) => p.id), isNot(contains('rl_test_cached')));
+      expect(merged.map((p) => p.id), contains('normal_track'));
+    });
+
     test('打包种子 v1 覆盖内置迁移 v0', () {
       final merged = mergePackages(
         builtin: [
@@ -274,10 +289,12 @@ void main() {
     });
   });
 
-  group('内置迁移（21 条原样保留，不编坐标）', () {
-    test('21 条、版本 0、一律待核、无经纬度、无起终点', () {
+  group('内置迁移（curated + 全球名录补充，一律不编坐标）', () {
+    test('85 条、版本 0、一律待核、无经纬度、无起终点', () {
       final pkgs = builtinPackages();
-      expect(pkgs.length, 21);
+      expect(pkgs.length, 85);
+      // 不生成无经纬度的占位包（rl_ 局部坐标资源已移除，不应回流）。
+      expect(pkgs.any((p) => p.id.startsWith('rl_')), isFalse);
       for (final p in pkgs) {
         expect(p.version, 0, reason: p.id);
         expect(p.verification, TrackPackageVerification.pending, reason: p.id);
@@ -286,7 +303,17 @@ void main() {
         expect(p.finish, isNull, reason: p.id);
         expect(p.gantry, isNull, reason: p.id);
         expect(p.sectorPoints, isEmpty, reason: p.id);
+      }
+      // 21 条 curated + F1 核实的 Sochi 有长度；其余名录补充条目长度待核。
+      final byId = {for (final p in pkgs) p.id: p};
+      for (final p in pkgs.take(21)) {
         expect(p.lengthM, isNotNull, reason: p.id);
+      }
+      expect(byId['sochi']!.lengthM, 5848);
+      for (final p in pkgs.skip(21).where((x) => x.id != 'sochi')) {
+        expect(p.lengthM, isNull, reason: p.id);
+        // 补充条目 id 用 slug，与全球几何包 id 一致，抓到几何后详情自动对应。
+        expect(p.id, isNot(startsWith('catalog_')), reason: p.id);
       }
     });
 

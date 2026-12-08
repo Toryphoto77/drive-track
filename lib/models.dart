@@ -117,6 +117,41 @@ class TrackPoint {
     this.snrAvg,
   });
 
+  /// 只改时间的副本：理想圈拼接复用真实坐标，不生成假点。
+  TrackPoint copyWith({int? timeMs}) => TrackPoint(
+    timeMs: timeMs ?? this.timeMs,
+    lat: lat,
+    lon: lon,
+    alt: alt,
+    speed: speed,
+    bearing: bearing,
+    hAcc: hAcc,
+    vAcc: vAcc,
+    speedAcc: speedAcc,
+    provider: provider,
+    longG: longG,
+    latG: latG,
+    vertG: vertG,
+    pitch: pitch,
+    roll: roll,
+    heading: heading,
+    pressureHpa: pressureHpa,
+    calibrated: calibrated,
+    powerW: powerW,
+    powerEstimated: powerEstimated,
+    cadenceRpm: cadenceRpm,
+    heartRate: heartRate,
+    sensorStatus: sensorStatus,
+    satCount: satCount,
+    locSource: locSource,
+    altValid: altValid,
+    estimated: estimated,
+    fixQuality: fixQuality,
+    pdop: pdop,
+    vdop: vdop,
+    snrAvg: snrAvg,
+  );
+
   Map<String, dynamic> toJson() => {
     't': timeMs,
     'lat': lat,
@@ -457,6 +492,15 @@ class Trip {
     return d;
   }
 
+  /// VBOX 口径里程（m）：对实测多普勒速度按时间积分，位置抖动不计入。
+  /// 地图/显示仍用 [distanceM]（haversine）；圈距离、导出与跨圈对比
+  /// 统一用本字段。无有效速度或数据异常时逐段回退 haversine，
+  /// 见 [speedIntegratedDistances]。
+  double get speedDistanceM {
+    final d = speedIntegratedDistances(points);
+    return d.isEmpty ? 0 : d.last;
+  }
+
   double get maxSpeed => measuredPoints.isEmpty
       ? 0
       : measuredPoints.map((p) => p.speed).reduce(math.max);
@@ -716,6 +760,47 @@ double trackDistanceM(List<TrackPoint> points) {
     );
   }
   return d;
+}
+
+/// 累计距离序列（m，首点 0），与 VBOX 距离口径一致：
+/// 对多普勒对地速度用梯形积分 `((v0+v1)/2)·Δt`，而不是逐点 haversine。
+/// 位置抖动（隧道多路径 / 静止漂点）不会虚增里程，这是 VBOX 0.05%
+/// 距离精度的核心；我们只做到“同口径”，不标称同精度。
+///
+/// 以下情况逐段回退 haversine，绝不把推算/异常数据伪装成实测积分：
+/// - 间隔 ≤ 0 或 > 5s（暂停后恢复、丢点补段）；
+/// - 任一端是推算点；
+/// - 速度或速度精度数据无效；
+/// - 积分值远小于位置位移（< 20%，且位移 > 100m）：速度明显不可信，
+///   典型是定位跳点或速度与轨迹不同源，回退位移以防里程被低估。
+///
+/// 无数据时返回空表（调用方按 0 处理）。
+List<double> speedIntegratedDistances(List<TrackPoint> points) {
+  if (points.isEmpty) return const [];
+  final out = <double>[0.0];
+  for (var i = 1; i < points.length; i++) {
+    final a = points[i - 1];
+    final b = points[i];
+    final h = haversineM(a.lat, a.lon, b.lat, b.lon);
+    final dt = b.timeMs - a.timeMs;
+    double? seg;
+    if (dt > 0 &&
+        dt <= 5000 &&
+        !a.estimated &&
+        !b.estimated &&
+        a.speed.isFinite &&
+        b.speed.isFinite) {
+      final integral = (a.speed + b.speed) * 0.5 * dt / 1000.0;
+      // 积分值与位移同一量级才采信积分。位移远大于积分说明速度数据
+      // 缺失/异常（如旧行程只有位置没有速度），回退位置位移；
+      // 积分远大于位移则相信速度——定位丢点时位置不动但速度仍有效。
+      if (integral >= 0 && !(h > 100 && integral < h * 0.2)) {
+        seg = integral;
+      }
+    }
+    out.add(out.last + (seg ?? h));
+  }
+  return out;
 }
 
 /// 海拔平滑：居中 5 点滑动平均（1Hz 采样 ≈ 5 秒窗口），边缘窗口

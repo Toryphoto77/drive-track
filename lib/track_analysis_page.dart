@@ -73,6 +73,7 @@ import 'satellite_tiles.dart';
 import 'store.dart';
 import 'terrain_analysis.dart';
 import 'track_analysis_geo.dart';
+import 'track_analysis_pro_page.dart';
 import 'track_day_log.dart';
 import 'track_day_summary_page.dart';
 import 'trip_detail_modules.dart';
@@ -161,13 +162,8 @@ _LapSlice _sliceLap(Trip trip, Lap lap) {
   final pts = trip.points
       .where((p) => p.timeMs >= lap.startMs && p.timeMs <= lap.endMs)
       .toList();
-  final dists = <double>[0];
-  for (var i = 1; i < pts.length; i++) {
-    dists.add(
-      dists.last +
-          haversineM(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon),
-    );
-  }
+  // 距离口径与 VBOX 对齐：按实测速度积分，不用位置抖动累加。
+  final dists = speedIntegratedDistances(pts);
   final elapsed = pts.map((p) => p.timeMs - lap.startMs).toList();
   return _LapSlice(pts, dists, elapsed);
 }
@@ -262,7 +258,35 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   Trip _tripForLap(Lap lap) =>
       _isRefLap(lap) ? (_refTrip ?? widget.trip) : widget.trip;
 
-  _LapSlice _sliceFor(Lap lap) => _sliceLap(_tripForLap(lap), lap);
+  /// 圈切片缓存：_sliceLap 每次都全量遍历 trip.points 做 haversine，
+  /// 而 build 在滑动 / scrub 拖动时频繁重建。按 trip 身份 + 圈号缓存，
+  /// 同一圈只切片一次，避免滑动时的重复 O(n) 计算（卡顿主因之一）。
+  /// 对比行程切换会让 _refTrip 变化，key 里的 trip identity 随之失效。
+  final Map<String, _LapSlice> _sliceCache = {};
+
+  _LapSlice _sliceFor(Lap lap) {
+    final trip = _tripForLap(lap);
+    final key = '${identityHashCode(trip)}:${lap.number}:${lap.startMs}:${lap.endMs}';
+    return _sliceCache.putIfAbsent(key, () => _sliceLap(trip, lap));
+  }
+
+  /// 与 scrub / 视窗无关的重计算缓存。
+  ///
+  /// analyzeCorners / compareLapSpeeds / buildCornerLossReport /
+  /// deltaCurve 都是 O(n) 甚至 O(n²)（_refElapsedAt 逐点线性搜索），
+  /// 而横向拖动 scrub 每次 setState 都触发 build 全部重算——这是滑动
+  /// 卡顿、数据量大时 ANR 闪退的主因。这些结果只依赖分析圈 / 参照圈 /
+  /// 对比行程，与 _scrub / _viewStart / _viewEnd 无关，按 key 缓存一次。
+  String? _heavyCacheKey;
+  _LapSlice? _cachedSelSlice;
+  List<double> _cachedDeltaCurve = const [];
+  bool _cachedShowRefSpeedLine = false;
+  List<double>? _cachedRefSpeedValues;
+  List<CornerAnalysis> _cachedCorners = const [];
+  LapSpeedDeltaSummary? _cachedSpeedDelta;
+  CornerLossReport? _cachedLossReport;
+  late CoachReport _cachedCoach;
+  int _cachedVerifiedCount = 0;
 
   /// 参照圈来源标签：对比行程时带上日期，避免两段记录圈号混淆。
   String _refLabel(Lap lap) => _isRefLap(lap) && _refTrip != null
@@ -1506,6 +1530,7 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
       required bool countedLap,
       required bool isTheory,
       required bool isCurrent,
+      double? distanceM,
       Lap? lap,
       VoidCallback? onTap,
     }) {
@@ -1542,33 +1567,54 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
               ),
               SizedBox(
                 width: 74,
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(
-                      child: Text(
-                        lapMs == null
-                            ? '--:--.---'
-                            : LapTimer.formatLapTime(lapMs),
-                        maxLines: 1,
-                        overflow: TextOverflow.clip,
-                        style: TextStyle(
-                          color: color,
-                          fontSize: 12,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            lapMs == null
+                                ? '--:--.---'
+                                : LapTimer.formatLapTime(lapMs),
+                            maxLines: 1,
+                            overflow: TextOverflow.clip,
+                            style: TextStyle(
+                              color: color,
+                              fontSize: 12,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
                         ),
-                      ),
+                        if (verified) ...[
+                          const SizedBox(width: 2),
+                          const Tooltip(
+                            message: '已验证圈速：外接 GPS ≥10Hz、定位精度达标、有效计入圈',
+                            child: Icon(
+                              Icons.verified,
+                              size: 11,
+                              color: Color(0xFF4ADE80),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    if (verified) ...[
-                      const SizedBox(width: 2),
-                      const Tooltip(
-                        message: '已验证圈速：外接 GPS ≥10Hz、定位精度达标、有效计入圈',
-                        child: Icon(
-                          Icons.verified,
-                          size: 11,
-                          color: Color(0xFF4ADE80),
+                    // v1.8.7：每圈行驶距离——判断圈速数据是否准确的重要指标。
+                    // 取该圈轨迹按时间切片后的实测 haversine 累计距离，不编数。
+                    if (distanceM != null && distanceM > 0)
+                      Text(
+                        key: ValueKey('lap-distance-$no'),
+                        distanceM >= 1000
+                            ? '${(distanceM / 1000).toStringAsFixed(2)} km'
+                            : '${distanceM.round()} m',
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: Colors.white38,
+                          fontSize: 9,
+                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
-                    ],
                   ],
                 ),
               ),
@@ -1769,6 +1815,8 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
             row(
               key: ValueKey('lap-row-${l.number}'),
               no: '${l.number}',
+              // 每圈实测行驶距离（同一圈切片口径），供核对圈速数据准确性。
+              distanceM: _sliceFor(l).totalDistance,
               lapMs: l.durationMs,
               delta: (reference == null || identical(l, reference))
                   ? (best == null || identical(l, best)
@@ -1855,18 +1903,7 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     // 全程走线切片（复用本页 _TrackLineDiagram，按速度着色）。
     _LapSlice? wholeSlice;
     if (pts.length >= 2) {
-      final dists = <double>[0];
-      for (var i = 1; i < pts.length; i++) {
-        dists.add(
-          dists.last +
-              haversineM(
-                pts[i - 1].lat,
-                pts[i - 1].lon,
-                pts[i].lat,
-                pts[i].lon,
-              ),
-        );
-      }
+      final dists = speedIntegratedDistances(pts);
       wholeSlice = _LapSlice(
         pts,
         dists,
@@ -2056,10 +2093,10 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
               Text(
                 _replay3d
                     ? s.t(
-                        '3D 第三人称视角：镜头在车后上方，可完整看到车身与走线；'
+                        '镜头跟随全览：镜头跟随当前位置并旋转场景，整条走线始终入画；'
                             '仅作复盘示意，不用于计时判定',
-                        '3D third-person view: the camera sits behind and above the car, '
-                            'showing the whole car and line; review only, not for timing',
+                        'Follow overview: the camera tracks the current position and '
+                            'rotates the scene, keeping the full line in view; review only, not for timing',
                       )
                     : _catalogView
                     ? s.t(
@@ -2814,104 +2851,120 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     final selected = _selected;
     final reference = _reference;
 
-    _LapSlice? selSlice;
-    _LapSlice? refSlice;
-    List<double> deltaCurve = const [];
-    if (selected != null) {
-      selSlice = _sliceFor(selected);
-      if (reference != null && reference != selected) {
-        refSlice = _sliceFor(reference);
-        deltaCurve = [
-          for (var i = 0; i < selSlice.points.length; i++)
-            selSlice.elapsedMs[i].toDouble() -
-                _refElapsedAt(refSlice, selSlice.distances[i]),
-        ];
-      } else {
-        deltaCurve = List<double>.filled(selSlice.points.length, 0);
+    // 重计算只依赖分析圈 / 参照圈 / 对比行程 / 圈集合，与 scrub / 视窗
+    // 无关。拖动 seek 时按 key 命中缓存，跳过全部 O(n²) 计算——滑动卡顿
+    // 与大数据量 ANR 闪退的根治点。
+    final heavyKey = [
+      identityHashCode(widget.trip),
+      identityHashCode(_refTrip),
+      selected?.number,
+      selected?.startMs,
+      reference?.number,
+      reference?.startMs,
+      laps.length,
+    ].join(':');
+    if (heavyKey != _heavyCacheKey) {
+      _heavyCacheKey = heavyKey;
+      _LapSlice? sSlice;
+      _LapSlice? rSlice;
+      List<double> dCurve = const [];
+      if (selected != null) {
+        sSlice = _sliceFor(selected);
+        if (reference != null && reference != selected) {
+          rSlice = _sliceFor(reference);
+          dCurve = [
+            for (var i = 0; i < sSlice.points.length; i++)
+              sSlice.elapsedMs[i].toDouble() -
+                  _refElapsedAt(rSlice, sSlice.distances[i]),
+          ];
+        } else {
+          dCurve = List<double>.filled(sSlice.points.length, 0);
+        }
       }
+      final showRefSpeedLine =
+          selected != null &&
+          reference != null &&
+          !_sameLap(reference, selected) &&
+          rSlice != null &&
+          rSlice.points.length >= 2 &&
+          sSlice != null;
+      _cachedSelSlice = sSlice;
+      _cachedDeltaCurve = dCurve;
+      _cachedShowRefSpeedLine = showRefSpeedLine;
+      _cachedRefSpeedValues = showRefSpeedLine
+          ? [for (final d in sSlice.distances) _refSpeedAt(rSlice, d)]
+          : null;
+      _cachedCorners = sSlice == null
+          ? const <CornerAnalysis>[]
+          : analyzeCorners(sSlice.points);
+      _cachedSpeedDelta =
+          (sSlice != null &&
+              rSlice != null &&
+              selected != null &&
+              reference != null &&
+              selected.number != reference.number)
+          ? compareLapSpeeds(
+              selDistances: sSlice.distances,
+              selSpeedsKmh: sSlice.points.map((p) => p.speed * 3.6).toList(),
+              refDistances: rSlice.distances,
+              refSpeedsKmh: rSlice.points.map((p) => p.speed * 3.6).toList(),
+            )
+          : null;
+      _cachedLossReport =
+          (sSlice != null &&
+              rSlice != null &&
+              selected != null &&
+              reference != null &&
+              !_sameLap(selected, reference) &&
+              dCurve.isNotEmpty)
+          ? buildCornerLossReport(
+              selPoints: sSlice.points,
+              selDistances: sSlice.distances,
+              selCorners: _cachedCorners,
+              refPoints: rSlice.points,
+              refDistances: rSlice.distances,
+              refCorners: analyzeCorners(rSlice.points),
+              deltaMs: dCurve,
+            )
+          : null;
+      _cachedCoach = buildLapCoach(
+        report: _cachedLossReport,
+        selected: selected,
+        reference: reference,
+        laps: laps,
+        obdSamples: widget.trip.obdSamples,
+      );
+      var vCount = 0;
+      for (final l in laps) {
+        if (_verificationFor(l).verified) vCount++;
+      }
+      _cachedVerifiedCount = vCount;
     }
+    final selSlice = _cachedSelSlice;
+    final deltaCurve = _cachedDeltaCurve;
+    final showRefSpeedLine = _cachedShowRefSpeedLine;
+    final refSpeedValues = _cachedRefSpeedValues;
+    final corners = _cachedCorners;
+    final speedDelta = _cachedSpeedDelta;
+    final lossReport = _cachedLossReport;
+    final coach = _cachedCoach;
+    final verifiedCount = _cachedVerifiedCount;
+
     // 传感器曲线的数据切片：有分析圈用分析圈；无圈速时退回整节实测
-    // 轨迹，保证「速度 / 累计得失」常驻区不空着。
+    // 轨迹，保证「速度 / 累计得失」常驻区不空着。这条无圈速分支同样
+    // 缓存，避免无圈行程拖动时反复算 haversine。
     _LapSlice? sensorSlice = selSlice;
     if (sensorSlice == null && widget.trip.points.length >= 2) {
       final sp = widget.trip.points;
-      final sd = <double>[0];
-      for (var i = 1; i < sp.length; i++) {
-        sd.add(
-          sd.last +
-              haversineM(
-                sp[i - 1].lat,
-                sp[i - 1].lon,
-                sp[i].lat,
-                sp[i].lon,
-              ),
+      final key = 'sensor:${identityHashCode(widget.trip)}';
+      sensorSlice = _sliceCache.putIfAbsent(key, () {
+        final sd = speedIntegratedDistances(sp);
+        return _LapSlice(
+          sp,
+          sd,
+          [for (final p in sp) p.timeMs - sp.first.timeMs],
         );
-      }
-      sensorSlice = _LapSlice(
-        sp,
-        sd,
-        [for (final p in sp) p.timeMs - sp.first.timeMs],
-      );
-    }
-    // 速度曲线参照圈第二条线——参照圈存在且不是当前分析圈
-    // 且切片点数 >= 2 时才画；参照圈 = 分析圈时只画一条，不画假线。
-    final showRefSpeedLine =
-        selected != null &&
-        reference != null &&
-        !_sameLap(reference, selected) &&
-        refSlice != null &&
-        refSlice.points.length >= 2 &&
-        selSlice != null;
-    final refSpeedValues = showRefSpeedLine
-        ? [for (final d in selSlice.distances) _refSpeedAt(refSlice, d)]
-        : null;
-    // 弯角与速度差：只用分析圈的实测点，不补点、不猜值。
-    final corners = selSlice == null
-        ? const <CornerAnalysis>[]
-        : analyzeCorners(selSlice.points);
-    final speedDelta =
-        (selSlice != null &&
-            refSlice != null &&
-            selected != null &&
-            reference != null &&
-            selected.number != reference.number)
-        ? compareLapSpeeds(
-            selDistances: selSlice.distances,
-            selSpeedsKmh: selSlice.points.map((p) => p.speed * 3.6).toList(),
-            refDistances: refSlice.distances,
-            refSpeedsKmh: refSlice.points.map((p) => p.speed * 3.6).toList(),
-          )
-        : null;
-    // 弯道损失归因：与速度差同口径，只对比不同圈；同圈不编造结论。
-    final lossReport =
-        (selSlice != null &&
-            refSlice != null &&
-            selected != null &&
-            reference != null &&
-            !_sameLap(selected, reference) &&
-            deltaCurve.isNotEmpty)
-        ? buildCornerLossReport(
-            selPoints: selSlice.points,
-            selDistances: selSlice.distances,
-            selCorners: corners,
-            refPoints: refSlice.points,
-            refDistances: refSlice.distances,
-            refCorners: analyzeCorners(refSlice.points),
-            deltaMs: deltaCurve,
-          )
-        : null;
-    // 规则化圈速教练：数据不足时只给说明，不硬凑结论。
-    final coach = buildLapCoach(
-      report: lossReport,
-      selected: selected,
-      reference: reference,
-      laps: laps,
-      obdSamples: widget.trip.obdSamples,
-    );
-    // 已验证圈速计数（本机口径：外接 GPS ≥10Hz + 精度达标 + 有效计入圈）。
-    var verifiedCount = 0;
-    for (final l in laps) {
-      if (_verificationFor(l).verified) verifiedCount++;
+      });
     }
 
     return Scaffold(
@@ -3016,6 +3069,89 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
               ),
               const SizedBox(height: 12),
             ],
+            _rb(
+              Material(
+                color: _kCard,
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  key: const ValueKey('openProAnalysis'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => TrackAnalysisProPage(
+                          trip: widget.trip,
+                          laps: widget.laps,
+                          sectorData: sectorData,
+                          sameTrackTrips: widget.sameTrackTrips,
+                          loadTrip: widget.loadTrip,
+                          referenceLap: reference,
+                        ),
+                      ),
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: _kGhostCyan.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: const Icon(
+                              Icons.analytics_outlined,
+                              size: 20,
+                              color: _kGhostCyan,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.t('进阶赛道分析', 'Advanced analysis'),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  s.t(
+                                    '多圈 / 理想圈 / 热力图 / 测量 / 报告',
+                                    'Multi-lap / ideal lap / heat map / measure / report',
+                                  ),
+                                  style: const TextStyle(
+                                    color: Colors.white38,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right,
+                            color: Colors.white38,
+                            size: 18,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 12),
             if (selected != null) ...[
               _rb(
                 _lapBoardCard(

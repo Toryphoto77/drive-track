@@ -46,7 +46,11 @@ import 'pedal_trace.dart';
 import 'store.dart';
 import 'track_timing.dart';
 import 'highlight_detect.dart';
-import 'video_alignment.dart';
+import 'video_multisource_align.dart';
+import 'djmd.dart';
+import 'phone_imu_align.dart';
+import 'video_camera_metadata.dart';
+import 'video_metadata_probe.dart';
 import 'video_gallery_page.dart';
 import 'video_import_match.dart';
 import 'widgets.dart';
@@ -161,6 +165,9 @@ class _VideoHudPageState extends State<VideoHudPage> {
   int _segment = 0;
   int _manualOffsetMs = 0;
   int _scrubMs = 0;
+
+  /// 最近一次多源自动对齐的可见说明（来源 / 锚点数 / 漂移）。
+  String? _lastAlignSummary;
 
   /// 撤销 / 重做只记录手动对齐偏移（±步进）。
   final List<int> _offsetHistory = [];
@@ -1306,8 +1313,8 @@ class _VideoHudPageState extends State<VideoHudPage> {
                                 S
                                     .of(context)
                                     .t(
-                                      '自动对齐（速度与画面互相关）',
-                                      'Auto sync (speed ↔ motion)',
+                                      '自动对齐（多源事件指纹）',
+                                      'Auto sync (multi-source)',
                                     ),
                                 style: const TextStyle(fontSize: 12),
                               ),
@@ -2659,8 +2666,130 @@ class _VideoHudPageState extends State<VideoHudPage> {
 
   bool _autoAligning = false;
 
-  /// 用 GPS 速度曲线与视频帧差（运动强度）做互相关，自动算对齐偏移。
+  /// 已提示过元数据轨缺失的视频路径，避免每次对齐都弹同一条提示。
+  final Set<String> _probeHintedPaths = <String>{};
+
+  /// 尝试从运动相机元数据（GoPro GPMD 的 GPS 时间戳）拿绝对开录时间锚点。
+  /// 失败/无元数据一律返回 null，由调用方静默回退到画面互相关方案。
+  /// [fileCreatedMs] 是 trip_<ms> 文件名里的时间。
+  Future<CameraMetadataAnchor?> _tryCameraMetadataAnchor({
+    required String videoPath,
+    required int fileCreatedMs,
+    required int durationMs,
+    required Directory tmp,
+    required VideoProbeResult probe,
+  }) async {
+    try {
+      // 先确认容器里确实有 GPMD 轨：微信/剪辑软件转码件没有这条轨，
+      // 直接跳过 ffmpeg，避免无意义的全文件扫描。
+      if (!probe.hasGpmd) return null;
+      final gpmdTrack = probe.tracks.indexWhere((t) => t.isGpmd);
+      final mapArg = gpmdTrack >= 0
+          ? '-map 0:$gpmdTrack'
+          : '-map 0:m:handler_name:"GoPro MET"';
+      final out = File('${tmp.path}/camera_meta.bin');
+      final session = await FFmpegKit.execute(
+        '-y -i "$videoPath" $mapArg '
+        '-codec copy -f rawvideo "${out.path}"',
+      );
+      var code = await session.getReturnCode();
+      if (!ReturnCode.isSuccess(code) && gpmdTrack >= 0) {
+        // 轨道号在某些封装下不对应流索引，回退到 handler_name。
+        final fallback = await FFmpegKit.execute(
+          '-y -i "$videoPath" -map 0:m:handler_name:"GoPro MET" '
+          '-codec copy -f rawvideo "${out.path}"',
+        );
+        code = await fallback.getReturnCode();
+      }
+      if (!ReturnCode.isSuccess(code) || !await out.exists()) return null;
+      final bytes = await out.readAsBytes();
+      if (bytes.length < 8) return null;
+      final anchor = analyzeGpmdForAnchor(
+        bytes,
+        fileCreatedMs: fileCreatedMs,
+        tripStartMs: trip.startMs,
+        videoDurationMs: durationMs,
+      );
+      if (anchor == null) return null;
+      // 只接受有位置证据的锚点：GPSU 时间 + GPS5 定位同时存在才算可信，
+      // 避免孤立的字符串时间戳误配。
+      if (anchor.position == null) return null;
+      return anchor;
+    } catch (e) {
+      debugPrint('camera metadata probe failed: $e');
+      return null;
+    }
+  }
+
+  /// DJI 文件名 `DJI_YYYYMMDDHHMMSS_xxxx_D.MP4` 的开录时间，
+  /// 转成相对行程起点的毫秒偏移。只在 10 分钟内采信，避免误用。
+  int? _djiFileStartOffset(String path) {
+    final base = path.split(RegExp(r'[\\/]')).last;
+    final m = RegExp(r'^DJI_(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})_')
+        .firstMatch(base);
+    if (m == null) return null;
+    try {
+      final t = DateTime(
+        int.parse(m.group(1)!),
+        int.parse(m.group(2)!),
+        int.parse(m.group(3)!),
+        int.parse(m.group(4)!),
+        int.parse(m.group(5)!),
+        int.parse(m.group(6)!),
+      );
+      final off = t.millisecondsSinceEpoch - trip.startMs;
+      return off.abs() <= 10 * 60 * 1000 ? off : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 用 DJI djmd 里的相机加速度计和设备 BMI088 做互相关精修。
+  ///
+  /// 只依赖两侧加速度矢量差的模长（|Δa|/dt），对相机安装朝向和重力不敏感。
+  /// 相机侧 50Hz、设备侧 25Hz，20ms 网格配合抛物线插值，典型精度 20–50ms。
+  /// 设备 IMU 未标定或信号不足时返回 null，由调用方回退画面互相关。
+  Future<PhoneImuAlignmentResult?> _tryDjmdImuAnchor({
+    required String videoPath,
+    required int coarseOffsetMs,
+    required int durationMs,
+  }) async {
+    try {
+      final bytes = await extractTrackBytes(videoPath, format: 'djmd');
+      if (bytes == null || bytes.length < 64) return null;
+      final data = parseDjmd(bytes);
+      if (data.frames.length < 50) return null;
+      final fps = data.frameRate ?? 50.0;
+      if (fps <= 0 || fps > 240) return null;
+      const g = 9.80665;
+      final samples = <PhoneImuSample>[];
+      for (var i = 0; i < data.frames.length; i++) {
+        final f = data.frames[i];
+        final idx = f.frameId >= 0 ? f.frameId : i;
+        samples.add(PhoneImuSample(
+          timeMs: coarseOffsetMs + (idx * 1000 / fps).round(),
+          ax: f.accelX * g,
+          ay: f.accelY * g,
+          az: f.accelZ * g,
+        ));
+      }
+      return alignPhoneImuToDevice(
+        phoneSamples: samples,
+        devicePoints: trip.points,
+        sampleIntervalMs: 20,
+        referenceMs: coarseOffsetMs,
+        windowMs: durationMs,
+        maxRefineMs: 10000,
+      );
+    } catch (e) {
+      debugPrint('djmd imu align failed: $e');
+      return null;
+    }
+  }
+
+  /// 用「速度互相关 + 遥测事件指纹 + 时钟漂移」多源自动对齐。
   /// 只在用户点击时运行；帧差采样 4fps，10 分钟视频约 2400 帧，开销可控。
+  /// 若视频带相机 GPS 元数据锚点，优先用绝对时间对齐，再回退本方案。
   Future<void> _autoAlignBySpeed() async {
     if (_videos.isEmpty || _autoAligning) return;
     final durMs = _playerDurationMs;
@@ -2672,6 +2801,65 @@ class _VideoHudPageState extends State<VideoHudPage> {
     Directory? tmp;
     try {
       tmp = await Directory.systemTemp.createTemp('dt_align');
+      // 第一优先：运动相机元数据里的 GPS 时间戳（绝对时间锚点）。
+      // 先探测容器：微信转码件已被剥掉相机遥测轨，要明确告知用户，
+      // 否则他会以为自动对齐失效是算法问题。
+      final probe = await probeVideoFile(_currentPath);
+      final hint = probe.diagnosisHint;
+      if (hint != null && !_probeHintedPaths.contains(_currentPath)) {
+        _probeHintedPaths.add(_currentPath);
+        _notice(hint);
+      }
+      final fileMs = _autoOffset(_currentPath) + trip.startMs;
+      final metadata = await _tryCameraMetadataAnchor(
+        videoPath: _currentPath,
+        fileCreatedMs: fileMs,
+        durationMs: durMs,
+        tmp: tmp,
+        probe: probe,
+      );
+      if (metadata != null) {
+        final clipOffset = _autoOffset(_currentPath);
+        final idealOffset = metadata.cameraStartUtcMs - trip.startMs;
+        final targetManual = idealOffset - clipOffset;
+        setState(() {
+          _offsetHistory.add(_manualOffsetMs);
+          _redoStack.clear();
+          _manualOffsetMs = targetManual;
+          _lastAlignSummary = '${metadata.source} · 绝对时间对齐';
+        });
+        _sheetRefresh?.call();
+        _notice(
+          S.of(context).t(
+            '${metadata.source} · 偏移 ${_fmtOffset(_offsetMs)}',
+            '${metadata.source} · offset ${_fmtOffset(_offsetMs)}',
+          ),
+        );
+        return;
+      }
+      // 第二优先：DJI 原片的 djmd 相机 IMU ↔ 设备 IMU 互相关。
+      // 这条路径不依赖 GPS 遥控器配对，只要有标定过的设备 IMU 就能用。
+      if (probe.hasDjmd) {
+        final coarse = _djiFileStartOffset(_currentPath) ?? 0;
+        final imu = await _tryDjmdImuAnchor(
+          videoPath: _currentPath,
+          coarseOffsetMs: coarse,
+          durationMs: durMs,
+        );
+        if (imu != null && imu.reliable) {
+          final targetManual = coarse + imu.refineMs - _autoOffset(_currentPath);
+          setState(() {
+            _offsetHistory.add(_manualOffsetMs);
+            _redoStack.clear();
+            _manualOffsetMs = targetManual;
+            _lastAlignSummary =
+                'DJI 相机 IMU 互相关 · r=${imu.correlation.toStringAsFixed(2)}';
+          });
+          _sheetRefresh?.call();
+          _notice('DJI 相机 IMU 互相关 · 偏移 ${_fmtOffset(_offsetMs)}');
+          return;
+        }
+      }
       final out = File('${tmp.path}/motion.raw');
       final session = await FFmpegKit.execute(
         '-y -i "${_currentPath}" -vf fps=4,scale=32:18,format=gray '
@@ -2700,23 +2888,17 @@ class _VideoHudPageState extends State<VideoHudPage> {
         motion.add(diff / frameBytes);
       }
       final clipOffset = _autoOffset(_currentPath);
-      final seriesStart = trip.startMs + clipOffset - 20000;
       // 4fps / 250ms：10 分钟素材约 2400 个 32×18 灰度帧（约 1.4 MB），
-      // 比旧的 2fps 多一倍采样点，可把自动对齐分辨率提到 ±250ms。
-      // 搜索窗仍只在文件名开录时间 ±20s，不用图像地标/神经网络，
-      // 规避与赛事视频同步专利里“视觉地标 + 神经网络 + 插值采样”的重叠。
+      // 多源对齐 = 速度互相关 + 遥测事件指纹 + 时钟漂移估计。
+      // 不使用二维码/视觉地标/神经网络，也不复制任何专有协议。
       const sampleMs = 250;
-      final speeds = sampleGpsSpeeds(
-        [for (final p in trip.points) (timeMs: p.timeMs, speedMs: p.speed)],
-        sampleIntervalMs: sampleMs,
-        startMs: seriesStart,
-        endMs: seriesStart + durMs + 40000,
-      );
-      final result = alignVideoToGps(
-        gpsSpeeds: speeds,
+      final result = alignVideoMultiSource(
+        points: trip.points,
         videoMotion: motion,
         sampleIntervalMs: sampleMs,
-        maxLagSamples: 80,
+        tripStartMs: trip.startMs,
+        initialOffsetMs: clipOffset,
+        videoDurationMs: durMs,
       );
       if (result == null) {
         _notice('样本不足，无法判断对齐');
@@ -2728,20 +2910,20 @@ class _VideoHudPageState extends State<VideoHudPage> {
         _notice('${result.confidenceLabel}，未自动应用，请手动微调');
         return;
       }
-      final computedOffset = (seriesStart - trip.startMs) + result.lagMs;
-      final targetManual = computedOffset - clipOffset;
+      final targetManual = result.offsetMs - clipOffset;
       setState(() {
         _offsetHistory.add(_manualOffsetMs);
         _redoStack.clear();
         _manualOffsetMs = targetManual;
+        _lastAlignSummary = result.summary;
       });
       _sheetRefresh?.call();
       _notice(
         S
             .of(context)
             .t(
-              '${result.confidenceLabel} · 偏移 ${_fmtOffset(_offsetMs)}',
-              '${result.confidenceLabel} · offset ${_fmtOffset(_offsetMs)}',
+              '${result.confidenceLabel} · ${result.summary} · 偏移 ${_fmtOffset(_offsetMs)}',
+              '${result.confidenceLabel} · ${result.summary} · offset ${_fmtOffset(_offsetMs)}',
             ),
       );
     } catch (e) {
@@ -3032,6 +3214,17 @@ class _VideoHudPageState extends State<VideoHudPage> {
                   ),
                   style: const TextStyle(color: Colors.white38, fontSize: 10.5),
                 ),
+                if (_lastAlignSummary != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      '多源对齐：$_lastAlignSummary',
+                      style: const TextStyle(
+                        color: Colors.white38,
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ),
               ],
             ),
           );

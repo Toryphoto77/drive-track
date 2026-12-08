@@ -468,7 +468,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('36 km/h'), findsOneWidget);
-      expect(find.textContaining('3D 第三人称视角'), findsOneWidget);
+      expect(find.textContaining('镜头跟随全览'), findsWidgets);
       await Scrollable.ensureVisible(
         tester.element(find.byKey(const ValueKey('analysis-map-satellite'))),
         alignment: 0.5,

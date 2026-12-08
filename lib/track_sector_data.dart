@@ -25,6 +25,60 @@
 
 import 'track_timing.dart';
 
+/// 一条可写入 VBO `[laptiming]` 的计时门。
+/// 与 track_timing.dart 的计时线同构：点 + 行进方向切线 + 半宽。
+class SectorGate {
+  final String kind; // start | split
+  final GeoPoint point;
+  final TrackDirection tangent;
+  final double gateWidthM;
+  final double fraction; // 圈距离分数 0~1
+  final String label;
+
+  const SectorGate({
+    required this.kind,
+    required this.point,
+    required this.tangent,
+    required this.gateWidthM,
+    required this.fraction,
+    required this.label,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'kind': kind,
+    'lat': point.lat,
+    'lon': point.lon,
+    'east': tangent.east,
+    'north': tangent.north,
+    'width': gateWidthM,
+    'f': fraction,
+    'label': label,
+  };
+
+  static SectorGate? fromJson(Map<String, dynamic> j) {
+    final kind = j['kind'] as String?;
+    final lat = (j['lat'] as num?)?.toDouble();
+    final lon = (j['lon'] as num?)?.toDouble();
+    final east = (j['east'] as num?)?.toDouble();
+    final north = (j['north'] as num?)?.toDouble();
+    if (kind == null ||
+        lat == null ||
+        lon == null ||
+        east == null ||
+        north == null) {
+      return null;
+    }
+    return SectorGate(
+      kind: kind,
+      point: GeoPoint(lat, lon),
+      tangent: TrackDirection(east, north),
+      gateWidthM: (j['width'] as num?)?.toDouble() ?? 12,
+      fraction: (j['f'] as num?)?.toDouble() ?? 0,
+      label: (j['label'] as String?) ?? '',
+    );
+  }
+}
+
 /// 扇区分界点来源。
 enum TrackSectorSource {
   /// 已核实的官方扇区划分（本轮 21 条全部空缺，见文件头）。
@@ -36,6 +90,10 @@ enum TrackSectorSource {
   /// 实测分段（本机提交并审核采纳的实测分界点）：界面标注“实测分段”，
   /// 不等于官方；见 track_sector_evidence.dart 的审核闭环。
   measured,
+
+  /// 多圈实测自动推导的 Max-Speed 分段（直道末端/制动起点聚类）。
+  /// 界面标注“实测自动分段”，不等于官方；需人工校正后才升级为 measured。
+  autoMaxSpeed,
 
   /// 未核实：分界点为空，界面显示“扇区待核”。
   pending,
@@ -57,15 +115,41 @@ class TrackSectorData {
   /// 来源说明：官方出处，或估算方法，或待核原因；界面可直接展示。
   final String note;
 
+  /// 赛道布局 id，区分同一赛道的不同布局；缺省沿用 [trackId]。
+  final String? layoutId;
+
+  /// 计时门（含起终点 start 与若干 split）。有门时优先用门切圈，
+  /// 旧的 [boundaries] 只作向后兼容的圈距离分数备份。
+  final List<SectorGate> gates;
+
+  /// 门的置信度 0~1：autoMaxSpeed 为跨圈重复率，人工/官方为 1。
+  final double? confidence;
+
+  /// 证据引用（实测行程 id / 官方出处 URL / 审核记录 id）。
+  final String? evidenceRef;
+
   const TrackSectorData({
     required this.trackId,
     required this.source,
     this.boundaries = const [],
     required this.note,
+    this.layoutId,
+    this.gates = const [],
+    this.confidence,
+    this.evidenceRef,
   });
 
-  /// 是否有可用分界点（estimated/official 且恰好 2 个点）。
-  bool get hasBoundaries => boundaries.length == 2;
+  /// 从计时门导出圈距离分数，供仍按 boundaries 计算的旧界面使用。
+  List<double> get fractionsFromGates => gates
+      .where((g) => g.kind == 'split')
+      .map((g) => g.fraction)
+      .toList(growable: false)
+    ..sort();
+
+  /// 是否有可用分界点（门或分数，恰好 2 个 split）。
+  bool get hasBoundaries =>
+      gates.where((g) => g.kind == 'split').length == 2 ||
+      boundaries.length == 2;
 
   /// 分段数：有分界点时为 3，否则为 0（调用方不得硬标 S1/S2/S3）。
   int get sectorCount => hasBoundaries ? 3 : 0;
@@ -79,13 +163,19 @@ class TrackSectorData {
     TrackSectorSource.official => '官方扇区',
     TrackSectorSource.estimated => '估算分段',
     TrackSectorSource.measured => '实测分段',
+    TrackSectorSource.autoMaxSpeed => '实测自动分段',
     TrackSectorSource.pending => '扇区待核',
   };
 
-  /// 分界点合法性：pending 必须为空；其余必须恰好 2 个点、
-  /// 全部在 (0, 1) 开区间内且严格递增。
+  /// 分界点合法性：pending 必须为空；autoMaxSpeed 允许只用 gates；
+  /// 其余必须恰好 2 个点、全部在 (0, 1) 开区间内且严格递增。
   bool get isValid {
-    if (source == TrackSectorSource.pending) return boundaries.isEmpty;
+    if (source == TrackSectorSource.pending) {
+      return boundaries.isEmpty && gates.isEmpty;
+    }
+    if (source == TrackSectorSource.autoMaxSpeed && gates.length >= 2) {
+      return true;
+    }
     if (boundaries.length != 2) return false;
     return boundaries[0] > 0 &&
         boundaries[0] < 1 &&
@@ -268,12 +358,14 @@ int sectorIndexForFraction(TrackSectorData? data, double fraction) {
 
 /// 无效圈标注：返回 null 表示计入成绩的圈；非 null 为界面展示的标注。
 /// - 停留不计圈（Lap.dwellNotCounted）：'无效圈 · 停留不计圈'；
+/// - 定位质量低（Lap.qualityLow）：'未计入 · 定位质量低'；
 /// - 分段缺失（sectorsMs 为空）：'无效圈 · 分段缺失'（不进理论最佳圈统计）。
 /// 其余圈（即使某段缺失导致段数不一致）不在此判无效，由调用方按段数
 /// 过滤进理论最佳圈统计，见 [bestSectorMs]。
 String? lapInvalidReason(Lap lap) {
   if (lap.dwellNotCounted) return '无效圈 · 停留不计圈';
   if (lap.ruleNotCounted) return '未计入 · 计时圈规则';
+  if (lap.qualityLow) return '未计入 · 定位质量低';
   if (lap.sectorsMs.isEmpty) return '无效圈 · 分段缺失';
   return null;
 }

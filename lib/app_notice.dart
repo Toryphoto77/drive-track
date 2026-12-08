@@ -72,6 +72,13 @@ Timer? _currentTimer;
 Timer? _currentExitTimer;
 VoidCallback? _requestExit;
 
+/// 局部提示接管器：设备匹配底部面板打开时，把提示改到面板内部显示，
+/// 避免弹层操作时提示孤零零地飘在页面顶端。
+void Function(String message, AppNoticeKind kind)? _noticeSink;
+
+void setAppNoticeSink(void Function(String message, AppNoticeKind kind)? sink) =>
+    _noticeSink = sink;
+
 void _cancelNoticeTimers() {
   _currentTimer?.cancel();
   _currentTimer = null;
@@ -207,6 +214,11 @@ void showAppNotice(
   Duration duration = const Duration(milliseconds: 2800),
 ]) {
   if (message.isEmpty) return;
+  final sink = _noticeSink;
+  if (sink != null) {
+    sink(message, kind);
+    return;
+  }
   // 先替换旧提示：单例，不排队。替换时立刻摘掉，不播退场。
   dismissAppNotice(animate: false);
   OverlayState? overlay;

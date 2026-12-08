@@ -95,11 +95,13 @@ void main() {
 
     await tester.tap(find.byKey(const Key('device-match-gps')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(CameraConnectPage), findsNothing);
     expect(find.byType(ExternalGpsSection), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('device-match-camera')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(CameraConnectPage), findsOneWidget);
     expect(find.byType(ExternalGpsSection), findsNothing);
 

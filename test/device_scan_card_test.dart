@@ -144,6 +144,67 @@ void main() {
     });
   });
 
+  group('匹配设备面板中部聚焦扫描台', () {
+    testWidgets('未扫描也有常驻大动画，标题/状态/按钮在下方', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            colorScheme: const ColorScheme.dark(primary: Color(0xFFE10600)),
+          ),
+          home: Scaffold(
+            body: DeviceScanStage(
+              title: '连接运动相机',
+              statusLine: '打开相机后点扫描',
+              icon: Icons.videocam,
+              scanning: false,
+              scanLabel: '扫描相机',
+              stopLabel: '停止扫描',
+              onScanToggle: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      // 未扫描也常驻大动画（非 48px 小图标）。
+      expect(find.byType(DeviceScanRipple), findsOneWidget);
+      expect(tester.getSize(find.byType(DeviceScanRipple)).width, greaterThan(100));
+      expect(find.text('连接运动相机'), findsOneWidget);
+      expect(find.text('打开相机后点扫描'), findsOneWidget);
+      expect(find.text('扫描相机'), findsOneWidget);
+      // 动画在上、标题在下。
+      final rippleY = tester.getCenter(find.byType(DeviceScanRipple)).dy;
+      final titleY = tester.getCenter(find.text('连接运动相机')).dy;
+      expect(titleY, greaterThan(rippleY));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('扫描中按钮变停止态，状态行切换', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            colorScheme: const ColorScheme.dark(primary: Color(0xFFE10600)),
+          ),
+          home: Scaffold(
+            body: DeviceScanStage(
+              title: 'GPS模块',
+              statusLine: '正在扫描附近的 GPS…',
+              icon: Icons.satellite_alt,
+              scanning: true,
+              scanLabel: '扫描适配设备',
+              stopLabel: '停止扫描',
+              onScanToggle: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('停止扫描'), findsOneWidget);
+      expect(find.text('扫描适配设备'), findsNothing);
+      expect(find.text('正在扫描附近的 GPS…'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('v1.2.12 GPS 动态匹配卡片 widget', () {
     const nativeChannel = MethodChannel('drivetrack/native');
 

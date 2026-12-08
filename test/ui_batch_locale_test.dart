@@ -170,11 +170,11 @@ Future<void> main() async {
     );
     await tester.pumpWidget(app());
     await tester.pump();
-    // 新版动态页：顶部四个文字标签（推荐/赛道/关注/最近），无统计 hero 卡。
+    // TEST83 动态页：顶部四个文字标签（推荐/赛道/街道/关注），无统计 hero 卡。
     expect(find.text('推荐'), findsOneWidget);
     expect(find.text('赛道'), findsOneWidget);
+    expect(find.text('街道'), findsOneWidget);
     expect(find.text('关注'), findsOneWidget);
-    expect(find.text('最近'), findsOneWidget);
     // 切英文后核心文案随语言更新（LocaleScope 监听 controller 重建子树）。
     // setLang 会写 app_language.txt；widget 测试里文件 I/O 必须走 runAsync。
     await tester.runAsync(() => LocaleController.instance.setLang(AppLang.en));
@@ -182,8 +182,8 @@ Future<void> main() async {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('For you'), findsOneWidget);
     expect(find.text('Track'), findsOneWidget);
+    expect(find.text('Street'), findsOneWidget);
     expect(find.text('Followed'), findsOneWidget);
-    expect(find.text('Recent'), findsOneWidget);
     expect(find.text('推荐'), findsNothing);
   });
 

@@ -317,6 +317,7 @@ void main() {
       expect(find.text('落点列表（点某行选中该点，再用方向键或滑块微调）'), findsOneWidget);
       expect(find.text('分段 S1'), findsOneWidget);
       expect(find.text('手动输入坐标落点'), findsOneWidget);
+      expect(find.byKey(const ValueKey('openSectorCandidates')), findsOneWidget);
       expect(find.text('保存'), findsWidgets);
       expect(find.text('取消'), findsOneWidget);
       // 撤销初始不可用（无快照）。

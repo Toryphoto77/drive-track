@@ -72,8 +72,9 @@ const Map<CameraGuideBrand, CameraGuide> cameraGuides = {
     displayName: 'DJI',
     brandAppName: 'DJI Mimo App（运动相机）',
     connectionSummary:
-        '向导式连接：相机开 Wi-Fi 热点 → 手机连上该热点 → '
-        '在 DJI Mimo App 内完成连接。本 App 目前不直连相机。',
+        '备用导出路径：主路径请在“连接运动相机”页走 BLE 直连（配对+遥控）。'
+        '本向导用于相机 Wi-Fi 下载原片：相机开热点 → 手机连热点 → '
+        '在 DJI Mimo App 内导出，再回本 App 导入。',
     wifiSteps: [
       '1. 相机开机，在相机设置里打开 Wi-Fi。',
       '2. 记下相机屏幕显示的 Wi-Fi 热点名称与密码（不要猜默认密码）。',
@@ -92,7 +93,7 @@ const Map<CameraGuideBrand, CameraGuide> cameraGuides = {
       '行车记录中途不要断开相机热点传文件，请停车后操作。',
     ],
     limitations: [
-      '不能在 App 内预览、遥控录像或下载相机文件。',
+      '本向导是备用导出路径；遥控录像请用相机页的 BLE 直连。',
       '热点名称、密码、菜单位置以相机屏幕与品牌 App 为准，各型号可能不同。',
     ],
   ),

@@ -27,16 +27,35 @@ enum SectorEvidenceKind {
 
   /// 用户实测（自己的轨迹量出的分界点）。
   measured,
+
+  /// 多圈实测速度峰聚类（Max-Speed 自动分段）。
+  autoMaxSpeed,
+
+  /// 中心线几何估算（低曲率直道末端）。
+  geometryEstimated,
 }
 
 extension SectorEvidenceKindLabel on SectorEvidenceKind {
   String get label => switch (this) {
     SectorEvidenceKind.officialSource => '官方来源',
     SectorEvidenceKind.measured => '用户实测',
+    SectorEvidenceKind.autoMaxSpeed => '实测自动分段',
+    SectorEvidenceKind.geometryEstimated => '几何估算分段',
   };
 
-  static SectorEvidenceKind fromKey(String? v) =>
-      v == 'official' ? SectorEvidenceKind.officialSource : SectorEvidenceKind.measured;
+  static SectorEvidenceKind fromKey(String? v) => switch (v) {
+    'official' => SectorEvidenceKind.officialSource,
+    'auto' => SectorEvidenceKind.autoMaxSpeed,
+    'geometry' => SectorEvidenceKind.geometryEstimated,
+    _ => SectorEvidenceKind.measured,
+  };
+
+  String get key => switch (this) {
+    SectorEvidenceKind.officialSource => 'official',
+    SectorEvidenceKind.measured => 'measured',
+    SectorEvidenceKind.autoMaxSpeed => 'auto',
+    SectorEvidenceKind.geometryEstimated => 'geometry',
+  };
 }
 
 /// 审核状态。
@@ -70,6 +89,9 @@ class SectorEvidence {
     this.status = SectorEvidenceStatus.pending,
     this.reviewNote = '',
     this.reviewedAtMs,
+    this.gates = const [],
+    this.confidence,
+    this.layoutId,
   });
 
   final String id;
@@ -91,6 +113,11 @@ class SectorEvidence {
   final String reviewNote;
   final int? reviewedAtMs;
 
+  /// 可写入 VBO / 赛道包的计时门；旧证据只有 [boundaries]，门为空。
+  final List<SectorGate> gates;
+  final double? confidence;
+  final String? layoutId;
+
   bool get isApproved => status == SectorEvidenceStatus.approved;
 
   SectorEvidence copyWith({
@@ -109,12 +136,15 @@ class SectorEvidence {
     status: status ?? this.status,
     reviewNote: reviewNote ?? this.reviewNote,
     reviewedAtMs: reviewedAtMs ?? this.reviewedAtMs,
+    gates: gates,
+    confidence: confidence,
+    layoutId: layoutId,
   );
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'trackId': trackId,
-    'kind': kind == SectorEvidenceKind.officialSource ? 'official' : 'measured',
+    'kind': kind.key,
     'bounds': boundaries,
     'source': sourceRef,
     'note': submitterNote,
@@ -123,6 +153,9 @@ class SectorEvidence {
     'status': status.name,
     'review': reviewNote,
     'reviewedAt': reviewedAtMs,
+    'gates': gates.map((g) => g.toJson()).toList(),
+    'confidence': confidence,
+    'layout': layoutId,
   };
 
   static SectorEvidence? fromJson(Map<String, dynamic> j) {
@@ -131,9 +164,21 @@ class SectorEvidence {
     if (id == null || id.isEmpty || trackId == null || trackId.isEmpty) {
       return null;
     }
-    final bounds = ((j['bounds'] as List?) ?? [])
+    final gates = ((j['gates'] as List?) ?? [])
+        .whereType<Map<String, dynamic>>()
+        .map(SectorGate.fromJson)
+        .whereType<SectorGate>()
+        .toList();
+    var bounds = ((j['bounds'] as List?) ?? [])
         .map((e) => (e as num).toDouble())
         .toList();
+    if (!isValidBoundaries(bounds) && gates.length >= 2) {
+      bounds = gates
+          .where((g) => g.kind == 'split')
+          .map((g) => g.fraction)
+          .toList()
+        ..sort();
+    }
     if (!isValidBoundaries(bounds)) return null;
     return SectorEvidence(
       id: id,
@@ -147,6 +192,9 @@ class SectorEvidence {
       status: SectorEvidenceStatusLabel.fromKey(j['status'] as String?),
       reviewNote: (j['review'] as String?) ?? '',
       reviewedAtMs: (j['reviewedAt'] as num?)?.toInt(),
+      gates: gates,
+      confidence: (j['confidence'] as num?)?.toDouble(),
+      layoutId: j['layout'] as String?,
     );
   }
 }
@@ -162,8 +210,13 @@ bool isValidBoundaries(List<double> b) {
 String? sectorSubmitRejection({
   required List<double> boundaries,
   required String sourceRef,
+  List<SectorGate> gates = const [],
 }) {
-  if (!isValidBoundaries(boundaries)) {
+  final splitGates = gates.where((g) => g.kind == 'split').toList();
+  final effective = splitGates.length >= 2
+      ? (splitGates.map((g) => g.fraction).toList()..sort())
+      : boundaries;
+  if (!isValidBoundaries(effective)) {
     return '分界点需为两个 0~100% 之间、先后有序且间隔 ≥1% 的位置';
   }
   if (sourceRef.trim().isEmpty) {
@@ -192,20 +245,40 @@ TrackSectorData resolveSectorData(
       .where((e) => e.kind == SectorEvidenceKind.officialSource)
       .firstOrNull;
   final picked = official ?? approved.first;
+  final source = switch (picked.kind) {
+    SectorEvidenceKind.officialSource => TrackSectorSource.official,
+    SectorEvidenceKind.autoMaxSpeed => TrackSectorSource.autoMaxSpeed,
+    SectorEvidenceKind.geometryEstimated => TrackSectorSource.estimated,
+    SectorEvidenceKind.measured => TrackSectorSource.measured,
+  };
   final note = StringBuffer(
-    official != null
-        ? '官方扇区（已审核）：来源 ${picked.sourceRef}'
-        : '实测分段（本机已审核）：来源 ${picked.sourceRef}',
+    switch (picked.kind) {
+      SectorEvidenceKind.officialSource => '官方扇区（已审核）：来源 ${picked.sourceRef}',
+      SectorEvidenceKind.autoMaxSpeed => '实测自动分段（本机已审核）：来源 ${picked.sourceRef}',
+      SectorEvidenceKind.geometryEstimated => '几何估算分段（本机已审核）：来源 ${picked.sourceRef}',
+      SectorEvidenceKind.measured => '实测分段（本机已审核）：来源 ${picked.sourceRef}',
+    },
   );
+  if (picked.confidence != null) {
+    note.write('；置信度 ${(picked.confidence! * 100).round()}%');
+  }
+  final gates = picked.gates
+      .where((g) => g.kind == 'split')
+      .toList(growable: false);
+  if (gates.isNotEmpty) {
+    note.write('；${gates.length} 个 Split 门');
+  }
   if (picked.reviewNote.trim().isNotEmpty) {
     note.write('；审核备注：${picked.reviewNote.trim()}');
   }
   return TrackSectorData(
     trackId: trackId,
-    source: official != null
-        ? TrackSectorSource.official
-        : TrackSectorSource.measured,
+    layoutId: picked.layoutId,
+    source: source,
     boundaries: picked.boundaries,
+    gates: picked.gates,
+    confidence: picked.confidence,
+    evidenceRef: picked.sourceRef,
     note: note.toString(),
   );
 }
@@ -217,25 +290,40 @@ class SectorEvidenceService {
 
   static const String _fileName = 'sector_evidence.json';
 
+  /// 仅用于测试注入临时目录；生产环境始终为 null（用应用私有目录）。
+  String? _directoryOverride;
+  void setDirectoryForTest(String? path) => _directoryOverride = path;
+
+  /// 同步只读缓存：VBO 导出是同步接口，导出页进入时先 loadAll 预热。
+  List<SectorEvidence> _cache = const [];
+  List<SectorEvidence> get cached => _cache;
+
+  /// 预热/替换同步缓存（页面加载完成后调用，测试也可直接注入）。
+  void primeCache(List<SectorEvidence> items) =>
+      _cache = List.unmodifiable(items);
+
   Future<File> _file() async {
-    final dir = await Native.getFilesDir();
+    final dir = _directoryOverride ?? await Native.getFilesDir();
     return File('$dir/$_fileName');
   }
 
   Future<List<SectorEvidence>> loadAll() async {
     try {
       final f = await _file();
-      if (!await f.exists()) return const [];
+      if (!await f.exists()) return <SectorEvidence>[];
       final j = jsonDecode(await f.readAsString());
       final list = j is Map<String, dynamic> ? j['items'] : null;
-      if (list is! List) return const [];
-      return list
+      if (list is! List) return <SectorEvidence>[];
+      final items = list
           .whereType<Map<String, dynamic>>()
           .map(SectorEvidence.fromJson)
           .whereType<SectorEvidence>()
           .toList();
+      primeCache(items);
+      return items;
     } catch (_) {
-      return const [];
+      // 文件损坏时也要返回可写列表：调用方 submit() 会向其中追加。
+      return <SectorEvidence>[];
     }
   }
 
@@ -244,6 +332,7 @@ class SectorEvidenceService {
     await f.writeAsString(
       jsonEncode({'items': items.map((e) => e.toJson()).toList()}),
     );
+    primeCache(items);
   }
 
   /// 提交一条证据；[rejection] 非空时抛 ArgumentError（调用方先校验）。
@@ -255,24 +344,36 @@ class SectorEvidenceService {
     String submitterNote = '',
     int lapNumber = 0,
     DateTime? now,
+    List<SectorGate> gates = const [],
+    double? confidence,
+    String? layoutId,
   }) async {
     final reject = sectorSubmitRejection(
       boundaries: boundaries,
       sourceRef: sourceRef,
+      gates: gates,
     );
     if (reject != null) throw ArgumentError(reject);
     final at = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final splitGates = gates.where((g) => g.kind == 'split').toList();
+    final effectiveBoundaries = splitGates.length >= 2
+        ? (splitGates.map((g) => g.fraction).toList()..sort())
+        : boundaries;
     final item = SectorEvidence(
       id: '$trackId-$at',
       trackId: trackId,
       kind: kind,
-      boundaries: boundaries,
+      boundaries: effectiveBoundaries,
       sourceRef: sourceRef.trim(),
       submitterNote: submitterNote.trim(),
       submittedAtMs: at,
       lapNumber: lapNumber,
+      gates: gates,
+      confidence: confidence,
+      layoutId: layoutId,
     );
-    final all = await loadAll();
+    // 显式复制：即使调用方拿到的是缓存里的只读视图，也不会写失败。
+    final all = List<SectorEvidence>.from(await loadAll());
     all.add(item);
     await _saveAll(all);
     return item;
@@ -291,7 +392,7 @@ class SectorEvidenceService {
     if (reviewNote.trim().isEmpty) {
       throw ArgumentError('审核备注必填');
     }
-    final all = await loadAll();
+    final all = List<SectorEvidence>.from(await loadAll());
     final idx = all.indexWhere((e) => e.id == id);
     if (idx < 0) throw ArgumentError('证据不存在');
     all[idx] = all[idx].copyWith(

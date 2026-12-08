@@ -14,8 +14,8 @@
 ///   轨迹压在真实道路上；瓦片全失败时回落到深色网格，绝不纯黑；
 /// - 速度着色复用 lib/track_analysis_geo.dart 的彩虹色阶。
 ///
-/// 相机：第三人称追车（镜头在车后上方约 30m / 离地约 13m，车身完整落在画面中下
-/// 部），或全程俯瞰把整条轨迹等比入画。
+/// 相机：镜头跟随式全览（默认）——锚点跟随当前位置、场景按车头旋转，
+/// 同时把整条轨迹等比入画；也可切固定全览。当前位置用蓝色带光晕箭头。
 /// 不引入重型 3D 引擎，瓦片与投影复用分析页既有能力，保持流畅。
 
 import 'dart:async';
@@ -28,6 +28,7 @@ import 'amap_service.dart';
 import 'map_tile_source.dart';
 import 'models.dart';
 import 'perspective_projection.dart';
+import 'recording_map_page.dart';
 import 'replay_geometry.dart';
 import 'satellite_tiles.dart';
 import 'track_analysis_geo.dart';
@@ -224,8 +225,8 @@ class _Replay3dViewState extends State<Replay3dView> {
   bool _playing = false;
   ReplaySpeed _speed = ReplaySpeed.x1;
 
-  /// 相机模式：true = 跟随车头（默认，与记录页一致）；false = 全程俯瞰
-  /// （整条轨迹固定入画，便于看整体走线）。
+  /// 相机模式：true = 镜头跟随式全览（默认，锚点跟车 + 整条轨迹入画）；
+  /// false = 固定全览（整条轨迹固定入画，不跟车旋转）。
   bool _follow = true;
   Timer? _timer;
 
@@ -483,10 +484,9 @@ class _Replay3dViewState extends State<Replay3dView> {
     }
     final current = _current;
     final speedKmh = current == null ? null : videoGaugeSpeedKmh(current);
-    final rawG = current == null ? null : current.combinedG;
+    final rawG = current?.combinedG;
     final g = (rawG != null && rawG.isFinite) ? rawG : null;
-    final hasRef =
-        widget.referencePoints != null && widget.referencePoints!.length >= 2;
+    final hasRef = (widget.referencePoints?.length ?? 0) >= 2;
     final deltaLabel = replayLapDeltaLabel(
       widget.currentLapMs,
       widget.referenceLapMs,
@@ -518,9 +518,6 @@ class _Replay3dViewState extends State<Replay3dView> {
                       if (_follow) {
                         _ensureDisplaySamples();
                         if (_display.length >= 2) {
-                          final idx = _index < 0
-                              ? 0
-                              : _index.clamp(0, geo.length - 1);
                           final targetMs =
                               widget.points.first.timeMs + _elapsedMs;
                           final sIdx = replaySampleIndexAt(_display, targetMs);
@@ -550,18 +547,9 @@ class _Replay3dViewState extends State<Replay3dView> {
                                   referenceSamples: refSamples,
                                 ),
                               ),
-                              // 右上角赛道实时轮廓（替代原卫星小地图）：
-                              // 自绘整条轨迹 + 当前点，深色底、随回放移动，
-                              // 不请求任何卫星瓦片；v1.8.6 起 3D 回放整体
-                              // 去卫星化，走线/轮廓全矢量呈现。
-                              Positioned(
-                                right: 8,
-                                top: 8,
-                                child: _TrackOutlineMiniMap(
-                                  geo: geo,
-                                  currentIndex: idx,
-                                ),
-                              ),
+                              // v1.8.7：右上角赛道轮廓小地图已移除——
+                              // 它遮挡第三人称画面信息，且轨迹本身已在路面
+                              // 走线里呈现，不再重复画一块轮廓图。
                             ],
                           );
                         }
@@ -659,13 +647,12 @@ class _Replay3dViewState extends State<Replay3dView> {
                       ].join(' · '),
                     ),
                   ),
-                // 右上：视角说明（去卫星化后不再写底图源）。
-                // 3D 跟随时的右上角轮廓小地图更高，徽标下移避免遮挡。
+                // 右上：视角说明。轮廓小地图已移除，徽标回到右上角。
                 Positioned(
                   right: 8,
-                  top: _follow ? 148 : 8,
+                  top: 8,
                   child: _ReplayBadge(
-                    text: _follow ? '3D 第三人称 · 赛道轮廓' : '全程俯瞰 · 赛道轮廓',
+                    text: _follow ? '镜头跟随全览' : '固定全览',
                     color: const Color(0xFF22D3EE),
                   ),
                 ),
@@ -765,7 +752,7 @@ class _Replay3dViewState extends State<Replay3dView> {
             const Spacer(),
             ChoiceChip(
               key: const ValueKey('replay-3d-follow'),
-              label: Text(_follow ? '3D 第三人称' : '全程俯瞰'),
+              label: Text(_follow ? '镜头跟随全览' : '固定全览'),
               selected: _follow,
               onSelected: (v) => setState(() => _follow = v),
               visualDensity: VisualDensity.compact,
@@ -905,18 +892,44 @@ class _ReplayOverlayPainter extends CustomPainter {
     canvas.drawCircle(projected.first, 5, Paint()..color = Colors.greenAccent);
     canvas.drawCircle(projected.last, 5, Paint()..color = Colors.white);
 
-    // 当前位置：白心红环。
+    // 当前位置：与地图页一致的蓝色带光晕箭头（不再是白心红环）。
     if (currentIndex >= 0 && currentIndex < projected.length) {
       final pos = projected[currentIndex];
-      canvas.drawCircle(pos, 4, Paint()..color = Colors.white);
+      var headingDeg = 0.0;
+      if (currentIndex > 0) {
+        final a = points[currentIndex - 1];
+        final b = points[currentIndex];
+        final dLat = (b.lat - a.lat) * math.pi / 180;
+        final dLon = (b.lon - a.lon) *
+            math.cos((a.lat + b.lat) / 2 * math.pi / 180) *
+            math.pi /
+            180;
+        if (dLat.abs() > 1e-10 || dLon.abs() > 1e-10) {
+          headingDeg = math.atan2(dLon, dLat) * 180 / math.pi;
+        }
+      } else if (points[currentIndex].bearing.isFinite) {
+        headingDeg = points[currentIndex].bearing;
+      }
+      final v = recordingMapArrowVertices(pos, headingDeg);
+      final rad = headingDeg * math.pi / 180;
+      final fwd = Offset(math.sin(rad), -math.cos(rad));
+      final notch = pos - fwd * 4;
+      const haloR = 14.0;
       canvas.drawCircle(
         pos,
-        5,
+        haloR,
         Paint()
-          ..color = Colors.red
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
+          ..shader = const RadialGradient(
+            colors: [Color(0x590A84FF), Color(0x000A84FF)],
+          ).createShader(Rect.fromCircle(center: pos, radius: haloR)),
       );
+      final path = Path()
+        ..moveTo(v.tip.dx, v.tip.dy)
+        ..lineTo(v.baseRight.dx, v.baseRight.dy)
+        ..lineTo(notch.dx, notch.dy)
+        ..lineTo(v.baseLeft.dx, v.baseLeft.dy)
+        ..close();
+      canvas.drawPath(path, Paint()..color = const Color(0xFF0A84FF));
     }
 
     // 速度标注 + 图例（画在最上层，不随相机变形）。
@@ -1132,37 +1145,20 @@ class _ReplayGridPainter extends CustomPainter {
   bool shouldRepaint(covariant _ReplayGridPainter old) => false;
 }
 
-/// 3D 第三人称相机绘制（Dragy 路线务实版）。
+/// 镜头跟随式全览绘制（TEST83 起）。
 ///
-/// 决定观感的四环都落在这一层：
-/// 1. 赛道几何：沿实测海拔铺出地形走廊（无海拔则为平地），道路有
-///    真实宽度，不再是一根线；
-/// 2. 轨迹平滑：入参已是 replay_geometry 去噪 + Catmull-Rom 等距
-///    重采样样本，弯角顺滑、疏密均匀；
-/// 3. 相机运镜：车头朝前的地面透视，地平线随速度略微下压（高速看
-///    得更远），转向由外层低通后传入，弯里平滑转头；
-/// 4. 数据可视化：速度彩虹路带、参考圈青色幽灵带、距离刻度、车标。
+/// 与旧贴地第三人称不同：相机锚点恒为当前位置，按车头朝向旋转场景，
+/// 缩放按整条轨迹入画计算。既能跟随，也能看到完整走线；不再用贴地
+/// 地形走廊，避免急弯路面扭曲、弯角路宽消失。
 ///
-/// 只画实测（平滑显示）数据，不虚构轨迹；海拔缺失按平地画。
+/// 当前位置用地图页同款蓝色带光晕箭头，不再画车辆模型。入参仍是
+/// replay_geometry 去噪 + Catmull-Rom 等距重采样样本，只画实测数据。
 class _ChasePainter extends CustomPainter {
   final List<ReplaySample> samples;
   final List<ReplaySample>? referenceSamples;
   final int currentSample;
   final double headingRad;
   final double speedKmh;
-
-  /// 相机在车后 30m、离地约 13m（高位追车：能看到车顶与前方整段走线，
-  /// 不是贴在车尾的近距离视角）。
-  static const double _camBackM = 30;
-
-  /// 车身锚点落在画面高度 68% 处（中下部完整可见，前方留足赛道）。
-  static const double _carAnchorY = 0.68;
-
-  /// 地形走廊横向采样列（米，相对道路中线）。列更密，坡面与路肩
-  /// 过渡更顺，不再是一块块大色块。
-  static const List<double> _terrainCols = [
-    -95, -65, -42, -24, -10, 0, 10, 24, 42, 65, 95, //
-  ];
 
   _ChasePainter({
     required this.samples,
@@ -1178,69 +1174,75 @@ class _ChasePainter extends CustomPainter {
     final n = samples.length;
     final idx = currentSample.clamp(0, n - 1);
     final origin = samples[idx];
-    final spd = speedKmh.isFinite ? speedKmh.clamp(0.0, 320.0) : 0.0;
-    // 高速时地平线略微上移，露出更远的路段（运镜细节）。
-    final horizonY =
-        size.height * (0.28 - 0.04 * (spd / 240).clamp(0.0, 1.0));
-    final focal = size.width * 1.02;
-    // 反推相机离地高度，使车身（原点）正好落在画面 [_carAnchorY] 处：
-    // y = horizon + focal * camHeight / camBack，解出 camHeight。
-    final camHeightM = math.max(
-      2.0,
-      (size.height * _carAnchorY - horizonY) * _camBackM / focal,
-    );
-    final cosLat = math.cos(origin.lat * math.pi / 180);
-    final sinH = math.sin(headingRad);
-    final cosH = math.cos(headingRad);
 
-    double fwdOf(ReplaySample s) =>
-        ((s.lon - origin.lon) * 111320 * cosLat) * sinH +
-        ((s.lat - origin.lat) * 110540) * cosH;
-    double rightOf(ReplaySample s) =>
-        ((s.lon - origin.lon) * 111320 * cosLat) * cosH -
-        ((s.lat - origin.lat) * 110540) * sinH;
+    // 镜头跟随式全览：相机锚点始终是当前位置，并按车头朝向旋转场景；
+    // 缩放按“整条轨迹入画”计算。这样既能跟随，又不会贴地透视把路面
+    // 拉成扭曲的带状，也不会在弯角把路宽挤没。
+    const pitchDeg = 42.0;
+    final headingDeg = headingRad * 180 / math.pi;
 
-    // 近平面裁剪：depth 小于阈值时不整段丢弃，而是把 fwd 抬到近平面，
-    // 避免车身周围/身后线段突然消失造成道路断裂。远处过界点保留投影，
-    // 由 Canvas 自动裁剪，交给绘制层做横向外扩也不会丢带。
-    const minDepth = 2.0;
-    Offset proj(double fwd, double right, double ele) {
-      final depth = math.max(fwd + _camBackM, minDepth);
-      final relEle = (ele - origin.eleM).clamp(-80.0, 80.0);
-      final y = horizonY + focal * (camHeightM - relEle) / depth;
-      final x = size.width / 2 + focal * right / depth;
-      return Offset(x, y);
+    (double, double) frOf(ReplaySample s) => forwardRightMeters(
+          centerLat: origin.lat,
+          centerLon: origin.lon,
+          headingDeg: headingDeg,
+          headingUp: true,
+          lat: s.lat,
+          lon: s.lon,
+        );
+    final f = List<double>.generate(n, (i) => frOf(samples[i]).$1);
+    final r = List<double>.generate(n, (i) => frOf(samples[i]).$2);
+
+    // 以 1 px/m 先投影全部点求包围盒，再等比缩放到画布内，
+    // 保证跟随过程中全程走线始终可见。
+    var minX = double.infinity;
+    var maxX = double.negativeInfinity;
+    var minY = double.infinity;
+    var maxY = double.negativeInfinity;
+    for (var i = 0; i < n; i++) {
+      final p = perspectiveProject(
+        size: size,
+        forward: f[i],
+        right: r[i],
+        pxPerM: 1,
+        is3d: true,
+        pitchDeg: pitchDeg,
+      );
+      if (p.dx < minX) minX = p.dx;
+      if (p.dx > maxX) maxX = p.dx;
+      if (p.dy < minY) minY = p.dy;
+      if (p.dy > maxY) maxY = p.dy;
     }
+    final spanX = math.max(maxX - minX, 1.0);
+    final spanY = math.max(maxY - minY, 1.0);
+    final pxPerM = math
+        .min(size.width * 0.86 / spanX, size.height * 0.62 / spanY)
+        .clamp(0.02, 200.0);
 
-    final f = List<double>.generate(n, (i) => fwdOf(samples[i]));
-    final r = List<double>.generate(n, (i) => rightOf(samples[i]));
-    // 沿路径"由远及近"的绘制顺序（画家算法）。
-    //
-    // 关键修复：不能按 f（前向投影）排序——急弯/回头弯里 f 非单调，
-    // 远处路面会排到近处前面，造成道路断裂、错位、消失堆积。轨迹样本
-    // 本身就是沿路径有序的，取 idx 之后、f>0 的段，再倒序（远→近）画，
-    // 遮挡关系才正确。近裁剪由 proj 的 minDepth 处理，不再整段剔除。
-    final drawOrder = <int>[];
-    for (var i = idx + 1; i < n; i++) {
-      if (f[i] <= 0.5) continue; // 车头后方段不画（相机在车后 _camBackM）
-      drawOrder.add(i);
-    }
-    if (drawOrder.isEmpty) {
-      // 当前点附近没有前方线段（如停在终点）：仍画天空、地面与车，
-      // 不留纯黑画面。
-      _paintSky(canvas, size, horizonY);
-      _paintCar(canvas, size, origin, proj);
-      return;
-    }
-    // drawOrder 已是 i 递增（近→远），倒序得到远→近。
-    final farToNear = drawOrder.reversed.toList();
+    Offset proj(double fwd, double right, double ele) => perspectiveProject(
+          size: size,
+          forward: fwd,
+          right: right,
+          pxPerM: pxPerM,
+          is3d: true,
+          pitchDeg: pitchDeg,
+        );
 
+    final horizonY = size.height * perspectiveHorizonFractionForPitch(pitchDeg);
     _paintSky(canvas, size, horizonY);
-
-    // 地形走廊：按实测海拔起伏，远处先画。
-    for (final i in farToNear) {
-      _paintTerrainQuad(canvas, i, f, r, origin, proj);
+    final grid = Paint()
+      ..color = Colors.white.withValues(alpha: 0.06)
+      ..strokeWidth = 1;
+    for (double x = 0; x < size.width; x += 40) {
+      canvas.drawLine(Offset(x, horizonY), Offset(x, size.height), grid);
     }
+    for (double y = horizonY; y < size.height; y += 40) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+
+    // 画家算法：按段中心的前向距离从远到近画，遮挡关系稳定。
+    double depthAt(int i) => i <= 0 ? f[0] : (f[i] + f[i - 1]) / 2;
+    final order = List<int>.generate(n - 1, (k) => k + 1)
+      ..sort((a, b) => depthAt(b).compareTo(depthAt(a)));
 
     // 参考圈幽灵带（青色，先画在本圈下面）。
     final ref = referenceSamples;
@@ -1248,24 +1250,23 @@ class _ChasePainter extends CustomPainter {
       final refF = <double>[];
       final refR = <double>[];
       for (final s in ref) {
-        refF.add(
-          ((s.lon - origin.lon) * 111320 * cosLat) * sinH +
-              ((s.lat - origin.lat) * 110540) * cosH,
-        );
-        refR.add(
-          ((s.lon - origin.lon) * 111320 * cosLat) * cosH -
-              ((s.lat - origin.lat) * 110540) * sinH,
-        );
+        final fr = frOf(s);
+        refF.add(fr.$1);
+        refR.add(fr.$2);
       }
+      double refDepth(int i) =>
+          i <= 0 ? refF[0] : (refF[i] + refF[i - 1]) / 2;
+      final refOrder = List<int>.generate(ref.length - 1, (k) => k + 1)
+        ..sort((a, b) => refDepth(b).compareTo(refDepth(a)));
       _paintRibbon(
         canvas,
         ref,
         refF,
         refR,
         proj,
-        drawOrder: farToNear.where((i) => i < ref.length).toList(),
-        halfWidthM: 2.6,
-        colorAt: (_) => const Color(0xFF22D3EE).withValues(alpha: 0.5),
+        drawOrder: refOrder,
+        halfWidthM: 3.0,
+        colorAt: (_) => const Color(0xFF22D3EE).withValues(alpha: 0.55),
       );
     }
 
@@ -1282,7 +1283,7 @@ class _ChasePainter extends CustomPainter {
       f,
       r,
       proj,
-      drawOrder: farToNear,
+      drawOrder: order,
       halfWidthM: 7.5,
       baseColor: const Color(0xFF2B2E33).withValues(alpha: 0.94),
       coloredHalfWidthM: 3.0,
@@ -1292,12 +1293,39 @@ class _ChasePainter extends CustomPainter {
       },
     );
 
-    // 路缘白线 + 中心虚线：给高位第三人称视角一个清晰的道路尺度。
-    _paintRoadMarkings(canvas, samples, f, r, proj, drawOrder: farToNear);
-    _paintDistanceTicks(canvas, origin, proj);
-    // 弯道三段速度标注（入弯红 / 弯心黄 / 出弯绿）画在轨迹旁。
-    _paintChaseCornerLabels(canvas, size, samples, f, r, proj, drawOrder);
-    _paintCar(canvas, size, origin, proj);
+    _paintRoadMarkings(canvas, samples, f, r, proj, drawOrder: order);
+    _paintChaseCornerLabels(canvas, size, samples, f, r, proj, order);
+    // 车模已移除：改用地图页同款蓝色带光晕箭头，常驻屏幕锚点。
+    _paintReplayArrow(canvas, size, pitchDeg);
+  }
+
+  /// 复用地图页的蓝色带光晕箭头。场景已按车头朝向旋转，箭头恒朝屏幕上方。
+  void _paintReplayArrow(Canvas canvas, Size size, double pitchDeg) {
+    final center = Offset(
+      size.width / 2,
+      size.height * perspectiveVehicleFractionForPitch(pitchDeg),
+    );
+    const headingDeg = 0.0;
+    final v = recordingMapArrowVertices(center, headingDeg);
+    final rad = headingDeg * math.pi / 180;
+    final fwd = Offset(math.sin(rad), -math.cos(rad));
+    final notch = center - fwd * 4;
+    const haloR = 16.0;
+    canvas.drawCircle(
+      center,
+      haloR,
+      Paint()
+        ..shader = const RadialGradient(
+          colors: [Color(0x590A84FF), Color(0x000A84FF)],
+        ).createShader(Rect.fromCircle(center: center, radius: haloR)),
+    );
+    final path = Path()
+      ..moveTo(v.tip.dx, v.tip.dy)
+      ..lineTo(v.baseRight.dx, v.baseRight.dy)
+      ..lineTo(notch.dx, notch.dy)
+      ..lineTo(v.baseLeft.dx, v.baseLeft.dy)
+      ..close();
+    canvas.drawPath(path, Paint()..color = const Color(0xFF0A84FF));
   }
 
   void _paintSky(Canvas canvas, Size size, double horizonY) {
@@ -1333,62 +1361,21 @@ class _ChasePainter extends CustomPainter {
     );
   }
 
-  /// 一条地形带：以相邻两个样本为前后边、横向按 [_terrainCols]
-  /// 切成若干四边形。高度取样本海拔，左右列做明暗差，形成立体感。
-  void _paintTerrainQuad(
-    Canvas canvas,
+  /// 段的单位法线（在 (f,r) 平面里垂直于路径走向）。
+  ///
+  /// 路面宽度必须沿法线外扩，不能沿全局 r 轴 ±hw——急弯处段走向本身
+  /// 趋近 r 轴，沿 r 外扩会把宽度加到行进方向上，路带折叠、弯角宽度
+  /// 消失。法线取 (-dr, df)/len，宽度恒垂直于路段。
+  (double nf, double nr) _segmentNormal(
     int i,
     List<double> f,
     List<double> r,
-    ReplaySample origin,
-    Offset Function(double, double, double) proj,
   ) {
-    final e0 = samples[i - 1].eleM;
-    final e1 = samples[i].eleM;
-    for (var c = 0; c < _terrainCols.length - 1; c++) {
-      final rA = _terrainCols[c];
-      final rB = _terrainCols[c + 1];
-      final p1 = proj(f[i - 1], r[i - 1] + rA, e0);
-      final p2 = proj(f[i - 1], r[i - 1] + rB, e0);
-      final p3 = proj(f[i], r[i] + rB, e1);
-      final p4 = proj(f[i], r[i] + rA, e1);
-      final path = Path()
-        ..moveTo(p1.dx, p1.dy)
-        ..lineTo(p2.dx, p2.dy)
-        ..lineTo(p3.dx, p3.dy)
-        ..lineTo(p4.dx, p4.dy)
-        ..close();
-      final relH = ((e0 + e1) / 2 - origin.eleM).clamp(-40.0, 40.0);
-      final shade = (0.52 + relH / 70).clamp(0.28, 0.92);
-      final base = Color.lerp(
-        const Color(0xFF1B2A20),
-        const Color(0xFF5D7048),
-        shade,
-      )!;
-      // 左右列交替明暗，模拟坡面受光方向；沿赛道方向每 6 段换一次
-      // 割草纹明暗，地面不再是一整片纯色。
-      final side = (c.isEven ? 0.92 : 1.05).clamp(0.0, 1.0);
-      final bandLight = (i ~/ 6).isEven;
-      var color = Color.lerp(const Color(0xFF0B0F0C), base, side)!;
-      color = Color.lerp(
-        color,
-        bandLight ? Colors.white : Colors.black,
-        0.05,
-      )!;
-      // 远处加一层空气透视（向天空色靠拢），纵深更自然。
-      final depth = (f[i] + f[i - 1]) / 2 + _camBackM;
-      final fog = ((depth - 90) / 520).clamp(0.0, 0.45);
-      if (fog > 0) {
-        color = Color.lerp(color, const Color(0xFF32465C), fog)!;
-      }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = color
-          ..strokeWidth = 0.6
-          ..strokeJoin = StrokeJoin.round,
-      );
-    }
+    final df = f[i] - f[i - 1];
+    final dr = r[i] - r[i - 1];
+    final len = math.sqrt(df * df + dr * dr);
+    if (len < 1e-6) return (0.0, 1.0); // 零长段退化为横向。
+    return (-dr / len, df / len);
   }
 
   /// 带宽度路带：[drawOrder] 由调用方给出（沿路径远→近），本函数不再
@@ -1410,11 +1397,21 @@ class _ChasePainter extends CustomPainter {
     if (n < 2) return;
     for (final i in drawOrder) {
       if (i <= 0 || i >= n) continue;
+      // 本段法线：宽度沿法线外扩，弯道才不会折叠、丢宽度。
+      final (nf, nr) = _segmentNormal(i, f, r);
       void quad(double hw, Color color) {
-        final p1 = proj(f[i - 1], r[i - 1] - hw, src[i - 1].eleM);
-        final p2 = proj(f[i - 1], r[i - 1] + hw, src[i - 1].eleM);
-        final p3 = proj(f[i], r[i] + hw, src[i].eleM);
-        final p4 = proj(f[i], r[i] - hw, src[i].eleM);
+        final p1 = proj(
+          f[i - 1] - nf * hw,
+          r[i - 1] - nr * hw,
+          src[i - 1].eleM,
+        );
+        final p2 = proj(
+          f[i - 1] + nf * hw,
+          r[i - 1] + nr * hw,
+          src[i - 1].eleM,
+        );
+        final p3 = proj(f[i] + nf * hw, r[i] + nr * hw, src[i].eleM);
+        final p4 = proj(f[i] - nf * hw, r[i] - nr * hw, src[i].eleM);
         final path = Path()
           ..moveTo(p1.dx, p1.dy)
           ..lineTo(p2.dx, p2.dy)
@@ -1458,10 +1455,15 @@ class _ChasePainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     for (final i in drawOrder) {
       if (i <= 0 || i >= src.length) continue;
-      // 路缘宽度跟随路带（halfWidthM 7.5 → 边线在 ±6.8）。
+      // 路缘宽度沿本段法线外扩（与路带同口径），弯道边线才不扭曲。
+      final (nf, nr) = _segmentNormal(i, f, r);
       for (final side in const <double>[-6.8, 6.8]) {
-        final a = proj(f[i - 1], r[i - 1] + side, src[i - 1].eleM);
-        final b = proj(f[i], r[i] + side, src[i].eleM);
+        final a = proj(
+          f[i - 1] + nf * side,
+          r[i - 1] + nr * side,
+          src[i - 1].eleM,
+        );
+        final b = proj(f[i] + nf * side, r[i] + nr * side, src[i].eleM);
         canvas.drawLine(a, b, edge);
       }
       // 中心虚线：每 3 段画 2 段，避免高频小线段拖慢绘制。
@@ -1470,22 +1472,6 @@ class _ChasePainter extends CustomPainter {
         final b = proj(f[i], r[i], src[i].eleM);
         canvas.drawLine(a, b, center);
       }
-    }
-  }
-
-  /// 路面横向刻度：给距离与速度一个尺度参照。
-  void _paintDistanceTicks(
-    Canvas canvas,
-    ReplaySample origin,
-    Offset Function(double, double, double) proj,
-  ) {
-    final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.20)
-      ..strokeWidth = 1.4;
-    for (final d in const <double>[25, 50, 100, 150, 200, 300]) {
-      final a = proj(d, -7.0, origin.eleM);
-      final b = proj(d, 7.0, origin.eleM);
-      canvas.drawLine(a, b, paint);
     }
   }
 
@@ -1620,305 +1606,6 @@ class _ChasePainter extends CustomPainter {
     tp.paint(canvas, Offset(left, top));
   }
 
-  /// 第三人称车模：镜头在车后上方，画面中下部完整看到车尾 + 车顶面，
-  /// 不是贴在车屁股上的第一视角。纯矢量绘制（车漆渐变、高光/暗部、
-  /// 后窗反光、车顶、尾翼、轮毂、LED 尾灯与地面阴影），随画布宽度
-  /// 等比缩放；不给车加任何数据含义，只作观感锚点。
-  void _paintCar(
-    Canvas canvas,
-    Size size,
-    ReplaySample origin,
-    Offset Function(double, double, double) proj,
-  ) {
-    final c = proj(0, 0, origin.eleM);
-    final w = (size.width * 0.155).clamp(58.0, 96.0);
-    final h = w * 0.62;
-    final cx = c.dx;
-    final bottom = c.dy + h * 0.04;
-    final left = cx - w / 2;
-    final right = cx + w / 2;
-    final roofInset = w * 0.20;
-    final beltY = bottom - h * 0.50;
-    final glassTopY = bottom - h * 0.78;
-    final roofRearY = bottom - h * 0.95;
-    final roofFrontY = bottom - h * 1.04;
-
-    // 1) 地面投影。
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(cx, bottom - h * 0.01),
-        width: w * 1.34,
-        height: h * 0.30,
-      ),
-      Paint()..color = Colors.black.withValues(alpha: 0.46),
-    );
-
-    // 2) 后轮 + 轮毂（左右露出）。
-    final tyreW = w * 0.14;
-    final tyreH = h * 0.34;
-    for (final side in [-1.0, 1.0]) {
-      final tl = cx + side * (w * 0.43) - tyreW / 2;
-      final rect = Rect.fromLTWH(tl, bottom - tyreH * 0.92, tyreW, tyreH);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, Radius.circular(tyreW * 0.30)),
-        Paint()..color = const Color(0xFF0A0B0D),
-      );
-      final rim = Rect.fromCenter(
-        center: rect.center,
-        width: tyreW * 0.52,
-        height: tyreH * 0.52,
-      );
-      canvas.drawOval(rim, Paint()..color = const Color(0xFF3A3F47));
-      canvas.drawOval(
-        rim.deflate(tyreW * 0.08),
-        Paint()..color = const Color(0xFF6B7280),
-      );
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: rect.center,
-          width: tyreW * 0.16,
-          height: tyreW * 0.16,
-        ),
-        Paint()..color = const Color(0xFF1A1D22),
-      );
-    }
-
-    // 3) 车身（后视梯形，下宽上窄）+ 红漆渐变。
-    final body = Path()
-      ..moveTo(left + w * 0.03, bottom)
-      ..lineTo(left, bottom - h * 0.40)
-      ..lineTo(left + roofInset * 0.42, beltY)
-      ..lineTo(left + roofInset, glassTopY)
-      ..lineTo(left + roofInset * 0.92, roofRearY)
-      ..lineTo(right - roofInset * 0.92, roofRearY)
-      ..lineTo(right - roofInset, glassTopY)
-      ..lineTo(right - roofInset * 0.42, beltY)
-      ..lineTo(right, bottom - h * 0.40)
-      ..lineTo(right - w * 0.03, bottom)
-      ..close();
-    final bodyRect = Rect.fromLTRB(left, roofRearY, right, bottom);
-    canvas.drawPath(
-      body,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0xFF9B0A05),
-            Color(0xFFE10600),
-            Color(0xFFB00400),
-            Color(0xFF5E0300),
-          ],
-          stops: [0.0, 0.42, 0.74, 1.0],
-        ).createShader(bodyRect),
-    );
-    // 左侧高光 / 右侧暗部，模拟远处光源。
-    canvas.save();
-    canvas.clipPath(body);
-    canvas.drawRect(
-      Rect.fromLTRB(left, roofRearY, left + w * 0.30, bottom),
-      Paint()..color = Colors.white.withValues(alpha: 0.10),
-    );
-    canvas.drawRect(
-      Rect.fromLTRB(right - w * 0.22, roofRearY, right, bottom),
-      Paint()..color = Colors.black.withValues(alpha: 0.18),
-    );
-    canvas.restore();
-    canvas.drawPath(
-      body,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.45)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2
-        ..strokeJoin = StrokeJoin.round,
-    );
-
-    // 4) 后风挡（深色玻璃 + 反光）。
-    final glass = Path()
-      ..moveTo(left + roofInset * 1.22, beltY - h * 0.02)
-      ..lineTo(left + roofInset * 0.98, glassTopY + h * 0.02)
-      ..lineTo(right - roofInset * 0.98, glassTopY + h * 0.02)
-      ..lineTo(right - roofInset * 1.22, beltY - h * 0.02)
-      ..close();
-    canvas.drawPath(
-      glass,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF1B2A3A), Color(0xFF070C12)],
-        ).createShader(Rect.fromLTRB(left, glassTopY, right, beltY)),
-    );
-    canvas.drawPath(
-      glass,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.30)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
-    );
-    canvas.drawLine(
-      Offset(left + w * 0.30, beltY - h * 0.05),
-      Offset(left + w * 0.40, glassTopY + h * 0.06),
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.20)
-        ..strokeWidth = 2.4,
-    );
-
-    // 5) 车顶面（从后上方看到的一小块，收窄）。
-    final roof = Path()
-      ..moveTo(left + roofInset * 0.98, glassTopY + h * 0.01)
-      ..lineTo(left + roofInset * 1.28, roofFrontY)
-      ..lineTo(right - roofInset * 1.28, roofFrontY)
-      ..lineTo(right - roofInset * 0.98, glassTopY + h * 0.01)
-      ..close();
-    canvas.drawPath(
-      roof,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF7E0501), Color(0xFFB40600)],
-        ).createShader(Rect.fromLTRB(left, roofFrontY, right, glassTopY)),
-    );
-    canvas.drawPath(
-      roof,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.28)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
-    );
-
-    // 6) 尾翼：横贯扰流板 + 端板 + 立柱。
-    final wingY = beltY - h * 0.06;
-    final wingH = h * 0.075;
-    final strut = Paint()..color = const Color(0xFF15171B);
-    for (final sx in [left + w * 0.30, right - w * 0.30]) {
-      canvas.drawRect(
-        Rect.fromLTWH(sx - w * 0.02, wingY + wingH, w * 0.04, h * 0.12),
-        strut,
-      );
-    }
-    final wingRect = Rect.fromLTWH(left + w * 0.10, wingY, w * 0.80, wingH);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(wingRect, Radius.circular(wingH * 0.4)),
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF2A2D33), Color(0xFF0E0F12)],
-        ).createShader(wingRect),
-    );
-    for (final ex in [left + w * 0.10, right - w * 0.10 - w * 0.03]) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(ex, wingY - wingH * 0.35, w * 0.03, wingH * 1.9),
-          const Radius.circular(1.5),
-        ),
-        Paint()..color = const Color(0xFF1B1E23),
-      );
-    }
-
-    // 7) 尾灯：左右 LED 光带 + 微光 + 中间贯穿灯带。
-    final lampY = bottom - h * 0.34;
-    final lampH = h * 0.085;
-    final lampW = w * 0.24;
-    for (final lampLeft in [left + w * 0.06, right - w * 0.06 - lampW]) {
-      final rect = Rect.fromLTWH(lampLeft, lampY, lampW, lampH);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          rect.inflate(lampH * 0.55),
-          Radius.circular(lampH * 0.6),
-        ),
-        Paint()
-          ..color = const Color(0xFFFF2D1F).withValues(alpha: 0.18)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, Radius.circular(lampH * 0.45)),
-        Paint()..color = const Color(0xFF6E0000),
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          rect.deflate(lampH * 0.20),
-          Radius.circular(lampH * 0.3),
-        ),
-        Paint()..color = const Color(0xFFFF3B30),
-      );
-      canvas.drawLine(
-        Offset(rect.left + lampW * 0.14, rect.center.dy),
-        Offset(rect.right - lampW * 0.14, rect.center.dy),
-        Paint()
-          ..color = const Color(0xFFFFC2BC)
-          ..strokeWidth = lampH * 0.14,
-      );
-    }
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          left + w * 0.32,
-          lampY + lampH * 0.34,
-          w * 0.36,
-          lampH * 0.18,
-        ),
-        const Radius.circular(1.5),
-      ),
-      Paint()..color = const Color(0xFFFF3B30).withValues(alpha: 0.55),
-    );
-
-    // 8) 后保险杠 / 扩散器 + 排气 + 牌照位。
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(left + w * 0.05, bottom - h * 0.20, w * 0.90, h * 0.20),
-        const Radius.circular(4),
-      ),
-      Paint()..color = const Color(0xFF15171B),
-    );
-    final diff = Paint()..color = const Color(0xFF2A2D32);
-    for (var i = 0; i < 4; i++) {
-      final dx = left + w * (0.30 + i * 0.10);
-      canvas.drawRect(
-        Rect.fromLTWH(dx, bottom - h * 0.15, w * 0.02, h * 0.12),
-        diff,
-      );
-    }
-    for (final ex in [left + w * 0.24, right - w * 0.24]) {
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(ex, bottom - h * 0.07),
-          width: w * 0.06,
-          height: h * 0.06,
-        ),
-        Paint()..color = const Color(0xFF050506),
-      );
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(ex, bottom - h * 0.07),
-          width: w * 0.045,
-          height: h * 0.045,
-        ),
-        Paint()..color = const Color(0xFF3B3F46),
-      );
-    }
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(cx - w * 0.09, bottom - h * 0.175, w * 0.18, h * 0.075),
-        const Radius.circular(1.5),
-      ),
-      Paint()..color = Colors.white.withValues(alpha: 0.16),
-    );
-
-    // 9) 车顶白色赛车条纹（livery，不写文字）。
-    canvas.drawPath(
-      Path()
-        ..moveTo(cx - w * 0.035, glassTopY + h * 0.01)
-        ..lineTo(cx - w * 0.028, roofFrontY)
-        ..lineTo(cx + w * 0.028, roofFrontY)
-        ..lineTo(cx + w * 0.035, glassTopY + h * 0.01)
-        ..close(),
-      Paint()..color = Colors.white.withValues(alpha: 0.75),
-    );
-  }
-
   @override
   bool shouldRepaint(covariant _ChasePainter old) =>
       old.currentSample != currentSample ||
@@ -1926,130 +1613,4 @@ class _ChasePainter extends CustomPainter {
       old.speedKmh != speedKmh ||
       old.samples.length != samples.length ||
       old.referenceSamples?.length != referenceSamples?.length;
-}
-
-/// 小地图自绘层：整条轨迹 + 当前点（不依赖主图的显示样本）。
-class _MiniMapPainter extends CustomPainter {
-  final AnalysisGeoProjector projector;
-  final List<(double, double)> geo;
-  final int currentIndex;
-
-  const _MiniMapPainter({
-    required this.projector,
-    required this.geo,
-    required this.currentIndex,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (geo.length < 2) return;
-    final path = Path();
-    for (var i = 0; i < geo.length; i++) {
-      final p = projector.project(geo[i].$1, geo[i].$2);
-      if (i == 0) {
-        path.moveTo(p.dx, p.dy);
-      } else {
-        path.lineTo(p.dx, p.dy);
-      }
-    }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.78)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..strokeJoin = StrokeJoin.round,
-    );
-    final i = currentIndex.clamp(0, geo.length - 1);
-    final c = projector.project(geo[i].$1, geo[i].$2);
-    canvas.drawCircle(c, 4.2, Paint()..color = Colors.black45);
-    canvas.drawCircle(c, 3.2, Paint()..color = const Color(0xFFE10600));
-    canvas.drawCircle(
-      c,
-      3.2,
-      Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _MiniMapPainter old) =>
-      old.currentIndex != currentIndex ||
-      old.geo.length != geo.length ||
-      old.projector != projector;
-}
-
-/// 右上角赛道实时轮廓小地图（v1.8.6 去卫星化后替代卫星小地图）。
-/// 固定整条轨迹范围，深色网格底 + 白色赛道轮廓 + 红点当前位置，
-/// 随回放移动；纯矢量、不请求任何瓦片，弱网/离线也能看到赛道形状。
-class _TrackOutlineMiniMap extends StatelessWidget {
-  final List<(double, double)> geo;
-  final int currentIndex;
-
-  const _TrackOutlineMiniMap({
-    required this.geo,
-    required this.currentIndex,
-  });
-
-  static const Size _size = Size(132, 132);
-
-  @override
-  Widget build(BuildContext context) {
-    if (geo.length < 2) return const SizedBox.shrink();
-    final bounds = analysisGeoBounds([
-      for (final g in geo) (lat: g.$1, lon: g.$2),
-    ]);
-    if (bounds == null) return const SizedBox.shrink();
-    final projector = AnalysisGeoProjector(
-      bounds: bounds,
-      zoom: analysisGeoZoom(
-        bounds: bounds,
-        widthPx: _size.width,
-        heightPx: _size.height,
-        maxZoom: 20,
-      ),
-      size: _size,
-    );
-    return Container(
-      width: _size.width + 2,
-      height: _size.height + 2,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: Colors.white24),
-        boxShadow: const [
-          BoxShadow(color: Colors.black54, blurRadius: 6, spreadRadius: 1),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            CustomPaint(painter: _ReplayGridPainter()),
-            CustomPaint(
-              painter: _MiniMapPainter(
-                projector: projector,
-                geo: geo,
-                currentIndex: currentIndex,
-              ),
-            ),
-            Positioned(
-              left: 5,
-              top: 3,
-              child: Text(
-                '赛道轮廓',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

@@ -647,12 +647,20 @@ List<TrackPackage> mergePackages({
   required List<TrackPackage> bundled,
   required List<TrackPackage> overrides,
 }) {
-  final map = <String, TrackPackage>{for (final p in builtin) p.id: p};
+  // 已下线的 Racelogic 局部坐标包（rl_*）：无真实经纬度、不能用于 GPS 计时，
+  // 已从资源库移除。这里过滤掉旧版本下载到本地的残留覆盖层，避免回流到主列表。
+  bool retired(String id) => id.startsWith('rl_');
+  final map = <String, TrackPackage>{
+    for (final p in builtin)
+      if (!retired(p.id)) p.id: p,
+  };
   for (final p in bundled) {
+    if (retired(p.id)) continue;
     final cur = map[p.id];
     if (cur == null || p.version > cur.version) map[p.id] = p;
   }
   for (final p in overrides) {
+    if (retired(p.id)) continue;
     if (p.isUserTrack) continue;
     final cur = map[p.id];
     if (cur == null) {

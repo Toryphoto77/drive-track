@@ -14,6 +14,7 @@ import 'models.dart';
 import 'native.dart';
 import 'store.dart';
 import 'track_library.dart';
+import 'track_sector_evidence.dart';
 import 'track_timing.dart';
 import 'trip_export_tasks.dart';
 
@@ -67,12 +68,25 @@ const _settingsBackupFiles = [
   'id.json',
 ];
 
+/// 行程模式筛选：全部 / 赛道 / 街道。
+enum _ExportFilter { all, track, street }
+
 class _DataExportPageState extends State<DataExportPage> {
   List<TripMeta> _metas = [];
   bool _loading = true;
   String? _busyId;
   bool _settingsBusy = false;
   String? _settingsMsg;
+  _ExportFilter _filter = _ExportFilter.all;
+
+  /// 按赛道 / 街道筛选后的行程列表。
+  List<TripMeta> get _visibleMetas => switch (_filter) {
+    _ExportFilter.all => _metas,
+    _ExportFilter.track =>
+      _metas.where((m) => m.isTrackMode).toList(growable: false),
+    _ExportFilter.street =>
+      _metas.where((m) => !m.isTrackMode).toList(growable: false),
+  };
 
   @override
   void initState() {
@@ -82,6 +96,8 @@ class _DataExportPageState extends State<DataExportPage> {
 
   Future<void> _load() async {
     await widget.store.init();
+    // VBO 导出是同步接口，先把本机已采纳分段证据预热进缓存。
+    await SectorEvidenceService.instance.loadAll();
     final metas = await widget.store.loadIndex();
     if (mounted) {
       setState(() {
@@ -147,7 +163,7 @@ class _DataExportPageState extends State<DataExportPage> {
         await Native.shareFiles(
           [path],
           'application/octet-stream',
-          '驰迹 VBO（完整数据，可导入 RaceChrono / dragy）',
+          '驰迹 VBO（完整数据，可导入 Circuit Tools / RaceChrono / dragy）',
         );
       } else {
         // 逐点 CSV 只保留一种列结构；赛道圈速放独立文件，
@@ -331,31 +347,68 @@ class _DataExportPageState extends State<DataExportPage> {
                 _settingsBackupSection(),
                 const Padding(
                   padding: EdgeInsets.all(16),
-                  child: Text('导出走系统分享，数据仅存本机。GPX 1.1 默认截掉首尾；CSV 为单一轨迹表（赛道圈速另存 *_laps.csv）；VBO 按 Racelogic 标准空格分隔，可导入 RaceChrono / Circuit Tools。CSV / VBO 为完整数据，请注意隐私。',
+                  child: Text('导出走系统分享，数据仅存本机。VBO 为首选格式（Racelogic 标准，Circuit Tools / RaceChrono / dragy 通用，完整数据）；GPX 1.1 默认截掉首尾；CSV 为单一轨迹表（赛道圈速另存 *_laps.csv）。VBO / CSV 为完整数据，请注意隐私。',
                     style: TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                 ),
-                if (_metas.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: SegmentedButton<_ExportFilter>(
+                    segments: const [
+                      ButtonSegment(
+                        value: _ExportFilter.all,
+                        label: Text('全部'),
+                      ),
+                      ButtonSegment(
+                        value: _ExportFilter.track,
+                        label: Text('赛道'),
+                        icon: Icon(Icons.flag),
+                      ),
+                      ButtonSegment(
+                        value: _ExportFilter.street,
+                        label: Text('街道'),
+                        icon: Icon(Icons.straighten),
+                      ),
+                    ],
+                    selected: {_filter},
+                    onSelectionChanged: (set) {
+                      if (set.isEmpty) return;
+                      setState(() => _filter = set.first);
+                    },
+                  ),
+                ),
+                if (_visibleMetas.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Text(S.current.t('暂无行程可导出\n先去首页开始一次记录', 'No trips to export\nStart recording on Home first')),
+                    child: Text(_metas.isEmpty
+                        ? '暂无行程可导出\n先去首页开始一次记录'
+                        : '该筛选下暂无行程',
+                    ),
                   )
                 else
-                  for (final m in _metas)
+                  for (final m in _visibleMetas)
                     ImportCard(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: ListTile(
                         title: Text(
-                          '${m.mode.label} · ${(m.distanceM / 1000).toStringAsFixed(2)} km',
+                          '${m.isTrackMode ? '赛道' : '街道'} · ${m.mode.label} · ${(m.distanceM / 1000).toStringAsFixed(2)} km',
                         ),
                         subtitle: Text(
                           DateTime.fromMillisecondsSinceEpoch(m.startMs)
                               .toString()
                               .substring(0, 16),
                         ),
+                        // VBO 为第一导出格式（泛用最广：Circuit Tools /
+                        // RaceChrono / dragy 均原生支持）。
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            TextButton(
+                              onPressed: _busyId == '${m.id}:vbo'
+                                  ? null
+                                  : () => _export(m, 'vbo'),
+                              child: const Text('VBO 推荐'),
+                            ),
                             TextButton(
                               onPressed: _busyId == '${m.id}:gpx'
                                   ? null
@@ -367,12 +420,6 @@ class _DataExportPageState extends State<DataExportPage> {
                                   ? null
                                   : () => _export(m, 'csv'),
                               child: const Text('CSV'),
-                            ),
-                            TextButton(
-                              onPressed: _busyId == '${m.id}:vbo'
-                                  ? null
-                                  : () => _export(m, 'vbo'),
-                              child: const Text('VBO'),
                             ),
                           ],
                         ),

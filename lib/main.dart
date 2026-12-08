@@ -42,6 +42,7 @@ import 'countdown_page.dart';
 import 'big_action_buttons.dart';
 import 'device_center.dart';
 import 'camera_connect_page.dart';
+import 'gopro_recorder.dart';
 import 'ble_device_link.dart';
 import 'blediy_gps.dart';
 import 'track_catalog.dart';
@@ -838,6 +839,10 @@ int drainLapTimerPoints(LapTimer timer, List<TrackPoint> points, int fedCount) {
         rollDeg: p.calibrated ? p.roll : null,
         pitchDeg: p.calibrated ? p.pitch : null,
         altM: pressureAlt,
+        // 999 是「没有精度数据」的哨兵值，不能当真实精度参与门控。
+        satCount: p.satCount,
+        hAccM: p.hAcc < 990 ? p.hAcc : null,
+        speedAcc: p.speedAcc < 990 ? p.speedAcc : null,
       ),
     );
   }
@@ -1153,6 +1158,9 @@ class _HomePageState extends State<HomePage>
   bool videoEnabled = false; // 驾车/摩托开始前勾选，默认关闭
   bool bleEnabled = true; // v0.1.4：App 内蓝牙停用开关
   bool videoActive = false;
+  // 本趟视频来源：true = 外接 GoPro（快门控制，视频在相机 SD 卡），
+  // false = 手机后置摄像头。停录时据此决定走哪条停止逻辑。
+  bool _videoSourceIsGopro = false;
   StreamSubscription<bool>? _videoStateSub;
   String? videoError;
   // 沿途照片打点：本趟记录中的打点（坐标+时间，无照片也可），
@@ -1179,6 +1187,10 @@ class _HomePageState extends State<HomePage>
   bool _uploadingAll = false;
   // 上次已解锁成就的 title 集合：用于检测新解锁、触发 haptics。
   final Set<String> _unlockedAchievementTitles = {};
+  // 成就基线是否已建立。冷启动时 trips 从空集异步加载，若在 build 阶段
+  // 检测会把「历史已达成」误判为「本次新解锁」而连续震动；因此基线只在
+  // _init 读完行程后静默建立一次，之后运行期真正新解锁才震动。
+  bool _achievementBaselineReady = false;
   bool _listSelecting = false;
   final Set<String> _selectedTripIds = {};
 
@@ -1234,9 +1246,15 @@ class _HomePageState extends State<HomePage>
     WidgetsBinding.instance.addObserver(this);
     _videoStateSub = Native.videoRecordingState.listen((active) {
       if (!mounted || videoActive == active) return;
+      // 外接 GoPro 录像由快门状态驱动，手机原生录像状态流不应覆盖它
+      // （GoPro 录像期间原生流可能发 false，会把 REC 图标误关）。
+      if (_videoSourceIsGopro) return;
       // 相机异常断开也走这里，红点与原生通知同步消失。
       setState(() => videoActive = active);
     });
+    // 外接 GoPro 快门状态 → REC 图标：在相机页点停止录像时也能同步
+    // 关掉记录页红点；记录页自己开录时本回调与 videoActive 值一致，不重建。
+    GoProRecorder.instance.recording.addListener(_onGoproRecordingChanged);
     _lastUiMode = rec.mode;
     rec.addListener(() {
       if (!mounted) return;
@@ -1326,6 +1344,28 @@ class _HomePageState extends State<HomePage>
   /// 动态页关注按钮：切本机点赞态并刷新索引，不引入云端好友关系。
   Future<void> _toggleFeedFollow(String tripId, bool followed) async {
     await store.updateTripSocial(tripId, toggleLike: true);
+    trips = await store.loadIndex();
+    if (mounted) setState(() {});
+  }
+
+  /// 动态页「编辑标题」：改本机行程显示名并刷新索引。
+  Future<void> _editFeedTripTitle(String tripId, String newTitle) async {
+    await store.updateTripTitle(tripId, newTitle);
+    trips = await store.loadIndex();
+    if (mounted) setState(() {});
+  }
+
+  /// 动态页「取消公开」：本机行程下架（isPublic=false），数据仍保留。
+  Future<void> _unpublishFeedTrip(String tripId) async {
+    await store.updateTripSocial(tripId, isPublic: false);
+    trips = await store.loadIndex();
+    if (mounted) setState(() {});
+  }
+
+  /// 动态页「删除行程」：走 store 唯一删除钩子（索引 + 收藏清理），
+  /// 删除后刷新列表。二次确认在 FeedPage 内完成。
+  Future<void> _deleteFeedTrip(String tripId) async {
+    await store.deleteTrip(tripId);
     trips = await store.loadIndex();
     if (mounted) setState(() {});
   }
@@ -1448,6 +1488,9 @@ class _HomePageState extends State<HomePage>
     _drafts = RecordingDraftStore(store.dir);
     _refreshTrackBestLaps();
     await _loadCachedWeather();
+    // 静默建立成就基线：历史已达成成就记为「已解锁」，不在冷启动震动。
+    // 必须等 trips 加载完（上面 migrateIndexTrackFields 已完成）再做。
+    _primeAchievementBaseline(_achievements());
     if (mounted) setState(() {});
     // 上次记录中被系统杀掉 / 划掉：提示把草稿救回成行程。
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerDraftRecovery());
@@ -3141,9 +3184,19 @@ class _HomePageState extends State<HomePage>
     }
   }
 
+  /// GoPro 快门状态变化：只在「本趟视频来源是 GoPro」时同步 REC 图标，
+  /// 避免影响手机录像路径。相机页/记录页任一处停止录像都能同步红点。
+  void _onGoproRecordingChanged() {
+    if (!mounted || !_videoSourceIsGopro) return;
+    final active = GoProRecorder.instance.recording.value;
+    if (videoActive == active) return;
+    setState(() => videoActive = active);
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    GoProRecorder.instance.recording.removeListener(_onGoproRecordingChanged);
     unawaited(_videoStateSub?.cancel());
     if (_keepScreenOnActual) Native.setKeepScreenOn(false);
     _menuAnim.dispose();
@@ -3571,22 +3624,42 @@ class _HomePageState extends State<HomePage>
     if (trackMode && !_requireTrackHardware()) return;
     if (!_requireTrackReady(mode)) return;
     videoActive = false;
+    _videoSourceIsGopro = false;
     videoError = null;
     if (videoEnabled && mode != TripMode.bike) {
-      try {
-        final cam = await Native.requestStep('camera');
-        if (cam['camera'] == true) {
-          final vr = await Native.startVideoRecording();
-          if (vr['ok'] == true) {
+      // 同步视频记录开关接通运动相机：已连接 GoPro 时优先用它的快门
+      // 录像（GoPro 是目前唯一开放第三方快门控制的品牌）。视频存在相机
+      // SD 卡，不并入行程 videoPaths，需另行导入对齐。
+      final gopro = GoProRecorder.instance;
+      if (gopro.isConnected) {
+        try {
+          final r = await gopro.startRecording();
+          if (r.ok) {
             videoActive = true;
+            _videoSourceIsGopro = true;
           } else {
-            videoError = (vr['error'] as String?) ?? '视频未能启动，已继续仅轨迹记录';
+            videoError = r.error ?? 'GoPro 录像未能启动，已继续仅轨迹记录';
           }
-        } else {
-          videoError = '未授予相机权限，已继续仅轨迹记录';
+        } catch (e) {
+          videoError = 'GoPro 录像未能启动：$e，已继续仅轨迹记录';
         }
-      } catch (e) {
-        videoError = '视频未能启动：$e，已继续仅轨迹记录';
+      } else {
+        // 未连接运动相机：保持原手机后置摄像头录像。
+        try {
+          final cam = await Native.requestStep('camera');
+          if (cam['camera'] == true) {
+            final vr = await Native.startVideoRecording();
+            if (vr['ok'] == true) {
+              videoActive = true;
+            } else {
+              videoError = (vr['error'] as String?) ?? '视频未能启动，已继续仅轨迹记录';
+            }
+          } else {
+            videoError = '未授予相机权限，已继续仅轨迹记录';
+          }
+        } catch (e) {
+          videoError = '视频未能启动：$e，已继续仅轨迹记录';
+        }
       }
     }
     liveLapTimer = null;
@@ -3608,12 +3681,17 @@ class _HomePageState extends State<HomePage>
       // 前台服务/定位启动被系统拒绝：recorder 已回滚为 idle，
       // 这里同步停掉刚启动的视频，避免留下孤儿文件与「假记录」。
       if (videoActive) {
-        try {
-          await Native.stopVideoRecording();
-        } catch (e, st) {
-          CrashLog.ignore(e, st);
+        if (_videoSourceIsGopro) {
+          await GoProRecorder.instance.stopRecording();
+        } else {
+          try {
+            await Native.stopVideoRecording();
+          } catch (e, st) {
+            CrashLog.ignore(e, st);
+          }
         }
         videoActive = false;
+        _videoSourceIsGopro = false;
       }
       if (mounted) {
         showAppNotice(context, '启动记录失败：$e', AppNoticeKind.error);
@@ -4219,12 +4297,18 @@ class _HomePageState extends State<HomePage>
     }
     List<String> videoPaths = [];
     if (videoActive) {
-      try {
-        videoPaths = await Native.stopVideoRecording();
-      } catch (e, st) {
-        CrashLog.ignore(e, st);
+      if (_videoSourceIsGopro) {
+        // 外接 GoPro：下发停止快门，视频留在相机 SD 卡，无手机视频路径。
+        await GoProRecorder.instance.stopRecording();
+      } else {
+        try {
+          videoPaths = await Native.stopVideoRecording();
+        } catch (e, st) {
+          CrashLog.ignore(e, st);
+        }
       }
       videoActive = false;
+      _videoSourceIsGopro = false;
     }
     if (videoPaths.isNotEmpty) {
       // 视频段文件名同样用 GNSS 起点命名，HUD 对齐时不再出现两条时间轴。
@@ -4303,6 +4387,9 @@ class _HomePageState extends State<HomePage>
     liveLapTimer = null;
     _lapFedCount = 0;
     trips = await store.loadIndex();
+    // 运行期真正的新解锁检测：此时基线已在 _init 建立，只有本次新达成
+    // 的成就才会震动。不在 build 阶段做，避免冷启动误触发多次震动。
+    _detectNewAchievements(_achievements());
     // 高德第一批：行程保存后后台做纠偏 + 逆地理编码（不阻塞保存与
     // 跳转，失败不丢原始数据；结果落盘后刷新列表，详情页可刷新/重纠）。
     unawaited(_enrichNewTrip(trip));
@@ -4784,6 +4871,9 @@ class _HomePageState extends State<HomePage>
                                   avatarPath: appPrefs.avatarPath,
                                   vehicles: vehicleLibrary?.vehicles ?? const [],
                                   onToggleFollow: _toggleFeedFollow,
+                                  onEditTrip: _editFeedTripTitle,
+                                  onUnpublishTrip: _unpublishFeedTrip,
+                                  onDeleteTrip: _deleteFeedTrip,
                                   cloudPosts: _feedCloudPosts,
                                   onTripTap: (id) => Navigator.push(
                                     context,
@@ -6082,9 +6172,24 @@ class _HomePageState extends State<HomePage>
     return null;
   }
 
+  /// 建立成就基线（冷启动专用）：把当前已达成成就静默记为「已解锁」，
+  /// 不触发任何震动。这样历史成就不会在启动时被误判为新解锁而连续震动。
+  /// 只在 [_init] 读完行程后调用一次。
+  void _primeAchievementBaseline(List<MyAchievement> achievements) {
+    for (final a in achievements) {
+      if (a.achieved) _unlockedAchievementTitles.add(a.title);
+    }
+    _achievementBaselineReady = true;
+  }
+
   /// 检测新解锁的成就，触发 haptics + 更新已解锁集合。
   /// 纯副作用方法，不改动 build 状态——haptics 调用 fire-and-forget。
+  ///
+  /// 注意：基线未建立时本方法完全静默（既不记录也不震动），避免 build
+  /// 阶段在 trips 尚未加载完成时反复触发。基线由 [_primeAchievementBaseline]
+  /// 在 _init 数据就绪后建立；运行期新增行程走本方法检测真正的新解锁。
   void _detectNewAchievements(List<MyAchievement> achievements) {
+    if (!_achievementBaselineReady) return;
     final newly = <String>[];
     for (final a in achievements) {
       if (a.achieved && !_unlockedAchievementTitles.contains(a.title)) {
@@ -6390,8 +6495,9 @@ class _HomePageState extends State<HomePage>
       ),
     ];
     final profileAchievements = _achievements();
-    // 解锁瞬间震动（每次重算后对比上次）
-    _detectNewAchievements(profileAchievements);
+    // 成就检测不在 build 阶段做：冷启动时 trips 尚未加载完，build 会被
+    // 多次触发，曾导致历史成就被误判为新解锁而连续震动。基线在 _init
+    // 数据就绪后静默建立，运行期新解锁由存档流程显式调用检测。
 
     return MyPage(
       avatarPath: appPrefs.avatarPath,

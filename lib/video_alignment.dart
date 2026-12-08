@@ -95,13 +95,34 @@ VideoAlignmentResult? alignVideoToGps({
   final confidence = (best.value * 0.7 + margin * 0.6).clamp(0.0, 1.0);
   final reliable =
       best.value >= minCorrelation && margin >= minMargin && best.value > 0;
+  // 亚采样插值：整采样 lag 只能落在 250ms 网格上。用峰值及相邻两点
+  // 的相关值拟合抛物线顶点，把分辨率提到采样间隔的约 1/5（~50ms）。
+  // 只在峰值确为局部最大且开口向下时修正，边界/退化安全回退到整采样。
+  final refinedLag = _refineLagSamples(scores, best.key);
   return VideoAlignmentResult(
-    lagMs: best.key * sampleIntervalMs,
+    lagMs: (refinedLag * sampleIntervalMs).round(),
     sampleIntervalMs: sampleIntervalMs,
     confidence: confidence,
     correlation: best.value,
     reliable: reliable,
   );
+}
+
+/// 用最优 lag 相邻三点的相关值做抛物线插值，返回以采样点为单位的连续 lag。
+///
+/// 顶点公式：δ = 0.5 · (y₋₁ − y₊₁) / (y₋₁ − 2y₀ + y₊₁)。
+/// 峰值开口向下时分母为负；δ 限制在 ±0.5 采样内，避免异常值把峰拉出邻域。
+double _refineLagSamples(Map<int, double> scores, int bestKey) {
+  final y0 = scores[bestKey - 1];
+  final y1 = scores[bestKey];
+  final y2 = scores[bestKey + 1];
+  if (y0 == null || y1 == null || y2 == null) return bestKey.toDouble();
+  // 必须是真正的局部最大，否则（平台/单调）不插值。
+  if (y1 <= y0 || y1 <= y2) return bestKey.toDouble();
+  final denom = y0 - 2 * y1 + y2;
+  if (denom >= -1e-9) return bestKey.toDouble();
+  final delta = (0.5 * (y0 - y2) / denom).clamp(-0.5, 0.5);
+  return bestKey + delta;
 }
 
 /// 把速度点列降采样为固定间隔序列（km/h）。缺样本的位置用线性插值。

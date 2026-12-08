@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:drive_track/auto_start_monitor.dart';
 import 'package:drive_track/commute_report.dart';
 import 'package:drive_track/location_rate.dart';
@@ -332,7 +334,8 @@ void main() {
         maxLagSamples: 20,
       );
       expect(r, isNotNull);
-      expect(r!.lagMs, shift * 500);
+      // 亚采样插值后允许半个采样间隔内的修正（抛物线顶点不必落在整网格）。
+      expect(r!.lagMs, closeTo(shift * 500, 500 / 2));
       expect(r.confidence, greaterThan(0));
     });
 
@@ -341,6 +344,29 @@ void main() {
         alignVideoToGps(gpsSpeeds: const [1, 2], videoMotion: const [1, 2]),
         isNull,
       );
+    });
+
+    test('亚采样插值把非整数偏移恢复到采样间隔的 1/5 内', () {
+      // 连续信号按不同相位采样：GPS 取 f(i)，视频取 f(i+3.4)。
+      // 真实 lag=3.4 采样，整网格只能取 3 或 4（误差 200-300ms），
+      // 抛物线插值应把误差压到 500/5=100ms 以内。
+      double f(double t) =>
+          math.sin(t * 0.2) + 0.5 * math.cos(t * 0.5 + 0.3);
+      const sampleIntervalMs = 500;
+      const trueLagSamples = 3.4;
+      final gps = <double>[for (var i = 0; i < 160; i++) f(i.toDouble())];
+      final motion = <double>[
+        for (var i = 0; i < 140; i++) f(i + trueLagSamples),
+      ];
+      final r = alignVideoToGps(
+        gpsSpeeds: gps,
+        videoMotion: motion,
+        sampleIntervalMs: sampleIntervalMs,
+        maxLagSamples: 20,
+      );
+      expect(r, isNotNull);
+      expect((r!.lagMs - trueLagSamples * sampleIntervalMs).abs(),
+          lessThan(sampleIntervalMs / 5));
     });
   });
 }

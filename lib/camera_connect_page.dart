@@ -9,7 +9,10 @@ import 'app_notice.dart';
 import 'camera_guide.dart';
 import 'device_center.dart';
 import 'device_scan_card.dart';
+import 'dji_camera_link.dart';
+import 'dji_remote_sheet.dart';
 import 'gopro_protocol.dart';
+import 'gopro_recorder.dart';
 import 'native.dart';
 
 /// 运动相机统一扫描页（v1.2.12）：一个入口、一张大卡片、扫描动画。
@@ -31,12 +34,12 @@ import 'native.dart';
 ///   点行即打开对应 CameraGuidePage，卡片上明确写“向导连接”，
 ///   本页不显示假的已连接状态。
 ///
-/// 同步录像：本 App 现有的同步视频（Native.startVideoRecording）只录
-/// 手机后置摄像头，不是外接相机的录像入口；GoPro 快门命令
-/// （buildGoProStartRecording）尚未真机验证，不下发。因此连上后
-/// 卡片旁的“开始同步录像”目前是明确标注的占位按钮（“开始同步录像
-/// （待接入）”），点按只弹顶部提示说明状态，不编一个假的录像启动。
-/// Insta360 / DJI 的录像请在品牌 App 内操作。
+/// 同步录像：首页「同步视频记录」开关已接通外接相机——已连接 GoPro 时
+/// 下发 Open GoPro Set Shutter 命令控制它录像（GoPro 是唯一开放第三方
+/// 快门的品牌），视频存在相机 SD 卡，需另行导入对齐；未连接相机时回退
+/// 手机后置摄像头录像。本页连接卡上的「开始/停止同步录像」按钮与首页
+/// 共用同一个全局控制器 [GoProRecorder]。Insta360 / DJI 不支持第三方
+/// 快门控制，请在品牌 App 内录像。
 ///
 /// 样式：深色 #121212 + 法拉利红 #E10600（走主题 primary，默认
 /// #E10600），与 App 一致；全部提示走 app_notice.dart 顶部弹窗，
@@ -87,8 +90,23 @@ CameraBrand identifyCameraBrand(Map<String, dynamic> dev) {
     'flow',
   ];
   if (insta.any(name.contains)) return CameraBrand.insta360;
-  const dji = ['dji', 'osmo', 'action 4', 'action 5', 'action4', 'action5'];
+  const dji = [
+    'dji',
+    'osmo',
+    'action 4',
+    'action 5',
+    'action 6',
+    'action4',
+    'action5',
+    'action6',
+    'nano',
+  ];
   if (dji.any(name.contains)) return CameraBrand.dji;
+  // 广播名为空时，FFF0 服务是 DJI 运动相机的可靠补充特征。
+  // 不按 FFF0 单独判定：大量 BLE 小家电也用 FFF0，会淹没相机列表。
+  if (name.isEmpty && uuids.any((u) => u.toLowerCase().contains('fff0'))) {
+    return CameraBrand.dji;
+  }
   return CameraBrand.unknown;
 }
 
@@ -128,13 +146,13 @@ String cameraBrandLabel(CameraBrand brand) => switch (brand) {
 String cameraConnectionLabel(CameraBrand brand) => switch (brand) {
   CameraBrand.gopro => 'BLE 直连',
   CameraBrand.insta360 => '向导连接',
-  CameraBrand.dji => '向导连接',
+  CameraBrand.dji => 'BLE 直连',
   CameraBrand.unknown => '未知品牌',
 };
 
-/// 是否只能走向导（Insta360 / DJI）：本 App 不直连该品牌相机。
+/// 是否只能走向导：Insta360 仍未适配；DJI 已支持 BLE 直连（配对+遥控）。
 bool cameraBrandIsGuideOnly(CameraBrand brand) =>
-    brand == CameraBrand.insta360 || brand == CameraBrand.dji;
+    brand == CameraBrand.insta360;
 
 CameraGuideBrand? cameraGuideBrandFor(CameraBrand brand) => switch (brand) {
   CameraBrand.insta360 => CameraGuideBrand.insta360,
@@ -194,7 +212,6 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
   String? _goproAddress;
   int? _goproBattery; // 仅当原生层回传带地址的电量事件时才有值，否则始终为 null。
   String? _connectingAddress;
-  bool _awaitingVersion = false;
 
   /// 本页状态与全局共享状态同步写（首页药丸实时显示）。
   void _setGoproStatus(DeviceLinkStatus s) {
@@ -203,87 +220,61 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
   }
 
   StreamSubscription<Map<String, dynamic>>? _devSub;
+  StreamSubscription<Map<String, dynamic>>? _btGpsSub;
   StreamSubscription<Map<String, dynamic>>? _dataSub;
+  VoidCallback? _goproStatusListener;
+
+  /// DJI 相机连接（独立于 GoPro 状态，两者不会同时连）。
+  final DjiCameraLink _dji = DjiCameraLink();
+  DjiLinkState _djiState = DjiLinkState.disconnected;
+  DjiCameraStatus _djiStatus = const DjiCameraStatus();
+  String? _djiAddress;
+  bool _djiBusy = false;
 
   @override
   void initState() {
     super.initState();
+    _dji.bindNotificationStream(Native.bleDataStream);
+    _dji.onState = (s) {
+      if (!mounted) return;
+      setState(() => _djiState = s);
+      updateCameraLinkStatus(
+        s == DjiLinkState.connected
+            ? DeviceLinkStatus.connected
+            : s == DjiLinkState.connecting || s == DjiLinkState.pairing
+                ? DeviceLinkStatus.connecting
+                : DeviceLinkStatus.disconnected,
+      );
+    };
+    _dji.onStatus = (st) {
+      if (!mounted) return;
+      setState(() => _djiStatus = st);
+    };
+    _dji.onLog = (m) {
+      if (mounted) {
+        showAppNotice(context, m, AppNoticeKind.info);
+      }
+    };
     _devSub = Native.bleDeviceStream.listen((e) {
-      final addr = (e['address'] ?? '').toString();
-      if (addr.isEmpty || !mounted) return;
-      setState(() {
-        _scanned.removeWhere((d) => d['address'] == addr);
-        _scanned.insert(0, e);
-      });
+      _addScanned(e);
+    }, onError: (_) {});
+    // 关键：无过滤 BLE 扫描（DJI Osmo 等不广播 FEA6 的相机走这条）的发现
+    // 事件发在 btGpsDeviceStream 而非 bleDeviceStream（当初为隔离 GPS 扫描
+    // 结果做的通道分离）。相机页若不监听这条，DJI 永远扫不到。这里只收
+    // type=ble 的设备，经典蓝牙 SPP / 扫描失败等事件仍留给 GPS 页。
+    _btGpsSub = Native.btGpsDeviceStream.listen((e) {
+      final type = (e['type'] ?? '').toString();
+      if (type == 'ble' || type.isEmpty) _addScanned(e);
     }, onError: (_) {});
     _dataSub = Native.bleDataStream.listen((e) {
       final type = (e['type'] ?? '').toString();
       final addr = (e['address'] ?? '').toString();
       if (!mounted) return;
-      if (type == 'connected') {
-        // 只认本页发起的 GoPro 连接：页级其它设备连接不翻本页状态。
-        if (_connectingAddress != null && _connectingAddress != addr) return;
-        if (addr.isNotEmpty) {
-          setState(() {
-            _goproAddress = addr;
-            _setGoproStatus(DeviceLinkStatus.connecting);
-          });
-        }
-      } else if (type == 'disconnected') {
-        if (_goproAddress == null) return;
-        setState(() {
-          _setGoproStatus(DeviceLinkStatus.disconnected);
-          _goproAddress = null;
-          _goproBattery = null;
-          _connectingAddress = null;
-          _awaitingVersion = false;
-        });
-        showAppNotice(
-          context,
-          'GoPro 已断开。',
-          AppNoticeKind.info,
-        );
-      } else if (type == 'bleNotification') {
-        // GoPro 响应特征 GP-0073：收到响应并解析通过才算连上，
-        // 之前只算“已下发查询”。
-        final cu = (e['characteristicUuid'] ?? '').toString().toLowerCase();
-        if (!cu.contains('0073')) return;
-        if (_goproAddress == null ||
-            (_connectingAddress != null &&
-                _connectingAddress != _goproAddress)) {
-          return;
-        }
-        final bytes =
-            (e['bytes'] as List?)?.map((v) => (v as num).toInt()).toList() ??
-            <int>[];
-        final resp = parseGoProCommandResponse(bytes, expectedCommandId: 0x51);
-        if (!mounted) return;
-        setState(() {
-          if (resp.ok) {
-            _setGoproStatus(DeviceLinkStatus.connected);
-            _awaitingVersion = false;
-            _connectingAddress = null;
-          } else {
-            _setGoproStatus(DeviceLinkStatus.unavailable);
-            _awaitingVersion = false;
-            _connectingAddress = null;
-          }
-        });
-        showAppNotice(
-          context,
-          S
-              .of(context)
-              .t(
-                resp.ok
-                    ? 'GoPro 已连接。'
-                    : 'GoPro 响应解析失败：${resp.error ?? '未知原因'}。',
-                resp.ok
-                    ? 'GoPro connected.'
-                    : 'Failed to parse GoPro response: ${resp.error ?? 'unknown reason'}.',
-              ),
-          resp.ok ? AppNoticeKind.success : AppNoticeKind.error,
-        );
-      } else if (type == 'battery' && addr.isNotEmpty) {
+      // v1.8.9：GoPro 已改走独立相机 GATT 通道，其连接/响应/快门状态全部
+      // 由 GoProRecorder 内部处理（含 source:'camera' 的通知过滤）。本页
+      // 不再从主 gatt 的 connected/disconnected/0073 事件改 GoPro 状态——
+      // 那些事件现在属于遥测硬件或 DJI，误用会互相踩状态。
+      if (type == 'battery' && addr.isNotEmpty) {
         // 原生层目前的 battery 事件不带 address（见 MainActivity），
         // 这里只在带 address 且与已连 GoPro 一致时记录；不带 address
         // 时不乱贴到某台设备。
@@ -293,6 +284,11 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
         }
       }
     }, onError: (_) {});
+    // v1.8.9：GoPro 状态由全局 recorder 统一维护（独立相机通道），
+    // 本页只镜像它的状态到 UI，不再自己解析 GATT 事件。
+    _goproStatusListener = _syncGoproFromRecorder;
+    GoProRecorder.instance.status.addListener(_goproStatusListener!);
+    _syncGoproFromRecorder();
     // 紧凑模式（设备中心底部面板）：打开即开始扫描，省掉再点一次。
     if (widget.compact) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -301,11 +297,46 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
     }
   }
 
+  /// 两条扫描流（页级 bleDeviceStream + 无过滤 btGpsDeviceStream）的设备
+  /// 统一按地址去重入列表，新的结果插到最前。
+  void _addScanned(Map<String, dynamic> e) {
+    final addr = (e['address'] ?? '').toString();
+    if (addr.isEmpty || !mounted) return;
+    setState(() {
+      _scanned.removeWhere((d) => d['address'] == addr);
+      _scanned.insert(0, e);
+    });
+  }
+
+  /// 把全局 GoPro recorder 的连接状态镜像到本页 UI。
+  void _syncGoproFromRecorder() {
+    if (!mounted) return;
+    final rec = GoProRecorder.instance;
+    final status = rec.status.value;
+    final linkStatus = switch (status) {
+      'connected' => DeviceLinkStatus.connected,
+      'connecting' => DeviceLinkStatus.connecting,
+      _ => DeviceLinkStatus.disconnected,
+    };
+    setState(() {
+      _setGoproStatus(linkStatus);
+      _goproAddress = status == 'connected' ? rec.address : null;
+      if (status == 'disconnected') {
+        _connectingAddress = null;
+      }
+    });
+  }
+
   @override
   void dispose() {
     if (_scanning) Native.stopBleScan().catchError((_) {});
     _devSub?.cancel();
+    _btGpsSub?.cancel();
     _dataSub?.cancel();
+    if (_goproStatusListener != null) {
+      GoProRecorder.instance.status.removeListener(_goproStatusListener!);
+    }
+    _dji.dispose();
     super.dispose();
   }
 
@@ -384,8 +415,11 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
     }
   }
 
-  /// 一次扫完：GoPro 走 FEA6 过滤扫描，Insta360 / DJI 不广播 FEA6，
-  /// 走无过滤扫描按名称识别；结果进同一列表，按地址去重。
+  /// 一次扫完：统一用无过滤扫描。GoPro 的 FEA6 广播服务 UUID 会出现在
+  /// 无过滤扫描的 serviceUuids 里，DJI Osmo（空名 + FFF0）也只能靠无过滤
+  /// 扫描发现。原来先起 FEA6 过滤扫描再起无过滤扫描，两个不同 callback 在
+  /// Android 上第二次会 ALREADY_STARTED 失败，导致 DJI 那条永远不工作。
+  /// 发现事件经 btGpsDeviceStream + bleDeviceStream 两路进同一列表按地址去重。
   /// 原生单 GATT 与扫描说明见 device_center.dart。
   Future<void> _toggleScan() async {
     final s = S.of(context);
@@ -409,7 +443,9 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
       return;
     }
     try {
-      await Native.scanBleWithServices([goproAdvertisedServiceUuid]);
+      // 先停掉可能残留的过滤扫描（bleScanCallback），再起单一无过滤扫描，
+      // 避免 ALREADY_STARTED 让无过滤扫描静默失败。
+      await Native.stopBleScan();
       final unfilteredOk = await Native.scanBleUnfiltered();
       if (!mounted) return;
       setState(() {
@@ -461,7 +497,76 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
     }
     if (cam.brand == CameraBrand.gopro) {
       await _connectGoPro(cam);
+      return;
     }
+    if (cam.brand == CameraBrand.dji) {
+      await _connectDji(cam);
+    }
+  }
+
+  /// DJI 连接：BLE 直连 + 配对。配对成功后弹出遥控面板。
+  Future<void> _connectDji(ScannedCamera cam) async {
+    if (_djiBusy) return;
+    setState(() => _djiBusy = true);
+    try {
+      if (_djiState == DjiLinkState.connected && _djiAddress == cam.address) {
+        _showDjiRemoteSheet();
+        return;
+      }
+      if (_goproStatus != DeviceLinkStatus.disconnected) {
+        await _disconnectGoPro();
+      }
+      final result = await _dji.connect(cam.address);
+      if (!mounted) return;
+      if (!result.ok) {
+        showAppNotice(
+          context,
+          S.of(context).t('大疆相机连接失败：${result.error}',
+              'DJI camera connection failed: ${result.error}'),
+          AppNoticeKind.warning,
+        );
+        return;
+      }
+      setState(() => _djiAddress = cam.address);
+      if (_djiState == DjiLinkState.awaitingApproval) {
+        // 首次配对：告诉用户去相机屏幕点同意，然后后台等待。
+        showAppNotice(
+          context,
+          S.of(context).t('请在相机屏幕点击“同意”完成配对',
+              'Tap "Approve" on the camera screen to finish pairing'),
+          AppNoticeKind.info,
+        );
+        final ok = await _dji.waitApproval();
+        if (!mounted) return;
+        if (!ok) {
+          showAppNotice(
+            context,
+            S.of(context).t('等待配对同意超时，请重试', 'Pairing approval timed out; retry'),
+            AppNoticeKind.warning,
+          );
+          return;
+        }
+      }
+      _showDjiRemoteSheet();
+    } finally {
+      if (mounted) setState(() => _djiBusy = false);
+    }
+  }
+
+  void _showDjiRemoteSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => DjiRemoteSheet(
+        link: _dji,
+        initial: _dji.status,
+        onDisconnect: () {
+          _dji.disconnect();
+          if (mounted) setState(() => _djiAddress = null);
+        },
+      ),
+    );
   }
 
   /// GoPro 连接：先 connectBle，再订阅响应特征 GP-0073，最后下发 Get Version
@@ -481,138 +586,49 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
       }
       return;
     }
-    // 原生单 GATT：一次只能连一台 BLE 设备，连新设备先断开旧的。
-    if (_goproAddress != null && _goproAddress != address) {
-      try {
-        await Native.disconnectBle();
-      } catch (e, st) { CrashLog.ignore(e, st); }
-      if (!mounted) return;
-      setState(() {
-        _setGoproStatus(DeviceLinkStatus.disconnected);
-        _goproAddress = null;
-        _goproBattery = null;
-        _connectingAddress = null;
-        _awaitingVersion = false;
-      });
-    }
+    // v1.8.9：GoPro 连接验证由 recorder 在独立相机 GATT 通道上完成，
+    // 不碰遥测硬件占用的主 gatt——两者现在可以真正同时在线。
     setState(() {
       _setGoproStatus(DeviceLinkStatus.connecting);
       _connectingAddress = address;
-      _goproAddress = address;
     });
     showAppNotice(
       context,
       s.t('正在连接 GoPro（$address）…', 'Connecting to GoPro ($address)…'),
       AppNoticeKind.info,
     );
-    try {
-      await Native.setBleAutoReconnect(true);
-      await Native.connectBle(address);
-      final sub = await Native.subscribeBleCharacteristic(
-        address,
-        goproAdvertisedServiceUuid,
-        goproCommandResponseUuid,
-      );
-      if ((sub['ok'] as bool?) != true) {
-        if (!mounted) return;
-        setState(() {
-          _setGoproStatus(DeviceLinkStatus.unavailable);
-          _connectingAddress = null;
-          _awaitingVersion = false;
-        });
-        showAppNotice(
-          context,
-          s.t(
-            'GoPro 响应订阅失败：${sub['error'] ?? 'unknown'}。请确认相机已开机。',
-            'Failed to subscribe to GoPro responses: ${sub['error'] ?? 'unknown'}. Make sure the camera is on.',
-          ),
-          AppNoticeKind.error,
-        );
-        return;
-      }
-      final r = await Native.writeBleCharacteristic(
-        address,
-        goproAdvertisedServiceUuid,
-        goproCommandWriteUuid,
-        buildGoProGetVersion(),
-      );
-      if (!mounted) return;
-      if ((r['ok'] as bool?) == true) {
-        setState(() => _awaitingVersion = true);
-        showAppNotice(
-          context,
-          s.t(
-            '正在等待 GoPro 响应，收到后才算连上。',
-            'Waiting for the GoPro response; it counts as connected only after that.',
-          ),
-          AppNoticeKind.info,
-        );
-        Future.delayed(const Duration(seconds: 15), () {
-          if (!mounted) return;
-          if (_awaitingVersion && _goproAddress == address) {
-            // 超时必须复位状态，否则 UI 永远停在“连接中”，用户无法重试。
-            setState(() {
-              _awaitingVersion = false;
-              _connectingAddress = null;
-              _setGoproStatus(DeviceLinkStatus.unavailable);
-            });
-            showAppNotice(
-              context,
-              S
-                  .of(context)
-                  .t(
-                    'GoPro 未响应（可能固件版本差异或被其它 App 占用）：'
-                        '请确认相机已开机、蓝牙已打开，点“断开”后重试，'
-                        '或在相机端关闭再开启 Wi-Fi / 蓝牙。',
-                    'No GoPro response (possibly a firmware difference or in use by another app): '
-                        'make sure the camera is on and Bluetooth is enabled, tap Disconnect and retry, '
-                        'or toggle Wi-Fi / Bluetooth on the camera.',
-                  ),
-              AppNoticeKind.warning,
-            );
-          }
-        });
-      } else {
-        setState(() {
-          _setGoproStatus(DeviceLinkStatus.unavailable);
-          _connectingAddress = null;
-          _awaitingVersion = false;
-        });
-        showAppNotice(
-          context,
-          s.t(
-            'GoPro 查询下发失败：${r['error'] ?? 'unknown'}。',
-            'Failed to send GoPro query: ${r['error'] ?? 'unknown'}.',
-          ),
-          AppNoticeKind.error,
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
+    final result = await GoProRecorder.instance.connect(address);
+    if (!mounted) return;
+    if (!result.ok) {
       setState(() {
         _setGoproStatus(DeviceLinkStatus.unavailable);
         _connectingAddress = null;
-        _awaitingVersion = false;
       });
       showAppNotice(
         context,
-        s.t('GoPro 连接失败：$e', 'GoPro connection failed: $e'),
-        AppNoticeKind.error,
+        s.t(
+          'GoPro 连接失败：${result.error ?? 'unknown'}。请确认相机已开机、蓝牙已打开，'
+              '且未被其它 App 占用（如 GoPro Quik）。',
+          'GoPro connection failed: ${result.error ?? 'unknown'}. Make sure the camera is on, '
+              'Bluetooth is enabled, and it is not in use by another app (e.g. GoPro Quik).',
+        ),
+        AppNoticeKind.warning,
       );
+      return;
     }
+    showAppNotice(
+      context,
+      s.t('GoPro 已连接。', 'GoPro connected.'),
+      AppNoticeKind.success,
+    );
   }
 
   Future<void> _disconnectGoPro() async {
-    try {
-      await Native.disconnectBle();
-    } catch (e, st) { CrashLog.ignore(e, st); }
+    await GoProRecorder.instance.disconnect();
     if (!mounted) return;
     setState(() {
-      _setGoproStatus(DeviceLinkStatus.disconnected);
-      _goproAddress = null;
       _goproBattery = null;
       _connectingAddress = null;
-      _awaitingVersion = false;
     });
     showAppNotice(
       context,
@@ -621,22 +637,43 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
     );
   }
 
-  /// “开始同步录像”占位：目前没有可复用的外接相机同步录像入口。
-  /// 本 App 现有的同步视频只录手机后置摄像头；GoPro 快门命令
-  /// 待真机验证，不下发。点按只说明状态，不编一个假的录像启动。
-  void _syncRecordingPlaceholder() {
-    showAppNotice(
-      context,
-      S
-          .of(context)
-          .t(
-            '同步录像尚未接入：同步视频目前只录手机后置摄像头。'
-                'Insta360 / DJI 请在品牌 App 内录像。',
-            'Synced recording is not available yet: synced video currently records only the phone\'s rear camera. '
-                'Use the branded app to record on Insta360 / DJI.',
-          ),
-      AppNoticeKind.warning,
-    );
+  /// 开始 / 停止 GoPro 同步录像：下发 Open GoPro Set Shutter 命令。
+  /// 只有 GoPro 支持第三方快门控制；Insta360 / DJI 不在这里提供假按钮。
+  /// 视频存在相机 SD 卡，本 App 不并入行程视频，需另行导入对齐。
+  Future<void> _toggleGoProRecording() async {
+    final s = S.of(context);
+    final rec = GoProRecorder.instance;
+    if (!rec.isConnected) {
+      showAppNotice(
+        context,
+        s.t('请先连接 GoPro 再控制录像。', 'Connect a GoPro first to control recording.'),
+        AppNoticeKind.warning,
+      );
+      return;
+    }
+    final recording = rec.recording.value;
+    final result = recording
+        ? await rec.stopRecording()
+        : await rec.startRecording();
+    if (!mounted) return;
+    if (result.ok) {
+      setState(() {}); // 刷新按钮文案（录制中 / 开始）
+      showAppNotice(
+        context,
+        recording
+            ? s.t('已停止 GoPro 录像。', 'GoPro recording stopped.')
+            : s.t('GoPro 已开始录像（存于相机 SD 卡）。',
+                'GoPro recording started (saved to camera SD card).'),
+        AppNoticeKind.success,
+      );
+    } else {
+      showAppNotice(
+        context,
+        s.t('录像控制失败：${result.error ?? '未知原因'}',
+            'Recording control failed: ${result.error ?? 'unknown'}'),
+        AppNoticeKind.error,
+      );
+    }
   }
 
   @override
@@ -649,20 +686,55 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
         : const Iterable<ScannedCamera>.empty();
     final connectedCam = connected.isEmpty ? null : connected.first;
     final s = S.of(context);
+    // 中部聚焦扫描台的状态/标题/按钮三件套，compact 与独立页共用一套文案。
+    final scanStage = DeviceScanStage(
+      title: s.t('连接运动相机', 'Connect camera'),
+      statusLine: _scanning
+          ? s.t('正在扫描附近相机…', 'Scanning nearby cameras…') +
+                (_unfilteredLimited
+                    ? s.t(
+                        ' 部分相机可能看不到，请打开蓝牙权限。',
+                        ' Some cameras may be missing. Check Bluetooth permission.',
+                      )
+                    : '')
+          : _scanSummary(),
+      icon: Icons.videocam,
+      scanning: _scanning,
+      scanLabel: s.t('扫描相机', 'Scan cameras'),
+      stopLabel: s.t('停止扫描', 'Stop'),
+      onScanToggle: _toggleScan,
+      permNotice: _permNotice,
+      onOpenSettings: () => Native.openAppSettings(),
+    );
+    if (widget.compact) {
+      // 底部面板：动画居中在页面中部，状态文字/按钮在动画正下方；
+      // 扫到的设备行下沉到底部列表，不再在顶部堆步骤条与空态卡片。
+      return Column(
+        children: [
+          Expanded(child: Center(child: scanStage)),
+          if (cameras.isNotEmpty)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 220),
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                children: [
+                  for (final cam in cameras) _cameraRow(cam, connectedCam),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
     final body = ListView(
-      padding: widget.compact
-          ? const EdgeInsets.fromLTRB(16, 0, 16, 24)
-          : withAppBarTopInset(context, const EdgeInsets.all(16)),
+      padding: withAppBarTopInset(context, const EdgeInsets.all(16)),
       children: [
-        // 大卡片：扫描入口 + 扫描动画（转圈 + 波纹），共用组件，
-        // 与外接 GPS 页同一套样式。
+        // 独立相机页仍用横向扫描卡（与外接 GPS 独立页同一套）。
         DeviceScanCard(
-          // compact = 底部面板内嵌，去掉外层卡片框，避免卡片套卡片。
-          flat: widget.compact,
           title: s.t('连接运动相机', 'Connect camera'),
           description: s.t(
-            'GoPro 走 BLE 直连，Insta360 / DJI 走向导。不用先选品牌，点行即连。',
-            'GoPro uses BLE. Insta360 / DJI use a guide. Tap a row.',
+            'GoPro / DJI 运动相机走 BLE 直连，Insta360 走向导。点行即连。',
+            'GoPro / DJI cameras use BLE. Insta360 uses a guide. Tap a row.',
           ),
           icon: Icons.videocam,
           scanning: _scanning,
@@ -732,15 +804,26 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _syncRecordingPlaceholder,
-                    icon: const Icon(Icons.fiber_manual_record, size: 18),
-                    label: Text(
-                      s.t(
-                        '开始同步录像（待接入）',
-                        'Start synced recording (coming soon)',
+                ValueListenableBuilder<bool>(
+                  valueListenable: GoProRecorder.instance.recording,
+                  builder: (_, recording, __) => SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _toggleGoProRecording,
+                      style: FilledButton.styleFrom(
+                        backgroundColor:
+                            recording ? Colors.red.shade700 : null,
+                      ),
+                      icon: Icon(
+                        recording
+                            ? Icons.stop_circle
+                            : Icons.fiber_manual_record,
+                        size: 18,
+                      ),
+                      label: Text(
+                        recording
+                            ? s.t('停止同步录像', 'Stop synced recording')
+                            : s.t('开始同步录像', 'Start synced recording'),
                       ),
                     ),
                   ),
@@ -748,8 +831,8 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
                 const SizedBox(height: 4),
                 Text(
                   s.t(
-                    '同步录像尚未接入：同步视频目前只录手机后置摄像头。',
-                    'Synced recording is not available yet: synced video currently records only the phone\'s rear camera.',
+                    '录像存于相机 SD 卡；本 App 不自动并入行程，需另行导入对齐。',
+                    'Recording is saved to the camera SD card; import it separately to align with the trip.',
                   ),
                   style: const TextStyle(color: Colors.white54, fontSize: 11),
                 ),
@@ -759,7 +842,6 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
         ],
       ],
     );
-    if (widget.compact) return body;
     return Scaffold(
       backgroundColor: const Color(0xFF121212),
       extendBodyBehindAppBar: true,
@@ -780,10 +862,16 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
   Widget _cameraRow(ScannedCamera cam, ScannedCamera? connectedCam) {
     final isGuide = cameraBrandIsGuideOnly(cam.brand);
     final isUnknown = cam.brand == CameraBrand.unknown;
-    final isConnecting =
-        cam.brand == CameraBrand.gopro && _connectingAddress == cam.address;
-    final isConnected =
-        connectedCam != null && connectedCam.address == cam.address;
+    final isConnecting = cam.brand == CameraBrand.gopro
+        ? _connectingAddress == cam.address
+        : cam.brand == CameraBrand.dji && _djiAddress == cam.address &&
+            (_djiState == DjiLinkState.connecting ||
+                _djiState == DjiLinkState.pairing ||
+                _djiState == DjiLinkState.awaitingApproval);
+    final isConnected = connectedCam != null && connectedCam.address == cam.address ||
+        (cam.brand == CameraBrand.dji &&
+            _djiState == DjiLinkState.connected &&
+            _djiAddress == cam.address);
     final guide = isGuide
         ? cameraGuides[cameraGuideBrandFor(cam.brand)!]
         : null;
@@ -812,7 +900,13 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
               ? s.t(' · 需向导', ' · guide')
               : isUnknown
               ? s.t(' · 未适配', ' · unsupported')
-              : s.t(' · 可直连', ' · direct')}',
+              : cam.brand == CameraBrand.dji &&
+                      _djiAddress == cam.address &&
+                      _djiState == DjiLinkState.connected
+                  ? _djiStatus.recording == true
+                      ? s.t(' · 录制中', ' · recording')
+                      : s.t(' · 已连接', ' · connected')
+                  : s.t(' · 可直连', ' · direct')}',
       actionLabel: isGuide
           ? s.t('配对', 'Pair')
           : isUnknown
@@ -827,7 +921,8 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
 
   String _connectionBadge(S s, CameraBrand brand) => switch (brand) {
     CameraBrand.gopro => s.t('BLE 直连', 'BLE direct'),
-    CameraBrand.insta360 || CameraBrand.dji => s.t('向导连接', 'Guided'),
+    CameraBrand.insta360 => s.t('向导连接', 'Guided'),
+    CameraBrand.dji => s.t('BLE 直连', 'BLE direct'),
     CameraBrand.unknown => s.t('未知品牌', 'Unknown brand'),
   };
 }

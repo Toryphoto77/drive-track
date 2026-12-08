@@ -4,19 +4,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('v1.1.0 encyclopedia still has 21 tracks', () {
-    expect(encyclopediaTracks.length, 21);
-    expect(
-      encyclopediaTracks.map((t) => t.id).toSet().length,
-      21,
-      reason: 'track ids must be unique',
-    );
-  });
+  test(
+    'encyclopedia has 21 curated + 64 global extras, ids unique',
+    () {
+      expect(encyclopediaTracks.length, 85);
+      expect(
+        encyclopediaTracks.map((t) => t.id).toSet().length,
+        85,
+        reason: 'track ids must be unique',
+      );
+    },
+  );
 
-  test('v1.1.0 all 21 tracks have a guide entry', () {
+  test('all curated tracks have a detailed guide; extras fall back safely', () {
     expect(trackGuides.length, 21);
-    for (final t in encyclopediaTracks) {
+    for (final t in encyclopediaTracks.take(21)) {
       expect(trackGuides.containsKey(t.id), isTrue, reason: t.id);
+    }
+    // v1.8.8-test99：全球名录补充条目无详情稿，guideFor 必须兜底不崩。
+    for (final t in encyclopediaTracks.skip(21)) {
+      final g = guideFor(t);
+      expect(g.historyParagraphs, isNotEmpty, reason: t.id);
+      expect(g.sources, isNotEmpty, reason: t.id);
     }
   });
 

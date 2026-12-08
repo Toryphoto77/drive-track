@@ -60,6 +60,13 @@ class TimedPoint {
   /// 气压/融合高度（m），用于校验过线点高度一致性。
   final double? altM;
 
+  /// 定位质量（可选）：参与解算卫星数、水平精度（m）、速度精度（m/s）。
+  /// 三者都缺时不判低质量，行为与旧版本完全一致；有数据才参与圈速
+  /// 质量门控，绝把 null 当成 0。
+  final int? satCount;
+  final double? hAccM;
+  final double? speedAcc;
+
   const TimedPoint({
     required this.timeMs,
     required this.lat,
@@ -69,7 +76,25 @@ class TimedPoint {
     this.rollDeg,
     this.pitchDeg,
     this.altM,
+    this.satCount,
+    this.hAccM,
+    this.speedAcc,
   });
+
+  /// 有任一质量数据且该项低于 VBOX 同档门槛时为低质量点。
+  /// 缺数据不判：不能因为老行程没有质量字段就整场标低质量。
+  bool get isLowQuality {
+    if (satCount == null && hAccM == null && speedAcc == null) return false;
+    if (satCount != null && satCount! < LapTimer.minSatForTiming) return true;
+    if (hAccM != null && hAccM! > LapTimer.maxHAccForTimingM) return true;
+    if (speedAcc != null && speedAcc! > LapTimer.maxSpeedAccForTiming) {
+      return true;
+    }
+    return false;
+  }
+
+  bool get hasQualityData =>
+      satCount != null || hAccM != null || speedAcc != null;
 }
 
 /// 一个经纬度点（起终点 / 分段点）。
@@ -187,6 +212,14 @@ double _centerlineTotalLengthM(List<GeoPoint> centerline) {
   return total;
 }
 
+/// 圈级定位质量判定（纯函数，便于单测）：
+/// 有质量数据的点不足时一律不判；低质量占比超过
+/// [LapTimer.maxLowQualityFraction] 时整圈标注但不删圈。
+bool lapQualityLow(int qualityPoints, int lowPoints) {
+  if (qualityPoints <= 0) return false;
+  return lowPoints / qualityPoints > LapTimer.maxLowQualityFraction;
+}
+
 /// 一圈的种类：
 /// - [flying]：飞驰圈（本圈内未穿越维修区出 / 入口线）；
 /// - [outLap]：出站圈（本圈内穿越过维修区出口线）；
@@ -224,6 +257,12 @@ class Lap {
   ///   小于应有段数，调用方按实际长度显示，不得脑补。
   final List<int> sectorsMs;
 
+  /// 低质量圈：本圈有质量数据的点里，卫星数 / 水平精度 / 速度精度
+  /// 低于门槛的比例超过 [LapTimer.maxLowQualityFraction]。
+  /// 圈速仍保留备查，但不进最佳圈、圈速榜与稳定性统计
+  /// （与 [dwellNotCounted] 同一处理，界面须标“定位质量低”）。
+  final bool qualityLow;
+
   /// 圈种：默认 [LapKind.flying]；完圈时由 [LapTimer]
   /// 按本圈内是否穿越过维修区出 / 入口线定（出站圈优先于进站圈）。
   final LapKind kind;
@@ -237,11 +276,13 @@ class Lap {
     required this.dwellNotCounted,
     this.ruleNotCounted = false,
     required this.sectorsMs,
+    this.qualityLow = false,
     this.kind = LapKind.flying,
   });
 
-  /// 是否计入成绩（未停留且未被用户规则排除的圈才计入）。
-  bool get counted => !dwellNotCounted && !ruleNotCounted;
+  /// 是否计入成绩（未停留、未被规则排除、定位质量达标才计入）。
+  bool get counted =>
+      !dwellNotCounted && !ruleNotCounted && !qualityLow;
 
   Map<String, dynamic> toJson() => {
     'n': number,
@@ -251,6 +292,7 @@ class Lap {
     'paused': pausedMs,
     'dwell': dwellNotCounted,
     'rule': ruleNotCounted,
+    'qlo': qualityLow,
     'sec': sectorsMs,
     'k': switch (kind) {
       LapKind.flying => 'flying',
@@ -267,6 +309,7 @@ class Lap {
     pausedMs: (j['paused'] as num?)?.toInt() ?? 0,
     dwellNotCounted: (j['dwell'] as bool?) ?? false,
     ruleNotCounted: (j['rule'] as bool?) ?? false,
+    qualityLow: (j['qlo'] as bool?) ?? false,
     sectorsMs: ((j['sec'] as List?) ?? [])
         .map((e) => (e as num).toInt())
         .toList(),
@@ -409,6 +452,16 @@ class LapTimer {
   static const double maxAttitudeJumpDeg = 25;
   static const double maxBaroJumpM = 8;
   static const double assistRadiusFactor = 0.6;
+
+  // --- 定位质量门控（与 VBOX Velocity/Position Quality 同口径） ---
+  /// 参与解算卫星数下限；低于此值视为低质量点。
+  static const int minSatForTiming = 8;
+  /// 水平精度上限（m）。
+  static const double maxHAccForTimingM = 20;
+  /// 速度精度上限（m/s）；2 m/s ≈ 7.2 km/h，超过不能标称赛道精度。
+  static const double maxSpeedAccForTiming = 2.0;
+  /// 一圈内低质量点占比超过此值时整圈标注低质量、不计成绩。
+  static const double maxLowQualityFraction = 0.3;
 
   /// 上一次有效过线时的气压/融合高度；null = 尚无可比基准。
   double? _lastCrossingAltM;
@@ -586,6 +639,10 @@ class LapTimer {
   bool _dwellInCurrentLap = false;
   int? _lowSpeedSinceMs;
   final List<int> _sectorSplitElapsed = [];
+
+  // 本圈质量统计：只数「有质量数据」的点，全无数据的老行程不判低质量。
+  int _qualityPointsCurrentLap = 0;
+  int _lowQualityPointsCurrentLap = 0;
 
   // --- 维修区检测状态 ---
   /// 是否正在维修区内（穿越入口线后、出口线前，与圈无关）。
@@ -827,6 +884,13 @@ class LapTimer {
 
     // 1) 停车 / 恢复判定（用当前点速度与时间戳；暂停时长在取值时统一扣除）。
     _updateDwell(p);
+
+    // 1.5) 定位质量统计：只数圈内有质量数据的点。没有质量字段的老行程
+    // 一律不判，避免把兼容性数据整场标成低质量。
+    if (_lapStartMs != null && p.hasQualityData) {
+      _qualityPointsCurrentLap++;
+      if (p.isLowQuality) _lowQualityPointsCurrentLap++;
+    }
 
     // 2) 维修区出入线穿越判定：复用越线 machinery
     // （[_crossingTimeMs]），在起终点判定之前跑，使同一点同时
@@ -1070,6 +1134,8 @@ class LapTimer {
     _sectorCrossed.addAll(List.filled(sectorPoints.length, false));
     _crossedPitInCurrentLap = false;
     _crossedPitOutCurrentLap = false;
+    _qualityPointsCurrentLap = 0;
+    _lowQualityPointsCurrentLap = 0;
     _resetSectorSpeeds();
   }
 
@@ -1089,6 +1155,10 @@ class LapTimer {
     final paused = _effectivePausedMs(endMs);
     final duration = endMs - start - paused;
     final sectors = _buildSectors(duration);
+    final qualityLow = lapQualityLow(
+      _qualityPointsCurrentLap,
+      _lowQualityPointsCurrentLap,
+    );
     // 圈种：本圈内穿越过出口线 → 出站圈；否则本圈内
     // 穿越过入口线 → 进站圈；否则飞驰圈。同圈双穿时出站圈优先。
     // 停车 30 秒自动暂停与 dwellNotCounted 规则原样保留。
@@ -1110,6 +1180,7 @@ class LapTimer {
             (kind == LapKind.outLap && !countOutLaps) ||
             (kind == LapKind.inLap && !countInLaps),
         sectorsMs: sectors,
+        qualityLow: qualityLow,
         kind: kind,
       ),
     );

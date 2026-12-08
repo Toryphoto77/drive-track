@@ -53,6 +53,56 @@ void main() {
       );
     });
 
+    test('无过滤扫描发现的空名 DJI（btGpsDeviceStream ble 事件）能进候选列表', () {
+      // 回归：DJI Osmo 不广播 FEA6，只能靠无过滤扫描发现；其事件走
+      // btGpsDeviceStream（type=ble），空名 + FFF0。相机页必须把它当作 DJI
+      // 候选，而不是 unknown 被过滤掉。
+      final scanEvent = <String, dynamic>{
+        'type': 'ble',
+        'address': 'AA:BB:CC:DD:EE:FF',
+        'name': '',
+        'rssi': -55,
+        'serviceUuids': ['0000fff0-0000-1000-8000-00805f9b34fb'],
+      };
+      final cam = ScannedCamera.fromScan(scanEvent);
+      expect(cam.brand, CameraBrand.dji);
+      expect(cam.address, 'AA:BB:CC:DD:EE:FF');
+      // 与相机页 _cameras 的过滤条件一致：品牌非 unknown 即可进列表。
+      expect(cam.brand != CameraBrand.unknown || looksLikeActionCamera(cam.name),
+          isTrue);
+    });
+
+    test('DJI Action 6 / Nano names and empty-name FFF0 are identified', () {
+      for (final name in ['OSMO ACTION 6', 'DJI Nano', 'Action6-1234']) {
+        expect(
+          identifyCameraBrand({
+            'address': 'AA:BB:CC:DD:EE:06',
+            'name': name,
+            'serviceUuids': <String>[],
+          }),
+          CameraBrand.dji,
+          reason: name,
+        );
+      }
+      // FFF0 + 空名 → DJI；FFF0 + 普通设备名 → 仍未知，避免列表被小家电淹没。
+      expect(
+        identifyCameraBrand({
+          'address': 'AA:BB:CC:DD:EE:07',
+          'name': '',
+          'serviceUuids': ['0000fff0-0000-1000-8000-00805f9b34fb'],
+        }),
+        CameraBrand.dji,
+      );
+      expect(
+        identifyCameraBrand({
+          'address': 'AA:BB:CC:DD:EE:08',
+          'name': 'Smart Lamp',
+          'serviceUuids': ['0000fff0-0000-1000-8000-00805f9b34fb'],
+        }),
+        CameraBrand.unknown,
+      );
+    });
+
     test('unrecognized device is unknown and never a camera', () {
       expect(
         identifyCameraBrand({
@@ -75,10 +125,11 @@ void main() {
     test('connection labels never fake direct connect for guide brands', () {
       expect(cameraConnectionLabel(CameraBrand.gopro), 'BLE 直连');
       expect(cameraConnectionLabel(CameraBrand.insta360), '向导连接');
-      expect(cameraConnectionLabel(CameraBrand.dji), '向导连接');
+      // v1.8.8-test95：DJI 已支持 BLE 直连（配对+遥控），不再标为向导。
+      expect(cameraConnectionLabel(CameraBrand.dji), 'BLE 直连');
       expect(cameraBrandIsGuideOnly(CameraBrand.gopro), isFalse);
       expect(cameraBrandIsGuideOnly(CameraBrand.insta360), isTrue);
-      expect(cameraBrandIsGuideOnly(CameraBrand.dji), isTrue);
+      expect(cameraBrandIsGuideOnly(CameraBrand.dji), isFalse);
       expect(cameraGuideBrandFor(CameraBrand.gopro), isNull);
       expect(
         cameraGuideBrandFor(CameraBrand.insta360),
@@ -94,10 +145,8 @@ void main() {
         cameraGuides[CameraGuideBrand.insta360]!.connectionSummary,
         contains('本 App 目前不直连相机'),
       );
-      expect(
-        cameraGuides[CameraGuideBrand.dji]!.connectionSummary,
-        contains('本 App 目前不直连相机'),
-      );
+      // DJI 向导页保留为“用 Mimo 导出”的备用路径；主路径已是 BLE 直连。
+      expect(cameraGuides.containsKey(CameraGuideBrand.dji), isTrue);
     });
 
     test('ScannedCamera.fromScan keeps address / name / rssi', () {

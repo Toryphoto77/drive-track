@@ -249,7 +249,7 @@ class HighlightDetector {
     int? sessionBestIdx;
     for (var i = 0; i < laps.length; i++) {
       final l = laps[i];
-      if (l.dwellNotCounted) continue;
+      if (!l.counted) continue;
       if (sessionBest == null || l.durationMs < sessionBest) {
         sessionBest = l.durationMs;
         sessionBestIdx = i;

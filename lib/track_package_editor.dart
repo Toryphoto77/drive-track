@@ -35,8 +35,11 @@ import 'package:flutter/material.dart';
 
 import 'app_bar_style.dart';
 import 'app_notice.dart';
+import 'dt_page_route.dart';
 import 'satellite_tiles.dart';
 import 'track_library.dart';
+import 'track_sector_data.dart';
+import 'track_sector_workbench_page.dart';
 import 'track_timing.dart';
 
 /// 准星相对手指的上移距离（px）：手指按住时准星不被盖住。
@@ -396,6 +399,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
   late GeoPoint? _pitIn;
   late GeoPoint? _pitOut;
   late List<GeoPoint> _sectors;
+  String? _sectorNoteOverride;
   _EditTool _tool = _EditTool.start;
   GeoPoint? _lastTap;
   final _latCtrl = TextEditingController();
@@ -464,6 +468,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
     _pitIn = widget.package.pitIn;
     _pitOut = widget.package.pitOut;
     _sectors = List.of(widget.package.sectorPoints);
+    _sectorNoteOverride = null;
     _satelliteEnabled = widget.initialSatelliteOn;
   }
 
@@ -529,6 +534,7 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
     _pitIn = s.pitIn;
     _pitOut = s.pitOut;
     _sectors = List.of(s.sectors);
+    _sectorNoteOverride = null;
     _selected = null;
     _lastTap = null;
   }
@@ -868,17 +874,39 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
     });
   }
 
+  /// 赛道资源分段候选：A 本机多圈 / B 中心线几何。
+  /// 候选页确认后写入本机证据，并把 gate 点回填编辑器，用户按“保存”
+  /// 才真正落到赛道包。
+  Future<void> _openSectorCandidates() async {
+    final data = await Navigator.of(context).push<TrackSectorData>(
+      DtPageRoute(
+        builder: (_) => TrackSectorWorkbenchPage(package: widget.package),
+      ),
+    );
+    if (data == null || !mounted) return;
+    final gates = data.gates.where((g) => g.kind == 'split').toList();
+    if (gates.isEmpty) return;
+    _pushUndo();
+    setState(() {
+      _sectors = gates.map((g) => g.point).toList();
+      _sectorNoteOverride =
+          '${data.sourceLabel}：${data.note}（置信度 ${((data.confidence ?? 0) * 100).round()}%）';
+      _selected = null;
+    });
+  }
+
   void _save() {
     final lengthM = _centerline.length >= 2
         ? polylineLengthM(_centerline).round()
         : widget.package.lengthM;
     // 实测替换规则：用户改动了分段点，分段来源就不再是推导值，必须同步
     // 改写 sectorNote，否则界面仍会把实测点标成“模拟器数据推导”。
-    final sectorNote = sectorNoteAfterEdit(
-      original: widget.package.sectorPoints,
-      edited: _sectors,
-      originalNote: widget.package.sectorNote,
-    );
+    final sectorNote = _sectorNoteOverride ??
+        sectorNoteAfterEdit(
+          original: widget.package.sectorPoints,
+          edited: _sectors,
+          originalNote: widget.package.sectorNote,
+        );
     final updated = widget.package.copyWith(
       centerline: _centerline,
       start: _start,
@@ -1465,6 +1493,12 @@ class _TrackPackageEditorPageState extends State<TrackPackageEditorPage> {
                             ? null
                             : _removeLastSectorPoint,
                         child: Text(S.current.t('删除末分段点', 'Delete last sector point')),
+                      ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('openSectorCandidates'),
+                        onPressed: _openSectorCandidates,
+                        icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                        label: Text(S.current.t('分段候选', 'Sector candidates')),
                       ),
                       OutlinedButton(
                         onPressed: _centerline.isEmpty ? null : _clearOutline,

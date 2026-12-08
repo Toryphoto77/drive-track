@@ -9,6 +9,7 @@ TrackPoint _p(
   double speed = 20,
   double alt = 0,
   bool altValid = true,
+  double roll = 0,
 }) => TrackPoint(
   timeMs: t,
   lat: lat,
@@ -24,7 +25,7 @@ TrackPoint _p(
   latG: 0,
   vertG: 0,
   pitch: 0,
-  roll: 0,
+  roll: roll,
   heading: 0,
   pressureHpa: 1013,
   calibrated: false,
@@ -168,6 +169,35 @@ void main() {
       expect(replayAngleDelta(3.0, -3.0), closeTo(0.283, 0.01));
       expect(replayAngleDelta(0, 1), closeTo(1, 1e-9));
       expect(replayAngleDelta(1, 0), closeTo(-1, 1e-9));
+    });
+  });
+
+  group('压弯角姿态传播（车模过弯）', () {
+    test('TrackPoint.roll 传到 ReplaySample.rollDeg', () {
+      final out = buildReplaySamples([
+        _p(30, 120, 0, roll: 0),
+        _p(30.001, 120.001, 1000, roll: 30),
+        _p(30.002, 120.002, 2000, roll: -20),
+      ]);
+      // 首尾保持原始姿态，中间为重采样插值出的连续值。
+      expect(out.first.rollDeg, closeTo(0, 1e-6));
+      expect(out.last.rollDeg, closeTo(-20, 1e-6));
+      // 全程姿态都在原始范围内，不出现 NaN / 越界飞转。
+      for (final s in out) {
+        expect(s.rollDeg.isFinite, isTrue);
+        expect(s.rollDeg, inInclusiveRange(-30, 30));
+      }
+    });
+
+    test('缺省 roll 的旧行程姿态为 0（向后兼容）', () {
+      final out = buildReplaySamples([
+        _p(30, 120, 0),
+        _p(30.001, 120.001, 1000),
+        _p(30.002, 120.002, 2000),
+      ]);
+      for (final s in out) {
+        expect(s.rollDeg, closeTo(0, 1e-6));
+      }
     });
   });
 }

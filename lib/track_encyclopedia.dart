@@ -1,4 +1,5 @@
 import 'track_catalog.dart';
+import 'track_encyclopedia_extra.dart';
 
 /// 赛道信息数据（第 9 项，由赛道目录扩充而来）。
 ///
@@ -381,10 +382,12 @@ const List<EncyclopediaTrack> _newEntries = [
   ),
 ];
 
-/// 全部图鉴条目：目录 14 条在前，新增 7 条在后，共 21 条。
+/// 全部图鉴条目：目录 14 条 + 新增 7 条 + 全球名录补充 63 条。
+/// 补充条目只含名称 / 赛事分类 / 来源，长度与轮廓待核（不编坐标）。
 const List<EncyclopediaTrack> encyclopediaTracks = [
   ..._catalogEntries,
   ..._newEntries,
+  ...globalCircuitExtras,
 ];
 
 /// 赛事筛选档位（图鉴页筛选条用，不做复杂筛选）。

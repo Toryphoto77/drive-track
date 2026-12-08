@@ -46,6 +46,24 @@ def center_ll(pts):
     return (sum(p['lat'] for p in pts) / n, sum(p['lon'] for p in pts) / n)
 
 
+def in_china(c):
+    """保守判定中心点是否在中国境内，排除 bbox 分片抓到的邻国赛道。
+    中国本土约 lat 18-53.5 / lon 73-135；再排除几个明确的境外角落。"""
+    lat, lon = c
+    if not (18 <= lat <= 53.5 and 73 <= lon <= 135):
+        return False
+    # 俄罗斯滨海边疆区（符拉迪沃斯托克一带）：lat>42 且 lon>130
+    if lat > 42 and lon > 130:
+        return False
+    # 朝鲜半岛：lon>124 且 lat<43（辽东半岛东端除外，用 124.5 收紧）
+    if lat < 43 and lon > 124.5:
+        return False
+    # 越南/东南亚：lat<22 且 lon<108（广西/云南南缘除外）
+    if lat < 22 and lon < 108:
+        return False
+    return True
+
+
 # OSM 里常见的泛化描述名，不是真正的场馆名，不用作展示名
 GENERIC_NAMES = {
     'test track', 'test', 'testing', 's', 't3', 't9', 't13',
@@ -137,6 +155,8 @@ def main():
             continue
         tags = e.get('tags') or {}
         c = center_ll(g)
+        if not in_china(c):
+            continue
         hit = None
         for iid, ic, ilen in existing:
             if hav_ll(c, ic) < 600 and abs(length - ilen) / max(ilen, 1) < 0.12:

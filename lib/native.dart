@@ -305,6 +305,41 @@ class Native {
     'characteristicUuid': characteristicUuid,
   });
 
+  /// v1.8.9 独立相机 GATT 通道：GoPro 验证/快门专用，与遥测硬件主连接并存。
+  /// 四条方法都不碰主 gatt，也不触发断线自动重连。
+  /// 通知仍走 bleData 流，带 source:'camera' 与 characteristicUuid。
+  static Future<Map<String, dynamic>> connectCameraBle(String address) async {
+    final r = await _m.invokeMethod('connectCameraBle', {'address': address});
+    return Map<String, dynamic>.from(r as Map);
+  }
+
+  static Future<Map<String, dynamic>> subscribeCameraBleCharacteristic(
+    String serviceUuid,
+    String characteristicUuid,
+  ) async {
+    final r = await _m.invokeMethod('subscribeCameraBleCharacteristic', {
+      'serviceUuid': serviceUuid,
+      'characteristicUuid': characteristicUuid,
+    });
+    return Map<String, dynamic>.from(r as Map);
+  }
+
+  static Future<Map<String, dynamic>> writeCameraBleCharacteristic(
+    String serviceUuid,
+    String characteristicUuid,
+    List<int> bytes,
+  ) async {
+    final r = await _m.invokeMethod('writeCameraBleCharacteristic', {
+      'serviceUuid': serviceUuid,
+      'characteristicUuid': characteristicUuid,
+      'bytes': bytes,
+    });
+    return Map<String, dynamic>.from(r as Map);
+  }
+
+  static Future<void> disconnectCameraBle() =>
+      _m.invokeMethod('disconnectCameraBle');
+
   static Future<List<int>> readBleCharacteristic(
     String address,
     String serviceUuid,

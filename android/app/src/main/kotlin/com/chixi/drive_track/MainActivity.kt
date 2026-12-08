@@ -484,6 +484,15 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
     private var gatt: BluetoothGatt? = null
     private var lastBleAddress: String? = null
     private var autoReconnect = true
+
+    // v1.8.9：独立相机 GATT 通道。GoPro 的连接验证与快门控制走这条专用连接，
+    // 与遥测硬件占用的主 gatt 并存、互不挤占（竞品 GATT 池的精简版）。
+    // 关键约束：本通道绝不动 lastBleAddress、绝不触发 autoReconnect，
+    // 否则断线重连会把硬件从主 gatt 上挤掉。
+    private var cameraGatt: BluetoothGatt? = null
+    private var cameraPendingConnect: MethodChannel.Result? = null
+    private var cameraPendingWrite: MethodChannel.Result? = null
+    private var cameraPendingWriteUuid: String? = null
     private var reconnectAttempts = 0
     // v1.7.9：BLE 连接前若未系统配对，先 createBond；此 receiver 监听配对完成。
     private var bondReceiver: BroadcastReceiver? = null
@@ -673,7 +682,9 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
             // 23 字节，会被截断成非法 JSON；固件 cJSON_Parse 失败直接 return 不应答，
             // App 侧表现为 readStatus / probeDevice 一直 timeout。
             // 服务发现与订阅描述符写入完成后再协商，延时避开 GATT 操作并发窗口。
-            handler.postDelayed({ gatt.requestMtu(247) }, 300)
+            // v1.8.8-test98：DJI Osmo 的 DUML 通知帧可达 ~256B，247 会截断；
+            // 517 是osmosis 实测值，Android 会协商到设备支持的上限（向下兼容）。
+            handler.postDelayed({ gatt.requestMtu(517) }, 300)
         }
 
         override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
@@ -715,6 +726,76 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
             // API < 33 走本回调；值在回调线程里取快照，再到主线程处理。
             val bytes = (ch.value ?: ByteArray(0)).copyOf()
             emitOnMain { handleCharacteristicRead(ch.uuid.toString(), bytes, status) }
+        }
+    }
+
+    // v1.8.9 独立相机 GATT 回调：仅服务相机快门/验证，与主 gatt 完全隔离。
+    // 断开后绝不 autoReconnect、绝不改 lastBleAddress——这是与硬件共存的核心。
+    private val cameraGattCallback = object : BluetoothGattCallback() {
+        override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+            if (newState == BluetoothProfile.STATE_CONNECTED) {
+                emitOnMain { bleDataSink?.success(mapOf("type" to "cameraConnected")) }
+                g.discoverServices()
+            } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                emitOnMain {
+                    cameraPendingConnect?.success(mapOf("ok" to false, "error" to "disconnected"))
+                    cameraPendingConnect = null
+                    cameraPendingWrite?.success(mapOf("ok" to false, "error" to "disconnected"))
+                    cameraPendingWrite = null
+                    cameraPendingWriteUuid = null
+                    bleDataSink?.success(mapOf("type" to "cameraDisconnected"))
+                }
+                g.close()
+                if (cameraGatt === g) cameraGatt = null
+            }
+        }
+
+        override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+            emitOnMain {
+                if (cameraPendingConnect != null) {
+                    val ok = status == BluetoothGatt.GATT_SUCCESS
+                    cameraPendingConnect!!.success(mapOf("ok" to ok))
+                    cameraPendingConnect = null
+                }
+            }
+        }
+
+        private fun forwardNotification(ch: BluetoothGattCharacteristic, value: ByteArray) {
+            val uuid = ch.uuid.toString()
+            val bytes = value.copyOf()
+            emitOnMain {
+                bleDataSink?.success(mapOf(
+                    "type" to "bleNotification",
+                    "source" to "camera",
+                    "characteristicUuid" to uuid,
+                    "bytes" to bytes.map { it.toInt() and 0xFF },
+                ))
+            }
+        }
+
+        override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray) {
+            forwardNotification(ch, value)
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic) {
+            forwardNotification(ch, (ch.value ?: return).copyOf())
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun onCharacteristicWrite(g: BluetoothGatt, ch: BluetoothGattCharacteristic, status: Int) {
+            emitOnMain {
+                val pending = cameraPendingWrite
+                if (pending != null && cameraPendingWriteUuid == ch.uuid.toString()) {
+                    cameraPendingWrite = null
+                    cameraPendingWriteUuid = null
+                    if (status == BluetoothGatt.GATT_SUCCESS) {
+                        pending.success(mapOf("ok" to true))
+                    } else {
+                        pending.success(mapOf("ok" to false, "error" to "gatt_status_$status"))
+                    }
+                }
+            }
         }
     }
 
@@ -823,9 +904,18 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
         }
     }
 
-    // v0.1.3 通用 BLE 辅助：按 UUID 在已连接 GATT 里找特征。
+    // v0.1.3 通用 BLE 辅助：按 UUID 在已连接 GATT 里找特征（主 gatt）。
     private fun findCharacteristic(serviceUuid: String, characteristicUuid: String): BluetoothGattCharacteristic? {
         val g = gatt ?: return null
+        return findCharacteristicIn(g, serviceUuid, characteristicUuid)
+    }
+
+    // v1.8.9：在指定 GATT 里找特征，供独立相机通道使用（不碰主 gatt）。
+    private fun findCharacteristicIn(
+        g: BluetoothGatt,
+        serviceUuid: String,
+        characteristicUuid: String,
+    ): BluetoothGattCharacteristic? {
         for (svc in g.services) {
             if (!svc.uuid.toString().contains(serviceUuid, ignoreCase = true) &&
                 svc.uuid.toString() != serviceUuid) continue
@@ -1465,6 +1555,92 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                                 }
                             }
                         }
+                        result.success(null)
+                    }
+                    // v1.8.9 独立相机 GATT 通道：与遥测硬件主 gatt 并存。
+                    // connectCameraBle 只连 cameraGatt，不 close 主 gatt、不动
+                    // lastBleAddress、不触发 autoReconnect。服务发现完成后回 ok。
+                    "connectCameraBle" -> {
+                        val addr = call.argument<String>("address")
+                        if (addr.isNullOrEmpty()) {
+                            result.success(mapOf("ok" to false, "error" to "no_address"))
+                        } else {
+                            val dev = bluetoothAdapter?.getRemoteDevice(addr)
+                            if (dev == null) {
+                                result.success(mapOf("ok" to false, "error" to "no_device"))
+                            } else {
+                                try { cameraGatt?.close() } catch (_: Exception) {}
+                                cameraGatt = null
+                                cameraPendingWrite?.success(mapOf("ok" to false, "error" to "replaced"))
+                                cameraPendingWrite = null
+                                cameraPendingWriteUuid = null
+                                cameraPendingConnect = result
+                                cameraGatt = dev.connectGatt(this@MainActivity, false, cameraGattCallback)
+                            }
+                        }
+                    }
+                    "subscribeCameraBleCharacteristic" -> {
+                        val svc = call.argument<String>("serviceUuid") ?: ""
+                        val chr = call.argument<String>("characteristicUuid") ?: ""
+                        val g = cameraGatt
+                        if (g == null) {
+                            result.success(mapOf("ok" to false, "error" to "not_connected"))
+                        } else {
+                            val ch = findCharacteristicIn(g, svc, chr)
+                            if (ch == null) {
+                                result.success(mapOf("ok" to false, "error" to "characteristic_not_found"))
+                            } else {
+                                enableNotify(g, ch)
+                                result.success(mapOf("ok" to true))
+                            }
+                        }
+                    }
+                    "writeCameraBleCharacteristic" -> {
+                        val svc = call.argument<String>("serviceUuid") ?: ""
+                        val chr = call.argument<String>("characteristicUuid") ?: ""
+                        val bytes = when (val raw = call.argument<Any>("bytes")) {
+                            is ByteArray -> raw
+                            is List<*> -> raw.map { (it as Number).toByte() }.toByteArray()
+                            else -> ByteArray(0)
+                        }
+                        val g = cameraGatt
+                        if (g == null) {
+                            result.success(mapOf("ok" to false, "error" to "not_connected"))
+                        } else {
+                            val ch = findCharacteristicIn(g, svc, chr)
+                            if (ch == null) {
+                                result.success(mapOf("ok" to false, "error" to "characteristic_not_found"))
+                            } else if (cameraPendingWrite != null) {
+                                result.success(mapOf("ok" to false, "error" to "write_busy"))
+                            } else {
+                                ch.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                                ch.value = bytes
+                                val ok = g.writeCharacteristic(ch)
+                                if (!ok) {
+                                    result.success(mapOf("ok" to false, "error" to "write_call_failed"))
+                                } else {
+                                    cameraPendingWrite = result
+                                    cameraPendingWriteUuid = ch.uuid.toString()
+                                    handler.postDelayed({
+                                        if (cameraPendingWrite === result) {
+                                            cameraPendingWrite = null
+                                            cameraPendingWriteUuid = null
+                                            result.success(mapOf("ok" to false, "error" to "write_timeout"))
+                                        }
+                                    }, 3000)
+                                }
+                            }
+                        }
+                    }
+                    "disconnectCameraBle" -> {
+                        try { cameraGatt?.disconnect() } catch (_: Exception) {}
+                        try { cameraGatt?.close() } catch (_: Exception) {}
+                        cameraGatt = null
+                        cameraPendingConnect?.success(mapOf("ok" to false, "error" to "disconnected"))
+                        cameraPendingConnect = null
+                        cameraPendingWrite?.success(mapOf("ok" to false, "error" to "disconnected"))
+                        cameraPendingWrite = null
+                        cameraPendingWriteUuid = null
                         result.success(null)
                     }
                     "readBleRssi" -> {
@@ -2733,6 +2909,8 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
             clearBondReceiver()
             try { gatt?.close() } catch (_: Exception) {}
             gatt = null
+            try { cameraGatt?.close() } catch (_: Exception) {}
+            cameraGatt = null
             try { btGpsManager?.stopUnfilteredScan() } catch (_: Exception) {}
             try { btGpsManager?.stopClassicDiscovery() } catch (_: Exception) {}
             try { btGpsManager?.disconnectSpp() } catch (_: Exception) {}

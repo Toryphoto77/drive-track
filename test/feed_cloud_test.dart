@@ -2,7 +2,8 @@
 /// - 云端公开行程渲染成卡片（昵称 / "云端" 标记）；
 /// - 本机已上传的行程按 id 去重，不重复展示；
 /// - 点云端卡走 onCloudPostTap 回调；
-/// - 赛道标签只显示赛道类别的云端动态。
+/// - 赛道/街道标签按类别过滤云端动态；
+/// - 顶部板块左右滑动切换。
 import 'dart:io';
 
 import 'package:drive_track/feed_page.dart';
@@ -100,6 +101,48 @@ Future<void> main() async {
     await tester.pumpAndSettle();
     expect(find.text('赛道用户  测试地点'), findsOneWidget);
     expect(find.text('街道用户  测试地点'), findsNothing);
+  });
+
+  testWidgets('街道标签只显示街道类别动态', (tester) async {
+    await tester.pumpWidget(wrap(FeedPage(
+      cloudPosts: [
+        post('street', author: '街道用户', track: false),
+        post('track', author: '赛道用户', track: true),
+      ],
+    )));
+    await tester.pump();
+    await tester.tap(find.text('街道'));
+    await tester.pumpAndSettle();
+    expect(find.text('街道用户  测试地点'), findsOneWidget);
+    expect(find.text('赛道用户  测试地点'), findsNothing);
+  });
+
+  testWidgets('顶部板块支持左右滑动切换', (tester) async {
+    await tester.pumpWidget(wrap(FeedPage(
+      cloudPosts: [
+        post('street', author: '街道用户', track: false),
+        post('track', author: '赛道用户', track: true),
+      ],
+    )));
+    await tester.pump();
+    // 推荐 → 赛道（左滑），街道动态应被过滤掉。
+    await tester.fling(
+      find.text('推荐'),
+      const Offset(-300, 0),
+      800,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('赛道用户  测试地点'), findsOneWidget);
+    expect(find.text('街道用户  测试地点'), findsNothing);
+    // 赛道 → 推荐（右滑），两条都回来。
+    await tester.fling(
+      find.text('赛道'),
+      const Offset(300, 0),
+      800,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('赛道用户  测试地点'), findsOneWidget);
+    expect(find.text('街道用户  测试地点'), findsOneWidget);
   });
 
   testWidgets('无本机无云端时显示空态', (tester) async {
