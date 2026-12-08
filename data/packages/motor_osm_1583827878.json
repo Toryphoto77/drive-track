@@ -1,0 +1,71 @@
+{
+ "id": "motor_osm_1583827878",
+ "nameCn": "浙江武义赛车场",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1583827878（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "闭合中心线；计算长度 1988 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度",
+ "centerline": [
+  {
+   "lat": 28.840814,
+   "lon": 119.768904
+  },
+  {
+   "lat": 28.841877,
+   "lon": 119.7693
+  },
+  {
+   "lat": 28.843218,
+   "lon": 119.775424
+  },
+  {
+   "lat": 28.84143,
+   "lon": 119.776006
+  },
+  {
+   "lat": 28.840922,
+   "lon": 119.773003
+  },
+  {
+   "lat": 28.840787,
+   "lon": 119.772239
+  },
+  {
+   "lat": 28.840213,
+   "lon": 119.772281
+  },
+  {
+   "lat": 28.839097,
+   "lon": 119.772442
+  },
+  {
+   "lat": 28.83878,
+   "lon": 119.770213
+  },
+  {
+   "lat": 28.840814,
+   "lon": 119.768904
+  }
+ ],
+ "lengthM": 1988,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 28.840814,
+  "lon": 119.768904
+ },
+ "finish": {
+  "lat": 28.840814,
+  "lon": 119.768904
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

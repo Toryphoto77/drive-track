@@ -1,0 +1,99 @@
+{
+ "id": "motor_osm_1180962991",
+ "nameCn": "阳澄半岛智能网联试验场",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1180962991（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "闭合中心线；计算长度 2850 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度",
+ "centerline": [
+  {
+   "lat": 31.394196,
+   "lon": 120.76048
+  },
+  {
+   "lat": 31.393207,
+   "lon": 120.760745
+  },
+  {
+   "lat": 31.392392,
+   "lon": 120.760866
+  },
+  {
+   "lat": 31.391284,
+   "lon": 120.760694
+  },
+  {
+   "lat": 31.389793,
+   "lon": 120.760528
+  },
+  {
+   "lat": 31.388955,
+   "lon": 120.760464
+  },
+  {
+   "lat": 31.387725,
+   "lon": 120.760421
+  },
+  {
+   "lat": 31.385552,
+   "lon": 120.760482
+  },
+  {
+   "lat": 31.385578,
+   "lon": 120.759047
+  },
+  {
+   "lat": 31.387259,
+   "lon": 120.759063
+  },
+  {
+   "lat": 31.387283,
+   "lon": 120.755556
+  },
+  {
+   "lat": 31.391004,
+   "lon": 120.755579
+  },
+  {
+   "lat": 31.391682,
+   "lon": 120.755517
+  },
+  {
+   "lat": 31.392353,
+   "lon": 120.755365
+  },
+  {
+   "lat": 31.392939,
+   "lon": 120.755147
+  },
+  {
+   "lat": 31.393422,
+   "lon": 120.754917
+  },
+  {
+   "lat": 31.394196,
+   "lon": 120.76048
+  }
+ ],
+ "lengthM": 2850,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 31.394196,
+  "lon": 120.76048
+ },
+ "finish": {
+  "lat": 31.394196,
+  "lon": 120.76048
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}

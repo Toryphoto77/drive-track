@@ -1,0 +1,111 @@
+{
+ "id": "motor_osm_1386108972",
+ "nameCn": "上犹阳明国际赛车谷",
+ "nameEn": "",
+ "region": "中国",
+ "version": 1,
+ "source": "osm",
+ "sourceDetail": "OSM way 1386108972（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）",
+ "verification": "pending",
+ "verificationNote": "闭合中心线；计算长度 1210 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度",
+ "centerline": [
+  {
+   "lat": 25.825723,
+   "lon": 114.423908
+  },
+  {
+   "lat": 25.825633,
+   "lon": 114.425292
+  },
+  {
+   "lat": 25.825495,
+   "lon": 114.425507
+  },
+  {
+   "lat": 25.825335,
+   "lon": 114.425541
+  },
+  {
+   "lat": 25.82485,
+   "lon": 114.425408
+  },
+  {
+   "lat": 25.824379,
+   "lon": 114.425533
+  },
+  {
+   "lat": 25.823641,
+   "lon": 114.425682
+  },
+  {
+   "lat": 25.823275,
+   "lon": 114.42569
+  },
+  {
+   "lat": 25.822879,
+   "lon": 114.425524
+  },
+  {
+   "lat": 25.822603,
+   "lon": 114.425301
+  },
+  {
+   "lat": 25.82226,
+   "lon": 114.424952
+  },
+  {
+   "lat": 25.822051,
+   "lon": 114.424621
+  },
+  {
+   "lat": 25.821573,
+   "lon": 114.42438
+  },
+  {
+   "lat": 25.82188,
+   "lon": 114.423909
+  },
+  {
+   "lat": 25.822077,
+   "lon": 114.42343
+  },
+  {
+   "lat": 25.82211,
+   "lon": 114.423104
+  },
+  {
+   "lat": 25.823109,
+   "lon": 114.423178
+  },
+  {
+   "lat": 25.823981,
+   "lon": 114.423239
+  },
+  {
+   "lat": 25.825494,
+   "lon": 114.42381
+  },
+  {
+   "lat": 25.825723,
+   "lon": 114.423908
+  }
+ ],
+ "lengthM": 1210,
+ "publishedLengthM": null,
+ "corners": [],
+ "cornerSource": null,
+ "sectorPoints": [],
+ "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+ "gantry": null,
+ "start": {
+  "lat": 25.825723,
+  "lon": 114.423908
+ },
+ "finish": {
+  "lat": 25.825723,
+  "lon": 114.423908
+ },
+ "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+ "userModified": false,
+ "isUserTrack": false
+}
