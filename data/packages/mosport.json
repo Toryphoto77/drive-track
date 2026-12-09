@@ -3,7 +3,7 @@
  "nameCn": "莫斯波特公园",
  "nameEn": "Mosport Park",
  "region": "加拿大",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM highway=raceway 宽 bbox 选段拼接（9 段按共享节点拼接成环，弃平行复线/未用段 5 条；无 circuit 关系，raceway way 拼合）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -518,9 +518,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 44.054306,
+  "lon": -78.6739218
+ },
+ "finish": {
+  "lat": 44.054306,
+  "lon": -78.6739218
+ },
+ "startNote": "起终点线取自 PinIt Cam 开放电路数据（ctmp，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 0.0m；起终点线为志愿者绘制，非测绘级，待现场核对。",
  "userModified": false,
  "isUserTrack": false
 }

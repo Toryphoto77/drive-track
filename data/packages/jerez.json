@@ -3,7 +3,7 @@
  "nameCn": "赫雷斯赛道",
  "nameEn": "Circuito Permanente de Jerez",
  "region": "西班牙",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM highway=raceway 手工端点拼接恢复（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -886,9 +886,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 36.709672,
+  "lon": -6.032486
+ },
+ "finish": {
+  "lat": 36.709672,
+  "lon": -6.032486
+ },
+ "startNote": "起终点线取自 PinIt Cam 开放电路数据（jerez，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 61.1m；起终点线为志愿者绘制，非测绘级，待现场核对。",
  "userModified": false,
  "isUserTrack": false
 }

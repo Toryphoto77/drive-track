@@ -3,7 +3,7 @@
  "nameCn": "银石赛道",
  "nameEn": "Silverstone Circuit",
  "region": "英国",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM circuit 51160（type=circuit，name=Silverstone Grand Prix；关系直取 relation/full，空 role 成员去重后按共享节点拼接（关系成员各列两次，脚本贪心带偏））（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -2182,9 +2182,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 52.0682609,
+  "lon": -1.0234867
+ },
+ "finish": {
+  "lat": 52.0682609,
+  "lon": -1.0234867
+ },
+ "startNote": "起终点线取自 PinIt Cam 开放电路数据（silverstone，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 0.0m；起终点线为志愿者绘制，非测绘级，待现场核对。",
  "userModified": false,
  "isUserTrack": false
 }

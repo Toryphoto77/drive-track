@@ -3,7 +3,7 @@
  "nameCn": "阿尔加维国际赛道",
  "nameEn": "Algarve International Circuit",
  "region": "葡萄牙",
- "version": 2,
+ "version": 3,
  "source": "osm",
  "sourceDetail": "OSM route 7509968（type=route，name=Algarve International Circuit，非 pit 成员）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -826,9 +826,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 37.2298018,
+  "lon": -8.6299791
+ },
+ "finish": {
+  "lat": 37.2298018,
+  "lon": -8.6299791
+ },
+ "startNote": "起终点线取自 PinIt Cam 开放电路数据（algarve_portimao，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 0.0m；起终点线为志愿者绘制，非测绘级，待现场核对。",
  "userModified": false,
  "isUserTrack": false
 }

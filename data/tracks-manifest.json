@@ -1,6 +1,6 @@
 {
- "dataVersion": "V1.5.3",
- "updatedAt": "2026-12-08",
+ "dataVersion": "V1.5.4",
+ "updatedAt": "2026-12-09",
  "attribution": "© OpenStreetMap contributors，ODbL（http://osm.org/copyright）",
  "packages": [
   {
@@ -14,7 +14,7 @@
   {
    "id": "aida",
    "nameCn": "TI 赛道 Aida",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/aida.json",
    "source": "osm",
    "verification": "verified"
@@ -30,7 +30,7 @@
   {
    "id": "algarve",
    "nameCn": "阿尔加维国际赛道",
-   "version": 2,
+   "version": 3,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/algarve.json",
    "source": "osm",
    "verification": "verified"
@@ -38,7 +38,7 @@
   {
    "id": "anderstorp",
    "nameCn": "安德斯托普赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/anderstorp.json",
    "source": "osm",
    "verification": "verified"
@@ -46,7 +46,7 @@
   {
    "id": "assen",
    "nameCn": "阿森赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/assen.json",
    "source": "osm",
    "verification": "verified"
@@ -62,7 +62,7 @@
   {
    "id": "autopolis",
    "nameCn": "Autopolis 赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/autopolis.json",
    "source": "osm",
    "verification": "verified"
@@ -94,7 +94,7 @@
   {
    "id": "bilster_berg",
    "nameCn": "比尔斯特贝格赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/bilster_berg.json",
    "source": "osm",
    "verification": "verified"
@@ -102,7 +102,7 @@
   {
    "id": "brands_hatch",
    "nameCn": "布兰兹哈奇赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/brands_hatch.json",
    "source": "osm",
    "verification": "verified"
@@ -110,7 +110,7 @@
   {
    "id": "brno",
    "nameCn": "布尔诺赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/brno.json",
    "source": "osm",
    "verification": "verified"
@@ -126,7 +126,7 @@
   {
    "id": "bugatti",
    "nameCn": "布加迪赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/bugatti.json",
    "source": "osm",
    "verification": "verified"
@@ -142,7 +142,7 @@
   {
    "id": "cadwell_park",
    "nameCn": "卡德威尔公园",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/cadwell_park.json",
    "source": "osm",
    "verification": "verified"
@@ -182,7 +182,7 @@
   {
    "id": "dijon",
    "nameCn": "第戎-普雷努瓦赛道",
-   "version": 2,
+   "version": 3,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/dijon.json",
    "source": "osm",
    "verification": "verified"
@@ -190,7 +190,7 @@
   {
    "id": "donington",
    "nameCn": "多宁顿公园",
-   "version": 2,
+   "version": 3,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/donington.json",
    "source": "osm",
    "verification": "verified"
@@ -206,7 +206,7 @@
   {
    "id": "estoril",
    "nameCn": "埃斯托里尔赛道",
-   "version": 2,
+   "version": 3,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/estoril.json",
    "source": "osm",
    "verification": "verified"
@@ -262,7 +262,7 @@
   {
    "id": "hockenheim",
    "nameCn": "霍肯海姆赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/hockenheim.json",
    "source": "osm",
    "verification": "verified"
@@ -278,7 +278,7 @@
   {
    "id": "hungaroring",
    "nameCn": "亨格罗宁赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/hungaroring.json",
    "source": "osm",
    "verification": "verified"
@@ -342,7 +342,7 @@
   {
    "id": "jerez",
    "nameCn": "赫雷斯赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/jerez.json",
    "source": "osm",
    "verification": "verified"
@@ -1974,7 +1974,7 @@
   {
    "id": "knockhill",
    "nameCn": "诺克希尔赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/knockhill.json",
    "source": "osm",
    "verification": "verified"
@@ -2046,7 +2046,7 @@
   {
    "id": "ledenon",
    "nameCn": "莱德农赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/ledenon.json",
    "source": "osm",
    "verification": "verified"
@@ -2062,7 +2062,7 @@
   {
    "id": "lime_rock",
    "nameCn": "莱姆罗克公园",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/lime_rock.json",
    "source": "osm",
    "verification": "verified"
@@ -2110,7 +2110,7 @@
   {
    "id": "magny_cours",
    "nameCn": "马尼库尔赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/magny_cours.json",
    "source": "osm",
    "verification": "verified"
@@ -2142,7 +2142,7 @@
   {
    "id": "mid_ohio",
    "nameCn": "中俄亥俄赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/mid_ohio.json",
    "source": "osm",
    "verification": "verified"
@@ -2166,7 +2166,7 @@
   {
    "id": "mont_tremblant",
    "nameCn": "蒙特朗布朗赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/mont_tremblant.json",
    "source": "osm",
    "verification": "verified"
@@ -2190,7 +2190,7 @@
   {
    "id": "mosport",
    "nameCn": "莫斯波特公园",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/mosport.json",
    "source": "osm",
    "verification": "verified"
@@ -2198,7 +2198,7 @@
   {
    "id": "most",
    "nameCn": "莫斯特赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/most.json",
    "source": "osm",
    "verification": "verified"
@@ -3486,7 +3486,7 @@
   {
    "id": "mugello",
    "nameCn": "穆杰洛赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/mugello.json",
    "source": "osm",
    "verification": "verified"
@@ -3494,7 +3494,7 @@
   {
    "id": "navarra",
    "nameCn": "纳瓦拉赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/navarra.json",
    "source": "osm",
    "verification": "verified"
@@ -3510,7 +3510,7 @@
   {
    "id": "nogaro",
    "nameCn": "诺加罗赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/nogaro.json",
    "source": "osm",
    "verification": "verified"
@@ -3526,7 +3526,7 @@
   {
    "id": "nordschleife",
    "nameCn": "纽博格林北环",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/nordschleife.json",
    "source": "osm",
    "verification": "verified"
@@ -3558,7 +3558,7 @@
   {
    "id": "oschersleben",
    "nameCn": "奥舍斯莱本赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/oschersleben.json",
    "source": "osm",
    "verification": "verified"
@@ -3566,7 +3566,7 @@
   {
    "id": "oulton_park",
    "nameCn": "奥尔顿公园",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/oulton_park.json",
    "source": "osm",
    "verification": "verified"
@@ -3574,7 +3574,7 @@
   {
    "id": "paul_ricard",
    "nameCn": "保罗·里卡德赛道",
-   "version": 2,
+   "version": 3,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/paul_ricard.json",
    "source": "osm",
    "verification": "verified"
@@ -3582,7 +3582,7 @@
   {
    "id": "phillip_island",
    "nameCn": "菲利普岛赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/phillip_island.json",
    "source": "osm",
    "verification": "verified"
@@ -3638,7 +3638,7 @@
   {
    "id": "sachsenring",
    "nameCn": "萨克森林赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/sachsenring.json",
    "source": "osm",
    "verification": "verified"
@@ -3654,7 +3654,7 @@
   {
    "id": "sebring",
    "nameCn": "赛百灵赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/sebring.json",
    "source": "osm",
    "verification": "pending"
@@ -3678,7 +3678,7 @@
   {
    "id": "silverstone",
    "nameCn": "银石赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/silverstone.json",
    "source": "osm",
    "verification": "verified"
@@ -3686,7 +3686,7 @@
   {
    "id": "snetterton",
    "nameCn": "斯内特顿赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/snetterton.json",
    "source": "osm",
    "verification": "pending"
@@ -3694,7 +3694,7 @@
   {
    "id": "sonoma",
    "nameCn": "索诺玛赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/sonoma.json",
    "source": "osm",
    "verification": "verified"
@@ -3726,7 +3726,7 @@
   {
    "id": "sydney_motorsport_park",
    "nameCn": "悉尼赛车公园",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/sydney_motorsport_park.json",
    "source": "osm",
    "verification": "pending"
@@ -3742,7 +3742,7 @@
   {
    "id": "thruxton",
    "nameCn": "斯拉克斯顿赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/thruxton.json",
    "source": "osm",
    "verification": "verified"
@@ -3750,7 +3750,7 @@
   {
    "id": "thunderhill",
    "nameCn": "雷霆山赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/thunderhill.json",
    "source": "osm",
    "verification": "verified"
@@ -3798,7 +3798,7 @@
   {
    "id": "vir",
    "nameCn": "弗吉尼亚国际赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/vir.json",
    "source": "osm",
    "verification": "verified"
@@ -3822,7 +3822,7 @@
   {
    "id": "willow_springs",
    "nameCn": "柳泉国际赛道",
-   "version": 1,
+   "version": 2,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/willow_springs.json",
    "source": "osm",
    "verification": "verified"
@@ -3894,7 +3894,7 @@
   {
    "id": "zolder",
    "nameCn": "佐尔德赛道",
-   "version": 2,
+   "version": 3,
    "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/zolder.json",
    "source": "osm",
    "verification": "verified"

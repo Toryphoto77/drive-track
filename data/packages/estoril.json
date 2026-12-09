@@ -3,7 +3,7 @@
  "nameCn": "埃斯托里尔赛道",
  "nameEn": "Autódromo do Estoril",
  "region": "葡萄牙",
- "version": 2,
+ "version": 3,
  "source": "osm",
  "sourceDetail": "OSM circuit 11266675（type=circuit，name=Circuito do Estoril，空 role 成员）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -2050,9 +2050,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 38.7490537,
+  "lon": -9.3930758
+ },
+ "finish": {
+  "lat": 38.7490537,
+  "lon": -9.3930758
+ },
+ "startNote": "起终点线取自 PinIt Cam 开放电路数据（estoril，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 0.0m；起终点线为志愿者绘制，非测绘级，待现场核对。",
  "userModified": false,
  "isUserTrack": false
 }

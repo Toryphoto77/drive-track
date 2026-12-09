@@ -3,7 +3,7 @@
   "nameCn": "布尔诺赛道",
   "nameEn": "Brno Circuit",
   "region": "捷克",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM highway=raceway 多段拼接（中心线节点所在 OSM way：8585804、8585805）（© OpenStreetMap contributors，ODbL）；场地定位取 Wikipedia 坐标",
   "verification": "verified",
@@ -1026,9 +1026,15 @@
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": 49.202861,
+    "lon": 16.445444
+  },
+  "finish": {
+    "lat": 49.202861,
+    "lon": 16.445444
+  },
+  "startNote": "起终点线取自 PinIt Cam 开放电路数据（brno，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 44.3m；起终点线为志愿者绘制，非测绘级，待现场核对。",
   "userModified": false,
   "isUserTrack": false
 }

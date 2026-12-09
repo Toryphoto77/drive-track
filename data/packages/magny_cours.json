@@ -3,7 +3,7 @@
  "nameCn": "马尼库尔赛道",
  "nameEn": "Circuit de Nevers Magny-Cours",
  "region": "法国",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM circuit 11249753（type=circuit，name=Circuit de Nevers Magny-Cours，空 role 成员）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -1538,9 +1538,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 46.864083,
+  "lon": 3.163722
+ },
+ "finish": {
+  "lat": 46.864083,
+  "lon": 3.163722
+ },
+ "startNote": "起终点线取自 PinIt Cam 开放电路数据（magny_cours，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 189.2m；起终点线为志愿者绘制，非测绘级，待现场核对。",
  "userModified": false,
  "isUserTrack": false
 }

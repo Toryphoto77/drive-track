@@ -3,7 +3,7 @@
   "nameCn": "阿森赛道",
   "nameEn": "TT Circuit Assen",
   "region": "荷兰",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM highway=raceway 单条闭合 way（中心线节点所在 OSM way：146537706、359172905）（© OpenStreetMap contributors，ODbL）",
   "verification": "verified",
@@ -826,9 +826,15 @@
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": 52.962321,
+    "lon": 6.524117
+  },
+  "finish": {
+    "lat": 52.962321,
+    "lon": 6.524117
+  },
+  "startNote": "起终点线取自 PinIt Cam 开放电路数据（assen，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 82.0m；起终点线为志愿者绘制，非测绘级，待现场核对。",
   "userModified": false,
   "isUserTrack": false,
   "kinds": [

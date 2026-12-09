@@ -3,7 +3,7 @@
   "nameCn": "中俄亥俄赛道",
   "nameEn": "Mid-Ohio Sports Car Course",
   "region": "美国",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM highway=raceway 多起点拼接（中心线节点所在 OSM way：444205375、1315957513、1315957514、1315957515）（© OpenStreetMap contributors，ODbL）",
   "verification": "verified",
@@ -718,9 +718,15 @@
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": 40.689488,
+    "lon": -82.635278
+  },
+  "finish": {
+    "lat": 40.689488,
+    "lon": -82.635278
+  },
+  "startNote": "起终点线取自 PinIt Cam 开放电路数据（mid_ohio，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 0.2m；起终点线为志愿者绘制，非测绘级，待现场核对。",
   "userModified": false,
   "isUserTrack": false,
   "kinds": [

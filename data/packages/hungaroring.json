@@ -3,7 +3,7 @@
  "nameCn": "亨格罗宁赛道",
  "nameEn": "Hungaroring",
  "region": "匈牙利",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM circuit 284557（type=circuit，name=Hungaroring，空 role 成员）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -1846,9 +1846,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 47.578877,
+  "lon": 19.248436
+ },
+ "finish": {
+  "lat": 47.578877,
+  "lon": 19.248436
+ },
+ "startNote": "起终点线取自 PinIt Cam 开放电路数据（hungaroring，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 144.9m；起终点线为志愿者绘制，非测绘级，待现场核对。",
  "userModified": false,
  "isUserTrack": false
 }

@@ -3,7 +3,7 @@
  "nameCn": "纽博格林北环",
  "nameEn": "Nürburgring Nordschleife",
  "region": "德国",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM route 38566（type=route，name=Nürburgring Nordschleife，空 role 成员）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -4898,9 +4898,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 50.3435137,
+  "lon": 6.9599434
+ },
+ "finish": {
+  "lat": 50.3435137,
+  "lon": 6.9599434
+ },
+ "startNote": "起终点线取自 PinIt Cam 开放电路数据（nurburgring，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 0.0m；起终点线为志愿者绘制，非测绘级，待现场核对。",
  "userModified": false,
  "isUserTrack": false
 }

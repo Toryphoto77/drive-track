@@ -3,7 +3,7 @@
   "nameCn": "诺加罗赛道",
   "nameEn": "Circuit Paul Armagnac",
   "region": "法国",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM highway=raceway 单条闭合 way（中心线节点所在 OSM way：95798633）（© OpenStreetMap contributors，ODbL）",
   "verification": "verified",
@@ -525,9 +525,15 @@
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": 43.770646,
+    "lon": -0.040534
+  },
+  "finish": {
+    "lat": 43.770646,
+    "lon": -0.040534
+  },
+  "startNote": "起终点线取自 PinIt Cam 开放电路数据（nogaro，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 1.0m；起终点线为志愿者绘制，非测绘级，待现场核对。",
   "userModified": false,
   "isUserTrack": false,
   "kinds": [

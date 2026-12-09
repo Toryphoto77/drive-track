@@ -3,7 +3,7 @@
   "nameCn": "弗吉尼亚国际赛道",
   "nameEn": "Virginia International Raceway",
   "region": "美国",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM route 15765486（type=route，name=VIRginia International Raceway Full Course with Pit Lane，空 role 成员）（© OpenStreetMap contributors，ODbL）",
   "verification": "verified",
@@ -1150,9 +1150,15 @@
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": 36.5688182,
+    "lon": -79.2066638
+  },
+  "finish": {
+    "lat": 36.5688182,
+    "lon": -79.2066638
+  },
+  "startNote": "起终点线取自 PinIt Cam 开放电路数据（vir，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 14.0m；起终点线为志愿者绘制，非测绘级，待现场核对。",
   "userModified": false,
   "isUserTrack": false,
   "kinds": [

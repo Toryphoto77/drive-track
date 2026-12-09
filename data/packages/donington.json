@@ -3,7 +3,7 @@
  "nameCn": "多宁顿公园",
  "nameEn": "Donington Park",
  "region": "英国",
- "version": 2,
+ "version": 3,
  "source": "osm",
  "sourceDetail": "OSM circuit 51165（type=circuit，name=Donington Park Grand Prix；关系直取 relation/full，GP 布局（脚本误取的 National 布局 51164 为 3.149km 短布局，已弃用））（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -1022,9 +1022,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 52.8298393,
+  "lon": -1.3795453
+ },
+ "finish": {
+  "lat": 52.8298393,
+  "lon": -1.3795453
+ },
+ "startNote": "起终点线取自 PinIt Cam 开放电路数据（donington，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 0.2m；起终点线为志愿者绘制，非测绘级，待现场核对。",
  "userModified": false,
  "isUserTrack": false
 }

@@ -3,7 +3,7 @@
  "nameCn": "佐尔德赛道",
  "nameEn": "Circuit Zolder",
  "region": "比利时",
- "version": 2,
+ "version": 3,
  "source": "osm",
  "sourceDetail": "OSM circuit 6006460（type=circuit，name=Circuit Zolder，空 role 成员）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -1018,9 +1018,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 50.9888208,
+  "lon": 5.2551881
+ },
+ "finish": {
+  "lat": 50.9888208,
+  "lon": 5.2551881
+ },
+ "startNote": "起终点线取自 PinIt Cam 开放电路数据（zolder，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 0.0m；起终点线为志愿者绘制，非测绘级，待现场核对。",
  "userModified": false,
  "isUserTrack": false
 }

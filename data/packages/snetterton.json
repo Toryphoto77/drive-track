@@ -3,7 +3,7 @@
   "nameCn": "斯内特顿赛道",
   "nameEn": "Snetterton Circuit",
   "region": "英国",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM circuit 7282345（type=circuit，25 段 way 拼接成环）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
@@ -558,14 +558,14 @@
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
   "start": {
-    "lat": 52.464057,
-    "lon": 0.951471
+    "lat": 52.4633911,
+    "lon": 0.9448254
   },
   "finish": {
-    "lat": 52.464057,
-    "lon": 0.951471
+    "lat": 52.4633911,
+    "lon": 0.9448254
   },
-  "startNote": "临时计时线取 OSM 闭合中心线首点，非官方起终点，待现场核对",
+  "startNote": "起终点线取自 PinIt Cam 开放电路数据（snetterton，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 0.0m；起终点线为志愿者绘制，非测绘级，待现场核对。",
   "userModified": false,
   "isUserTrack": false
 }

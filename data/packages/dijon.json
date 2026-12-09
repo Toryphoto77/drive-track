@@ -3,7 +3,7 @@
  "nameCn": "第戎-普雷努瓦赛道",
  "nameEn": "Circuit Dijon-Prenois",
  "region": "法国",
- "version": 2,
+ "version": 3,
  "source": "osm",
  "sourceDetail": "OSM circuit 14474019（type=circuit，name=Dijon Racetrack，空 role 成员）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -598,9 +598,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 47.3648386,
+  "lon": 4.8998108
+ },
+ "finish": {
+  "lat": 47.3648386,
+  "lon": 4.8998108
+ },
+ "startNote": "起终点线取自 PinIt Cam 开放电路数据（dijon_prenois，ODbL 1.0 © OpenStreetMap contributors），与本包 OSM 中心线几何核对偏差 0.0m；起终点线为志愿者绘制，非测绘级，待现场核对。",
  "userModified": false,
  "isUserTrack": false
 }
