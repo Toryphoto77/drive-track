@@ -3,7 +3,7 @@
   "nameCn": "克努茨托普赛道",
   "nameEn": "Ring Knutstorp",
   "region": "瑞典",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM highway=raceway 单条闭合 way（中心线节点所在 OSM way：229220546）（© OpenStreetMap contributors，ODbL）",
   "verification": "verified",
@@ -606,9 +606,15 @@
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": 55.98689716666667,
+    "lon": 13.114492333333335
+  },
+  "finish": {
+    "lat": 55.98689716666667,
+    "lon": 13.114492333333335
+  },
+  "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 se-ring-knutstorp-229220546/main，距本赛道中心线 28m",
   "userModified": false,
   "isUserTrack": false,
   "kinds": [

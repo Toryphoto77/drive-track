@@ -3,7 +3,7 @@
  "nameCn": "乔治王子赛道",
  "nameEn": "Prince George Circuit",
  "region": "南非",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM circuit 2579523（type=circuit，name=Prince George Circuit，空 role 成员）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -350,9 +350,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": -33.049510833333336,
+  "lon": 27.87
+ },
+ "finish": {
+  "lat": -33.049510833333336,
+  "lon": 27.87
+ },
+ "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 za-prince-george-circuit-677195345/east-london-gp-circuit，距本赛道中心线 60m",
  "userModified": false,
  "isUserTrack": false
 }

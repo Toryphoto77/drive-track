@@ -3,7 +3,7 @@
  "nameCn": "亚斯码头赛道",
  "nameEn": "Yas Marina Circuit",
  "region": "阿联酋",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM circuit 11378665（type=circuit，name=Yas Marina Circuit，空 role 成员拼接）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -1138,9 +1138,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 24.469934000000002,
+  "lon": 54.605286500000005
+ },
+ "finish": {
+  "lat": 24.469934000000002,
+  "lon": 54.605286500000005
+ },
+ "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 ae-yas-marina-e2656e19/yas-marina-gp，距本赛道中心线 6m",
  "userModified": false,
  "isUserTrack": false
 }

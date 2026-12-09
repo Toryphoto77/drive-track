@@ -3,7 +3,7 @@
  "nameCn": "Autódromo Ciudad de Rafaela",
  "nameEn": "Autódromo Ciudad de Rafaela",
  "region": "待核",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM way 191641339（name=Autódromo Ciudad de Rafaela，highway=raceway，© OpenStreetMap contributors，ODbL）",
  "verification": "pending",
@@ -477,9 +477,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": -31.2017215,
+  "lon": -61.478814166666666
+ },
+ "finish": {
+  "lat": -31.2017215,
+  "lon": -61.478814166666666
+ },
+ "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 ar-autodromo-ciudad-de-rafaela-191641339/autodromo-de-rafaela，距本赛道中心线 92m",
  "userModified": false,
  "isUserTrack": false
 }

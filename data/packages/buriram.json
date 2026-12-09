@@ -3,7 +3,7 @@
   "nameCn": "武里南国际赛道",
   "nameEn": "Chang International Circuit",
   "region": "泰国",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM highway=raceway 单条闭合 way（中心线节点所在 OSM way：400713789）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
@@ -562,9 +562,15 @@
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": 14.958036499999999,
+    "lon": 103.0856345
+  },
+  "finish": {
+    "lat": 14.958036499999999,
+    "lon": 103.0856345
+  },
+  "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 th-chang-3eab3d40/chang，距本赛道中心线 99m",
   "userModified": false,
   "isUserTrack": false,
   "kinds": [

@@ -3,7 +3,7 @@
   "nameCn": "劳西茨环赛道",
   "nameEn": "Lausitzring",
   "region": "德国",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM way 115077605（highway=raceway，name=DEKRA Lausitzring）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
@@ -594,14 +594,14 @@
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
   "start": {
-    "lat": 51.534199,
-    "lon": 13.923425
+    "lat": 51.53509866666666,
+    "lon": 13.928209833333334
   },
   "finish": {
-    "lat": 51.534199,
-    "lon": 13.923425
+    "lat": 51.53509866666666,
+    "lon": 13.928209833333334
   },
-  "startNote": "临时计时线取 OSM 闭合中心线首点，非官方起终点，待现场核对",
+  "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 de-lausitzring-7a32e980/lausitzring-2-mile，距本赛道中心线 1m",
   "userModified": false,
   "isUserTrack": false
 }

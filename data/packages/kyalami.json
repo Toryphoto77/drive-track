@@ -3,7 +3,7 @@
   "nameCn": "凯亚拉米赛道",
   "nameEn": "Kyalami Grand Prix Circuit",
   "region": "南非",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM highway=raceway 宽 bbox 选段拼接（24 段按共享节点拼接成环，弃平行复线/未用段 1 条；无 circuit 关系，弯角命名 raceway way 拼合）（© OpenStreetMap contributors，ODbL）",
   "verification": "verified",
@@ -814,9 +814,15 @@
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": -25.99876683333333,
+    "lon": 28.069895166666665
+  },
+  "finish": {
+    "lat": -25.99876683333333,
+    "lon": 28.069895166666665
+  },
+  "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 za-kyalami-532871442/main，距本赛道中心线 15m",
   "userModified": false,
   "isUserTrack": false
 }

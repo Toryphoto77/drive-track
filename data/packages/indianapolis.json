@@ -3,7 +3,7 @@
  "nameCn": "印第安纳波利斯赛车场",
  "nameEn": "Indianapolis Motor Speedway",
  "region": "美国",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM circuit 20573682（type=circuit，name=Indianapolis Motor Speedway 2026，空 role 成员）（© OpenStreetMap contributors，ODbL）",
  "verification": "pending",
@@ -453,9 +453,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 39.793143,
+  "lon": -86.2388575
+ },
+ "finish": {
+  "lat": 39.793143,
+  "lon": -86.2388575
+ },
+ "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 us-indianapolis-motor-speedway-51308226/indianapolis-motor-speedway-indy，距本赛道中心线 2m",
  "userModified": false,
  "isUserTrack": false
 }

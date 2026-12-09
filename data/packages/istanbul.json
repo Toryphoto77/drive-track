@@ -3,7 +3,7 @@
  "nameCn": "伊斯坦布尔公园",
  "nameEn": "Istanbul Park",
  "region": "土耳其",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM highway=raceway 单条闭合 way（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -1094,9 +1094,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 40.95218083333334,
+  "lon": 29.40610666666667
+ },
+ "finish": {
+  "lat": 40.95218083333334,
+  "lon": 29.40610666666667
+ },
+ "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 tr-istanbul-park-179048507/main，距本赛道中心线 24m",
  "userModified": false,
  "isUserTrack": false
 }

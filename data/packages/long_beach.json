@@ -3,7 +3,7 @@
  "nameCn": "长滩街道赛道",
  "nameEn": "Long Beach Street Circuit",
  "region": "美国",
- "version": 2,
+ "version": 3,
  "source": "osm",
  "sourceDetail": "OSM route 18052024（type=route，name=Long Beach Grand Prix Course；关系直取 relation/full，街道赛：route 关系（type=route，route=road，sport=motor），forward/backward 成员 48 段全入环；Nominatim 原查询词无 venue，改由宽 bbox 发现该关系）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -742,9 +742,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 33.762272833333334,
+  "lon": -118.18725116666666
+ },
+ "finish": {
+  "lat": 33.762272833333334,
+  "lon": -118.18725116666666
+ },
+ "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 us-long-beach-street-circuit-5f06f492/long-beach-street-circuit，距本赛道中心线 2m",
  "userModified": false,
  "isUserTrack": false
 }

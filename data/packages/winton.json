@@ -3,7 +3,7 @@
   "nameCn": "温顿赛道",
   "nameEn": "Winton Motor Raceway",
   "region": "澳大利亚",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM highway=raceway 单条闭合 way（中心线节点所在 OSM way：60238255）（© OpenStreetMap contributors，ODbL）",
   "verification": "verified",
@@ -550,9 +550,15 @@
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": -36.5197315,
+    "lon": 146.08787283333334
+  },
+  "finish": {
+    "lat": -36.5197315,
+    "lon": 146.08787283333334
+  },
+  "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 au-winton-motor-raceway-60238255/main，距本赛道中心线 4m",
   "userModified": false,
   "isUserTrack": false,
   "kinds": [

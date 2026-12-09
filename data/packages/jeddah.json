@@ -3,7 +3,7 @@
  "nameCn": "吉达滨海赛道",
  "nameEn": "Jeddah Corniche Circuit",
  "region": "沙特阿拉伯",
- "version": 2,
+ "version": 3,
  "source": "osm",
  "sourceDetail": "OSM highway=raceway 宽 bbox 人工选段拼接（9 段按共享节点拼接成环，弃平行复线/未用段 4 条；街道赛：无 circuit 关系，同名 raceway way 拼合；人工选段已排除 pit lane（1121870473→1257884704→1257884703 Pit Lane，122m 缺口未连入）与平行复线段；way 1359884756 带 fixme“v6 is some 234m too long”）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -1598,9 +1598,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 21.632580333333333,
+  "lon": 39.1045325
+ },
+ "finish": {
+  "lat": 21.632580333333333,
+  "lon": 39.1045325
+ },
+ "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 sa-jeddah-b73d7f3a/jeddah，距本赛道中心线 71m",
  "userModified": false,
  "isUserTrack": false
 }

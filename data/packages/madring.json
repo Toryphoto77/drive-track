@@ -3,7 +3,7 @@
  "nameCn": "马德里赛道",
  "nameEn": "Circuito de Madring",
  "region": "西班牙",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM route 18813472（type=route，route=raceway，name=MadRing，forward/backward role 成员拼接）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -1046,9 +1046,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 40.46514425,
+  "lon": -3.6168534166666664
+ },
+ "finish": {
+  "lat": 40.46514425,
+  "lon": -3.6168534166666664
+ },
+ "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 es-madring-a3263d76/madring，距本赛道中心线 2m",
  "userModified": false,
  "isUserTrack": false
 }

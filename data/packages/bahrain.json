@@ -3,7 +3,7 @@
  "nameCn": "巴林国际赛道",
  "nameEn": "Bahrain International Circuit",
  "region": "巴林",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM circuit 284538（type=circuit，name=حلبة البحرين الدولية Bahrain Grand Prix Circuit，空 role 成员）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -1086,9 +1086,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 26.032228999999997,
+  "lon": 50.51245133333334
+ },
+ "finish": {
+  "lat": 26.032228999999997,
+  "lon": 50.51245133333334
+ },
+ "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 bh-bahrain-international-circuit-4818385/bahrain-international-circuit-inner，距本赛道中心线 16m",
  "userModified": false,
  "isUserTrack": false
 }

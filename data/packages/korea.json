@@ -3,7 +3,7 @@
  "nameCn": "韩国国际赛道",
  "nameEn": "Korea International Circuit",
  "region": "韩国",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM highway=raceway 单条 way 708763326（name=YEONGAM F1 Track；宽 bbox 拉取，首尾缺口 8.1m 按种子脚本口径闭合；脚本误取的 Local Road 49 route 11018556（5.178km 公共道路环）已弃用）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -1278,9 +1278,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 34.73136083333333,
+  "lon": 126.41619416666667
+ },
+ "finish": {
+  "lat": 34.73136083333333,
+  "lon": 126.41619416666667
+ },
+ "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 kr-korea-international-circuit-234764328/korea-international-circuit，距本赛道中心线 1m",
  "userModified": false,
  "isUserTrack": false
 }

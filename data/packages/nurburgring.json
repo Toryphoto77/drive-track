@@ -3,7 +3,7 @@
  "nameCn": "纽博格林 GP 赛道",
  "nameEn": "Nürburgring",
  "region": "德国",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM circuit 38567（type=circuit，name=Nürburgring Grand Prix Strecke，空 role 成员）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -1518,9 +1518,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 50.335535166666666,
+  "lon": 6.947651166666666
+ },
+ "finish": {
+  "lat": 50.335535166666666,
+  "lon": 6.947651166666666
+ },
+ "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 de-nurburgring/grand-prix，距本赛道中心线 5m",
  "userModified": false,
  "isUserTrack": false
 }

@@ -3,7 +3,7 @@
  "nameCn": "迈阿密国际赛道",
  "nameEn": "Miami International Autodrome",
  "region": "美国",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM highway=raceway 选段拼接（宽 bbox 拉取；7 段按共享节点拼接，弃平行复线/弦：1233165737、1485453201、1485454063、1485453203；含命名 way 1485453197 Miami International Autodrome）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -1214,9 +1214,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 25.959178666666666,
+  "lon": -80.23751883333333
+ },
+ "finish": {
+  "lat": 25.959178666666666,
+  "lon": -80.23751883333333
+ },
+ "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 us-miami-b89062b7/miami-gp，距本赛道中心线 6m",
  "userModified": false,
  "isUserTrack": false
 }

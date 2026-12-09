@@ -3,7 +3,7 @@
   "nameCn": "菅生赛道",
   "nameEn": "Sportsland Sugo",
   "region": "日本",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM highway=raceway 多段拼接（中心线节点所在 OSM way：107580358、107580877、107581031、107581644）（© OpenStreetMap contributors，ODbL）",
   "verification": "verified",
@@ -750,9 +750,15 @@
   "sectorPoints": [],
   "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
   "gantry": null,
-  "start": null,
-  "finish": null,
-  "startNote": "起终点待核：OSM 几何无法推导",
+  "start": {
+    "lat": 38.142361333333334,
+    "lon": 140.77701816666666
+  },
+  "finish": {
+    "lat": 38.142361333333334,
+    "lon": 140.77701816666666
+  },
+  "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 jp-sportsland-sugo-107580358/main，距本赛道中心线 88m",
   "userModified": false,
   "isUserTrack": false,
   "kinds": [

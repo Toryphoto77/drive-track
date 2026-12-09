@@ -3,7 +3,7 @@
  "nameCn": "上海天马山赛车场",
  "nameEn": "Shanghai Tianma Circuit",
  "region": "中国",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM highway=raceway 单条闭合 way（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -442,9 +442,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": 31.078859666666666,
+  "lon": 121.11504066666666
+ },
+ "finish": {
+  "lat": 31.078859666666666,
+  "lon": 121.11504066666666
+ },
+ "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 cn-shanghai-tianma-efe72916/shanghai-tianma，距本赛道中心线 45m",
  "userModified": false,
  "isUserTrack": false
 }

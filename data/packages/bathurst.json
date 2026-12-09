@@ -3,7 +3,7 @@
  "nameCn": "巴瑟斯特全景山赛道",
  "nameEn": "Mount Panorama Circuit",
  "region": "澳大利亚",
- "version": 1,
+ "version": 2,
  "source": "osm",
  "sourceDetail": "OSM circuit 6942508（type=circuit，name=Mount Panorama Circuit，非 pit 成员）（© OpenStreetMap contributors，ODbL）",
  "verification": "verified",
@@ -1622,9 +1622,15 @@
  "sectorPoints": [],
  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
  "gantry": null,
- "start": null,
- "finish": null,
- "startNote": "起终点待核：OSM 几何无法推导",
+ "start": {
+  "lat": -33.439282,
+  "lon": 149.55816383333334
+ },
+ "finish": {
+  "lat": -33.439282,
+  "lon": 149.55816383333334
+ },
+ "startNote": "起终点线来自 Open Racetrack DB（ODbL 1.0，© OpenStreetMap contributors）；布局 au-bathurst-17c80b83/bathurst，距本赛道中心线 7m",
  "userModified": false,
  "isUserTrack": false
 }
