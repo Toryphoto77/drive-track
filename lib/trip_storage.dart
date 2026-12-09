@@ -117,7 +117,14 @@ Future<Map<String, Object?>> _writeLargeTripTask(
 /// compute 任务（顶层函数）：大行程读取。返回已合并 sidecar 点（仍是
 /// JSON Map，不构造 TrackPoint）的主 JSON，真正耗 CPU 的 jsonDecode
 /// 留在后台 isolate。
-Future<Map<String, dynamic>?> _loadLargeTripTask(
+/// 在后台 isolate 内完成「读盘 + JSON 解析 + Trip 对象构造」。
+///
+/// 旧实现只把 jsonDecode 放进 isolate，回传 Map 后仍在主 isolate
+/// 执行 Trip.fromJson（几万个 TrackPoint 逐个构造）。冷启动时
+/// _refreshTrackBestLaps 会连续加载多条赛道行程，主 isolate 被反复
+/// 占住十几秒，表现为「进页面后滚动卡住、等一会儿才正常」。
+/// 这里把对象构造一并搬走，主 isolate 只接收最终 Trip。
+Future<Trip?> _loadLargeTripTask(
   Map<String, Object?> args,
 ) async {
   final dir = args['dir'] as String;
@@ -130,7 +137,7 @@ Future<Map<String, dynamic>?> _loadLargeTripTask(
     if (sideName != null && sideName.isNotEmpty) {
       j['points'] = await _readTripPointsMaps('$dir/$sideName');
     }
-    return j;
+    return Trip.fromJson(j);
   } catch (_) {
     return null;
   }
@@ -206,12 +213,11 @@ Future<Trip?> decodeTripFromDisk(String dir, String id) async {
         await File(tripPointsPath(dir, id)).exists() ||
         await f.length() > kTripComputeInlineBytesThreshold;
     if (large) {
-      final j = await compute(_loadLargeTripTask, <String, Object?>{
+      // 读盘 / JSON / 对象构造全在 isolate，主 isolate 不再被大行程阻塞。
+      return await compute(_loadLargeTripTask, <String, Object?>{
         'dir': dir,
         'id': id,
       });
-      if (j == null) return null;
-      return Trip.fromJson(j);
     }
     final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
     return Trip.fromJson(j);

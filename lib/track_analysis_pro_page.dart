@@ -21,6 +21,7 @@ import 'store.dart';
 import 'track_analysis_pro_data.dart';
 import 'track_frame.dart';
 import 'track_library.dart';
+import 'track_progress.dart';
 import 'track_sector_data.dart';
 import 'track_sector_evidence.dart';
 import 'track_timing.dart';
@@ -269,6 +270,9 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
   final Map<String, _ProSlice> _sliceCache = {};
   final Map<String, List<double>> _deltaCache = {};
   final Map<String, bool> _deltaFallbackCache = {};
+  /// 参照圈的预计算索引。逐点 Delta 曾每次重算整条参照圈的距离/进度，
+  /// 多条对比圈叠加会造成 30 秒级卡顿；这里按参照圈 + 中心线版本缓存。
+  final Map<String, ProReferenceIndex> _referenceIndexCache = {};
   final GlobalKey _reportKey = GlobalKey();
 
   ProAlignAxis _axis = ProAlignAxis.position;
@@ -518,6 +522,26 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
     }
     final centerline = _centerline;
     final start = refSlice.points.first;
+    final usePosition = _axis == ProAlignAxis.position;
+    final indexKey = '${base.key}|$_centerlineRevision|$usePosition';
+    final index = _referenceIndexCache.putIfAbsent(
+      indexKey,
+      () => ProReferenceIndex.build(
+        points: refSlice.points,
+        distances: refSlice.distances,
+        centerline: centerline,
+        start: GeoPoint(start.lat, start.lon),
+        withProgress: usePosition,
+      ),
+    );
+    // Position 轴：把选中圈的进度投影也只算一次，逐点查询退化为二分。
+    final selectedProgress = usePosition && centerline.length >= 2
+        ? trackProgressSeries(
+            centerline: centerline,
+            start: GeoPoint(start.lat, start.lon),
+            points: slice.points,
+          )
+        : null;
     final out = <double>[];
     var fallback = false;
     for (var i = 0; i < slice.points.length; i++) {
@@ -528,9 +552,14 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
         selectedIndex: i,
         centerline: centerline,
         start: GeoPoint(start.lat, start.lon),
+        referenceIndex: index,
+        selectedProgress: selectedProgress != null &&
+                i < selectedProgress.length
+            ? selectedProgress[i].progress
+            : null,
       );
       if (refMs == null) {
-        if (_axis == ProAlignAxis.position) fallback = true;
+        if (usePosition) fallback = true;
         refMs = _elapsedAtSliceDistance(refSlice, slice.distances[i]).round();
       }
       out.add(slice.elapsedMs[i].toDouble() - refMs);

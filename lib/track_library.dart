@@ -26,6 +26,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'models.dart';
@@ -824,32 +825,43 @@ Uint8List _decodeTrackBundle(Uint8List raw) {
   return out;
 }
 
+/// 在后台 isolate 解密并解析赛道种子包。
+///
+/// 内置包 2MB+，解密是逐字节 XOR + FNV 校验，再叠加 487 条包的
+/// JSON 解析与对象构造；放在主 isolate 会让首次进入赛道分析页
+/// 卡住十几秒。主 isolate 只保留 rootBundle 读字节（异步 I/O）。
+_TrackBundle? _parseTrackBundleInIsolate(Uint8List raw) {
+  final plain = _decodeTrackBundle(raw);
+  final doc = jsonDecode(utf8.decode(plain)) as Map<String, dynamic>;
+  final packages = <TrackPackage>[];
+  final rawPackages = doc['packages'] as List<dynamic>?;
+  for (final item in rawPackages ?? const <dynamic>[]) {
+    if (item is! Map<String, dynamic>) continue;
+    final raw = item['json'];
+    if (raw is! Map<String, dynamic>) continue;
+    try {
+      packages.add(TrackPackage.fromJson(raw));
+    } catch (_) {
+      // 单包结构异常只跳过该包，不拖垮整库。
+    }
+  }
+  return _TrackBundle(
+    (doc['dataVersion'] as String?) ?? '',
+    List.unmodifiable(packages),
+  );
+}
+
 Future<_TrackBundle?> _loadTrackBundle() async {
   final cached = _trackBundleCache;
   if (cached != null) return cached;
   try {
     final data = await rootBundle.load(kBundledTrackBundleAsset);
-    final plain = _decodeTrackBundle(
+    // 复制一份，避免跨 isolate 传递底层 ByteData 视图。
+    final bytes = Uint8List.fromList(
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
     );
-    final doc = jsonDecode(utf8.decode(plain)) as Map<String, dynamic>;
-    final packages = <TrackPackage>[];
-    final rawPackages = doc['packages'] as List<dynamic>?;
-    for (final item in rawPackages ?? const <dynamic>[]) {
-      if (item is! Map<String, dynamic>) continue;
-      final raw = item['json'];
-      if (raw is! Map<String, dynamic>) continue;
-      try {
-        packages.add(TrackPackage.fromJson(raw));
-      } catch (_) {
-        // 单包结构异常只跳过该包，不拖垮整库。
-      }
-    }
-    final bundle = _TrackBundle(
-      (doc['dataVersion'] as String?) ?? '',
-      List.unmodifiable(packages),
-    );
-    _trackBundleCache = bundle;
+    final bundle = await compute(_parseTrackBundleInIsolate, bytes);
+    if (bundle != null) _trackBundleCache = bundle;
     return bundle;
   } catch (_) {
     return null;

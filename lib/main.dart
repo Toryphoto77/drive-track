@@ -1192,6 +1192,9 @@ class _HomePageState extends State<HomePage>
   VehicleLibrary? vehicleLibrary;
   Map<String, int?> trackBestLapMs = {};
   Map<String, ({Trip trip, Lap lap})> _trackHistoryBests = {};
+  /// 最佳圈摘要刷新的代次号：该方法在启动/删除/新记录等多处被调用，
+  /// 旧调用发现代次已变就直接退出，避免多轮全量加载叠在一起拖慢界面。
+  int _bestLapsRefreshToken = 0;
   // Ghost 多参照源：赛道页可切换；historyTrips 为同赛道历史 Trip 列表，
   // 进入赛道模式时异步预热（见 _ensureGhostHistoryLoaded）。
   List<Trip> _trackHistoryTrips = [];
@@ -4586,12 +4589,30 @@ class _HomePageState extends State<HomePage>
   /// 刷新赛道行程最佳圈映射（列表卡片用；加载失败或无
   /// 计入圈时为 null，卡片显示“暂无圈速”，不编圈速）。
   Future<void> _refreshTrackBestLaps() async {
+    final token = ++_bestLapsRefreshToken;
+    final metas = trips.where((m) => m.isTrackMode).toList();
+    // 小并发分批：每批 4 条同时加载，批间让出事件循环，保证滚动/点击
+    // 始终有机会被处理；旧的刷新回合发现代次变化立即停止。
+    const batchSize = 4;
+    final loaded = <String, Trip?>{};
+    for (var start = 0; start < metas.length; start += batchSize) {
+      if (token != _bestLapsRefreshToken) return;
+      final batch = metas.skip(start).take(batchSize).toList();
+      final results = await Future.wait(
+        batch.map((m) => store.loadTrip(m.id)),
+      );
+      if (token != _bestLapsRefreshToken) return;
+      for (var i = 0; i < batch.length; i++) {
+        loaded[batch[i].id] = results[i];
+      }
+      await Future<void>.delayed(Duration.zero);
+    }
+
     final map = <String, int?>{};
     final history = <String, ({Trip trip, Lap lap})>{};
     final sectorBests = <String, List<int>>{};
-    for (final m in trips) {
-      if (!m.isTrackMode) continue;
-      final t = await store.loadTrip(m.id);
+    for (final m in metas) {
+      final t = loaded[m.id];
       if (t == null) {
         map[m.id] = null;
         continue;
@@ -4642,6 +4663,7 @@ class _HomePageState extends State<HomePage>
         }
       }
     }
+    if (token != _bestLapsRefreshToken) return;
     if (mounted) {
       setState(() {
         trackBestLapMs = map;

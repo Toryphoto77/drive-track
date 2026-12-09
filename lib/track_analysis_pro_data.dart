@@ -553,8 +553,97 @@ ChannelMeasure? measureChannelRange({
   );
 }
 
+/// 参照圈的预计算索引。
+///
+/// 原实现在逐点对比循环里反复调用 [speedIntegratedDistances] 与
+/// [trackProgressSeries]，复杂度 O(n²·m)：1200 点 × 多条参照圈时
+/// 会做上千万次带三角函数的运算，是分析页 30 秒级卡顿的主因。
+/// 这里把参照圈的距离与进度序列各算一次，查询改为二分。
+class ProReferenceIndex {
+  ProReferenceIndex._(this.points, this.distances, this.progressSeries);
+
+  final List<TrackPoint> points;
+  final List<double> distances;
+  final List<ProgressPoint>? progressSeries;
+
+  static ProReferenceIndex build({
+    required List<TrackPoint> points,
+    List<double>? distances,
+    required List<GeoPoint> centerline,
+    required GeoPoint start,
+    bool reversed = false,
+    bool withProgress = false,
+  }) {
+    final d = distances ?? speedIntegratedDistances(points);
+    List<ProgressPoint>? series;
+    if (withProgress && centerline.length >= 2 && points.length >= 2) {
+      series = trackProgressSeries(
+        centerline: centerline,
+        start: start,
+        points: points,
+        reversed: reversed,
+      );
+    }
+    return ProReferenceIndex._(points, d, series);
+  }
+
+  /// 参照圈行驶到里程 [d] 时的圈内已用毫秒（相对首点）。
+  int? elapsedAtDistance(double d) {
+    if (points.isEmpty) return null;
+    if (d <= 0) return 0;
+    if (d >= distances.last) return points.last.timeMs - points.first.timeMs;
+    var lo = 0;
+    var hi = distances.length - 1;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (distances[mid] < d) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    final span = distances[lo] - distances[lo - 1];
+    final t0 = (points[lo - 1].timeMs - points.first.timeMs).toDouble();
+    final t1 = (points[lo].timeMs - points.first.timeMs).toDouble();
+    if (span <= 0) return t1.round();
+    return (t0 + (t1 - t0) * (d - distances[lo - 1]) / span).round();
+  }
+
+  /// 参照圈跑到赛道进度 [progress] 时的圈内已用毫秒。
+  int? elapsedAtProgress(double progress) {
+    final series = progressSeries;
+    if (series == null || series.length < 2) return null;
+    final t0 = series.first.point.timeMs;
+    if (progress <= series.first.progress) return 0;
+    if (progress >= series.last.progress) {
+      return series.last.point.timeMs - t0;
+    }
+    var lo = 0;
+    var hi = series.length - 1;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (series[mid].progress < progress) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    final a = series[lo - 1];
+    final b = series[lo];
+    final span = b.progress - a.progress;
+    final f = span <= 0
+        ? 0.0
+        : ((progress - a.progress) / span).clamp(0.0, 1.0);
+    return (a.point.timeMs + (b.point.timeMs - a.point.timeMs) * f - t0)
+        .round();
+  }
+}
+
 /// Position 轴：用赛道中心线进度查参照圈同一位置的用时。
 /// 返回 null 表示没有中心线或投影失败，调用方应提示回退距离轴。
+///
+/// [referenceIndex] 与 [selectedProgress] 为可选快速路径：由调用方在
+/// 逐点循环外预计算一次，避免每点重算整条参照圈。
 int? referenceElapsedAtAxis({
   required ProAlignAxis axis,
   required List<TrackPoint> referencePoints,
@@ -562,6 +651,8 @@ int? referenceElapsedAtAxis({
   required int selectedIndex,
   required List<GeoPoint> centerline,
   required GeoPoint start,
+  ProReferenceIndex? referenceIndex,
+  double? selectedProgress,
 }) {
   if (referencePoints.isEmpty) return null;
   switch (axis) {
@@ -574,10 +665,18 @@ int? referenceElapsedAtAxis({
       return (referencePoints.first.timeMs + total * f).round() -
           referencePoints.first.timeMs;
     case ProAlignAxis.distance:
+      final index = referenceIndex;
+      if (index != null) {
+        return index.elapsedAtDistance(selected.distances[selectedIndex]);
+      }
       return _elapsedAtDistance(referencePoints, selected.distances[selectedIndex]);
     case ProAlignAxis.position:
       if (centerline.length < 2) return null;
-      final progress = trackProgressAt(
+      final index = referenceIndex;
+      if (index != null && selectedProgress != null) {
+        return index.elapsedAtProgress(selectedProgress);
+      }
+      final progress = selectedProgress ?? trackProgressAt(
         centerline: centerline,
         start: start,
         point: GeoPoint(
@@ -586,6 +685,7 @@ int? referenceElapsedAtAxis({
         ),
       );
       if (progress == null) return null;
+      if (index != null) return index.elapsedAtProgress(progress);
       return referenceElapsedMsAtProgress(
         centerline: centerline,
         start: start,
