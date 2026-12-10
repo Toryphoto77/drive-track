@@ -1,0 +1,45 @@
+name: 更新今日油价
+
+# 每天北京时间 01:00 / 12:00 各跑一次：国内调价 24:00 生效，凌晨跑能拿到新价，
+# 中午跑可补救源站延迟。也可以在 Actions 页面手动触发。
+on:
+  schedule:
+    - cron: '0 17 * * *'
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fuel-prices-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 抓取并校验油价（校验失败即中止，不提交坏数据）
+        run: python tools/sync_fuel_prices.py
+
+      - name: 有变化才提交
+        run: |
+          git add -N data/fuel-prices.json
+          if git diff --quiet -- data/fuel-prices.json; then
+            echo "油价未变化，跳过提交"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/fuel-prices.json
+          git commit -m "chore: 同步今日油价数据"
+          git push
