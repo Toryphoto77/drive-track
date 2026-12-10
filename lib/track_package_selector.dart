@@ -169,12 +169,12 @@ class _TrackPackageSelectorState extends State<TrackPackageSelector> {
           controller: _searchCtrl,
           onChanged: (v) => setState(() => _query = v),
           decoration: InputDecoration(
-            hintText: '搜索赛道：中文名 / 英文名 / 地区',
-            prefixIcon: const Icon(Icons.search, size: 20),
+            hintText: '搜索赛道',
+            prefixIcon: const Icon(Icons.search, size: 18),
             suffixIcon: _query.isEmpty
                 ? null
                 : IconButton(
-                    icon: const Icon(Icons.close, size: 18),
+                    icon: const Icon(Icons.close, size: 16),
                     tooltip: '清空',
                     onPressed: () {
                       _searchCtrl.clear();
@@ -182,7 +182,22 @@ class _TrackPackageSelectorState extends State<TrackPackageSelector> {
                     },
                   ),
             isDense: true,
-            border: const OutlineInputBorder(),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            filled: true,
+            fillColor: TrackTheme.card,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(999),
+              borderSide: const BorderSide(color: TrackTheme.cardBorder),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(999),
+              borderSide: const BorderSide(color: TrackTheme.cardBorder),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(999),
+              borderSide: const BorderSide(color: TrackTheme.red),
+            ),
           ),
         ),
         const SizedBox(height: 10),

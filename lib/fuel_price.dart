@@ -262,3 +262,33 @@ List<ManualFuelPrice> parseManualPrices(String text) {
 
 String encodeManualPrices(List<ManualFuelPrice> list) =>
     jsonEncode(list.map((p) => p.toJson()).toList());
+
+/// 全国省级行政区简称（用于逆地理编码地址 → 油价表省份名的兜底匹配）。
+/// 与 data/fuel-prices.json 的省份口径一致；仅作地址文本匹配，不编造价格。
+const List<String> kChinaProvinceNames = <String>[
+  '北京', '天津', '上海', '重庆', '河北', '山西', '辽宁', '吉林', '黑龙江',
+  '江苏', '浙江', '安徽', '福建', '江西', '山东', '河南', '湖北', '湖南', '广东',
+  '广西', '海南', '四川', '贵州', '云南', '西藏', '陕西', '甘肃', '青海', '宁夏',
+  '新疆', '内蒙古',
+];
+
+/// 从逆地理编码返回的地址文本里匹配已知省份名，返回匹配到的省份；
+/// 匹配不到（地址为空、无已知省份、都不命中）返回 null。
+///
+/// - [knownProvinces] 优先传油价表的 [FuelPriceSheet.provinceNames]，
+///   这样只会匹配到真正有油价的省份，不会把城市名/自治区全称误当省。
+/// - 按名字长度降序匹配：先试“内蒙古”再试短名，避免长名被短名截断。
+String? matchProvinceFromAddress(
+  String? address,
+  Iterable<String> knownProvinces,
+) {
+  if (address == null || address.trim().isEmpty) return null;
+  final names = knownProvinces
+      .where((p) => p.trim().isNotEmpty)
+      .toList()
+    ..sort((a, b) => b.length.compareTo(a.length));
+  for (final name in names) {
+    if (address.contains(name)) return name;
+  }
+  return null;
+}

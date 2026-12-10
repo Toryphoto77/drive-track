@@ -101,6 +101,22 @@ void main() {
 
       await tester.tap(find.text('摩托'));
       await tester.pumpAndSettle();
+      // 摩托页只保留红（杜卡迪）/ 蓝（雅马哈）两款，其余不再展示。
+      expect(
+        find.byKey(const Key('vehicle-marker-option-moto-ducati')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('vehicle-marker-option-moto-yamaha')),
+        findsOneWidget,
+      );
+      for (final removed in ['honda', 'kawasaki', 'cfmoto', 'zmoto']) {
+        expect(
+          find.byKey(Key('vehicle-marker-option-moto-$removed')),
+          findsNothing,
+          reason: '$removed 不应再出现在摩托选择页',
+        );
+      }
       await tester.tap(
         find.byKey(const Key('vehicle-marker-option-moto-yamaha')),
       );

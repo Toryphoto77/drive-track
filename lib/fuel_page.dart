@@ -257,6 +257,11 @@ class FuelSettingsPage extends StatefulWidget {
   final Future<void> Function(List<ManualFuelPrice> prices)? onManualPricesChanged;
   final Future<void> Function(String province)? onProvinceChanged;
 
+  /// 自动定位所在省份：由调用方用当前坐标做逆地理编码后返回省份名。
+  /// 未注入或失败时保留 initialProvince / 空，绝不编造。
+  /// 定位只用来选省份，油价仍来自 sheet / 本机录入。
+  final Future<String?> Function()? resolveProvince;
+
   const FuelSettingsPage({
     super.key,
     this.initialConsumption,
@@ -267,6 +272,7 @@ class FuelSettingsPage extends StatefulWidget {
     this.initialProvince,
     this.onManualPricesChanged,
     this.onProvinceChanged,
+    this.resolveProvince,
   });
 
   @override
@@ -289,6 +295,7 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
   bool _sheetLoading = false;
   late List<ManualFuelPrice> _manual;
   String? _province;
+  bool _locating = false;
   late final TextEditingController _provinceCtrl;
 
   @override
@@ -298,6 +305,26 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
     _province = widget.initialProvince;
     _provinceCtrl = TextEditingController(text: widget.initialProvince ?? '');
     if (widget.fuelPriceService != null) _loadSheet();
+    if (widget.resolveProvince != null) _resolveProvince();
+  }
+
+  /// 进入页面自动定位：拿到省份后直接选中并回填，失败则保留原值，
+  /// 用户仍可在下方手动点省份 chip 修正。定位不改变油价来源口径。
+  Future<void> _resolveProvince() async {
+    setState(() => _locating = true);
+    String? name;
+    try {
+      name = await widget.resolveProvince!();
+    } catch (_) {
+      name = null;
+    }
+    if (!mounted) return;
+    setState(() => _locating = false);
+    final trimmed = name?.trim();
+    if (trimmed == null || trimmed.isEmpty) return;
+    _provinceCtrl.text = trimmed;
+    setState(() => _province = trimmed);
+    widget.onProvinceChanged?.call(trimmed);
   }
 
   @override
@@ -376,19 +403,6 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
           const EdgeInsets.fromLTRB(16, 16, 16, 24),
         ),
         children: [
-          Text(
-            s.t('仅汽车 / 摩托可用。', 'Cars and motorcycles only.'),
-            style: const TextStyle(color: Colors.white70, fontSize: 13),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            s.t(
-              '两项默认都为空；两项都填了才计算，缺一项显示“未填写油耗/油价”。',
-              'Both fields are empty by default. Values are calculated only when both are filled; otherwise it shows "fuel use/price not set".',
-            ),
-            style: const TextStyle(color: Colors.white70, fontSize: 13),
-          ),
-          const SizedBox(height: 16),
           _buildTodayPriceBoard(s),
           const SizedBox(height: 20),
           TextField(
@@ -508,52 +522,57 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
             ),
             style: const TextStyle(color: Colors.white54, fontSize: 11),
           ),
-          const SizedBox(height: 12),
-          // 地区：有数据源时下拉可选，也可手输（本地录入用）。
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _provinceCtrl,
-                  decoration: InputDecoration(
-                    labelText: s.t('地区（省份）', 'Region (province)'),
-                    hintText: s.t('如：广东', 'e.g. Guangdong'),
-                    isDense: true,
-                    border: const OutlineInputBorder(),
+          const SizedBox(height: 10),
+          // 地区：进入页面自动定位匹配，收敛为紧凑一行；点整行可手动改。
+          InkWell(
+            onTap: allNames.isEmpty ? null : () => _showProvincePicker(s, allNames),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  const Icon(Icons.location_on_outlined,
+                      size: 16, color: Colors.white70),
+                  const SizedBox(width: 6),
+                  Text(
+                    s.t('当前地区：', 'Region: '),
+                    style: const TextStyle(color: Colors.white54, fontSize: 12),
                   ),
-                  onChanged: (v) {
-                    setState(() => _province = v.trim());
-                    widget.onProvinceChanged?.call(v.trim());
-                  },
-                ),
-              ),
-            ],
-          ),
-          if (allNames.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 34,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: allNames.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 6),
-                itemBuilder: (context, index) {
-                  final name = allNames[index];
-                  final active = name == _province;
-                  return ChoiceChip(
-                    label: Text(name),
-                    selected: active,
-                    onSelected: (_) {
-                      _provinceCtrl.text = name;
-                      setState(() => _province = name);
-                      widget.onProvinceChanged?.call(name);
-                    },
-                  );
-                },
+                  Text(
+                    (_province == null || _province!.isEmpty)
+                        ? s.t('未定位', 'Not located')
+                        : _province!,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600),
+                  ),
+                  const Spacer(),
+                  if (_locating)
+                    const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else if (widget.resolveProvince != null)
+                    SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: IconButton(
+                        icon: const Icon(Icons.my_location, size: 16),
+                        tooltip: s.t('重新定位', 'Relocate'),
+                        padding: EdgeInsets.zero,
+                        onPressed: _resolveProvince,
+                      ),
+                    ),
+                  if (allNames.isNotEmpty)
+                    const Icon(Icons.arrow_forward_ios,
+                        size: 12, color: Colors.white38),
+                ],
               ),
             ),
-          ],
-          const SizedBox(height: 12),
+          ),
+          const SizedBox(height: 8),
           if (current == null)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
@@ -583,12 +602,21 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
                       const Text('—',
                           style: TextStyle(color: Colors.white38, fontSize: 13)),
                     if (price != null)
-                      TextButton(
-                        onPressed: () {
-                          _priceCtrl.text = price.toStringAsFixed(2);
-                          setState(() => _error = null);
-                        },
-                        child: Text(s.t('用这个价', 'Use this')),
+                      SizedBox(
+                        height: 28,
+                        child: OutlinedButton(
+                          onPressed: () {
+                            _priceCtrl.text = price.toStringAsFixed(2);
+                            setState(() => _error = null);
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white54),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            textStyle: const TextStyle(fontSize: 12),
+                          ),
+                          child: Text(s.t('使用', 'Use')),
+                        ),
                       ),
                   ],
                 ),
@@ -604,17 +632,49 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
             ),
           ],
           const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
+          Center(
+            child: OutlinedButton.icon(
               onPressed: () => _showManualEntry(),
-              icon: const Icon(Icons.edit, size: 16),
+              icon: const Icon(Icons.edit, size: 16, color: Colors.white),
               label: Text(s.t('手动录入/修改当地油价', 'Enter/edit local prices')),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white),
+              ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// 点地区行弹出省份选择；定位失败或想看外省价时可手动改。
+  Future<void> _showProvincePicker(S s, List<String> names) async {
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(s.t('选择地区', 'Select region')),
+        children: [
+          for (final name in names)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, name),
+              child: Row(
+                children: [
+                  if (name == _province)
+                    const Icon(Icons.check, size: 18, color: Colors.green),
+                  if (name != _province) const SizedBox(width: 18),
+                  const SizedBox(width: 8),
+                  Text(name),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    _provinceCtrl.text = picked;
+    setState(() => _province = picked);
+    widget.onProvinceChanged?.call(picked);
   }
 
   Future<void> _showManualEntry() async {

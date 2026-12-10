@@ -130,6 +130,32 @@ void main() {
     });
   });
 
+  group('自动定位省份匹配', () {
+    test('从逆地理地址匹配已知省份，长名优先', () {
+      const known = ['广东', '北京', '内蒙古', '黑龙江'];
+      expect(matchProvinceFromAddress('中国广东省深圳市南山区', known), '广东');
+      expect(matchProvinceFromAddress('北京市朝阳区', known), '北京');
+      expect(matchProvinceFromAddress('内蒙古自治区呼和浩特市', known), '内蒙古');
+      expect(matchProvinceFromAddress('黑龙江省哈尔滨市', known), '黑龙江');
+    });
+
+    test('地址为空 / 无已知省份 / 都不命中返回 null', () {
+      expect(matchProvinceFromAddress(null, ['广东']), isNull);
+      expect(matchProvinceFromAddress('   ', ['广东']), isNull);
+      expect(matchProvinceFromAddress('中国广东省', const []), isNull);
+      expect(matchProvinceFromAddress('中国江苏省', ['广东']), isNull);
+    });
+
+    test('全国省份常量含 31 个省级行政区且能匹配', () {
+      expect(kChinaProvinceNames.length, 31);
+      expect(kChinaProvinceNames, containsAll(['广东', '北京', '内蒙古', '新疆']));
+      expect(
+        matchProvinceFromAddress('中国广西壮族自治区南宁市', kChinaProvinceNames),
+        '广西',
+      );
+    });
+  });
+
   group('手动录入', () {
     test('解析与回环：非正数丢弃、坏数据整条跳过', () {
       final list = parseManualPrices(

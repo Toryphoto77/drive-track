@@ -455,8 +455,10 @@ class _VehicleMarkerSettingsSectionState
     TripMode.car => streetCarMarkerStyles
         .map((e) => (key: e.key, sel: _sel.streetCar.key))
         .toList(),
-    TripMode.moto => MotoMarkerStyle.values
-        .map((e) => (key: e.key, sel: _sel.moto.key))
+    // 摩托只保留红（杜卡迪）/ 蓝（雅马哈）两款，其余风格不再展示；
+    // 枚举与旧持久化值仍保留，老用户已存的其他风格照常绘制，不受影响。
+    TripMode.moto => const ['ducati', 'yamaha']
+        .map((e) => (key: e, sel: _sel.moto.key))
         .toList(),
     TripMode.kart => legacyCarMarkerStyles
         .map((e) => (key: e.key, sel: _sel.car.key))
@@ -690,17 +692,6 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
       ? s.t('方格旗', 'Checkered flag')
       : s.t('方向盘', 'Steering wheel');
 
-  String _iconDesc(S s, String key) =>
-      AppIconChoice.normalize(key) == AppIconChoice.checkered
-      ? s.t(
-          '方格旗（炭灰底、飘动黑白方格旗、红速度线）',
-          'Checkered flag (charcoal base, waving flag, red speed lines)',
-        )
-      : s.t(
-          '方向盘（法拉利红底、深灰盘圈、白三辐）',
-          'Steering wheel (Ferrari-red base, dark rim, white spokes)',
-        );
-
   /// APP 图标分区卡：图标并排（小图 + 名称），点选即切换。
   Widget _appIconOption(S s, String key) {
     final selected = _appIcon == key;
@@ -743,12 +734,6 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
                     Icon(Icons.check_circle, size: 16, color: _accent),
                   ],
                 ],
-              ),
-              const SizedBox(height: 2),
-              Text(
-                _iconDesc(s, key),
-                style: const TextStyle(fontSize: 11, color: Colors.white54),
-                textAlign: TextAlign.center,
               ),
             ],
           ),

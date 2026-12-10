@@ -6722,6 +6722,22 @@ class _HomePageState extends State<HomePage>
                     await appPrefs.setManualFuelPrices(prices);
                   },
                   onProvinceChanged: (p) => appPrefs.setFuelPriceRegion(p),
+                  // 自动定位 province：当前坐标 → 高德逆地理 → 匹配油价表省份。
+                  // 任一环节失败返回 null，页面保留已存地区，绝不编造。
+                  resolveProvince: () async {
+                    final lat = rec.curLat;
+                    final lon = rec.curLon;
+                    if (lat == 0 && lon == 0) return null;
+                    final place = await reverseGeocode(lat, lon);
+                    if (place == null) return null;
+                    final address = place.formattedAddress.isNotEmpty
+                        ? place.formattedAddress
+                        : place.shortName;
+                    return matchProvinceFromAddress(
+                      address,
+                      kChinaProvinceNames,
+                    );
+                  },
                 ),
               ),
             ),
