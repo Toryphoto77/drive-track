@@ -16,7 +16,14 @@ import 'track_satellite_preview.dart';
 class TrackPackageInfoPage extends StatelessWidget {
   final TrackPackage package;
 
-  const TrackPackageInfoPage({super.key, required this.package});
+  /// 用户赛道可投稿到官方库；官方包不显示该按钮。
+  final VoidCallback? onSubmit;
+
+  const TrackPackageInfoPage({
+    super.key,
+    required this.package,
+    this.onSubmit,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -174,6 +181,14 @@ class TrackPackageInfoPage extends StatelessWidget {
               style: TextStyle(color: Colors.white54, fontSize: 15),
             ),
             const SizedBox(height: 20),
+            if (pkg.isUserTrack && onSubmit != null)
+              OutlinedButton.icon(
+                onPressed: onSubmit,
+                icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                label: Text(S.current.t('投稿到官方赛道库', 'Submit to official library')),
+              ),
+            if (pkg.isUserTrack && onSubmit != null)
+              const SizedBox(height: 10),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(pkg),
               child: Text(S.current.t('在赛道模式中使用该赛道', 'Use in track mode')),

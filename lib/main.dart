@@ -54,6 +54,9 @@ import 'track_progress.dart';
 import 'track_knowledge_page.dart';
 import 'track_library_page.dart';
 import 'track_package_info_page.dart';
+import 'track_submission.dart';
+import 'track_submission_page.dart';
+import 'cloud_track_submission.dart';
 import 'track_package_editor.dart';
 import 'track_package_selector.dart';
 import 'track_timing.dart';
@@ -128,6 +131,7 @@ import 'video_import_match.dart';
 import 'video_review_page.dart';
 import 'data_export_page.dart';
 import 'fuel_page.dart';
+import 'fuel_price.dart';
 import 'update_service.dart';
 import 'auto_start_monitor.dart';
 import 'commute_report_page.dart';
@@ -226,6 +230,10 @@ class AppPrefs extends ChangeNotifier {
   // 旧 profile.json 缺字段时兼容为空。见 fuel_page.dart 的口径说明。
   double? fuelConsumptionLPer100Km;
   double? fuelPricePerLiter;
+  // 今日油价：常用地区（省名）+ 本机手动录入油价 JSON（都只存本机）。
+  // 运营方发布表每页按需拉取，不落 profile.json。
+  String fuelPriceRegion = '';
+  String manualFuelPricesJson = '';
   // 电车能耗（kWh/100km）与维护基准：全部默认空，不预设数值。
   double? kwhPer100Km;
   double? lastServiceOdometerKm;
@@ -325,6 +333,9 @@ class AppPrefs extends ChangeNotifier {
         fuelConsumptionLPer100Km = (fc != null && fc > 0) ? fc : null;
         final fp = (j['fuelPricePerLiter'] as num?)?.toDouble();
         fuelPricePerLiter = (fp != null && fp > 0) ? fp : null;
+        fuelPriceRegion = (j['fuelPriceRegion'] as String?) ?? '';
+        manualFuelPricesJson = (j['manualFuelPricesJson'] as String?) ?? '';
+        trackSubmissionsJson = (j['trackSubmissionsJson'] as String?) ?? '';
         final kwh = (j['kwhPer100Km'] as num?)?.toDouble();
         kwhPer100Km = (kwh != null && kwh > 0) ? kwh : null;
         final svc = (j['lastServiceOdometerKm'] as num?)?.toDouble();
@@ -412,6 +423,9 @@ class AppPrefs extends ChangeNotifier {
           'mountCalibration': mountCalibration.toJson(),
           'fuelConsumptionLPer100Km': fuelConsumptionLPer100Km,
           'fuelPricePerLiter': fuelPricePerLiter,
+          'fuelPriceRegion': fuelPriceRegion,
+          'manualFuelPricesJson': manualFuelPricesJson,
+          'trackSubmissionsJson': trackSubmissionsJson,
           'kwhPer100Km': kwhPer100Km,
           'lastServiceOdometerKm': lastServiceOdometerKm,
           'lastTireChangeOdometerKm': lastTireChangeOdometerKm,
@@ -495,6 +509,27 @@ class AppPrefs extends ChangeNotifier {
         ? consumption
         : null;
     fuelPricePerLiter = (price != null && price > 0) ? price : null;
+    notifyListeners();
+    await save();
+  }
+
+  // 用户赛道投稿队列（本机 JSON，运营审核用）。
+  String trackSubmissionsJson = '';
+
+  Future<void> setTrackSubmissionsJson(String json) async {
+    trackSubmissionsJson = json;
+    notifyListeners();
+    await save();
+  }
+
+  Future<void> setFuelPriceRegion(String region) async {
+    fuelPriceRegion = region.trim();
+    notifyListeners();
+    await save();
+  }
+
+  Future<void> setManualFuelPrices(List<ManualFuelPrice> prices) async {
+    manualFuelPricesJson = encodeManualPrices(prices);
     notifyListeners();
     await save();
   }
@@ -6679,6 +6714,14 @@ class _HomePageState extends State<HomePage>
                   initialConsumption: appPrefs.fuelConsumptionLPer100Km,
                   initialPrice: appPrefs.fuelPricePerLiter,
                   onSaved: (c, p) => appPrefs.setFuelSettings(c, p),
+                  // 今日油价：运营方 JSON（多 CDN）+ 本机录入 + 常用地区。
+                  fuelPriceService: FuelPriceService(),
+                  manualPrices: parseManualPrices(appPrefs.manualFuelPricesJson),
+                  initialProvince: appPrefs.fuelPriceRegion,
+                  onManualPricesChanged: (prices) async {
+                    await appPrefs.setManualFuelPrices(prices);
+                  },
+                  onProvinceChanged: (p) => appPrefs.setFuelPriceRegion(p),
                 ),
               ),
             ),
@@ -6687,6 +6730,24 @@ class _HomePageState extends State<HomePage>
             currentVehicle: vehicleLibrary?.defaultVehicle,
             // 崩溃日志导出（Dart + 原生合并，仅本机）。
             onExportCrashLog: _exportCrashLog,
+            onOpenTrackReview: () => Navigator.push(
+              context,
+              DtPageRoute(
+                builder: (_) => TrackSubmissionReviewPage(
+                  store: CallbackSubmissionStore(
+                    read: () => appPrefs.trackSubmissionsJson,
+                    write: appPrefs.setTrackSubmissionsJson,
+                  ),
+                  loadRemote: CloudService.instance.listTrackSubmissions,
+                  submitReview: (sub, decision, note) =>
+                      CloudService.instance.reviewCloudTrackSubmission(
+                    sub,
+                    decision: decision,
+                    reviewNote: note,
+                  ),
+                ),
+              ),
+            ),
             countdownVibration: appPrefs.countdownVibration,
             onCountdownVibrationChanged: (v) =>
                 appPrefs.setCountdownVibration(v),
@@ -6843,9 +6904,62 @@ class _HomePageState extends State<HomePage>
             Navigator.of(pageCtx).pop();
             unawaited(_openCustomTrackCreator(CustomTrackMethod.satellite));
           },
+          onCreateAutoTrack: () {
+            Navigator.of(pageCtx).pop();
+            unawaited(_openAutoTrackCreator());
+          },
         ),
       ),
     );
+  }
+
+  /// 自动采集建赛：穿戴装备前布防一次，上车后按速度自动开始 / 停车自动
+  /// 收尾并保存草稿；赛后用户可再到赛道库/编辑器微调中心线与起终点。
+  Future<void> _openAutoTrackCreator() async {
+    if (!_requireTrackHardware()) return;
+    final result = await Navigator.push<CustomTrackResult>(
+      context,
+      DtPageRoute(
+        builder: (_) => CustomTrackCreatePage(
+          initialMethod: CustomTrackMethod.measured,
+          fixStream: _externalFixController.stream,
+          initialFix: _blediyFeed.latest,
+          initialFixAtMs: externalGpsStatus.value.lastFixAtMs,
+          autoMode: true,
+          onAutoDraft: (pkg) {
+            // 页面内已生成草稿，这里只负责持久化与提示（不进编辑器）。
+            unawaited(_saveAutoDraft(pkg));
+          },
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    // 结果已由 onAutoDraft 处理；此处仅兜底（回调未触发时补存）。
+    if (!result.autoSaved) await _saveAutoDraft(result.package);
+  }
+
+  Future<void> _saveAutoDraft(TrackPackage pkg) async {
+    try {
+      await TrackLibraryService.instance.savePackage(pkg);
+      if (!mounted) return;
+      setState(() {
+        trackMode = true;
+        rec.roadSnapEnabled = false;
+        selectedTrack = trackInfoForPackage(pkg);
+        selectedPackage = pkg;
+      });
+      _trackGeofence.reset();
+      unawaited(_syncTrackAutomation());
+      showAppNotice(
+        context,
+        '赛道已自动采集并保存草稿：${pkg.nameCn}（可在编辑器微调）',
+        AppNoticeKind.success,
+      );
+    } catch (_) {
+      if (mounted) {
+        showAppNotice(context, '赛道草稿保存失败，请在赛道库重试', AppNoticeKind.error);
+      }
+    }
   }
 
   /// 两种建赛方式都先形成草稿，再在同一个编辑器里核对并保存。
@@ -6990,6 +7104,19 @@ class _HomePageState extends State<HomePage>
               ? null
               : () => _editTrackPackage(selectedPackage!),
           sectorEditorTrackName: selectedPackage?.nameCn,
+          onOpenSubmissions: () => Navigator.push(
+            context,
+            DtPageRoute(
+              builder: (_) => TrackSubmissionPage(
+                store: CallbackSubmissionStore(
+                  read: () => appPrefs.trackSubmissionsJson,
+                  write: appPrefs.setTrackSubmissionsJson,
+                ),
+                transport: CloudBaseSubmissionTransport(),
+                loadRemote: CloudService.instance.listTrackSubmissions,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -7498,6 +7625,7 @@ class _HomePageState extends State<HomePage>
         builder: (_, ctrl) => _TrackCatalogSheet(
           scrollController: ctrl,
           selectedId: selectedTrack?.id,
+          here: _currentFixGeoPoint(),
           onSelected: (pkg) {
             final problem = kartTrackProblem(pkg);
             setState(() {
@@ -7542,7 +7670,25 @@ class _HomePageState extends State<HomePage>
             } else {
               final picked = await Navigator.push<TrackPackage>(
                 ctx,
-                DtPageRoute(builder: (_) => TrackPackageInfoPage(package: pkg)),
+                DtPageRoute(builder: (_) => TrackPackageInfoPage(
+                  package: pkg,
+                  onSubmit: pkg.isUserTrack
+                      ? () => Navigator.push(
+                            context,
+                            DtPageRoute(
+                              builder: (_) => TrackSubmissionPage(
+                                store: CallbackSubmissionStore(
+                                  read: () => appPrefs.trackSubmissionsJson,
+                                  write: appPrefs.setTrackSubmissionsJson,
+                                ),
+                                transport: CloudBaseSubmissionTransport(),
+                                loadRemote: CloudService.instance.listTrackSubmissions,
+                                initialPackage: pkg,
+                              ),
+                            ),
+                          )
+                      : null,
+                )),
               );
               if (picked != null && ctx.mounted) {
                 setState(() {
@@ -11628,12 +11774,16 @@ class _TrackCatalogSheet extends StatefulWidget {
     required this.selectedId,
     required this.onSelected,
     required this.onInfo,
+    this.here,
   });
 
   final ScrollController scrollController;
   final String? selectedId;
   final ValueChanged<TrackPackage> onSelected;
   final ValueChanged<TrackPackage> onInfo;
+
+  /// 打开选择赛道时的定位快照（构造时取一次，列表生命周期内不随定位抖动刷新）。
+  final GeoPoint? here;
 
   @override
   State<_TrackCatalogSheet> createState() => _TrackCatalogSheetState();
@@ -11696,18 +11846,16 @@ class _TrackCatalogSheetState extends State<_TrackCatalogSheet> {
             ),
           );
         }
-        return SingleChildScrollView(
-          controller: widget.scrollController,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: TrackPackageSelector(
-              packages: lib.official,
-              userTracks: lib.userTracks,
-              selectedId: widget.selectedId,
-              onSelected: widget.onSelected,
-              onInfo: widget.onInfo,
-            ),
-          ),
+        // 列表自带 scrollController 惰性滚动：2598 包只构建进入视口的
+        // 卡片，不再一次性 map 全部自绘示意图（进入即卡死的根因）。
+        return TrackPackageSelector(
+          packages: lib.official,
+          userTracks: lib.userTracks,
+          selectedId: widget.selectedId,
+          onSelected: widget.onSelected,
+          onInfo: widget.onInfo,
+          scrollController: widget.scrollController,
+          here: widget.here,
         );
       },
     );

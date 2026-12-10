@@ -186,9 +186,10 @@ class TrackSettings {
     lapVoiceMode: TrackLapVoiceMode.everyLap,
     sectorDeltaVoice: true,
     bestLapVibration: true,
-    // 首圈默认不计入（F1 口径：从发车区/维修区出来的第一圈是出场圈，
-    // 不参与最佳圈与分段刷色比较）。用户可在设置里手动打开。
-    countFirstLap: false,
+    // 首圈默认计入。出场圈由 LapTimer 的“发车圈”天然承担：
+    // 第一次过线前不计时、不产生 Lap，这就是唯一的一圈出场圈。
+    // 第一次过线后的第 1 个计时圈直接计入成绩，避免“前两圈都不算”。
+    countFirstLap: true,
     countOutLaps: true,
     countInLaps: true,
     showDelta: true,
@@ -278,10 +279,10 @@ class TrackSettings {
   );
 
   Map<String, dynamic> toJson() => {
-    // 设置版本：v2 起“首圈计入”默认关闭（出场圈不计成绩）。
-    // 旧文件（无 v）里的 count_first_lap=true 只是旧默认值，不能
-    // 当成用户显式选择，升级后按新默认处理。
-    'v': 2,
+    // 设置版本：v3 起“首圈计入”默认开启（仅发车圈算出场圈）。
+    // v2 曾把首圈默认关闭，与 LapTimer 自带发车圈叠加成“两圈出场圈”，
+    // 升级到 v3 后统一按新默认处理，除非用户在 v3 里显式关掉。
+    'v': 3,
     'crossing_radius_m': crossingRadiusM,
     'min_lap_sec': minLapSec,
     'dwell_threshold_sec': dwellThresholdSec,
@@ -340,9 +341,12 @@ class TrackSettings {
               : TrackLapVoiceMode.off),
     sectorDeltaVoice: (j['sector_delta_voice'] as bool?) ?? true,
     bestLapVibration: (j['best_lap_vibration'] as bool?) ?? true,
-    countFirstLap: (j['v'] as int?) == 2
-        ? ((j['count_first_lap'] as bool?) ?? false)
-        : false,
+    // v3 之前的文件里 count_first_lap=false 是旧默认值，不代表用户显式
+    // 选择关闭；统一迁移到新默认 true（只留发车圈做出场圈）。
+    // v3 文件尊重用户显式设置，缺省时才回落 true。
+    countFirstLap: (j['v'] as int?) == 3
+        ? ((j['count_first_lap'] as bool?) ?? true)
+        : true,
     countOutLaps: (j['count_out_laps'] as bool?) ?? true,
     countInLaps: (j['count_in_laps'] as bool?) ?? true,
     showDelta: (j['show_delta'] as bool?) ?? true,
@@ -473,6 +477,9 @@ class TrackSettingsPage extends StatefulWidget {
   final VoidCallback? onOpenSectorEditor;
   final String? sectorEditorTrackName;
 
+  /// 用户赛道投稿入口（我的投稿 / 审核）；null 时不显示。
+  final VoidCallback? onOpenSubmissions;
+
   const TrackSettingsPage({
     super.key,
     this.initial,
@@ -480,6 +487,7 @@ class TrackSettingsPage extends StatefulWidget {
     this.onOpenSensorCalibration,
     this.onOpenSectorEditor,
     this.sectorEditorTrackName,
+    this.onOpenSubmissions,
   });
 
   @override
@@ -749,6 +757,18 @@ class _TrackSettingsPageState extends State<TrackSettingsPage> {
                     ),
                   ),
                 ),
+                if (widget.onOpenSubmissions != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: widget.onOpenSubmissions,
+                        icon: const Icon(Icons.cloud_upload_outlined),
+                        label: Text(s.t('我的赛道投稿', 'My track submissions')),
+                      ),
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                   child: Text(
@@ -766,11 +786,11 @@ class _TrackSettingsPageState extends State<TrackSettingsPage> {
                 ),
                 _section(s.t('计时圈计入规则', 'Counted laps')),
                 SwitchListTile(
-                  title: Text(s.t('计入首个计时圈（出场圈）', 'Count the first timed lap (out lap)')),
+                  title: Text(s.t('计入首个计时圈', 'Count the first timed lap')),
                   subtitle: Text(
                     s.t(
-                      '默认关闭：第一圈按出场圈处理，不计成绩也不参与分段刷色比较',
-                      'Off by default: lap 1 is treated as the out lap and excluded from bests and sector colors',
+                      '默认开启：第一次过线前的发车圈已算出场圈（不计成绩），过线后的第一圈计入成绩；关闭则第一圈也不计',
+                      'On by default: the pre-start lap is already the out lap (excluded); the first lap after the line counts. Turn off to exclude lap 1 too',
                     ),
                   ),
                   value: _s.countFirstLap,

@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'app_bar_style.dart';
 import 'app_locale.dart';
 import 'app_notice.dart';
+import 'fuel_price.dart';
 
 import 'models.dart';
 
@@ -248,11 +249,24 @@ class FuelSettingsPage extends StatefulWidget {
   final double? initialPrice;
   final void Function(double? consumption, double? price)? onSaved;
 
+  /// 今日油价板块的数据源（运营方发布 + 本机手动录入）。均默认空，
+  /// 未接线时板块显示“暂无油价数据”，绝不编造价格。
+  final FuelPriceService? fuelPriceService;
+  final List<ManualFuelPrice> manualPrices;
+  final String? initialProvince;
+  final Future<void> Function(List<ManualFuelPrice> prices)? onManualPricesChanged;
+  final Future<void> Function(String province)? onProvinceChanged;
+
   const FuelSettingsPage({
     super.key,
     this.initialConsumption,
     this.initialPrice,
     this.onSaved,
+    this.fuelPriceService,
+    this.manualPrices = const [],
+    this.initialProvince,
+    this.onManualPricesChanged,
+    this.onProvinceChanged,
   });
 
   @override
@@ -270,11 +284,51 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
   );
   String? _error;
 
+  // ---- 今日油价板块状态 ----
+  FuelPriceSheet? _sheet;
+  bool _sheetLoading = false;
+  late List<ManualFuelPrice> _manual;
+  String? _province;
+  late final TextEditingController _provinceCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _manual = List.of(widget.manualPrices);
+    _province = widget.initialProvince;
+    _provinceCtrl = TextEditingController(text: widget.initialProvince ?? '');
+    if (widget.fuelPriceService != null) _loadSheet();
+  }
+
   @override
   void dispose() {
     _consumptionCtrl.dispose();
     _priceCtrl.dispose();
+    _provinceCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadSheet() async {
+    setState(() => _sheetLoading = true);
+    final sheet = await widget.fuelPriceService!.fetchSheet();
+    if (!mounted) return;
+    setState(() {
+      _sheet = sheet;
+      _sheetLoading = false;
+    });
+  }
+
+  /// 当前省的展示油价：优先本机手动录入（用户更信自己录的当地价），
+  /// 否则取运营方 sheet。两者都无则 null（界面显示“暂无”）。
+  ProvinceFuelPrice? _currentPrices() {
+    final province = _province?.trim();
+    if (province == null || province.isEmpty) return null;
+    for (final m in _manual) {
+      if (m.province == province) {
+        return ProvinceFuelPrice(province: m.province, prices: m.prices);
+      }
+    }
+    return _sheet?.forProvince(province);
   }
 
   void _save({bool clear = false}) {
@@ -335,6 +389,8 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
             style: const TextStyle(color: Colors.white70, fontSize: 13),
           ),
           const SizedBox(height: 16),
+          _buildTodayPriceBoard(s),
+          const SizedBox(height: 20),
           TextField(
             controller: _consumptionCtrl,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -401,5 +457,254 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
         ],
       ),
     );
+  }
+
+  /// 今日油价板块：数据源来自运营方 JSON 或本机录入，均非编造。
+  /// 支持选地区 → 看各标号 → 点“用这个价”把价格填入上方油价输入框。
+  Widget _buildTodayPriceBoard(S s) {
+    final current = _currentPrices();
+    final allNames = <String>{
+      ...?_sheet?.provinceNames,
+      ..._manual.map((m) => m.province),
+    }.toList()..sort();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1C1F26),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.local_gas_station, size: 18, color: Colors.white70),
+              const SizedBox(width: 8),
+              Text(s.t('今日油价', "Today's fuel prices"),
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              if (widget.fuelPriceService != null)
+                IconButton(
+                  icon: _sheetLoading
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh, size: 18),
+                  tooltip: s.t('刷新油价', 'Refresh prices'),
+                  onPressed: _sheetLoading ? null : _loadSheet,
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            s.t(
+              '价格为运营方发布或本机录入，仅供参考，以加油站实际挂牌价为准。',
+              'Prices are published by the operator or entered locally, for reference only; the station price prevails.',
+            ),
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+          const SizedBox(height: 12),
+          // 地区：有数据源时下拉可选，也可手输（本地录入用）。
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _provinceCtrl,
+                  decoration: InputDecoration(
+                    labelText: s.t('地区（省份）', 'Region (province)'),
+                    hintText: s.t('如：广东', 'e.g. Guangdong'),
+                    isDense: true,
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: (v) {
+                    setState(() => _province = v.trim());
+                    widget.onProvinceChanged?.call(v.trim());
+                  },
+                ),
+              ),
+            ],
+          ),
+          if (allNames.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 34,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: allNames.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                itemBuilder: (context, index) {
+                  final name = allNames[index];
+                  final active = name == _province;
+                  return ChoiceChip(
+                    label: Text(name),
+                    selected: active,
+                    onSelected: (_) {
+                      _provinceCtrl.text = name;
+                      setState(() => _province = name);
+                      widget.onProvinceChanged?.call(name);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (current == null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                s.t(
+                  '暂无该地区油价数据：可点刷新拉取最新发布，或在下方手动录入。',
+                  'No price data for this region: refresh to fetch the latest release, or enter it manually below.',
+                ),
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+            )
+          else ...[
+            ...kFuelGrades.map((g) {
+              final price = current.priceOf(g.key);
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Text(g.label,
+                        style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                    const Spacer(),
+                    if (price != null)
+                      Text('¥ ${price.toStringAsFixed(2)} /L',
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 13)),
+                    if (price == null)
+                      const Text('—',
+                          style: TextStyle(color: Colors.white38, fontSize: 13)),
+                    if (price != null)
+                      TextButton(
+                        onPressed: () {
+                          _priceCtrl.text = price.toStringAsFixed(2);
+                          setState(() => _error = null);
+                        },
+                        child: Text(s.t('用这个价', 'Use this')),
+                      ),
+                  ],
+                ),
+              );
+            }),
+            const SizedBox(height: 4),
+            Text(
+              _manual.any((m) => m.province == _province)
+                  ? s.t('当前显示：本机录入价', 'Showing: locally entered price')
+                  : s.t('当前显示：${_sheet?.publishDate ?? ''} 发布价',
+                      'Showing: released ${_sheet?.publishDate ?? ''}'),
+              style: const TextStyle(color: Colors.white38, fontSize: 11),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _showManualEntry(),
+              icon: const Icon(Icons.edit, size: 16),
+              label: Text(s.t('手动录入/修改当地油价', 'Enter/edit local prices')),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showManualEntry() async {
+    final s = S.of(context);
+    final province = _provinceCtrl.text.trim();
+    if (province.isEmpty) {
+      setState(() => _error = s.t('请先填写地区（省份）', 'Enter the region first'));
+      return;
+    }
+    final existing = _manual.firstWhere(
+      (m) => m.province == province,
+      orElse: () => ManualFuelPrice(
+          province: province, prices: const {}, updatedDate: ''),
+    );
+    final controllers = <String, TextEditingController>{
+      for (final g in kFuelGrades)
+        g.key: TextEditingController(
+          text: existing.priceOf(g.key)?.toString() ?? '',
+        ),
+    };
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('录入 $province 油价', 'Enter $province prices')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final g in kFuelGrades)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: TextField(
+                    controller: controllers[g.key],
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: '${g.label}（元/L）',
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(s.t('取消', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(s.t('保存', 'Save')),
+          ),
+        ],
+      ),
+    );
+    if (saved != true || !mounted) return;
+    final prices = <String, double>{};
+    var invalid = false;
+    for (final g in kFuelGrades) {
+      final raw = controllers[g.key]!.text.trim();
+      if (raw.isEmpty) continue;
+      final v = double.tryParse(raw);
+      if (v == null || v <= 0) {
+        invalid = true;
+        break;
+      }
+      prices[g.key] = v;
+    }
+    for (final c in controllers.values) {
+      c.dispose();
+    }
+    if (invalid) {
+      setState(() => _error = s.t('油价只填大于 0 的数字，留空表示无数据',
+          'Enter numbers greater than 0, leave blank for no data'));
+      return;
+    }
+    final today = DateTime.now().toString().substring(0, 10);
+    final updated = ManualFuelPrice(
+      province: province,
+      prices: Map.unmodifiable(prices),
+      updatedDate: today,
+    );
+    setState(() {
+      _manual = [
+        ..._manual.where((m) => m.province != province),
+        updated,
+      ];
+    });
+    await widget.onManualPricesChanged?.call(_manual);
   }
 }

@@ -14,6 +14,7 @@ import 'models.dart';
 import 'native.dart';
 import 'public_trip.dart';
 import 'cloud_compare.dart';
+import 'track_submission.dart';
 
 /// 云端（腾讯 CloudBase，上海区，PG 模式）。
 ///
@@ -78,6 +79,12 @@ const String cloudTripsBucket = 'trip-files';
 /// cloudbase/profiles-public.sql 建表 + 跑 RLS）。
 /// 一行 = 一个云端账号的公开资料（昵称 / 简介 / 头像路径）。
 const String cloudProfilesTable = 'profiles';
+
+/// PG 模式赛道投稿表（public schema；控制台先按
+/// cloudbase/track-submissions.sql 建表 + 跑 RLS）。
+/// 一行 = 一条用户投稿，payload 存完整 TrackSubmission JSON；
+/// 用户只写自己的行，审核状态只有 reviewers 表里的运营能改。
+const String cloudTrackSubmissionsTable = 'track_submissions';
 
 /// PG 模式公开文件桶（控制台 → 云存储 → Bucket 管理先建桶，
 /// 名字 public-files；见 cloudbase/profiles-public-steps.md）。
@@ -1287,6 +1294,20 @@ abstract class CloudBackend {
   /// 写自己的公开资料（按 user_id upsert：有则更新、无则插入）。
   Future<void> upsertProfileRow(Map<String, dynamic> row);
 
+  /// 插入一条赛道投稿。RLS 只允许 owner = auth.uid() 写入。
+  Future<void> insertTrackSubmissionRow(Map<String, dynamic> row);
+
+  /// 列投稿：RLS 决定可见范围——用户只看自己的，reviewer 看全部。
+  /// App 侧不带 owner 过滤，权限完全交给服务端策略。
+  Future<List<Map<String, dynamic>>> listTrackSubmissionRows();
+
+  /// 运营审核：按投稿 id 改状态 / 审核说明。RLS 只放行 reviewers。
+  /// 返回实际改到的行数（0 = 没权限或云端没这行）。
+  Future<int> updateTrackSubmissionReview(
+    String submissionId,
+    Map<String, dynamic> patch,
+  );
+
   /// 当前用户是否匿名（未登录 / 匿名登录都算匿名）。
   bool get isAnonymous;
 
@@ -1835,6 +1856,55 @@ class CloudBaseCloudBackend
         'Prefer': 'resolution=merge-duplicates,return=representation',
       },
     );
+  }
+
+  String get _trackSubmissionsPath =>
+      '$_postgrestBasePath/$cloudTrackSubmissionsTable';
+
+  @override
+  Future<void> insertTrackSubmissionRow(Map<String, dynamic> row) async {
+    // 与 trips 同款：POST 裸 JSON 对象，Prefer 让网关回填行。
+    // RLS track_submissions_insert 只放行 owner = auth.uid()，
+    // 伪造 owner 的行会被服务端拒绝，不靠客户端自觉。
+    await _http.postgrest(
+      'POST',
+      _trackSubmissionsPath,
+      body: row,
+      extraHeaders: const {'Prefer': 'return=representation'},
+    );
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> listTrackSubmissionRows() async {
+    // 不带 owner 过滤：用户自己 / 运营全部两种可见范围由 RLS 决定。
+    final res = await _http.postgrest(
+      'GET',
+      _trackSubmissionsPath,
+      query: {
+        'select': '*',
+        'order': 'submitted_at.desc',
+        'limit': '100',
+      },
+    );
+    if (res is! List) return [];
+    return res.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+  }
+
+  @override
+  Future<int> updateTrackSubmissionReview(
+    String submissionId,
+    Map<String, dynamic> patch,
+  ) async {
+    // id 是主键，eq. 精确匹配一条；RLS update 策略只放行 reviewers。
+    final res = await _http.postgrest(
+      'PATCH',
+      _trackSubmissionsPath,
+      query: {'id': 'eq.$submissionId'},
+      body: patch,
+      extraHeaders: const {'Prefer': 'return=representation'},
+    );
+    if (res is List) return res.length;
+    return 0;
   }
 
   @override
@@ -2816,6 +2886,88 @@ class CloudService {
       return rows.map(CloudTripRow.fromJson).toList();
     } catch (_) {
       return [];
+    }
+  }
+
+  // ---------- 赛道投稿（track_submissions 表） ----------
+
+  /// 投稿行：payload 存完整 TrackSubmission（含用户实测几何），
+  /// status / submitted_at 另列出来供 RLS 与列表排序用。
+  /// 审核更新时 [includeOwner=false]，避免把原作者覆盖成运营。
+  Map<String, dynamic> _trackSubmissionRow(
+    TrackSubmission s, {
+    bool includeOwner = true,
+  }) {
+    final row = <String, dynamic>{
+      'payload': s.toJson(),
+      'status': s.status.key,
+      'submitted_at': s.submittedAtMs,
+    };
+    if (includeOwner) row['owner'] = currentUserId ?? '';
+    return row;
+  }
+
+  /// 把一条投稿提交到云端。未配置 / 未就绪 / 被 RLS 拒绝均返回 false，
+  /// 调用方据此保留本地队列待重试；绝不谎报成功。
+  Future<bool> submitTrackSubmission(TrackSubmission submission) async {
+    await initialized;
+    final backend = _backend;
+    if (!isConfigured || backend == null || currentUserId == null) return false;
+    try {
+      final row = <String, dynamic>{
+        'id': submission.id,
+        ..._trackSubmissionRow(submission),
+      };
+      await backend.insertTrackSubmissionRow(row);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 拉投稿列表：用户只看自己的、reviewer 看全部，由 RLS 决定，
+  /// App 不做任何客户端过滤（客户端过滤不算权限）。解析失败的行丢弃。
+  Future<List<TrackSubmission>> listTrackSubmissions() async {
+    await initialized;
+    final backend = _backend;
+    if (!isConfigured || backend == null || currentUserId == null) return [];
+    try {
+      final rows = await backend.listTrackSubmissionRows();
+      return rows
+          .map((r) => TrackSubmission.fromJson(r['payload']))
+          .whereType<TrackSubmission>()
+          .toList(growable: false);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// 运营审核：通过 / 驳回一条云端投稿。通过时产出的包副本
+  /// source=community、verification=pending，仍由运营按资源流程发布，
+  /// APP 绝不自动入库。返回 false 表示没权限 / 行不存在 / 网络失败。
+  Future<bool> reviewCloudTrackSubmission(
+    TrackSubmission submission, {
+    required SubmissionStatus decision,
+    String reviewNote = '',
+    int newVersion = 1,
+  }) async {
+    await initialized;
+    final backend = _backend;
+    if (!isConfigured || backend == null || currentUserId == null) return false;
+    final reviewed = reviewSubmission(
+      submission,
+      decision: decision,
+      reviewNote: reviewNote,
+      newVersion: newVersion,
+    );
+    try {
+      final changed = await backend.updateTrackSubmissionReview(
+        submission.id,
+        _trackSubmissionRow(reviewed, includeOwner: false),
+      );
+      return changed > 0;
+    } catch (_) {
+      return false;
     }
   }
 

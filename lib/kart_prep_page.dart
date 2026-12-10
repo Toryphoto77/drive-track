@@ -19,6 +19,9 @@ class KartPrepPage extends StatelessWidget {
   final VoidCallback onCreateMeasuredTrack;
   final VoidCallback onCreateSatelliteTrack;
 
+  /// 自动采集建赛：穿戴装备前布防一次，上车后全程免操作。
+  final VoidCallback? onCreateAutoTrack;
+
   const KartPrepPage({
     super.key,
     required this.onPickTrack,
@@ -26,6 +29,7 @@ class KartPrepPage extends StatelessWidget {
     required this.selectedTrackName,
     required this.onCreateMeasuredTrack,
     required this.onCreateSatelliteTrack,
+    this.onCreateAutoTrack,
   });
 
   static const _bg = Color(0xFF121212);
@@ -229,6 +233,29 @@ class KartPrepPage extends StatelessWidget {
               label: Text(S.current.t('选择赛道', 'Choose track')),
             ),
           ),
+          if (onCreateAutoTrack != null) ...[
+            const SizedBox(height: 10),
+            // 自动采集：穿戴装备前布防一次，上车后全程无需碰手机。
+            SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF22C55E),
+                  side: const BorderSide(color: Color(0xFF22C55E)),
+                ),
+                onPressed: onCreateAutoTrack,
+                icon: const Icon(Icons.auto_mode, size: 18),
+                label: Text(S.current.t('自动采集建赛（免操作）', 'Auto capture (hands-free)')),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '布防一次即可离开手机：起步自动采集，停车自动存草稿。',
+              style: TextStyle(color: Colors.white38, fontSize: 11),
+              textAlign: TextAlign.center,
+            ),
+          ],
           const SizedBox(height: 8),
           Row(
             children: [

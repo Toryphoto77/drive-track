@@ -39,26 +39,24 @@ Future<void> _pumpSection(
 
 void main() {
   group('主题页地图车标选项', () {
-    testWidgets('车型药丸居中并使用主题色，不再显示三维交互预览', (tester) async {
+    testWidgets('车型标签使用主题色，选项卡是手势滑动分页而非平铺药丸', (tester) async {
       await _pumpSection(tester);
-      final segments = find.byType(SegmentedButton<TripMode>);
-      expect(segments, findsOneWidget);
-      expect(
-        tester.getCenter(segments).dx,
-        closeTo(
-          tester.getCenter(find.byType(VehicleMarkerSettingsSection)).dx,
-          0.5,
-        ),
-      );
+      // 平铺的 SegmentedButton 已被手势滑动 PageView 取代。
+      expect(find.byType(SegmentedButton<TripMode>), findsNothing);
+      expect(find.byKey(const ValueKey('vehicle-marker-pager')), findsOneWidget);
+      expect(find.byType(PageView), findsOneWidget);
 
-      final button = tester.widget<SegmentedButton<TripMode>>(segments);
-      final selected = <WidgetState>{WidgetState.selected};
-      expect(
-        button.style?.backgroundColor?.resolve(selected),
-        _accent.withValues(alpha: 0.18),
+      // 标签行居中且当前选中的“汽车”带主题色。
+      final carLabel = find.ancestor(
+        of: find.text('汽车'),
+        matching: find.byType(GestureDetector),
       );
-      expect(button.style?.side?.resolve(selected)?.color, _accent);
-      expect(button.style?.iconColor?.resolve(selected), _accent);
+      expect(carLabel, findsOneWidget);
+      final carContainer = tester.widget<Container>(
+        find.descendant(of: carLabel, matching: find.byType(Container)),
+      );
+      final decoration = carContainer.decoration as BoxDecoration;
+      expect(decoration.color, _accent.withValues(alpha: 0.18));
 
       expect(find.text('真车风格 · 三维网格'), findsNothing);
       expect(
@@ -94,43 +92,25 @@ void main() {
       );
     });
 
-    testWidgets('摩托与卡丁车都可切换，卡丁车沿用原汽车持久化 key', (tester) async {
+    testWidgets('地图车标只保留汽车与摩托，摩托可切换且不显示卡丁车 tab', (tester) async {
       VehicleMarkerSelection? selected;
       await _pumpSection(tester, onChanged: (value) => selected = value);
 
+      // 卡丁车 tab 已按产品要求移除。
+      expect(find.text('卡丁车'), findsNothing);
+
       await tester.tap(find.text('摩托'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       await tester.tap(
         find.byKey(const Key('vehicle-marker-option-moto-yamaha')),
       );
       await tester.pump();
       expect(selected?.moto, MotoMarkerStyle.yamaha);
-
-      await tester.tap(find.text('卡丁车'));
-      await tester.pump();
-      expect(
-        find.byKey(const Key('vehicle-marker-interactive-preview')),
-        findsNothing,
-      );
-      await tester.tap(
-        find.byKey(const Key('vehicle-marker-option-kart-sport')),
-      );
-      await tester.pump();
-      expect(selected?.car, CarMarkerStyle.sport);
-      expect(selected?.toJson()['vehicleMarkerCar'], 'sport');
     });
 
     testWidgets('车型选项在 320 宽度与 1.3 倍文字下不溢出', (tester) async {
       await _pumpSection(tester, width: 320, textScale: 1.3);
-      final segments = find.byType(SegmentedButton<TripMode>);
-      expect(segments, findsOneWidget);
-      expect(
-        tester.getCenter(segments).dx,
-        closeTo(
-          tester.getCenter(find.byType(VehicleMarkerSettingsSection)).dx,
-          0.5,
-        ),
-      );
+      expect(find.byKey(const ValueKey('vehicle-marker-pager')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

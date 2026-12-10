@@ -96,6 +96,47 @@ class SavedDevice {
   );
 }
 
+/// 设备类型展示优先级：GPS > OBD > 运动相机 > 其他。
+/// 仅决定「我的设备」轮播的排列顺序，不改存储、不改连接口径。
+int deviceTypePriority(String type) {
+  final t = normalizeDeviceTypeLabel(type);
+  if (t.contains('GPS')) return 0;
+  if (t.contains('OBD')) return 1;
+  if (t.contains('相机') || t.toLowerCase().contains('camera')) return 2;
+  return 3;
+}
+
+/// 连接状态展示优先级：已连接 > 连接中 > 未连接 / 不可用。
+int deviceStatusPriority(DeviceLinkStatus? status) => switch (status) {
+  DeviceLinkStatus.connected => 0,
+  DeviceLinkStatus.connecting => 1,
+  _ => 2,
+};
+
+/// 「我的设备」排序：已连接优先，其次按类型 GPS>OBD>运动相机，
+/// 完全同级时保持原保存顺序（先连的在前）。Dart 的 List.sort 不稳定，
+/// 用原索引做最终 tie-break，保证同级顺序确定。
+///
+/// [statusOf] 按设备地址返回当前连接状态；纯函数、不改 [saved]。
+List<SavedDevice> orderSavedDevices(
+  List<SavedDevice> saved,
+  DeviceLinkStatus? Function(SavedDevice) statusOf,
+) {
+  final indexed = <(int, SavedDevice)>[
+    for (var i = 0; i < saved.length; i++) (i, saved[i]),
+  ];
+  indexed.sort((a, b) {
+    final sa = deviceStatusPriority(statusOf(a.$2));
+    final sb = deviceStatusPriority(statusOf(b.$2));
+    if (sa != sb) return sa.compareTo(sb);
+    final ta = deviceTypePriority(a.$2.type);
+    final tb = deviceTypePriority(b.$2.type);
+    if (ta != tb) return ta.compareTo(tb);
+    return a.$1.compareTo(b.$1);
+  });
+  return [for (final e in indexed) e.$2];
+}
+
 /// UUID 校验与归一化：接受完整 128-bit，或 4/8 位短 UUID（按蓝牙
 /// base UUID 展开）。格式不对返回 null，调用方拒绝保存并提示。
 String? normalizeUuid(String input) {
@@ -1581,6 +1622,13 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
   final Map<String, DeviceLinkStatus> _statusByAddress = {};
   String? _notice;
 
+  /// 「我的设备」展示顺序：已连接优先 → GPS>OBD>运动相机 → 原顺序。
+  /// 只用于 UI 轮播；底层 [_saved]（持久化）顺序不动，避免改连接/删除语义。
+  List<SavedDevice> get _orderedSaved => orderSavedDevices(
+    _saved,
+    (d) => d.address == null ? null : _statusByAddress[d.address],
+  );
+
   /// “我的设备”多台时的横向轮播：viewportFraction < 1 露出下一张边缘，
   /// 提示可滑动；动画由 pageController.page 的连续值驱动，跟手且平滑。
   final PageController _devicePageController = PageController(
@@ -1632,6 +1680,9 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
           final hit = _saved.where((d) => d.address == addr);
           if (hit.isNotEmpty) widget.onSavedDeviceConnected?.call(hit.first);
         }
+        // 体验：刚连上的设备自动翻到轮播首页（排序后它应在第 0 位）。
+        // 用 addPostFrameCallback 等 setState 重建完 PageView 再翻页。
+        _focusConnectedDevice(addr);
         unawaited(_tryResubscribe(addr));
       } else if (type == 'servicesDiscovered') {
         // GATT 服务发现完成：连接瞬间订阅常报 not_found，这里再试一次。
@@ -1664,7 +1715,28 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
     final live = connectedExternalGpsAddress.value;
     if (live != null && live.isNotEmpty) {
       setState(() => _statusByAddress[live] = DeviceLinkStatus.connected);
+      // 进页时已连的设备自动排到首页，避免还要手动翻页找它。
+      _focusConnectedDevice(live);
     }
+  }
+
+  /// 连接成功后把该设备翻到轮播首页。
+  /// [orderedSaved] 已把它排在第 0 位（已连接优先），所以正常目标页是 0；
+  /// 仍按地址查一次索引，兼容极端情况下的多台已连接。
+  void _focusConnectedDevice(String addr) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final idx = _orderedSaved.indexWhere((d) => d.address == addr);
+      if (idx < 0) return;
+      if (_devicePageController.hasClients) {
+        _devicePageController.animateToPage(
+          idx,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+        );
+      }
+      if (_devicePage != idx) setState(() => _devicePage = idx);
+    });
   }
 
   /// 把刚配对成功的设备并入“我的设备”（按地址去重）。
@@ -1901,11 +1973,12 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
         ),
       );
     }
+    final ordered = _orderedSaved;
     // 单台设备无需滑动，保持原卡片，避免多一层嵌套滚动手势。
-    if (_saved.length == 1) {
+    if (ordered.length == 1) {
       return ValueListenableBuilder<ExternalGpsStatus>(
         valueListenable: externalGpsStatus,
-        builder: (context, st, _) => _savedDeviceTile(_saved.first, st),
+        builder: (context, st, _) => _savedDeviceTile(ordered.first, st),
       );
     }
     // 多台设备：横向轮播替代纵向平铺。scroll 手势在内层 PageView，
@@ -1926,7 +1999,7 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
                     : _devicePage.toDouble();
                 return PageView.builder(
                   controller: _devicePageController,
-                  itemCount: _saved.length,
+                  itemCount: ordered.length,
                   onPageChanged: (i) {
                     if (i != _devicePage) setState(() => _devicePage = i);
                   },
@@ -1942,7 +2015,7 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
                         opacity: opacity,
                         child: Padding(
                           padding: const EdgeInsets.only(right: 10),
-                          child: _savedDeviceTile(_saved[i], st),
+                          child: _savedDeviceTile(ordered[i], st),
                         ),
                       ),
                     );
@@ -2480,7 +2553,8 @@ class _DeviceCenterPageState extends State<DeviceCenterPage> {
               IconButton(
                 tooltip: s.t('删除', 'Delete'),
                 onPressed: () async {
-                  final removedIndex = _saved.indexOf(device);
+                  // 页码对应的是排序后的轮播，删除索引也要按排序后列表算。
+                  final removedIndex = _orderedSaved.indexOf(device);
                   setState(
                     () => _saved = _saved.where((d) => d != device).toList(),
                   );

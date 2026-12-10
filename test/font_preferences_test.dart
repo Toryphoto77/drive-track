@@ -118,6 +118,9 @@ void main() {
     expect(find.text('导入字体文件'), findsNothing);
     expect(find.text('清除，恢复内置字体'), findsNothing);
 
+    // 选项可能在视口下沿：先滚到可见再点，避免布局微调后 tap 落到屏幕外。
+    await tester.ensureVisible(racing);
+    await tester.pump();
     await tester.tap(racing);
     await tester.pump();
     final selectedCards = find.ancestor(

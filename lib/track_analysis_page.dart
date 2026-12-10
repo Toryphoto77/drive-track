@@ -62,6 +62,8 @@ import 'corner_analysis.dart';
 import 'corner_loss.dart';
 import 'elevation_profile.dart';
 import 'lap_coach.dart';
+// 走线叠加配色已抽到独立文件；此处导出以兼容既有调用/测试。
+export 'line_compare_colors.dart';
 import 'lap_speed_delta.dart';
 import 'lean_chart.dart';
 import 'logic.dart';
@@ -1936,6 +1938,7 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
       }
     }
     final showRefOverlay = _showReferenceOverlay && refSlice != null;
+
     // 3D 回放：有计入圈时以「分析圈」为当前圈，并与对比圈同屏 VS。
     _LapSlice? replaySlice;
     _LapSlice? replayRefSlice;
@@ -2891,6 +2894,8 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
       reference?.number,
       reference?.startMs,
       laps.length,
+      // 赛道包异步加载完成后中心线才可用，纳入 key 触发诊断重算。
+      identityHashCode(_package),
     ].join(':');
     if (heavyKey != _heavyCacheKey) {
       _heavyCacheKey = heavyKey;
@@ -5471,6 +5476,9 @@ class _SatelliteTrackMapState extends State<_SatelliteTrackMap> {
   /// 已失败过的瓦片 URL（去重计数；单张失败只计一次）。
   final Set<String> _failedTileUrls = {};
 
+  /// 卫星图手势（缩放 / 平移）：瓦片与轨迹一起变换，双击复位。
+  final AnalysisViewTransform _view = AnalysisViewTransform();
+
   bool get _fallback => shouldFallbackToSchematic(_failedTileUrls.length);
 
   /// 当前底图是否为 GCJ-02（仅高德国内卫星）。
@@ -5546,6 +5554,8 @@ class _SatelliteTrackMapState extends State<_SatelliteTrackMap> {
             referenceSlice: showRef ? refSlice : null,
             catalogOutline: hasOutline ? outline : null,
             marks: widget.marks,
+            interactive: true,
+            height: 340,
           ),
           const SizedBox(height: 6),
           Text(
@@ -5635,8 +5645,35 @@ class _SatelliteTrackMapState extends State<_SatelliteTrackMap> {
                 border: Border.all(color: _kBorder),
               ),
               clipBehavior: Clip.antiAlias,
-              child: Stack(
-                children: [
+              // 手势层：瓦片 + 走线一起缩放 / 平移，双击复位。
+              // ScaleGestureRecognizer 统一处理单指拖动与双指捏合，
+              // 不与子 widget 的点击竞争（走线图无其他点击目标）。
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onScaleStart: (d) => _view.start(d.localFocalPoint),
+                onScaleUpdate: (d) => setState(
+                  () => _view.update(
+                    d.scale,
+                    d.localFocalPoint,
+                    viewport: Size(width, height),
+                  ),
+                ),
+                onScaleEnd: (_) => _view.end(),
+                onDoubleTap: () => setState(_view.reset),
+                child: Stack(
+                  children: [
+                    Transform(
+                      transform: Matrix4.identity()
+                        ..translateByDouble(
+                          _view.translate.dx,
+                          _view.translate.dy,
+                          0,
+                          1,
+                        )
+                        ..scaleByDouble(_view.scale, _view.scale, 1, 1),
+                      alignment: Alignment.center,
+                      child: Stack(
+                        children: [
                   for (
                     var y = projector.tileRange.y0;
                     y <= projector.tileRange.y1;
@@ -5682,9 +5719,38 @@ class _SatelliteTrackMapState extends State<_SatelliteTrackMap> {
                       marks: markViews,
                     ),
                   ),
+                        ],
+                      ),
+                    ),
+                  // 手势提示 + 复位（不随缩放变换，悬浮在上层）。
+                  Positioned(
+                    left: 8,
+                    top: 6,
+                    child: GestureDetector(
+                      onTap: () => setState(_view.reset),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '双指缩放 · 单指拖动 · ${_view.scale.toStringAsFixed(1)}× 复位',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
+          ),
             const SizedBox(height: 6),
             // 速度图例：区间取自本节实测最低–最高速度。
             Wrap(

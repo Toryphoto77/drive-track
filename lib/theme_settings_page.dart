@@ -92,13 +92,21 @@ class ThemePreset {
   const ThemePreset(this.id, this.name, this.nameEn, this.color);
 }
 
-/// F1 车队主题色预设（自设近似色，非官方配色表；无官方 Logo）。
+/// F1 车队主题色预设（2026 赛季 11 支车队；自设近似色，非官方配色表；无官方 Logo）。
+/// 配色按各队 2026 涂装主色近似：红牛福特亮蓝、法拉利正红、迈凯伦木瓜橙、
+/// 梅赛德斯银箭、奥迪钛银、阿斯顿马丁英伦绿、Alpine 电光蓝、威廉姆斯亮蓝、
+/// Racing Bulls 暗蓝、哈斯丰田红、凯迪拉克黑白银灰。
 class F1ThemePresets {
   static const List<ThemePreset> all = [
     ThemePreset('ferrari', '法拉利红', 'Ferrari Red', Color(0xFFE10600)),
     ThemePreset('mclaren', '迈凯伦木瓜橙', 'McLaren Papaya', Color(0xFFFF8000)),
-    ThemePreset('redbull', '红牛深蓝', 'Red Bull Navy', Color(0xFF12184A)),
-    ThemePreset('mercedes', '梅赛德斯绿松', 'Mercedes Teal', Color(0xFF00A19B)),
+    ThemePreset('redbull', '红牛福特蓝', 'Red Bull Ford Blue', Color(0xFF1B3A8C)),
+    ThemePreset(
+      'mercedes',
+      '梅赛德斯银箭',
+      'Mercedes Silver Arrow',
+      Color(0xFFC8CDD2),
+    ),
     ThemePreset(
       'astonmartin',
       '阿斯顿马丁绿',
@@ -106,21 +114,28 @@ class F1ThemePresets {
       Color(0xFF006F62),
     ),
     ThemePreset('alpine', 'Alpine 蓝', 'Alpine Blue', Color(0xFF0090FF)),
-    ThemePreset('williams', '威廉姆斯蓝', 'Williams Blue', Color(0xFF002654)),
+    ThemePreset('williams', '威廉姆斯蓝', 'Williams Blue', Color(0xFF0080D8)),
     ThemePreset(
       'racingbulls',
       'Racing Bulls',
       'Racing Bulls',
       Color(0xFF6A9ED6),
     ),
-    ThemePreset('haas', '哈斯', 'Haas', Color(0xFF8A8D8F)),
-    ThemePreset('sauber', '索伯/奥迪', 'Sauber/Audi', Color(0xFF52E252)),
-    ThemePreset('cadillac', '凯迪拉克', 'Cadillac', Color(0xFFD9B45B)),
+    ThemePreset('haas', '哈斯丰田红', 'Haas Toyota Red', Color(0xFFC8102E)),
+    ThemePreset('audi', '奥迪钛银', 'Audi Titanium', Color(0xFF9BA3AB)),
+    ThemePreset(
+      'cadillac',
+      '凯迪拉克银灰',
+      'Cadillac Silver',
+      Color(0xFFB4B8BD),
+    ),
   ];
 
   static ThemePreset? byId(String id) {
+    // 旧版本把奥迪存成 'sauber'；2026 起 id 改为 'audi'，这里保留别名回显。
+    final lookup = id == 'sauber' ? 'audi' : id;
     for (final p in all) {
-      if (p.id == id) return p;
+      if (p.id == lookup) return p;
     }
     return null;
   }
@@ -267,6 +282,27 @@ class _VehicleMarkerSettingsSectionState
   late VehicleMarkerSelection _sel = widget.initial;
   TripMode _tab = TripMode.car;
 
+  /// 汽车 / 摩托两页用手势左右滑动切换；标签行也可点，二者状态同步。
+  static const _tabs = <TripMode>[TripMode.car, TripMode.moto];
+  late final PageController _pageCtrl = PageController(initialPage: 0);
+
+  @override
+  void dispose() {
+    _pageCtrl.dispose();
+    super.dispose();
+  }
+
+  void _goToTab(TripMode mode) {
+    final index = _tabs.indexOf(mode);
+    if (index < 0) return;
+    _pageCtrl.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOut,
+    );
+    setState(() => _tab = mode);
+  }
+
   VehicleMarkerSelection _selectionForRow(String key) => switch (_tab) {
     TripMode.car => _sel.copyWith(
       streetCar: CarMarkerStyleLabel.fromStreetKey(key),
@@ -303,6 +339,8 @@ class _VehicleMarkerSettingsSectionState
     'yamaha' => s.t('雅马哈风格', 'Yamaha style'),
     'honda' => s.t('本田风格', 'Honda style'),
     'kawasaki' => s.t('川崎风格', 'Kawasaki style'),
+    'cfmoto' => s.t('春风风格', 'CFMOTO style'),
+    'zmoto' => s.t('张雪机车风格', 'ZXMOTO style'),
     'road' => s.t('公路', 'Road'),
     'mountain' => s.t('山地', 'Mountain'),
     'city' => s.t('城市', 'City'),
@@ -327,6 +365,8 @@ class _VehicleMarkerSettingsSectionState
     'yamaha' => s.t('仿赛 · 均衡车身', 'Sport · balanced body'),
     'honda' => s.t('街车 · 窄车身', 'Naked · slim body'),
     'kawasaki' => s.t('仿赛 · 尖鼻', 'Sport · sharp nose'),
+    'cfmoto' => s.t('街车 · 紧凑车体', 'Naked · compact body'),
+    'zmoto' => s.t('仿赛 · 流线车身', 'Sport · streamlined body'),
     'road' => s.t('弯把 · 细胎', 'Drop bars · thin tires'),
     'mountain' => s.t('宽胎 · 平把', 'Wide tires · flat bars'),
     'city' => s.t('上翘把 · 通勤', 'Upright bars · commuter'),
@@ -356,51 +396,98 @@ class _VehicleMarkerSettingsSectionState
         child: InkWell(
           key: ValueKey('vehicle-marker-option-${_tab.name}-$key'),
           onTap: () => _pick(_tab, key),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-            child: Column(
-              children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Icon(
-                    selected ? Icons.check_circle : Icons.circle_outlined,
-                    size: 18,
-                    color: selected ? widget.accentColor : Colors.white24,
-                  ),
-                ),
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: VehicleMarkerPreviewTile(
-                      selection: _selectionForRow(key),
-                      mode: _tab,
-                      selected: selected,
-                      accentColor: widget.accentColor,
+          child: Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: VehicleMarkerPreviewTile(
+                        selection: _selectionForRow(key),
+                        mode: _tab,
+                        selected: selected,
+                        accentColor: widget.accentColor,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 4),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected ? Colors.white : Colors.white70,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _blurbFor(s, key),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10, color: Colors.white38),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 5),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? Colors.white : Colors.white70,
-                  ),
+              ),
+              Positioned(
+                top: 3,
+                right: 3,
+                child: Icon(
+                  selected ? Icons.check_circle : Icons.circle_outlined,
+                  size: 16,
+                  color: selected ? widget.accentColor : Colors.white24,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  _blurbFor(s, key),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10, color: Colors.white38),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// 某个 tab 下的风格列表（键 + 当前选中键）。
+  List<({String key, String sel})> _optionsFor(TripMode mode) => switch (mode) {
+    TripMode.car => streetCarMarkerStyles
+        .map((e) => (key: e.key, sel: _sel.streetCar.key))
+        .toList(),
+    TripMode.moto => MotoMarkerStyle.values
+        .map((e) => (key: e.key, sel: _sel.moto.key))
+        .toList(),
+    TripMode.kart => legacyCarMarkerStyles
+        .map((e) => (key: e.key, sel: _sel.car.key))
+        .toList(),
+    TripMode.bike => BikeMarkerStyle.values
+        .map((e) => (key: e.key, sel: _sel.bike.key))
+        .toList(),
+  };
+
+  Widget _gridPage(BuildContext context, S s, TripMode mode) {
+    final options = _optionsFor(mode);
+    return LayoutBuilder(
+      builder: (context, constraints) => GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: options.length,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: constraints.maxWidth >= 520 ? 3 : 2,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          mainAxisExtent: 128,
+        ),
+        itemBuilder: (context, index) {
+          final option = options[index];
+          return _optionCard(
+            s: s,
+            key: option.key,
+            label: _markerName(s, option.key),
+            selected: option.sel == option.key,
+          );
+        },
       ),
     );
   }
@@ -408,117 +495,80 @@ class _VehicleMarkerSettingsSectionState
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final options = switch (_tab) {
-      TripMode.car =>
-        streetCarMarkerStyles
-            .map((e) => (key: e.key, sel: _sel.streetCar.key))
-            .toList(),
-      TripMode.moto =>
-        MotoMarkerStyle.values
-            .map((e) => (key: e.key, sel: _sel.moto.key))
-            .toList(),
-      TripMode.kart =>
-        legacyCarMarkerStyles
-            .map((e) => (key: e.key, sel: _sel.car.key))
-            .toList(),
-      TripMode.bike =>
-        BikeMarkerStyle.values
-            .map((e) => (key: e.key, sel: _sel.bike.key))
-            .toList(),
-    };
+    final maxRows = _tabs
+        .map((m) => _optionsFor(m).length)
+        .reduce((a, b) => a > b ? a : b);
+    final wide = MediaQuery.of(context).size.width >= 520;
+    final crossCount = wide ? 3 : 2;
+    final rows = (maxRows / crossCount).ceil();
+    // 每页高度按行数算，手势切换时两页等宽等高层不跳动。
+    final pageHeight = rows * 128.0 + (rows - 1) * 10.0;
+
+    Widget tabLabel(TripMode mode, String text) {
+      final active = _tab == mode;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: active,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _goToTab(mode),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                color: active
+                    ? widget.accentColor.withValues(alpha: 0.18)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: active ? widget.accentColor : Colors.white12,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                text,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  color: active ? widget.accentColor : Colors.white70,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: SegmentedButton<TripMode>(
-                style: ButtonStyle(
-                  backgroundColor: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.selected)
-                        ? widget.accentColor.withValues(alpha: 0.18)
-                        : Colors.transparent,
-                  ),
-                  foregroundColor: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.selected)
-                        ? widget.accentColor
-                        : Colors.white70,
-                  ),
-                  iconColor: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.selected)
-                        ? widget.accentColor
-                        : Colors.white54,
-                  ),
-                  side: WidgetStateProperty.resolveWith(
-                    (states) => BorderSide(
-                      color: states.contains(WidgetState.selected)
-                          ? widget.accentColor
-                          : Colors.white12,
-                    ),
-                  ),
-                ),
-                segments: [
-                  ButtonSegment(
-                    value: TripMode.car,
-                    label: Text(s.t('汽车', 'Car')),
-                  ),
-                  ButtonSegment(
-                    value: TripMode.moto,
-                    label: Text(s.t('摩托', 'Moto')),
-                  ),
-                  ButtonSegment(
-                    value: TripMode.kart,
-                    label: Text(s.t('卡丁车', 'Kart')),
-                  ),
-                ],
-                selected: {_tab},
-                onSelectionChanged: (v) => setState(() => _tab = v.first),
-              ),
-            ),
-            if (_tab == TripMode.moto)
-              Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 12),
-                child: Text(
-                  s.t(
-                    '品牌名仅作风格区分，非官方授权模型；车标为自绘轮廓，不使用官方 Logo。',
-                    'Brand names only describe styles; these are not licensed models. Markers are hand-drawn outlines with no official logos.',
-                  ),
-                  style: const TextStyle(fontSize: 12, color: Colors.white54),
-                ),
-              )
-            else
-              const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, constraints) => GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: options.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: constraints.maxWidth >= 520 ? 3 : 2,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  mainAxisExtent: 143,
-                ),
-                itemBuilder: (context, index) {
-                  final option = options[index];
-                  return _optionCard(
-                    s: s,
-                    key: option.key,
-                    label: _markerName(s, option.key),
-                    selected: option.sel == option.key,
-                  );
-                },
-              ),
+            Row(
+              children: [
+                tabLabel(TripMode.car, s.t('汽车', 'Car')),
+                const SizedBox(width: 10),
+                tabLabel(TripMode.moto, s.t('摩托', 'Moto')),
+              ],
             ),
             const SizedBox(height: 10),
-            Text(
-              s.t(
-                '选择只存本机，不上传；车标为通用自绘车型，不使用品牌 Logo。',
-                'Saved on this device only. Markers are generic hand-drawn shapes with no brand logos.',
+            SizedBox(
+              height: pageHeight,
+              child: PageView(
+                key: const ValueKey('vehicle-marker-pager'),
+                controller: _pageCtrl,
+                onPageChanged: (index) {
+                  if (index >= 0 && index < _tabs.length) {
+                    setState(() => _tab = _tabs[index]);
+                  }
+                },
+                children: [
+                  _gridPage(context, s, TripMode.car),
+                  _gridPage(context, s, TripMode.moto),
+                ],
               ),
-              style: const TextStyle(fontSize: 11, color: Colors.white38),
             ),
           ],
         ),
@@ -565,7 +615,10 @@ class ThemeSettingsPage extends StatefulWidget {
 
 class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
   late Color _accent = widget.initial.accent;
-  late String _presetId = widget.initial.presetId;
+  // 旧版本把奥迪存成 'sauber'，2026 起预设 id 改为 'audi'，回显时先归一化。
+  late String _presetId = widget.initial.presetId == 'sauber'
+      ? 'audi'
+      : widget.initial.presetId;
   late String _appIcon = AppIconChoice.normalize(widget.appIconInitial);
   late String _latinFont = widget.latinFontInitial == 'racingSansOne'
       ? 'racingSansOne'
@@ -791,13 +844,6 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
       body: ListView(
         padding: withAppBarTopInset(context, const EdgeInsets.only(bottom: 24)),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-            child: Text(
-              s.t('全局黑色，只换主题色。', 'Black UI; only the accent color changes.'),
-              style: const TextStyle(fontSize: 12),
-            ),
-          ),
           _sectionTitle(s.t('主题色', 'Accent color')),
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -1019,29 +1065,15 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Text(
                     s.t(
-                      '点选即切换桌面图标与 App 内图标。若桌面未立即刷新，稍等或重启启动器。',
-                      'Tap to switch the launcher and in-app icon. If the launcher does not refresh, wait or restart it.',
+                      '点选即切换桌面与 App 图标；若未刷新请稍等或重启启动器。',
+                      'Tap to switch the launcher and in-app icon; restart the launcher if it does not refresh.',
                     ),
-                    style: const TextStyle(fontSize: 12, color: Colors.white54),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    s.t(
-                      '若切换后启动异常，从系统设置的应用信息里清除启动器缓存或重装本应用。',
-                      'If the app fails to start after switching, clear the launcher cache in system app info or reinstall the app.',
-                    ),
-                    style: const TextStyle(fontSize: 12, color: Colors.white54),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    s.t(
-                      '若桌面仍显示旧图标，长按删除桌面图标后从应用列表重新添加。',
-                      'If the old icon remains, remove it from the home screen and add it again from the app list.',
-                    ),
-                    style: const TextStyle(fontSize: 12, color: Colors.white54),
+                    style: const TextStyle(fontSize: 11, color: Colors.white54),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),

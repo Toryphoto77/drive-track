@@ -1,0 +1,26 @@
+{
+  "_note": "模板，非真实价格。发布到仓库 data/fuel-prices.json 前，请把各标号价格替换为运营方核实过的真实挂牌价；当前占位 0 会被 APP 安全丢弃并显示『暂无油价数据』，绝不编造价格。",
+  "publishDate": "YYYY-MM-DD",
+  "source": "运营方核实发布",
+  "provinces": [
+    {
+      "province": "广东",
+      "prices": {
+        "diesel0": 0,
+        "gas92": 0,
+        "gas95": 0,
+        "gas98": 0,
+        "gas101": 0
+      }
+    },
+    {
+      "province": "北京",
+      "prices": {
+        "diesel0": 0,
+        "gas92": 0,
+        "gas95": 0,
+        "gas98": 0
+      }
+    }
+  ]
+}

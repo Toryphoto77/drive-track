@@ -15,6 +15,7 @@ import 'package:video_player/video_player.dart';
 
 import 'app_bar_style.dart';
 import 'app_notice.dart';
+import 'fullscreen_line_view.dart';
 import 'models.dart';
 import 'native.dart';
 import 'store.dart';
@@ -292,6 +293,9 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
 
   List<GeoPoint> _centerline = const [];
 
+  /// 完整赛道包：弯号 / 分段点取自这里，只用已核数据，不自动编号。
+  TrackPackage? _package;
+
   TrackFrameProjector? _frameProjector;
   int _frameRevision = -1;
   List<DetectedCorner>? _cornerCache;
@@ -316,6 +320,41 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
     return _cornerCache ?? const [];
   }
 
+  /// 赛道包里已核的弯角号 → 全屏走线图标注。
+  /// 只认包里的数据（number>0 的弯），不用曲率识别结果冒充。
+  List<FullscreenTrackMark> get _packageMarks {
+    final pkg = _package;
+    if (pkg == null) return const [];
+    final out = <FullscreenTrackMark>[];
+    for (final c in pkg.corners) {
+      if (c.number <= 0) continue;
+      out.add(
+        FullscreenTrackMark(
+          c.point.lat,
+          c.point.lon,
+          '${c.number}',
+          corner: true,
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// 分段门位置：起终点 + S1/S2 计时线。全屏视图据此把 S1/S2/S3 标签
+  /// 画在各段弧长中点，而不是压在计时线上。
+  List<GeoPoint> get _sectorGates {
+    final cl = _centerline;
+    if (cl.isEmpty) return const [];
+    final gates = <GeoPoint>[cl.first];
+    final pkg = _package;
+    if (pkg != null) {
+      for (final p in pkg.sectorPoints.take(2)) {
+        gates.add(GeoPoint(p.lat, p.lon));
+      }
+    }
+    return gates;
+  }
+
   Future<void> _loadCenterline() async {
     final id = widget.trip.trackId;
     if (id == null) return;
@@ -323,6 +362,7 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
       final pkg = (await TrackLibraryService.instance.loadAll()).packageById(id);
       if (!mounted) return;
       setState(() {
+        _package = pkg;
         _centerline = pkg?.centerline ?? const [];
         _centerlineRevision++;
         _deltaCache.clear();
@@ -948,6 +988,96 @@ class _TrackAnalysisProPageState extends State<TrackAnalysisProPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // 全屏走线分析入口：醒目的整行卡片按钮。灰底赛道带 +
+                  // 1~2px 细线，进入后可自选叠加任意圈、切换图层。
+                  SizedBox(
+                    width: double.infinity,
+                    child: InkWell(
+                      key: const ValueKey('pro-fullscreen-line'),
+                      onTap: () {
+                        // 全部圈都传进去，用户在全屏内自行勾选叠加；
+                        // 初始可见 = 本页已勾选的对比圈 + 理想圈。
+                        final selectedKeys = {
+                          for (final ref in selectedRefs) ref.key,
+                        };
+                        showFullscreenLineView(
+                          context: context,
+                          centerline: _centerline,
+                          halfWidthM: 12,
+                          mainPoints: slices[base.key]!.points,
+                          overlayLines: [
+                            if (ideal != null)
+                              FullscreenLapLine(
+                                label: '理想圈',
+                                points: ideal.points,
+                                color: const Color(0xFFFFD54F),
+                                ideal: true,
+                                visible: true,
+                              ),
+                            for (final ref in all)
+                              if (ref.key != base.key)
+                                FullscreenLapLine(
+                                  label: ref.label,
+                                  points: _slice(ref).points,
+                                  color: ref.color,
+                                  visible: selectedKeys.contains(ref.key),
+                                ),
+                          ],
+                          marks: _packageMarks,
+                          sectorGates: _sectorGates,
+                          colorBySpeed: true,
+                          title: '全屏走线 · ${base.label}',
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFD54F).withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: const Color(0xFFFFD54F).withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.fullscreen,
+                                size: 20, color: Color(0xFFFFD54F)),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '全屏走线分析',
+                                    style: TextStyle(
+                                      color: Color(0xFFFFD54F),
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    '灰底赛道带 · 细线对比 · 可自选叠加圈 / 缩放',
+                                    style: TextStyle(
+                                      color: Colors.white54,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right,
+                                size: 18, color: Colors.white54),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   Wrap(
                     spacing: 6,
                     children: [

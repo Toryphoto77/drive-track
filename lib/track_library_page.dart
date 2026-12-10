@@ -105,6 +105,8 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
   UpdateCheckResult? _check;
   bool _checking = false;
   bool _applying = false;
+  int _applyDone = 0;
+  int _applyTotal = 0;
 
   // 策展模式 gate：2 秒内连点数据总版本 7 次解锁，仅本页会话有效。
   bool _curation = false;
@@ -239,15 +241,28 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
   }
 
   Future<void> _apply(List<PackageUpdate> updates) async {
-    setState(() => _applying = true);
+    setState(() {
+      _applying = true;
+      _applyDone = 0;
+      _applyTotal = updates.length;
+    });
     final result = await _service.applyUpdates(
       updates: updates,
       manifestDataVersion: _check?.remoteDataVersion ?? '',
+      onProgress: (done, total) {
+        if (!mounted) return;
+        setState(() {
+          _applyDone = done;
+          _applyTotal = total;
+        });
+      },
     );
     await _refresh();
     if (!mounted) return;
     setState(() {
       _applying = false;
+      _applyDone = 0;
+      _applyTotal = 0;
       _check = null;
     });
     final s = S.of(context);
@@ -638,6 +653,8 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
                   check: check,
                   checking: _checking,
                   applying: _applying,
+                  applyDone: _applyDone,
+                  applyTotal: _applyTotal,
                   onVersionTap: _onVersionTap,
                   onCheck: _checkUpdates,
                   onUpdateAll: _applyAll,
@@ -1326,6 +1343,9 @@ class LibraryVersionCard extends StatelessWidget {
   final UpdateCheckResult? check;
   final bool checking;
   final bool applying;
+  /// 更新进度：已处理条数 / 总条数（0 表示未知）。
+  final int applyDone;
+  final int applyTotal;
   final VoidCallback onVersionTap;
   final VoidCallback onCheck;
   final VoidCallback onUpdateAll;
@@ -1336,6 +1356,8 @@ class LibraryVersionCard extends StatelessWidget {
     required this.check,
     required this.checking,
     required this.applying,
+    this.applyDone = 0,
+    this.applyTotal = 0,
     required this.onVersionTap,
     required this.onCheck,
     required this.onUpdateAll,
@@ -1365,6 +1387,15 @@ class LibraryVersionCard extends StatelessWidget {
   /// 状态副文案：说明这次检测在做什么或结果含义，失败时是错误原文。
   String statusDetail(S s) {
     if (checking) return s.t('正在连接服务器', 'Connecting to server');
+    if (applying) {
+      if (applyTotal > 0) {
+        return s.t(
+          '正在下载第 $applyDone / $applyTotal 个赛道包…',
+          'Downloading track package $applyDone of $applyTotal…',
+        );
+      }
+      return s.t('正在准备下载…', 'Preparing to download…');
+    }
     final c = check;
     if (c == null)
       return s.t('获取最新赛道数据与修复', 'Fetch the latest track data and fixes');
@@ -1576,6 +1607,27 @@ class LibraryVersionCard extends StatelessWidget {
               style: const TextStyle(color: Colors.white38, fontSize: 12),
             ),
           ),
+          // 更新中显示确定性进度：已处理 / 总数，用户能看到在动、没卡住。
+          if (applying && applyTotal > 0) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: applyDone / applyTotal,
+                minHeight: 5,
+                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                color: accent,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                '$applyDone / $applyTotal',
+                style: const TextStyle(color: Colors.white38, fontSize: 11),
+              ),
+            ),
+          ],
           if (c != null && c.skippedUserModified.isNotEmpty) ...[
             const SizedBox(height: 4),
             Padding(

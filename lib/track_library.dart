@@ -1112,10 +1112,14 @@ class TrackLibraryService {
 
   /// 应用更新：逐条下载包 JSON → 校验 → 写入覆盖层（非用户改动）。
   /// 用户改过 / 用户赛道绝不被覆盖，跳过的写入原因。
+  ///
+  /// [onProgress] 每处理完一条包回调一次（done 含跳过与失败），
+  /// 用于 UI 显示「第 N/M 个」进度；不传则无进度反馈。
   Future<ApplyResult> applyUpdates({
     required List<PackageUpdate> updates,
     required String manifestDataVersion,
     TrackLibraryFetcher? fetcher,
+    void Function(int done, int total)? onProgress,
   }) async {
     final fetch = fetcher ?? _defaultFetcher;
     final local = await _loadLocal();
@@ -1124,38 +1128,46 @@ class TrackLibraryService {
     var overrides = List<TrackPackage>.from(local.overrides);
     var userTracks = List<TrackPackage>.from(local.userTracks);
     final seenIds = <String>{};
+    var done = 0;
+    final total = updates.length;
     for (final u in updates) {
       if (!seenIds.add(u.id)) continue;
       try {
-        final body = await fetch(Uri.parse(u.url))
-            .timeout(const Duration(seconds: 10));
-        final pkg = TrackPackage.fromJson(
-          jsonDecode(body) as Map<String, dynamic>,
-        );
-        if (pkg.id != u.id) {
-          skipped[u.id] = '下载的包 id 与清单不一致，已跳过';
-          continue;
+        try {
+          final body = await fetch(Uri.parse(u.url))
+              .timeout(const Duration(seconds: 10));
+          final pkg = TrackPackage.fromJson(
+            jsonDecode(body) as Map<String, dynamic>,
+          );
+          if (pkg.id != u.id) {
+            skipped[u.id] = '下载的包 id 与清单不一致，已跳过';
+            continue;
+          }
+          if (userTracks.any((p) => p.id == pkg.id)) {
+            skipped[u.id] = '用户赛道，官方更新不覆盖';
+            continue;
+          }
+          final curOverride = overrides.where((p) => p.id == pkg.id).firstOrNull;
+          if (curOverride != null && curOverride.userModified) {
+            skipped[u.id] = '本地已改动，官方更新不覆盖';
+            continue;
+          }
+          final snap = await loadAll();
+          final cur = snap.packageById(pkg.id);
+          if (cur != null && pkg.version <= cur.version) {
+            skipped[u.id] = '本地版本已更新，无需覆盖';
+            continue;
+          }
+          overrides = overrides.where((p) => p.id != pkg.id).toList()
+            ..add(pkg.copyWith(userModified: false));
+          applied.add(pkg.id);
+        } catch (e) {
+          skipped[u.id] = '下载失败：$e';
         }
-        if (userTracks.any((p) => p.id == pkg.id)) {
-          skipped[u.id] = '用户赛道，官方更新不覆盖';
-          continue;
-        }
-        final curOverride = overrides.where((p) => p.id == pkg.id).firstOrNull;
-        if (curOverride != null && curOverride.userModified) {
-          skipped[u.id] = '本地已改动，官方更新不覆盖';
-          continue;
-        }
-        final snap = await loadAll();
-        final cur = snap.packageById(pkg.id);
-        if (cur != null && pkg.version <= cur.version) {
-          skipped[u.id] = '本地版本已更新，无需覆盖';
-          continue;
-        }
-        overrides = overrides.where((p) => p.id != pkg.id).toList()
-          ..add(pkg.copyWith(userModified: false));
-        applied.add(pkg.id);
-      } catch (e) {
-        skipped[u.id] = '下载失败：$e';
+      } finally {
+        // 每条（含跳过、失败、重复前已过滤）都推进一次进度，UI 才知道没卡住。
+        done++;
+        onProgress?.call(done, total);
       }
     }
     await _saveLocal(

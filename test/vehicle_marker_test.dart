@@ -149,6 +149,30 @@ void main() {
     });
   });
 
+  test('moto: 车体高亮，深色预览底上对比明显（不再与背景同色）', () async {
+    // 预览格底色 #14161C（亮度约 22）。车体提亮后，中部应有大量
+    // 明显高于底色的像素，确保摩托图标在深色底图上清晰可辨。
+    const bgLuma = 0.2126 * 20 + 0.7152 * 22 + 0.0722 * 28;
+    for (final style in MotoMarkerStyle.values) {
+      final img = await _render(
+        VehicleMarkerPainter(mode: TripMode.moto, styleKey: style.key),
+        48,
+      );
+      final px = await _rgba(img);
+      var brightPixels = 0;
+      for (var i = 0; i < px.length; i += 4) {
+        if (px[i + 3] == 0) continue;
+        final luma = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+        if (luma > bgLuma + 55) brightPixels++;
+      }
+      expect(
+        brightPixels,
+        greaterThan(48 * 48 * 0.05),
+        reason: '${style.key} 应有足够高亮像素与深色背景拉开对比',
+      );
+    }
+  });
+
   group('preview tile widget', () {
     testWidgets('tile is 64x64 with a 56px marker inside', (tester) async {
       await tester.pumpWidget(

@@ -360,6 +360,40 @@ void main() {
     expect(vehicleTrimById('lotus-emira-v6-2022'), isNotNull);
   });
 
+  test('玩车人群常见车型补全且参数可核对', () {
+    // 这些老牌性能车此前缺失；补全项只填公开整车级参数，来源链接
+    // 全程保留并标记 dataVerified=false，界面显示“参数待核实”。
+    const added = <String>{
+      'toyota-gr86-24-2022',
+      'subaru-brz-zd8-24-2022',
+      'toyota-supra-a90-30-2020',
+      'mazda-rx7-fd-13b-1995',
+      'nissan-silvia-s15-specr-2000',
+      'ford-focus-rs-mk3-23-2016',
+      'porsche-panamera-30-2017',
+      'porsche-cayenne-30-2018',
+      'porsche-macan-20-2019',
+      'honda-civic-type-r-fk8-20-2017',
+      'mercedes-benz-s500-w222-2018',
+    };
+    final seen = <String>{};
+    for (final brand in vehicleCatalogBrands) {
+      for (final model in vehicleModelsForBrand(brand.id)) {
+        for (final trim in model.trims) {
+          if (!added.contains(trim.id)) continue;
+          seen.add(trim.id);
+          expect(trim.sourceUrl, isNotEmpty, reason: trim.id);
+          expect(trim.sourceUrl, startsWith('https://'), reason: trim.id);
+          expect(trim.dataVerified, isFalse, reason: trim.id);
+          expect(trim.displacementCc, greaterThan(0), reason: trim.id);
+          expect(trim.powerKw, greaterThan(0), reason: trim.id);
+          expect(trim.torqueNm, greaterThan(0), reason: trim.id);
+        }
+      }
+    }
+    expect(seen, added, reason: '全部补全车型应可在品牌库中查到');
+  });
+
   test('配置总数 ≥ 300', () {
     var totalTrims = 0;
     var totalModels = 0;

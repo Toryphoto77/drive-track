@@ -86,7 +86,7 @@ extension CarMarkerStyleLabel on CarMarkerStyle {
 }
 
 /// 摩托风格：名字仅作风格区分，非官方授权模型。
-enum MotoMarkerStyle { ducati, yamaha, honda, kawasaki }
+enum MotoMarkerStyle { ducati, yamaha, honda, kawasaki, cfmoto, zmoto }
 
 extension MotoMarkerStyleLabel on MotoMarkerStyle {
   String get key => name;
@@ -95,6 +95,8 @@ extension MotoMarkerStyleLabel on MotoMarkerStyle {
     MotoMarkerStyle.yamaha => '雅马哈风格',
     MotoMarkerStyle.honda => '本田风格',
     MotoMarkerStyle.kawasaki => '川崎风格',
+    MotoMarkerStyle.cfmoto => '春风风格',
+    MotoMarkerStyle.zmoto => '张雪机车风格',
   };
 
   /// 品牌色点缀（自设近似色，仅用于车身一小块点缀色，非官方配色表）。
@@ -103,6 +105,8 @@ extension MotoMarkerStyleLabel on MotoMarkerStyle {
     MotoMarkerStyle.yamaha => const Color(0xFF0033CC),
     MotoMarkerStyle.honda => const Color(0xFFCC0000),
     MotoMarkerStyle.kawasaki => const Color(0xFF00AA44),
+    MotoMarkerStyle.cfmoto => const Color(0xFFE86A17),
+    MotoMarkerStyle.zmoto => const Color(0xFFC8102E),
   };
 
   /// 选择页副文案：只描述本页画出的轮廓。
@@ -111,6 +115,8 @@ extension MotoMarkerStyleLabel on MotoMarkerStyle {
     MotoMarkerStyle.yamaha => '仿赛 · 均衡车身',
     MotoMarkerStyle.honda => '街车 · 窄车身',
     MotoMarkerStyle.kawasaki => '仿赛 · 尖鼻',
+    MotoMarkerStyle.cfmoto => '街车 · 紧凑车体',
+    MotoMarkerStyle.zmoto => '仿赛 · 流线车身',
   };
   static MotoMarkerStyle fromKey(String? k) => MotoMarkerStyle.values
       .firstWhere((e) => e.name == k, orElse: () => MotoMarkerStyle.ducati);
@@ -325,19 +331,6 @@ class VehicleMarkerPainter extends CustomPainter {
     );
   }
 
-  /// 侧壁挤出层：把 [path] 下移 [dy] 以暗色先画一遍，
-  /// 再画本体，车体即有厚度而非一片平色；dy 很小，不改轮廓。
-  /// 俯仰角越大挤出越厚（按 perspectiveExtrudeFactor 放大）。
-  void _extrude(Canvas canvas, Path path, double dy) {
-    canvas.save();
-    canvas.translate(0, dy * perspectiveExtrudeFactor(pitchDeg));
-    canvas.drawPath(
-      path,
-      Paint()..color = Colors.black.withValues(alpha: 0.35),
-    );
-    canvas.restore();
-  }
-
   void _paintCar(Canvas canvas, Size size) {
     final isKart = mode == TripMode.kart;
     _shadow(canvas, size, isKart ? 0.78 : 0.64, 0.82);
@@ -452,294 +445,158 @@ class VehicleMarkerPainter extends CustomPainter {
   }
 
   void _paintMoto(Canvas canvas, Size size, MotoMarkerStyle style) {
+    // 真实俯视摩托构造（车头朝上 = 航向前方）：
+    // 前轮 → 前叉 → 车把（含后视镜）→ 整流罩 / 油箱 → 座垫 → 后轮，
+    // 左右对称、前后沿车体轴线排布，符合从正上方观察的真实结构。
+    // 仿赛（ducati/yamaha/kawasaki/zmoto）有尖鼻整流罩，街车
+    // （honda/cfmoto）整流罩更窄、车把更高更宽。
+    //
+    // 对比度：旧版车体默认 #3A424B 与深色预览格 #14161C / 深色底图几乎
+    // 同色，图标看不清。现车体一律用高亮银灰渐变 + 白色描边，并用
+    // bodyColor（品牌色）提亮后作面板；无论底图深浅都能一眼认出。
     final w = size.width, h = size.height;
     final cx = w * 0.5;
-    _shadow(canvas, size, 0.34, 0.92);
-    final baseColor = bodyColor ?? const Color(0xFF37474F);
+    _shadow(canvas, size, 0.30, 0.92);
+
+    final sporty = switch (style) {
+      MotoMarkerStyle.ducati ||
+      MotoMarkerStyle.yamaha ||
+      MotoMarkerStyle.kawasaki ||
+      MotoMarkerStyle.zmoto => true,
+      MotoMarkerStyle.honda || MotoMarkerStyle.cfmoto => false,
+    };
+
+    // 高亮车体：以品牌色为底色向白色提亮，保证深色背景上可辨。
+    final raw = bodyColor ?? style.accent;
+    final light = Color.lerp(raw, Colors.white, 0.62)!;
+    final mid = Color.lerp(raw, Colors.white, 0.34)!;
+    final dark = Color.lerp(raw, const Color(0xFF202830), 0.38)!;
     final body = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [
-          Color.lerp(baseColor, Colors.white, 0.24)!,
-          baseColor,
-          Color.lerp(baseColor, Colors.black, 0.38)!,
-        ],
-        stops: const [0, 0.46, 1],
-      ).createShader(Rect.fromLTWH(w * 0.30, h * 0.28, w * 0.40, h * 0.52));
-    final accent = Paint()..color = style.accent;
-    final tyre = Paint()..color = const Color(0xFF111111);
-    final hair = math.max(1.0, w * 0.018);
-    // 俯视两轮：前后纵向椭圆（前轮在上），轮胎宽按风格微调；
-    // 胎面加内圈 + 三辐条，不再是纯黑块。
-    final tw = w * (style == MotoMarkerStyle.honda ? 0.12 : 0.14);
-    for (final yc in [0.16, 0.84]) {
-      final rect = Rect.fromCenter(
-        center: Offset(cx, h * yc),
-        width: tw,
-        height: h * 0.22,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(4)),
-        tyre,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          rect.deflate(math.max(1.0, w * 0.015)),
-          const Radius.circular(3),
-        ),
-        Paint()
-          ..color = const Color(0xFF2E2E2E)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = hair,
-      );
-      final spoke = Paint()
-        ..color = Colors.white.withValues(alpha: 0.35)
-        ..strokeWidth = hair;
-      final cc = rect.center;
-      canvas.drawLine(
-        Offset(cc.dx, rect.top + 2),
-        Offset(cc.dx, rect.bottom - 2),
-        spoke,
-      );
-      canvas.drawLine(
-        Offset(cc.dx - tw * 0.28, cc.dy - h * 0.06),
-        Offset(cc.dx + tw * 0.28, cc.dy + h * 0.06),
-        spoke,
-      );
-      canvas.drawLine(
-        Offset(cc.dx + tw * 0.28, cc.dy - h * 0.06),
-        Offset(cc.dx - tw * 0.28, cc.dy + h * 0.06),
-        spoke,
-      );
-    }
-    // 前叉：两条斜线连车把与前轮。
+        colors: [light, mid, dark],
+      ).createShader(Rect.fromLTWH(w * 0.32, h * 0.16, w * 0.36, h * 0.62));
+    final outline = Paint()
+      ..color = Colors.white.withValues(alpha: 0.7)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1.0, w * 0.022);
+    final tyre = Paint()..color = const Color(0xFF101216);
+    final rim = Paint()
+      ..color = const Color(0xFFC7D0DA)
+      ..strokeCap = StrokeCap.round;
     final fork = Paint()
-      ..color = const Color(0xFF9E9E9E).withValues(alpha: 0.85)
-      ..strokeWidth = math.max(1.5, w * 0.03)
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(
-      Offset(cx - w * 0.045, h * 0.30),
-      Offset(cx - w * 0.035, h * 0.10),
-      fork,
-    );
-    canvas.drawLine(
-      Offset(cx + w * 0.045, h * 0.30),
-      Offset(cx + w * 0.035, h * 0.10),
-      fork,
-    );
-    // 车把：前轮后方横杆 + 两端把套（加粗段）；后视镜：短斜杆 + 小镜面。
-    final barPaint = Paint()
-      ..color = Colors.black
-      ..strokeWidth = math.max(2.0, w * 0.035)
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(
-      Offset(w * 0.30, h * 0.30),
-      Offset(w * 0.70, h * 0.30),
-      barPaint,
-    );
-    final grip = Paint()
-      ..color = Colors.black
-      ..strokeWidth = math.max(2.5, w * 0.05)
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(
-      Offset(w * 0.30, h * 0.30),
-      Offset(w * 0.355, h * 0.30),
-      grip,
-    );
-    canvas.drawLine(
-      Offset(w * 0.645, h * 0.30),
-      Offset(w * 0.70, h * 0.30),
-      grip,
-    );
-    final stalk = Paint()
-      ..color = Colors.black
-      ..strokeWidth = hair;
-    canvas.drawLine(
-      Offset(w * 0.315, h * 0.30),
-      Offset(w * 0.26, h * 0.255),
-      stalk,
-    );
-    canvas.drawLine(
-      Offset(w * 0.685, h * 0.30),
-      Offset(w * 0.74, h * 0.255),
-      stalk,
-    );
-    for (final mx in [0.25, 0.75]) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset(w * mx, h * 0.245),
-            width: w * 0.05,
-            height: h * 0.028,
-          ),
-          const Radius.circular(2),
+      ..color = const Color(0xFFB8C2CC)
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = math.max(1.2, w * 0.026);
+    final hair = math.max(1.0, w * 0.016);
+
+    // 前后轮：纵向胶囊轮胎 + 亮色轮毂线，前轮在上方。
+    final tw = w * (sporty ? 0.135 : 0.12);
+    for (final yc in [0.15, 0.85]) {
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(cx, h * yc),
+          width: tw,
+          height: h * 0.18,
         ),
-        Paint()..color = Colors.black,
+        const Radius.circular(5),
       );
-    }
-    final fairing = switch (style) {
-      // 仿赛：宽整流罩 + 尖鼻；街车：窄油箱 + 短尾；其余介于其间。
-      MotoMarkerStyle.ducati =>
-        Path()
-          ..moveTo(cx, h * 0.32)
-          ..quadraticBezierTo(w * 0.68, h * 0.34, w * 0.68, h * 0.48)
-          ..lineTo(w * 0.64, h * 0.62)
-          ..quadraticBezierTo(w * 0.60, h * 0.74, cx, h * 0.76)
-          ..quadraticBezierTo(w * 0.40, h * 0.74, w * 0.36, h * 0.62)
-          ..lineTo(w * 0.32, h * 0.48)
-          ..quadraticBezierTo(w * 0.32, h * 0.34, cx, h * 0.32)
-          ..close(),
-      MotoMarkerStyle.yamaha =>
-        Path()
-          ..moveTo(cx, h * 0.32)
-          ..quadraticBezierTo(w * 0.64, h * 0.36, w * 0.64, h * 0.50)
-          ..lineTo(w * 0.60, h * 0.64)
-          ..quadraticBezierTo(w * 0.58, h * 0.74, cx, h * 0.76)
-          ..quadraticBezierTo(w * 0.42, h * 0.74, w * 0.40, h * 0.64)
-          ..lineTo(w * 0.36, h * 0.50)
-          ..quadraticBezierTo(w * 0.36, h * 0.36, cx, h * 0.32)
-          ..close(),
-      MotoMarkerStyle.honda =>
-        Path()
-          ..moveTo(cx, h * 0.34)
-          ..quadraticBezierTo(w * 0.60, h * 0.38, w * 0.60, h * 0.50)
-          ..lineTo(w * 0.56, h * 0.62)
-          ..quadraticBezierTo(w * 0.54, h * 0.72, cx, h * 0.74)
-          ..quadraticBezierTo(w * 0.46, h * 0.72, w * 0.44, h * 0.62)
-          ..lineTo(w * 0.40, h * 0.50)
-          ..quadraticBezierTo(w * 0.40, h * 0.38, cx, h * 0.34)
-          ..close(),
-      MotoMarkerStyle.kawasaki =>
-        Path()
-          ..moveTo(cx, h * 0.30)
-          ..quadraticBezierTo(w * 0.66, h * 0.36, w * 0.66, h * 0.48)
-          ..lineTo(w * 0.62, h * 0.60)
-          ..lineTo(w * 0.56, h * 0.72)
-          ..lineTo(cx, h * 0.78)
-          ..lineTo(w * 0.44, h * 0.72)
-          ..lineTo(w * 0.38, h * 0.60)
-          ..lineTo(w * 0.34, h * 0.48)
-          ..quadraticBezierTo(w * 0.34, h * 0.36, cx, h * 0.30)
-          ..close(),
-    };
-    _extrude(canvas, fairing, h * 0.03);
-    canvas.drawPath(fairing, body);
-    canvas.drawPath(
-      fairing,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.16)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = hair,
-    );
-    // 深色风挡与车头分层，俯视也能辨认摩托的前方与座舱。
-    final windscreen = Path()
-      ..moveTo(cx, h * 0.285)
-      ..quadraticBezierTo(w * 0.56, h * 0.30, w * 0.555, h * 0.355)
-      ..quadraticBezierTo(cx, h * 0.33, w * 0.445, h * 0.355)
-      ..quadraticBezierTo(w * 0.44, h * 0.30, cx, h * 0.285)
-      ..close();
-    canvas.drawPath(
-      windscreen,
-      Paint()..color = const Color(0xFF78909C).withValues(alpha: 0.72),
-    );
-    // 前灯：鼻尖下方淡黄小块（朝向可辨）。
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.455, h * 0.335, w * 0.09, h * 0.022),
-        const Radius.circular(2),
-      ),
-      Paint()..color = const Color(0xFFFFF9C4),
-    );
-    // 油箱：缝线框出油箱区 + 高光条 + 油箱盖点。
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.415, h * 0.40, w * 0.17, h * 0.14),
-        const Radius.circular(4),
-      ),
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.30)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = hair,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.44, h * 0.40, w * 0.06, h * 0.18),
-        const Radius.circular(2),
-      ),
-      Paint()..color = Colors.white.withValues(alpha: 0.20),
-    );
-    canvas.drawCircle(
-      Offset(cx, h * 0.44),
-      math.max(1.2, w * 0.018),
-      Paint()..color = Colors.white.withValues(alpha: 0.50),
-    );
-    // 发动机箱体、散热片与单侧排气：保留俯视轮廓，同时补足机械层次。
-    final engineRect = Rect.fromCenter(
-      center: Offset(cx, h * 0.565),
-      width: w * 0.23,
-      height: h * 0.14,
-    );
-    canvas.drawOval(engineRect, Paint()..color = const Color(0xFF252B30));
-    canvas.drawOval(
-      engineRect,
-      Paint()
-        ..color = const Color(0xFF90A4AE).withValues(alpha: 0.55)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = hair,
-    );
-    final engineDetail = Paint()
-      ..color = const Color(0xFF90A4AE).withValues(alpha: 0.65)
-      ..strokeWidth = hair;
-    for (final y in [0.535, 0.565, 0.595]) {
+      canvas.drawRRect(rect, tyre);
+      canvas.drawRRect(rect, outline..strokeWidth = hair);
       canvas.drawLine(
-        Offset(w * 0.43, h * y),
-        Offset(w * 0.57, h * y),
-        engineDetail,
+        Offset(cx, h * yc - h * 0.055),
+        Offset(cx, h * yc + h * 0.055),
+        rim..strokeWidth = math.max(1.0, w * 0.02),
       );
     }
+
+    // 前叉：从转向头分两路连到前轮轴（俯视呈 V 形，符合真实结构）。
+    canvas.drawLine(Offset(cx - tw * 0.32, h * 0.17), Offset(cx - w * 0.05, h * 0.34), fork);
+    canvas.drawLine(Offset(cx + tw * 0.32, h * 0.17), Offset(cx + w * 0.05, h * 0.34), fork);
+    // 后摇臂：座垫下方连到后轮轴。
+    canvas.drawLine(Offset(cx - w * 0.05, h * 0.62), Offset(cx - tw * 0.30, h * 0.82), fork);
+    canvas.drawLine(Offset(cx + w * 0.05, h * 0.62), Offset(cx + tw * 0.30, h * 0.82), fork);
+
+    // 前整流罩 / 车身：仿赛从尖鼻向后展开成宽整流罩；街车窄而圆。
+    final frontPath = Path();
+    if (sporty) {
+      frontPath
+        ..moveTo(cx, h * 0.20)
+        ..lineTo(cx - w * 0.10, h * 0.36)
+        ..lineTo(cx - w * 0.15, h * 0.52)
+        ..lineTo(cx + w * 0.15, h * 0.52)
+        ..lineTo(cx + w * 0.10, h * 0.36)
+        ..close();
+    } else {
+      frontPath
+        ..moveTo(cx - w * 0.08, h * 0.31)
+        ..lineTo(cx - w * 0.12, h * 0.50)
+        ..lineTo(cx + w * 0.12, h * 0.50)
+        ..lineTo(cx + w * 0.08, h * 0.31)
+        ..close();
+    }
+    canvas.drawPath(frontPath, body);
+    canvas.drawPath(frontPath, outline);
+
+    // 油箱 + 座垫：中段最宽，向后收窄（真实摩托的俯视轮廓）。
+    final tank = RRect.fromRectAndRadius(
+      Rect.fromLTWH(cx - w * 0.15, h * 0.42, w * 0.30, h * 0.16),
+      const Radius.circular(9),
+    );
+    canvas.drawRRect(tank, body);
+    canvas.drawRRect(tank, outline..strokeWidth = hair);
+    final seat = RRect.fromRectAndRadius(
+      Rect.fromLTWH(cx - w * 0.065, h * 0.56, w * 0.13, h * 0.14),
+      const Radius.circular(7),
+    );
+    canvas.drawRRect(seat, Paint()..color = const Color(0xFF2A3038));
+    canvas.drawRRect(seat, outline..strokeWidth = hair);
+
+    // 车把：前部横杆 + 两端把套 + 一对后视镜（俯视辨认摩托的关键特征）。
+    final barY = sporty ? h * 0.33 : h * 0.30;
+    final barW = sporty ? w * 0.30 : w * 0.36;
     canvas.drawLine(
-      Offset(w * 0.615, h * 0.54),
-      Offset(w * 0.585, h * 0.74),
+      Offset(cx - barW / 2, barY),
+      Offset(cx + barW / 2, barY),
       Paint()
-        ..color = const Color(0xFFB0BEC5)
-        ..strokeWidth = math.max(1.5, w * 0.025)
+        ..color = const Color(0xFF20262C)
+        ..strokeWidth = math.max(2.0, w * 0.028)
         ..strokeCap = StrokeCap.round,
     );
-    // 品牌色点缀条（仅一小块色条，不是 Logo；位于座垫上方，不被座垫盖住）。
+    for (final s in [-1.0, 1.0]) {
+      canvas.drawLine(
+        Offset(cx + s * barW * 0.46, barY),
+        Offset(cx + s * barW * 0.60, barY - h * 0.045),
+        fork..strokeWidth = hair,
+      );
+      canvas.drawCircle(
+        Offset(cx + s * barW * 0.60, barY - h * 0.045),
+        math.max(1.4, w * 0.03),
+        body,
+      );
+    }
+
+    // 大灯：车头一点暖白高光。
+    canvas.drawCircle(
+      Offset(cx, h * (sporty ? 0.22 : 0.29)),
+      math.max(1.2, w * 0.026),
+      Paint()..color = const Color(0xFFF2F6C8),
+    );
+
+    // 品牌色条：座垫前端一小块竖条（36px 下 y≈21–22 可辨），不画 Logo。
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.44, h * 0.575, w * 0.12, h * 0.04),
+        Rect.fromLTWH(cx - w * 0.045, h * 0.575, w * 0.09, h * 0.045),
+        const Radius.circular(3),
+      ),
+      Paint()..color = style.accent,
+    );
+    // 尾灯：车尾一点红。
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(cx - w * 0.025, h * 0.70, w * 0.05, h * 0.02),
         const Radius.circular(2),
-      ),
-      accent,
-    );
-    // 座垫双层：骑手座（深）+ 尾座（浅）；尾部色条 + 红色尾灯。
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.42, h * 0.625, w * 0.16, h * 0.06),
-        const Radius.circular(2),
-      ),
-      Paint()..color = Colors.black.withValues(alpha: 0.55),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.44, h * 0.685, w * 0.12, h * 0.04),
-        const Radius.circular(2),
-      ),
-      Paint()..color = Colors.black.withValues(alpha: 0.35),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.46, h * 0.725, w * 0.08, h * 0.018),
-        const Radius.circular(1),
-      ),
-      accent,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.465, h * 0.745, w * 0.07, h * 0.02),
-        const Radius.circular(1),
       ),
       Paint()..color = const Color(0xFFE53935),
     );

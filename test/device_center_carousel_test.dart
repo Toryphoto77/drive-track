@@ -84,13 +84,16 @@ void main() {
     // 多台：内层轮播出现，且只有“我的设备”这一张 PageView。
     expect(find.byType(PageView), findsOneWidget);
     expect(find.text('DriveTrack-01'), findsWidgets);
-    // 分页语义：当前 1/3。
-    expect(find.bySemanticsLabel('1/3'), findsOneWidget);
+    // 全为已连接、同级按原顺序：01/02/03，最后连的 03 自动翻到首页 1/3
+    // 的语义由连接动画落地后给出；这里等动画跑完再断言当前页。
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    final controller = tester.widget<PageView>(find.byType(PageView)).controller!;
+    expect(controller.page, closeTo(2, 0.01));
+    expect(find.bySemanticsLabel('3/3'), findsOneWidget);
 
-    // 横滑到下一页：指示点语义更新为 2/3。
-    await tester.drag(find.byType(PageView), const Offset(-600, 0));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    // 从最后一页往回滑一页：指示点语义更新为 2/3。
+    await tester.drag(find.byType(PageView), const Offset(600, 0));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
     expect(find.bySemanticsLabel('2/3'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

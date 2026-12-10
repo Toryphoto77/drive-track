@@ -15,10 +15,14 @@ class CustomTrackResult {
   final GeoPoint? initialCenter;
   final bool initialSatelliteOn;
 
+  /// 自动采集模式已在页面内生成草稿，上层只需持久化、不再进编辑器。
+  final bool autoSaved;
+
   const CustomTrackResult({
     required this.package,
     this.initialCenter,
     this.initialSatelliteOn = false,
+    this.autoSaved = false,
   });
 }
 
@@ -30,6 +34,13 @@ class CustomTrackCreatePage extends StatefulWidget {
   final int initialFixAtMs;
   final GeoPoint? initialAnchor;
 
+  /// 自动采集模式（卡丁车穿戴装备后不便操作手机）：布防后按速度自动
+  /// 开始、静止超时自动收尾，并自动保存草稿赛道。仅用于 3D 实测。
+  final bool autoMode;
+
+  /// 自动收尾生成草稿包后的回调（由上层负责持久化与提示）。
+  final ValueChanged<TrackPackage>? onAutoDraft;
+
   const CustomTrackCreatePage({
     super.key,
     this.initialMethod = CustomTrackMethod.measured,
@@ -37,6 +48,8 @@ class CustomTrackCreatePage extends StatefulWidget {
     this.initialFix,
     this.initialFixAtMs = 0,
     this.initialAnchor,
+    this.autoMode = false,
+    this.onAutoDraft,
   });
 
   @override
@@ -58,10 +71,28 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
   final List<TrackPoint> _points = [];
   String? _error;
 
+  // ---- 自动采集模式状态 ----
+  /// 连续满足起步速度阈值的起始时刻（毫秒），未满足为 null。
+  int? _movingSinceMs;
+  /// 连续静止的起始时刻（毫秒），用于自动收尾；未静止为 null。
+  int? _stoppedSinceMs;
+  /// 自动模式是否已收尾（防止重复触发保存）。
+  bool _autoFinished = false;
+
+  // 触发参数：速度 > 3 m/s（约 11 km/h）持续 3 秒才自动开始；
+  // 速度 < 0.8 m/s 持续 8 秒且已采够点数则自动收尾。
+  static const double _kStartSpeedMps = 3.0;
+  static const Duration _kStartHold = Duration(seconds: 3);
+  static const double _kStopSpeedMps = 0.8;
+  static const Duration _kStopHold = Duration(seconds: 8);
+  static const int _kMinAutoPoints = 40;
+
   @override
   void initState() {
     super.initState();
     _method = widget.initialMethod;
+    // 自动采集默认按多圈取最后一整圈，避免把出场圈塞进中心线。
+    if (widget.autoMode) _multiLap = true;
     _nameCtrl = TextEditingController(text: '我的卡丁赛道');
     _latestFix = widget.initialFix;
     _lastFixAtMs = widget.initialFixAtMs;
@@ -121,14 +152,79 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
 
   void _onFix(ExternalGpsFix fix) {
     if (!mounted) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
     setState(() {
       _latestFix = fix;
-      _lastFixAtMs = DateTime.now().millisecondsSinceEpoch;
-      if (_measuring && external3DFixReady(fix, _lastFixAtMs)) {
+      _lastFixAtMs = now;
+      if (_measuring && external3DFixReady(fix, now)) {
         _points.add(_trackPoint(fix));
         _error = null;
       }
     });
+    if (widget.autoMode && !_autoFinished) _autoOnFix(fix, now);
+  }
+
+  /// 自动模式核心：布防时按“速度持续达阈值”判定起步并自动开始；
+  /// 采集中按“持续静止”判定停车并自动收尾、生成草稿。
+  void _autoOnFix(ExternalGpsFix fix, int now) {
+    final ready = external3DFixReady(fix, now);
+    final speed = fix.speedMps ?? 0;
+
+    if (!_measuring) {
+      // 布防中：3D 定位就绪且车速持续 > 3 m/s 才自动开始，防原地抖动。
+      if (!ready || speed <= _kStartSpeedMps) {
+        _movingSinceMs = null;
+        return;
+      }
+      _movingSinceMs ??= now;
+      if (now - _movingSinceMs! >= _kStartHold.inMilliseconds) {
+        _movingSinceMs = null;
+        _startMeasured();
+      }
+      return;
+    }
+
+    // 采集中：先攒够点数才允许自动收尾，避免刚起步就被判定停车。
+    if (_points.length < _kMinAutoPoints) {
+      _stoppedSinceMs = null;
+      return;
+    }
+    if (speed >= _kStopSpeedMps) {
+      _stoppedSinceMs = null;
+      return;
+    }
+    _stoppedSinceMs ??= now;
+    if (now - _stoppedSinceMs! >= _kStopHold.inMilliseconds) {
+      _stoppedSinceMs = null;
+      _autoFinish();
+    }
+  }
+
+  /// 自动收尾：直接生成草稿包并回调上层保存（不经编辑器、不弹确认）。
+  void _autoFinish() {
+    if (_autoFinished) return;
+    final points = _pointsForPackage();
+    if (points.length < _kMinAutoPoints) return;
+    // 自动模式允许把未闭合轨迹末尾接回起点，避免无人确认时卡住。
+    final problem = measuredTrackProblem(points);
+    final allowOpen = problem != null &&
+        points.length >= 30 &&
+        measuredTrackProblem(points, requireClosed: false) == null;
+    if (problem != null && !allowOpen) return;
+    final pkg = measuredTrackPackage(
+      id: 'user_${DateTime.now().millisecondsSinceEpoch}',
+      name: _nameCtrl.text.trim().isEmpty ? '我的卡丁赛道' : _nameCtrl.text.trim(),
+      points: points,
+      allowOpen: allowOpen,
+    );
+    _autoFinished = true;
+    _measuring = false;
+    widget.onAutoDraft?.call(pkg);
+    if (mounted) {
+      Navigator.of(context).pop(
+        CustomTrackResult(package: pkg, autoSaved: true),
+      );
+    }
   }
 
   void _startMeasured() {
@@ -232,6 +328,8 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
     // 采集中：整屏切成驾驶 HUD（大速度 + 大按钮），不再和参数输入
     // 挤在同一页，避免开车时误触、看不清。
     if (_measuring) return _buildDrivingHud(accent);
+    // 自动模式布防中：极简待命页，穿戴装备前只需确认一次即可离开手机。
+    if (widget.autoMode) return _buildAutoArmedPage(accent);
     final lengthM = polylineLengthM(
       _points.map((p) => GeoPoint(p.lat, p.lon)).toList(),
     );
@@ -406,6 +504,122 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
     );
   }
 
+  /// 自动采集布防待命页：穿戴装备前确认一次即可离开手机。
+  /// 页面只显示定位是否就绪；起步后自动进入采集 HUD，停车后自动收尾入库。
+  Widget _buildAutoArmedPage(Color accent) {
+    final fix = _latestFix;
+    final ready = _ready3D;
+    final sats = fix?.usedSatellites ?? fix?.satellites ?? 0;
+    return Scaffold(
+      backgroundColor: const Color(0xFF0E0E0F),
+      appBar: DtAppBar(title: Text(S.current.t('自动采集建赛', 'Auto track capture'))),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: ready ? const Color(0xFF14261C) : const Color(0xFF1A1A1D),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: ready ? const Color(0xFF22C55E) : const Color(0xFF3A3A3F),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Icon(
+                      ready ? Icons.auto_mode : Icons.gps_off,
+                      size: 44,
+                      color: ready ? const Color(0xFF22C55E) : Colors.white38,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      ready ? '已布防 · 等待起步' : '等待 3D 定位',
+                      style: TextStyle(
+                        color: ready ? const Color(0xFF22C55E) : Colors.white70,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      ready
+                          ? '现在可以穿戴装备、把 GPS 固定到车上。起步后自动开始采集，无需再碰手机。'
+                          : '请在空旷处等待 3D 定位就绪（当前 $sats 星）。就绪后即可离开手机。',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 13,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                '自动采集规则',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+              _bullet('车速超过 11 km/h 并持续 3 秒，自动开始采集。'),
+              _bullet('连续多圈自动取最后一整圈作为中心线。'),
+              _bullet('停车 8 秒后自动生成草稿赛道并保存，赛后可在编辑器微调。'),
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).pop(),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF232327),
+                  foregroundColor: Colors.white70,
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                icon: const Icon(Icons.close, size: 18),
+                label: const Text('退出布防'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bullet(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 7, right: 10),
+            child: SizedBox(
+              width: 5,
+              height: 5,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF22C55E),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// 第 2 步：驾驶采集 HUD。
   ///
   /// 驾驶中可读性优先：速度一个超大数字，状态只留卫星 / 点数 / 长度，
@@ -512,32 +726,70 @@ class _CustomTrackCreatePageState extends State<CustomTrackCreatePage> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Column(
-                children: [
-                  _HoldToFinishButton(
-                    enabled: _points.length >= 2,
-                    accent: accent,
-                    onFinish: _finishMeasured,
-                  ),
-                  TextButton(
-                    onPressed: _points.isEmpty ? null : _finishMeasured,
-                    child: Text('直接完成采集',
-                      style: TextStyle(color: Colors.white54, fontSize: 12),
+              child: widget.autoMode
+                  // 自动模式：全程无需碰手机，底部只做状态提示。
+                  ? Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF14261C),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFF22C55E)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.auto_mode,
+                                color: Color(0xFF22C55E),
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _stoppedSinceMs == null
+                                    ? '自动采集中 · 停车后自动收尾'
+                                    : '已停车，正在自动收尾…',
+                                style: const TextStyle(
+                                  color: Color(0xFF22C55E),
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        _HoldToFinishButton(
+                          enabled: _points.length >= 2,
+                          accent: accent,
+                          onFinish: _finishMeasured,
+                        ),
+                        TextButton(
+                          onPressed: _points.isEmpty ? null : _finishMeasured,
+                          child: Text('直接完成采集',
+                            style: TextStyle(color: Colors.white54, fontSize: 12),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextButton(
+                          onPressed: () => setState(() {
+                            _measuring = false;
+                            _points.clear();
+                            _error = null;
+                          }),
+                          child: Text('取消本次采集',
+                            style: TextStyle(color: Colors.white38),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  TextButton(
-                    onPressed: () => setState(() {
-                      _measuring = false;
-                      _points.clear();
-                      _error = null;
-                    }),
-                    child: Text('取消本次采集',
-                      style: TextStyle(color: Colors.white38),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ],
         ),

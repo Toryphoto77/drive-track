@@ -499,6 +499,9 @@ class SettingsHomePage extends StatelessWidget {
   /// v1.6.1：导出崩溃日志（Dart + 原生合并）。null = 不渲染该入口。
   final VoidCallback? onExportCrashLog;
 
+  /// 赛道投稿审核（运营/自用版入口）。null = 不渲染该入口。
+  final VoidCallback? onOpenTrackReview;
+
   const SettingsHomePage({
     super.key,
     required this.onOpenPermission,
@@ -524,6 +527,7 @@ class SettingsHomePage extends StatelessWidget {
     required this.trimPrivacy,
     required this.onTrimPrivacyChanged,
     this.onExportCrashLog,
+    this.onOpenTrackReview,
   });
 
   @override
@@ -782,17 +786,28 @@ class SettingsHomePage extends StatelessWidget {
           group(s.t('设备与地图', 'Devices & maps'), deviceRows),
           group(s.t('外观与语音', 'Look & voice'), lookRows),
           group(s.t('记录偏好', 'Recording'), recordRows),
-          if (onExportCrashLog != null)
+          if (onExportCrashLog != null || onOpenTrackReview != null)
             group(s.t('帮助与诊断', 'Help & diagnostics'), [
-              row(
-                icon: Icons.bug_report,
-                title: s.t('导出崩溃日志', 'Export crash log'),
-                subtitle: s.t(
-                  '闪退/异常记录（仅本机，200KB 上限，可分享给开发者）',
-                  'Local crash log only (200KB cap), share with the developer',
+              if (onOpenTrackReview != null)
+                row(
+                  icon: Icons.fact_check_outlined,
+                  title: s.t('赛道投稿审核', 'Track submission review'),
+                  subtitle: s.t(
+                    '审核用户投稿的赛道，通过后按赛道资源流程发布',
+                    'Review submitted tracks; approved ones follow the resource release flow',
+                  ),
+                  onTap: onOpenTrackReview,
                 ),
-                onTap: onExportCrashLog,
-              ),
+              if (onExportCrashLog != null)
+                row(
+                  icon: Icons.bug_report,
+                  title: s.t('导出崩溃日志', 'Export crash log'),
+                  subtitle: s.t(
+                    '闪退/异常记录（仅本机，200KB 上限，可分享给开发者）',
+                    'Local crash log only (200KB cap), share with the developer',
+                  ),
+                  onTap: onExportCrashLog,
+                ),
             ]),
         ],
       ),

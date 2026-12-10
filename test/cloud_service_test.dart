@@ -9,8 +9,12 @@ import 'dart:typed_data';
 
 import 'package:drive_track/cloud_phone.dart';
 import 'package:drive_track/cloud_service.dart';
+import 'package:drive_track/cloud_track_submission.dart';
 import 'package:drive_track/gps_source.dart';
 import 'package:drive_track/models.dart';
+import 'package:drive_track/track_creation.dart' show GeoPoint;
+import 'package:drive_track/track_library.dart';
+import 'package:drive_track/track_submission.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 假 CloudBase 后端：只记调用、不联网。
@@ -34,6 +38,11 @@ class FakeCloudBackend implements CloudBackend {
   final Map<String, Uint8List> bucketObjects = {};
   final Map<String, Map<String, dynamic>> profiles = {};
   List<Map<String, dynamic>> publicTripRows = [];
+  // 赛道投稿表（track_submissions）的假数据。
+  final List<Map<String, dynamic>> insertedTrackSubmissions = [];
+  List<Map<String, dynamic>> trackSubmissionRows = [];
+  bool failTrackSubmissionInsert = false;
+  bool failTrackSubmissionReview = false;
 
   @override
   Future<String?> ensureSignedIn() async => userId;
@@ -137,6 +146,36 @@ class FakeCloudBackend implements CloudBackend {
   Future<void> upsertProfileRow(Map<String, dynamic> row) async {
     profiles[(row['user_id'] as String?) ?? ''] =
         Map<String, dynamic>.from(row);
+  }
+
+  @override
+  Future<void> insertTrackSubmissionRow(Map<String, dynamic> row) async {
+    if (failTrackSubmissionInsert) {
+      throw const CloudBaseApiException('insert_failed', '模拟投稿写入失败');
+    }
+    insertedTrackSubmissions.add(Map<String, dynamic>.from(row));
+    trackSubmissionRows = [...trackSubmissionRows, Map<String, dynamic>.from(row)];
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> listTrackSubmissionRows() async =>
+      List.unmodifiable(trackSubmissionRows);
+
+  @override
+  Future<int> updateTrackSubmissionReview(
+    String submissionId,
+    Map<String, dynamic> patch,
+  ) async {
+    if (failTrackSubmissionReview) {
+      throw const CloudBaseApiException('review_failed', '模拟审核写入失败');
+    }
+    var count = 0;
+    trackSubmissionRows = trackSubmissionRows.map((row) {
+      if (row['id'] != submissionId) return row;
+      count++;
+      return <String, dynamic>{...row, ...patch};
+    }).toList();
+    return count;
   }
 
   @override
@@ -1546,6 +1585,137 @@ void main() {
       expect(isValidCloudPhoneNumber('13800000000'), isFalse);
       expect(isValidCloudPhoneNumber('+8613800000000'), isFalse);
       expect(isValidCloudPhoneNumber('+86 138'), isFalse);
+    });
+  });
+
+  group('赛道投稿 CloudBase 传输', () {
+    late FakeCloudBackend fake;
+    late Directory dir;
+
+    TrackPackage _pkg() => TrackPackage(
+          id: 'user-track-1',
+          nameCn: '本地卡丁赛道',
+          nameEn: 'Local Kart Track',
+          region: '中国',
+          version: 3,
+          source: TrackPackageSource.user,
+          verification: TrackPackageVerification.pending,
+          centerline: const [
+            GeoPoint(31.1, 121.1),
+            GeoPoint(31.1, 121.1005),
+            GeoPoint(31.1005, 121.1005),
+            GeoPoint(31.1, 121.1),
+          ],
+          start: const GeoPoint(31.1, 121.1),
+          finish: const GeoPoint(31.1005, 121.1005),
+          isUserTrack: true,
+        );
+
+    CloudService _service({String envId = 'test-env'}) => CloudService(
+          backend: fake,
+          filesDir: dir.path,
+          envIdOverride: envId,
+        );
+
+    setUp(() {
+      fake = FakeCloudBackend();
+      dir = Directory.systemTemp.createTempSync('dt-submission-');
+    });
+
+    tearDown(() {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+
+    test('transport 提交写入 payload / owner / status 并返回 true', () async {
+      final svc = _service();
+      await svc.init();
+      final sub = buildSubmission(source: _pkg(), id: 's1', nowMs: 1000)!;
+      expect(await CloudBaseSubmissionTransport(service: svc).send(sub), isTrue);
+
+      expect(fake.insertedTrackSubmissions, hasLength(1));
+      final row = fake.insertedTrackSubmissions.single;
+      expect(row['id'], 's1');
+      expect(row['owner'], 'fake-user-1');
+      expect(row['status'], 'pending');
+      expect(row['submitted_at'], 1000);
+      final payload = row['payload'] as Map<String, dynamic>;
+      expect(payload['id'], 's1');
+      expect((payload['package'] as Map)['nameCn'], '本地卡丁赛道');
+    });
+
+    test('未配置环境时不发请求，返回 false 保留本地队列', () async {
+      final svc = _service(envId: '');
+      await svc.init();
+      final sub = buildSubmission(source: _pkg(), id: 's2', nowMs: 1)!;
+      expect(await CloudBaseSubmissionTransport(service: svc).send(sub), isFalse);
+      expect(fake.insertedTrackSubmissions, isEmpty);
+    });
+
+    test('云端列表从 payload 还原投稿', () async {
+      final svc = _service();
+      await svc.init();
+      final sub = buildSubmission(source: _pkg(), id: 's3', nowMs: 2000)!;
+      await CloudBaseSubmissionTransport(service: svc).send(sub);
+
+      final list = await svc.listTrackSubmissions();
+      expect(list, hasLength(1));
+      expect(list.single.id, 's3');
+      expect(list.single.package.nameCn, '本地卡丁赛道');
+      expect(list.single.status, SubmissionStatus.pending);
+    });
+
+    test('审核通过写回云端，且不把原作者覆盖成运营', () async {
+      final svc = _service();
+      await svc.init();
+      final sub = buildSubmission(source: _pkg(), id: 's4', nowMs: 3000)!;
+      await CloudBaseSubmissionTransport(service: svc).send(sub);
+
+      final ok = await svc.reviewCloudTrackSubmission(
+        sub,
+        decision: SubmissionStatus.approved,
+        reviewNote: '几何已核对',
+        newVersion: 2,
+      );
+      expect(ok, isTrue);
+      final row = fake.trackSubmissionRows.single;
+      expect(row['status'], 'approved');
+      expect(row['owner'], 'fake-user-1', reason: '审核 patch 不带 owner');
+      final payload = row['payload'] as Map<String, dynamic>;
+      expect(payload['reviewNote'], '几何已核对');
+      final pkg = TrackPackage.fromJson(payload['package']);
+      expect(pkg.source, TrackPackageSource.community);
+      expect(pkg.verification, TrackPackageVerification.pending);
+      expect(pkg.isUserTrack, isFalse);
+      expect(pkg.version, 2);
+    });
+
+    test('云端写入 / 审核失败都返回 false，不谎报成功', () async {
+      final svc = _service();
+      await svc.init();
+      final sub = buildSubmission(source: _pkg(), id: 's5', nowMs: 4000)!;
+      fake.failTrackSubmissionInsert = true;
+      expect(await CloudBaseSubmissionTransport(service: svc).send(sub), isFalse);
+
+      fake.failTrackSubmissionInsert = false;
+      await CloudBaseSubmissionTransport(service: svc).send(sub);
+      fake.failTrackSubmissionReview = true;
+      expect(
+        await svc.reviewCloudTrackSubmission(
+          sub,
+          decision: SubmissionStatus.rejected,
+        ),
+        isFalse,
+      );
+    });
+
+    test('建表 SQL 含投稿表、运营白名单与三档 RLS', () {
+      final sql = File('cloudbase/track-submissions.sql').readAsStringSync();
+      expect(sql, contains('CREATE TABLE IF NOT EXISTS public.track_submissions'));
+      expect(sql, contains('track_submission_reviewers'));
+      expect(sql, contains('ENABLE ROW LEVEL SECURITY'));
+      expect(sql, contains('FOR SELECT'));
+      expect(sql, contains('FOR INSERT'));
+      expect(sql, contains('FOR UPDATE'));
     });
   });
 }
