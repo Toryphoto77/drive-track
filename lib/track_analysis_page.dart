@@ -2117,10 +2117,11 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
               Text(
                 _replay3d
                     ? s.t(
-                        '镜头跟随全览：镜头跟随当前位置并旋转场景，整条走线始终入画；'
-                            '仅作复盘示意，不用于计时判定',
-                        'Follow overview: the camera tracks the current position and '
-                            'rotates the scene, keeping the full line in view; review only, not for timing',
+                        '交互式运镜：自动按弯道/速度切换追车、航拍、侧机位；拖画面转视角、'
+                            '双指缩放、双击回自动，右下角小地图可点按跳转；仅作复盘示意，不用于计时判定',
+                        'Interactive camera: chase / drone / side shots follow corners and speed; '
+                            'drag to orbit, pinch to zoom, double tap for auto, tap the minimap to seek. '
+                            'Review only, not for timing',
                       )
                     : _catalogView
                     ? s.t(

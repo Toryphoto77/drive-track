@@ -23,15 +23,21 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import 'amap_service.dart';
 import 'map_tile_source.dart';
 import 'models.dart';
+import 'native_replay_3d.dart';
 import 'perspective_projection.dart';
 import 'recording_map_page.dart';
+import 'replay_camera.dart';
+import 'replay_cinematic.dart';
 import 'replay_geometry.dart';
+import 'replay_scene.dart';
 import 'satellite_tiles.dart';
 import 'track_analysis_geo.dart';
+import 'vehicle_markers.dart';
 import 'video_map_gauge.dart';
 
 /// 回放倍速（0.5×–4×：慢放看走线，4× 快速过整段）。
@@ -203,6 +209,13 @@ class Replay3dView extends StatefulWidget {
   final ValueListenable<int>? position;
   final ValueChanged<int>? onPositionChanged;
 
+  /// 交互式运镜回放（默认开）。关闭时回到旧版固定全览画笔。
+  final bool cinematic;
+
+  /// 车模（复用车库选择）；不传时按汽车默认车标显示。
+  final TripMode vehicleMode;
+  final String? vehicleStyleKey;
+
   const Replay3dView({
     super.key,
     required this.points,
@@ -214,16 +227,44 @@ class Replay3dView extends StatefulWidget {
     this.referenceLapMs,
     this.position,
     this.onPositionChanged,
+    this.cinematic = true,
+    this.vehicleMode = TripMode.car,
+    this.vehicleStyleKey,
   });
 
   @override
   State<Replay3dView> createState() => _Replay3dViewState();
 }
 
-class _Replay3dViewState extends State<Replay3dView> {
+class _Replay3dViewState extends State<Replay3dView>
+    with TickerProviderStateMixin {
   int _elapsedMs = 0;
   bool _playing = false;
   ReplaySpeed _speed = ReplaySpeed.x1;
+
+  /// 60fps 帧驱动（替代旧 100ms Timer）。只在播放时启动。
+  Ticker? _ticker;
+  int _lastTickUs = 0;
+
+  /// 运镜状态：自动导演 + 用户手势临时接管。
+  final ReplayCameraRig _cameraRig = ReplayCameraRig();
+  ReplayCameraMode _cameraMode = ReplayCameraMode.chase;
+  bool _autoDirecting = true;
+  bool _useNative3d = false;
+  int _manualUntilMs = 0;
+  double _manualYaw = 0;
+  double _manualZoom = 1;
+  double _gestureStartX = 0;
+  double _gestureBaseYaw = 0;
+  double _gestureBaseZoom = 1;
+  String _shotReason = '';
+  double _samplePos = 0;
+
+  /// 场景几何缓存（只在样本变化时重建）。
+  ReplayScene? _scene;
+  ReplayScene? _refScene;
+  List<ReplaySample>? _sceneSrc;
+  List<ReplaySample>? _refSceneSrc;
 
   /// 相机模式：true = 镜头跟随式全览（默认，锚点跟车 + 整条轨迹入画）；
   /// false = 固定全览（整条轨迹固定入画，不跟车旋转）。
@@ -263,6 +304,92 @@ class _Replay3dViewState extends State<Replay3dView> {
       _refDisplay = buildReplaySamples(ref);
       _refDisplaySrc = ref;
     }
+  }
+
+  /// 场景几何按需重建；播放 tick 只复用结果。
+  void _ensureScene() {
+    if (!widget.cinematic) return;
+    if (_sceneSrc == null || !identical(_sceneSrc, _display)) {
+      _scene = buildReplayScene(_display);
+      _sceneSrc = _display;
+    }
+    final ref = _refDisplay;
+    if (ref == null) {
+      _refScene = null;
+      _refSceneSrc = null;
+    } else if (_refSceneSrc == null || !identical(_refSceneSrc, ref)) {
+      _refScene = buildReplayScene(ref);
+      _refSceneSrc = ref;
+    }
+  }
+
+  /// 已播毫秒 → 显示样本的小数下标（两个实测点间只做显示插值，
+  /// 速度/G/时间读数仍取原始实测点，不生成新数据）。
+  double _samplePositionFor(int elapsedMs) {
+    if (_display.length < 2) return 0;
+    final targetMs = widget.points.first.timeMs + elapsedMs;
+    final i = replaySampleIndexAt(_display, targetMs);
+    final j = math.min(i + 1, _display.length - 1);
+    final span = _display[j].timeMs - _display[i].timeMs;
+    final t = span <= 0
+        ? 0.0
+        : ((targetMs - _display[i].timeMs) / span).clamp(0.0, 1.0);
+    return i + t;
+  }
+
+  /// 每帧更新运镜：自动模式下按曲率/速度切镜头，手动模式下保持用户视角。
+  void _updateCamera({required int nowMs, required bool force}) {
+    if (!widget.cinematic || _display.length < 2) return;
+    _ensureScene();
+    _samplePos = _samplePositionFor(_elapsedMs);
+    final idx = _samplePos.round().clamp(0, _display.length - 1);
+    final heading = _sampleHeadingAt(_display, idx);
+    final speed = _display[idx].speedKmh;
+    if (_autoDirecting && nowMs >= _manualUntilMs) {
+      final decision = chooseReplayShot(
+        speedKmh: speed,
+        curvatureDegPerM: replayCurvatureDegPerM(_display, idx),
+        progress: replayProgressMs(_elapsedMs, _totalMs),
+        atStart: true,
+        atFinish: true,
+      );
+      _cameraMode = decision.mode;
+      _shotReason = decision.reason;
+    } else {
+      // 用户手势/手动选镜头期间保持所选机位，自动导演不抢回去。
+      _shotReason = '手动视角';
+    }
+    final target = replayFrameForMode(
+      _cameraMode,
+      yawRad: heading + _manualYaw,
+      speedKmh: speed,
+    );
+    final adjusted = target.copyWith(zoom: target.zoom * _manualZoom);
+    if (force) {
+      _cameraRig.reset(adjusted);
+    } else {
+      _cameraRig.update(adjusted, nowMs: nowMs);
+    }
+  }
+
+  void _onFrame(Duration elapsed) {
+    if (!mounted || !_playing) return;
+    final dtUs = elapsed.inMicroseconds - _lastTickUs;
+    _lastTickUs = elapsed.inMicroseconds;
+    if (dtUs <= 0) return;
+    final next = _elapsedMs + (dtUs / 1000 * _speed.factor).round();
+    if (next >= _totalMs) {
+      setState(() {
+        _elapsedMs = _totalMs;
+        _playing = false;
+      });
+      _emitPosition();
+      _stopTimer();
+      return;
+    }
+    setState(() => _elapsedMs = next);
+    _updateCamera(nowMs: elapsed.inMilliseconds, force: false);
+    _emitPosition();
   }
 
   /// 显示样本中当前点的车头方位：取后方 ~12m 到前方 ~20m 的差分，
@@ -341,6 +468,10 @@ class _Replay3dViewState extends State<Replay3dView> {
     final clamped = v.clamp(0, _totalMs);
     if ((clamped - _elapsedMs).abs() < 40) return;
     setState(() => _elapsedMs = clamped);
+    _updateCamera(
+      nowMs: DateTime.now().millisecondsSinceEpoch,
+      force: true,
+    );
   }
 
   void _emitPosition() {
@@ -417,27 +548,21 @@ class _Replay3dViewState extends State<Replay3dView> {
   }
 
   void _stopTimer() {
+    _ticker?.stop();
+    _ticker = null;
     _timer?.cancel();
     _timer = null;
+    _lastTickUs = 0;
   }
 
   void _startTimer() {
     _stopTimer();
-    _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (!mounted) return;
-      final next = _elapsedMs + replayAdvanceMs(100, _speed);
-      if (next >= _totalMs) {
-        setState(() {
-          _elapsedMs = _totalMs;
-          _playing = false;
-        });
-        _emitPosition();
-        _stopTimer();
-      } else {
-        setState(() => _elapsedMs = next);
-        _emitPosition();
-      }
-    });
+    _updateCamera(
+      nowMs: DateTime.now().millisecondsSinceEpoch,
+      force: true,
+    );
+    _lastTickUs = 0;
+    _ticker = createTicker(_onFrame)..start();
   }
 
   void _togglePlay() {
@@ -454,6 +579,10 @@ class _Replay3dViewState extends State<Replay3dView> {
       }
       _playing = true;
     });
+    _updateCamera(
+      nowMs: DateTime.now().millisecondsSinceEpoch,
+      force: true,
+    );
     _startTimer();
   }
 
@@ -512,9 +641,114 @@ class _Replay3dViewState extends State<Replay3dView> {
                       _ensureGeometry(useGcj);
                       final geo = _geo;
                       final refGeo = _refGeo;
-                      // 跟随模式：真正的追车 3D 视角（车头朝前 + 地面透视
-                      // + 相机跟车）。之前只是在当前点周围画一个 2D 俯视
-                      // 圆，看不出“车在往前走”，这里改为透视投影。
+                      // 交互式运镜回放：60fps + 规则导演 + 三维车模 +
+                      // 可点小地图。cinematic=false 时保留旧版画笔。
+                      if (_follow && widget.cinematic) {
+                        _ensureDisplaySamples();
+                        _ensureScene();
+                        if (_display.length >= 2 && _scene != null) {
+                          _updateCamera(
+                            nowMs: DateTime.now().millisecondsSinceEpoch,
+                            force: false,
+                          );
+                          final styleKey =
+                              widget.vehicleStyleKey ??
+                              VehicleMarkerSelection().keyFor(
+                                widget.vehicleMode,
+                              );
+                          return GestureDetector(
+                            key: const ValueKey('replay-3d-cinematic'),
+                            behavior: HitTestBehavior.opaque,
+                            onScaleStart: (d) {
+                              _gestureStartX = d.focalPoint.dx;
+                              _gestureBaseYaw = _manualYaw;
+                              _gestureBaseZoom = _manualZoom;
+                            },
+                            onScaleUpdate: (d) {
+                              if (!mounted) return;
+                              final now =
+                                  DateTime.now().millisecondsSinceEpoch;
+                              _autoDirecting = false;
+                              _manualUntilMs = now + 5000;
+                              if (d.pointerCount >= 2) {
+                                _manualZoom =
+                                    (_gestureBaseZoom * d.scale).clamp(
+                                      0.65,
+                                      3.0,
+                                    );
+                              } else {
+                                _manualYaw =
+                                    _gestureBaseYaw +
+                                    (d.focalPoint.dx - _gestureStartX) /
+                                        size.width *
+                                        2.4;
+                              }
+                              setState(() => _updateCamera(
+                                nowMs: now,
+                                force: false,
+                              ));
+                            },
+                            onDoubleTap: () {
+                              _manualYaw = 0;
+                              _manualZoom = 1;
+                              _autoDirecting = true;
+                              _manualUntilMs = 0;
+                              setState(() => _updateCamera(
+                                nowMs: DateTime.now().millisecondsSinceEpoch,
+                                force: true,
+                              ));
+                            },
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                if (_useNative3d && nativeReplay3dAvailable)
+                                  Positioned.fill(
+                                    child: NativeReplay3dView(
+                                      samples: _display,
+                                      scene: _scene!,
+                                      samplePos: _samplePos,
+                                      camera: _cameraRig.current,
+                                    ),
+                                  )
+                                else
+                                  CustomPaint(
+                                    painter: ReplayCinematicPainter(
+                                      samples: _display,
+                                      referenceSamples: _refDisplay,
+                                      scene: _scene!,
+                                      refScene: _refScene,
+                                      samplePos: _samplePos,
+                                      camera: _cameraRig.current,
+                                      vehicleMode: widget.vehicleMode,
+                                      vehicleStyleKey: styleKey,
+                                      autoDirecting: _autoDirecting,
+                                      shotReason: _shotReason,
+                                    ),
+                                  ),
+                                Positioned(
+                                  right: 8,
+                                  bottom: 8,
+                                  child: ReplayMiniMap(
+                                    scene: _scene!,
+                                    samples: _display,
+                                    samplePos: _samplePos,
+                                    onSeekMs: (ms) {
+                                      setState(() => _elapsedMs =
+                                          ms.clamp(0, _totalMs));
+                                      _updateCamera(
+                                        nowMs: DateTime.now()
+                                            .millisecondsSinceEpoch,
+                                        force: true,
+                                      );
+                                      _emitPosition();
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                      }
                       if (_follow) {
                         _ensureDisplaySamples();
                         if (_display.length >= 2) {
@@ -525,10 +759,6 @@ class _Replay3dViewState extends State<Replay3dView> {
                             _display,
                             sIdx,
                           );
-                          // 相机运镜：航向按最短角差低通 + 单帧角速度限幅，
-                          // 弯里平滑转头，拖动滑块的大跳变也不会瞬间甩镜头。
-                          // 用 build 次数无关的固定步长（每 tick 100ms），
-                          // 保证播放与手动拖动同一套平滑口径。
                           final heading = _smoothHeading(targetHeading);
                           final refSamples = _refDisplay;
                           final curSpeed =
@@ -547,9 +777,6 @@ class _Replay3dViewState extends State<Replay3dView> {
                                   referenceSamples: refSamples,
                                 ),
                               ),
-                              // v1.8.7：右上角赛道轮廓小地图已移除——
-                              // 它遮挡第三人称画面信息，且轨迹本身已在路面
-                              // 走线里呈现，不再重复画一块轮廓图。
                             ],
                           );
                         }
@@ -652,7 +879,9 @@ class _Replay3dViewState extends State<Replay3dView> {
                   right: 8,
                   top: 8,
                   child: _ReplayBadge(
-                    text: _follow ? '镜头跟随全览' : '固定全览',
+                    text: widget.cinematic && _follow
+                        ? '${_cameraMode.label} · ${_autoDirecting ? "自动" : "手动"}'
+                        : (_follow ? '镜头跟随全览' : '固定全览'),
                     color: const Color(0xFF22D3EE),
                   ),
                 ),
@@ -718,6 +947,10 @@ class _Replay3dViewState extends State<Replay3dView> {
                 onChanged: totalMs > 0
                     ? (v) {
                         setState(() => _elapsedMs = v.round());
+                        _updateCamera(
+                          nowMs: DateTime.now().millisecondsSinceEpoch,
+                          force: false,
+                        );
                         _emitPosition();
                       }
                     : null,
@@ -774,9 +1007,117 @@ class _Replay3dViewState extends State<Replay3dView> {
               ),
           ],
         ),
+        if (widget.cinematic && _follow) ...[
+          const SizedBox(height: 2),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final m in ReplayCameraMode.values)
+                ChoiceChip(
+                  key: ValueKey('replay-3d-camera-${m.name}'),
+                  label: Text(m.label),
+                  selected: !_autoDirecting && _cameraMode == m,
+                  onSelected: (_) {
+                    _autoDirecting = false;
+                    _manualUntilMs =
+                        DateTime.now().millisecondsSinceEpoch + 5000;
+                    _cameraMode = m;
+                    setState(() => _updateCamera(
+                      nowMs: DateTime.now().millisecondsSinceEpoch,
+                      force: true,
+                    ));
+                  },
+                  visualDensity: VisualDensity.compact,
+                ),
+              ChoiceChip(
+                key: const ValueKey('replay-3d-auto-director'),
+                label: const Text('自动运镜'),
+                selected: _autoDirecting,
+                onSelected: (_) => setState(() {
+                  _autoDirecting = !_autoDirecting;
+                  _manualUntilMs = 0;
+                  _manualYaw = 0;
+                  _manualZoom = 1;
+                  _updateCamera(
+                    nowMs: DateTime.now().millisecondsSinceEpoch,
+                    force: true,
+                  );
+                }),
+                visualDensity: VisualDensity.compact,
+              ),
+              if (nativeReplay3dAvailable)
+                ChoiceChip(
+                  key: const ValueKey('replay-3d-native-toggle'),
+                  label: Text(_useNative3d ? 'GPU 真 3D' : '矢量运镜'),
+                  selected: _useNative3d,
+                  onSelected: (_) =>
+                      setState(() => _useNative3d = !_useNative3d),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ActionChip(
+                key: const ValueKey('replay-3d-fullscreen'),
+                label: const Text('全屏沉浸'),
+                avatar: const Icon(Icons.fullscreen, size: 14),
+                onPressed: () => showReplay3dFullscreen(
+                  context: context,
+                  points: widget.points,
+                  referencePoints: widget.referencePoints,
+                  currentLapNumber: widget.currentLapNumber,
+                  referenceLapNumber: widget.referenceLapNumber,
+                  currentLapMs: widget.currentLapMs,
+                  referenceLapMs: widget.referenceLapMs,
+                  vehicleMode: widget.vehicleMode,
+                  vehicleStyleKey: widget.vehicleStyleKey,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
+}
+
+/// 全屏沉浸回放入口（分析页小窗点「全屏沉浸」进入）。
+Future<void> showReplay3dFullscreen({
+  required BuildContext context,
+  required List<TrackPoint> points,
+  List<TrackPoint>? referencePoints,
+  int? currentLapNumber,
+  int? referenceLapNumber,
+  int? currentLapMs,
+  int? referenceLapMs,
+  TripMode vehicleMode = TripMode.car,
+  String? vehicleStyleKey,
+}) {
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => Scaffold(
+        backgroundColor: const Color(0xFF0E1116),
+        appBar: AppBar(
+          title: const Text('沉浸式赛道回放'),
+          backgroundColor: const Color(0xFF0E1116),
+        ),
+        body: SingleChildScrollView(
+          child: Replay3dView(
+            points: points,
+            referencePoints: referencePoints,
+            currentLapNumber: currentLapNumber,
+            referenceLapNumber: referenceLapNumber,
+            currentLapMs: currentLapMs,
+            referenceLapMs: referenceLapMs,
+            height:
+                MediaQuery.of(context).size.height - 160,
+            vehicleMode: vehicleMode,
+            vehicleStyleKey: vehicleStyleKey,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// 回放地图上的小徽标（深色半透明底 + 彩点 / 文本）。

@@ -1237,6 +1237,11 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
             "drivetrack/video_view",
             DriveTrackVideoViewFactory(flutterEngine.dartExecutor.binaryMessenger)
         )
+        // v1.9.0：原生 GPU 真 3D 赛道回放（GLES2，零第三方 SDK）。
+        flutterEngine.platformViewsController.registry.registerViewFactory(
+            "drivetrack/replay3d_view",
+            Replay3dViewFactory(flutterEngine.dartExecutor.binaryMessenger)
+        )
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         bluetoothAdapter = (getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
