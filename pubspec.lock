@@ -89,14 +89,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.2.0"
-  ffmpeg_kit_flutter_new:
+  ffmpeg_kit_flutter_new_full:
     dependency: "direct main"
     description:
-      name: ffmpeg_kit_flutter_new
-      sha256: "52de31817885ba13898cf4e02db46684cdf8897455dacaa43a9cdc0afde89698"
+      name: ffmpeg_kit_flutter_new_full
+      sha256: "3b1e2db72b3186f5711e75ca6966125832b1260323890348ed0e6e2612ee20ff"
       url: "https://pub.flutter-io.cn"
     source: hosted
-    version: "4.7.2"
+    version: "3.0.0"
   ffmpeg_kit_flutter_platform_interface:
     dependency: transitive
     description:

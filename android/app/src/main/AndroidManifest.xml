@@ -32,6 +32,10 @@
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.gyroscope" android:required="false" />
+    <!-- v1.9.0-test11：开大堆。地图瓦片缓存上限 400MB、赛道包/视频
+         缩略图常驻内存，默认堆易频繁 GC 卡顿甚至 OOM；
+         largeHeap 让系统分配更大堆上限，换流畅。仅影响内存上限，
+         不增 APK 体积，也不改变功能。 -->
     <application
         android:label="驰迹"
         android:name="${applicationName}"
@@ -39,7 +43,8 @@
         android:roundIcon="@mipmap/ic_launcher_steering"
         android:allowBackup="false"
         android:networkSecurityConfig="@xml/network_security_config"
-        android:usesCleartextTraffic="false">
+        android:usesCleartextTraffic="false"
+        android:largeHeap="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"

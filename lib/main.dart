@@ -104,6 +104,7 @@ import 'track_creation_page.dart';
 import 'track_day_log.dart';
 import 'trip_analytics_page.dart';
 import 'rider_progress_page.dart';
+import 'runtime_tuning.dart';
 import 'vehicle_profile.dart';
 import 'vehicle_profile_page.dart';
 import 'settings_home_page.dart';
@@ -174,6 +175,8 @@ void main() {
   runZonedGuarded(
     () {
       WidgetsFlutterBinding.ensureInitialized();
+      // v1.9.0-test11：放宽图片缓存（赛道缩略图/车标/头像常驻，减少重复解码掉帧）。
+      tuneImageCache(PaintingBinding.instance.imageCache);
       _registerFontLicenses();
       FlutterError.onError = (details) {
         FlutterError.presentError(details);
@@ -10228,6 +10231,16 @@ class _TripDetailPageState extends State<TripDetailPage> {
   List<double> _cachedSplits = const [];
   List<TrackPoint> _cachedShown = const [];
   List<RefinedTrackPoint> _cachedMapPoints = const [];
+  // v1.9.0-test11：不依赖回放滑块 scrub 的派生值也一并缓存，
+  // 避免拖动滑块/切评分筛选时反复 O(n) 全量遍历（长行程卡顿主因）。
+  List<TripEvent> _cachedCorners = const [];
+  List<TripEvent> _cachedOthers = const [];
+  List<TripMeta> _cachedTrend = const [];
+  TripMeta? _cachedDetailMeta;
+  double _cachedAvgPower = 0;
+  double _cachedAvgCad = 0;
+  bool _hasPowerEstimate = false;
+  bool _hasCadence = false;
   final GlobalKey _previewCardKey = GlobalKey();
   String selectedScoreKey = '';
   bool leanMountedConfirmed = false;
@@ -10751,36 +10764,23 @@ class _TripDetailPageState extends State<TripDetailPage> {
         ? null
         : scoreKeyToEventKinds(selectedScoreKey);
     final _kinds = (_fk == null || _fk.isEmpty) ? null : _fk;
-    final corners =
-        t.events
-            .where(
-              (e) =>
-                  e.kind == 'corner' &&
-                  (_kinds == null || _kinds.contains(e.kind)),
-            )
-            .toList()
-          ..sort((a, b) => b.peakLatG.abs().compareTo(a.peakLatG.abs()));
-    final others = t.events
-        .where(
-          (e) =>
-              e.kind != 'corner' && (_kinds == null || _kinds.contains(e.kind)),
-        )
-        .toList();
-    final splits0 = paceSplitsKm(t.points);
-    final shown0 = _trimmedFor(t);
     // 高德第一批：纠偏完成且开关开时，地图画纠偏轨迹（回放滑块、
     // 各遥测图与车辆标记仍用原始点，遥测口径不动）。
     final useCorrected =
         t.correctionStatus == 'done' &&
         t.correctedPoints.isNotEmpty &&
         showCorrected;
-    // 只有行程或纠偏开关变化时才重算这三份派生数据；
+    // 只有行程或纠偏开关变化时才重算这几份派生数据；
     // 拖动回放滑块等高频 rebuild 直接复用缓存。
+    // v1.9.0-test11：把 paceSplits/_trimmedFor 也移进缓存块——
+    // 它们都是 O(点数) 全量遍历，之前写在 if 外，每次 rebuild 白算。
+    final kindsKey = _kinds?.join(',') ?? '';
     final derivedKey =
-        '${t.id}|$useCorrected|${t.points.length}|${t.correctedPoints.length}';
+        '${t.id}|$useCorrected|${t.points.length}|'
+        '${t.correctedPoints.length}|${t.events.length}|$kindsKey|${metas.length}';
     if (_derivedKey != derivedKey) {
-      _cachedSplits = splits0;
-      _cachedShown = shown0;
+      _cachedSplits = paceSplitsKm(t.points);
+      _cachedShown = _trimmedFor(t);
       _cachedMapPoints = useCorrected
           ? t.correctedPoints
                 .map(
@@ -10797,43 +10797,71 @@ class _TripDetailPageState extends State<TripDetailPage> {
                   ),
                 )
                 .toList();
+      // 事件筛选（受评分筛选 _kinds 影响，已并入 derivedKey）。
+      _cachedCorners = t.events
+          .where(
+            (e) =>
+                e.kind == 'corner' &&
+                (_kinds == null || _kinds.contains(e.kind)),
+          )
+          .toList()
+        ..sort((a, b) => b.peakLatG.abs().compareTo(a.peakLatG.abs()));
+      _cachedOthers = t.events
+          .where(
+            (e) =>
+                e.kind != 'corner' &&
+                (_kinds == null || _kinds.contains(e.kind)),
+          )
+          .toList();
+      // 同模式最近 6 场趋势。
+      _cachedTrend = metas
+          .where((m) => m.mode == t.mode)
+          .take(6)
+          .toList()
+          .reversed
+          .toList();
+      // GPS 来源标签取索引 TripMeta（与列表同口径，不重算轨迹点）。
+      _cachedDetailMeta = null;
+      for (final m in metas) {
+        if (m.id == t.id) {
+          _cachedDetailMeta = m;
+          break;
+        }
+      }
+      // 平均功率 / 平均踏频：单次遍历同时算均值与"有估算功率"标志。
+      var powerSum = 0.0, powerN = 0, cadSum = 0.0, cadN = 0;
+      var hasPowerEst = false;
+      for (final p in t.points) {
+        final pw = p.powerW;
+        if (pw != null) {
+          powerSum += pw;
+          powerN++;
+        }
+        final cd = p.cadenceRpm;
+        if (cd != null) {
+          cadSum += cd;
+          cadN++;
+        }
+        if (p.powerEstimated) hasPowerEst = true;
+      }
+      _cachedAvgPower = powerN == 0 ? 0 : powerSum / powerN;
+      _cachedAvgCad = cadN == 0 ? 0 : cadSum / cadN;
+      _hasPowerEstimate = hasPowerEst;
+      _hasCadence = cadN > 0;
       _derivedKey = derivedKey;
     }
     final splits = _cachedSplits;
     final shown = _cachedShown;
     final mapPoints = _cachedMapPoints;
+    final corners = _cachedCorners;
+    final others = _cachedOthers;
+    final trend = _cachedTrend;
+    final detailMeta = _cachedDetailMeta;
+    final avgPower = _cachedAvgPower;
+    final avgCad = _cachedAvgCad;
     final centerPt = scrub >= 0 && scrub < t.points.length
         ? t.points[scrub]
         : t.points[t.points.length ~/ 2];
-    final trend = metas
-        .where((m) => m.mode == t.mode)
-        .take(6)
-        .toList()
-        .reversed
-        .toList();
-    // 详情页 GPS 来源标签取索引 TripMeta（与列表同一口径；
-    // 老行程 unknown 时不显示，不拿轨迹点重算、不回填）。
-    TripMeta? detailMeta;
-    for (final m in metas) {
-      if (m.id == t.id) {
-        detailMeta = m;
-        break;
-      }
-    }
-    final powers = t.points
-        .where((p) => p.powerW != null)
-        .map((p) => p.powerW!)
-        .toList();
-    final avgPower = powers.isEmpty
-        ? 0.0
-        : powers.reduce((a, b) => a + b) / powers.length;
-    final cads = t.points
-        .where((p) => p.cadenceRpm != null)
-        .map((p) => p.cadenceRpm!)
-        .toList();
-    final avgCad = cads.isEmpty
-        ? 0.0
-        : cads.reduce((a, b) => a + b) / cads.length;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: DtAppBar(
@@ -11310,7 +11338,7 @@ class _TripDetailPageState extends State<TripDetailPage> {
                         Text('最大压弯角 ${t.maxLean.toStringAsFixed(0)}°（仅固定+标定后可信）',
                         ),
                       if (t.mode == TripMode.bike)
-                        Text('平均功率 ${avgPower.toStringAsFixed(0)}W${t.points.any((p) => p.powerEstimated) ? '（估算）' : ''} · 平均踏频 ${cads.isEmpty ? '未接入' : '${avgCad.toStringAsFixed(0)} rpm'}',
+                        Text('平均功率 ${avgPower.toStringAsFixed(0)}W${_hasPowerEstimate ? '（估算）' : ''} · 平均踏频 ${_hasCadence ? '${avgCad.toStringAsFixed(0)} rpm' : '未接入'}',
                         ),
                       const SizedBox(height: 12),
                       DrivingScoreCard(

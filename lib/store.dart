@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'atomic_file.dart';
 import 'gps_source.dart';
+import 'index_cache.dart';
 import 'models.dart';
 import 'logic.dart';
 import 'track_sector_auto.dart';
@@ -470,6 +471,10 @@ class Store {
     _dir = await Native.getFilesDir();
   }
 
+  /// 行程索引内存缓存（v1.9.0-test11）。
+  /// 所有索引写经 [_saveIndex] 同步刷新，写操作在 [_mutex] 内串行。
+  final IndexCache<TripMeta> _indexCache = IndexCache<TripMeta>();
+
   /// 旧版事件标记相册保存：兼容旧 main.dart 调用，实际已禁用。
   Future<({Trip? trip, bool truncated})> updateTripPhotoPointsChecked(
     String id,
@@ -491,14 +496,36 @@ class Store {
   /// 从 trip_*.json 重建索引（损坏的旧索引改名留底，不删任何行程文件），
   /// 而不是返回空列表——否则下一次保存会把只剩一条的索引写回去，
   /// 之前的行程在列表里全部“消失”。
+  /// 索引文件指纹（size|mtime）。用于让内存缓存感知外部改动，
+  /// 微秒级 stat，比读盘 + jsonDecode 便宜得多。
+  Future<String> _indexFingerprint() async {
+    final f = File(_indexPath);
+    try {
+      if (!await f.exists()) return 'missing';
+      final st = await f.stat();
+      return '${st.size}|${st.modified.microsecondsSinceEpoch}';
+    } catch (_) {
+      return 'stat-failed';
+    }
+  }
+
   Future<List<TripMeta>> loadIndex() async {
+    // v1.9.0-test11：命中内存缓存直接返回副本（调用方会原地改列表）。
+    // 但先用文件 stat 指纹校验——若索引文件被外部改动（另一个进程、
+    // 用户手改、测试模拟写一半被杀），指纹变化会让缓存失效并重读，
+    // 保证"损坏索引 self-heal"能力不被缓存破坏。
+    final fingerprint = await _indexFingerprint();
+    final cached = _indexCache.read(_dir, fingerprint);
+    if (cached != null) return cached;
     final f = File(_indexPath);
     if (await f.exists()) {
       try {
         final list = jsonDecode(await f.readAsString()) as List;
-        return list
+        final metas = list
             .map((e) => TripMeta.fromJson(e as Map<String, dynamic>))
             .toList();
+        _indexCache.write(_dir, metas, fingerprint);
+        return metas;
       } catch (_) {
         try {
           await f.rename(
@@ -517,7 +544,10 @@ class Store {
     final metas = <TripMeta>[];
     try {
       final dir = Directory(_dir);
-      if (!await dir.exists()) return metas;
+      if (!await dir.exists()) {
+        _indexCache.invalidate(); // 空/异常路径不缓存，保持 self-heal 能力
+        return metas;
+      }
       final re = RegExp(r'^trip_(.+)\.json$');
       await for (final e in dir.list(followLinks: false)) {
         if (e is! File) continue;
@@ -528,9 +558,13 @@ class Store {
         if (t != null) metas.add(TripMeta.fromTrip(t));
       }
     } catch (_) {
+      _indexCache.invalidate();
       return metas;
     }
-    if (metas.isEmpty) return metas;
+    if (metas.isEmpty) {
+      _indexCache.invalidate();
+      return metas;
+    }
     metas.sort((x, y) => y.startMs.compareTo(x.startMs));
     try {
       await _saveIndex(metas);
@@ -545,6 +579,9 @@ class Store {
       _indexPath,
       jsonEncode(metas.map((m) => m.toJson()).toList()),
     );
+    // 写盘成功后同步内存缓存（存副本 + 新指纹，防入参之后被改动）。
+    final fp = await _indexFingerprint();
+    _indexCache.write(_dir, metas, fp);
   }
 
   Future<void> _writeTrip(Trip trip) => encodeTripForDisk(_dir, trip);

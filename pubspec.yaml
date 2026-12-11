@@ -1,7 +1,7 @@
 name: drive_track
 description: "驰迹 DriveTrack：极简风轨迹记录 App（汽车 / 摩托 / 卡丁车）"
 publish_to: 'none'
-version: 1.9.0-test10+7128
+version: 1.9.0-test11+7129
 
 environment:
   sdk: ^3.13.7
@@ -10,11 +10,12 @@ dependencies:
   flutter:
     sdk: flutter
   # v1.6.0：手机内直接把 HUD 字幕轨烧进视频（不再只靠电脑 ffmpeg）。
-  # v1.9.0-test10：由 _video 子集换成主包 Full GPL 完全体——含 FFmpeg 全部
-  # 编解码库（x264/x265/libass/音频/网络协议等）。编码优先硬件
-  # MediaCodec，不可用时可用 libx264 软编（全设备可用）。注意：Full GPL
-  # 含 GPL 3.0 组件，对外分发须以 GPL 3.0 开源（自用 TEST 版不受影响）。
-  ffmpeg_kit_flutter_new: ^4.7.1
+  # v1.9.0-test11：由 Full GPL 主包换成 _full 变体（LGPL 3.0 完全体）——
+  # 含除 GPL 编解码器(x264/x265/xvid/vid.stab)外的所有库(libass/音频/网络/
+  # 字幕滤镜等)，功能与 GPL 完全体一致。关键：LGPL 不传染，对外分发/
+  # 上架无须开源本 APP 源码。编码走系统 MediaCodec 硬编(Android 自带)，
+  # 不依赖 x264，故去掉 GPL 编解码器对 HUD 烧录/画中画零影响。
+  ffmpeg_kit_flutter_new_full: ^3.0.0
   webview_flutter: ^4.14.1
   # v1.8.6：视频预览改用 ExoPlayer（Android 端 video_player 默认后端），
   # 替换原生 VideoView——后者对部分运动相机编码/封装不支持时直接灰屏，
