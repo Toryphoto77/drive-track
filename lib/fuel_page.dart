@@ -483,68 +483,97 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
     }.toList()..sort();
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       decoration: BoxDecoration(
         color: const Color(0xFF1C1F26),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white12),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // 标题行：图标 + 标题 + 刷新，刷新单独成按钮不与文字粘连。
           Row(
             children: [
-              const Icon(Icons.local_gas_station, size: 18, color: Colors.white70),
-              const SizedBox(width: 8),
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: Colors.white10,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: const Icon(Icons.local_gas_station,
+                    size: 18, color: Colors.white70),
+              ),
+              const SizedBox(width: 10),
               Text(s.t('今日油价', "Today's fuel prices"),
                   style: const TextStyle(
-                      color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600)),
               const Spacer(),
               if (widget.fuelPriceService != null)
-                IconButton(
-                  icon: _sheetLoading
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.refresh, size: 18),
-                  tooltip: s.t('刷新油价', 'Refresh prices'),
-                  onPressed: _sheetLoading ? null : _loadSheet,
+                SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: OutlinedButton(
+                    onPressed: _sheetLoading ? null : _loadSheet,
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      side: const BorderSide(color: Colors.white24),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(9)),
+                    ),
+                    child: _sheetLoading
+                        ? const SizedBox(
+                            width: 15,
+                            height: 15,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh,
+                            size: 17, color: Colors.white70),
+                  ),
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
+          // 说明：单独一行浅色小字，与数据区拉开层次。
           Text(
             s.t(
               '价格为运营方发布或本机录入，仅供参考，以加油站实际挂牌价为准。',
               'Prices are published by the operator or entered locally, for reference only; the station price prevails.',
             ),
-            style: const TextStyle(color: Colors.white54, fontSize: 11),
+            style: const TextStyle(color: Colors.white38, fontSize: 11, height: 1.4),
           ),
-          const SizedBox(height: 10),
-          // 地区：进入页面自动定位匹配，收敛为紧凑一行；点整行可手动改。
+          const SizedBox(height: 12),
+          // 地区：进入页面自动定位匹配；整块带描边可点，点一下手动改。
           InkWell(
             onTap: allNames.isEmpty ? null : () => _showProvincePicker(s, allNames),
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.white12),
+              ),
               child: Row(
                 children: [
                   const Icon(Icons.location_on_outlined,
                       size: 16, color: Colors.white70),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   Text(
-                    s.t('当前地区：', 'Region: '),
+                    s.t('当前地区', 'Region'),
                     style: const TextStyle(color: Colors.white54, fontSize: 12),
                   ),
+                  const SizedBox(width: 6),
                   Text(
                     (_province == null || _province!.isEmpty)
                         ? s.t('未定位', 'Not located')
                         : _province!,
                     style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600),
                   ),
                   const Spacer(),
@@ -556,8 +585,8 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
                     )
                   else if (widget.resolveProvince != null)
                     SizedBox(
-                      width: 24,
-                      height: 24,
+                      width: 30,
+                      height: 30,
                       child: IconButton(
                         icon: const Icon(Icons.my_location, size: 16),
                         tooltip: s.t('重新定位', 'Relocate'),
@@ -572,10 +601,10 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           if (current == null)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
                 s.t(
                   '暂无该地区油价数据：可点刷新拉取最新发布，或在下方手动录入。',
@@ -585,44 +614,14 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
               ),
             )
           else ...[
-            ...kFuelGrades.map((g) {
-              final price = current.priceOf(g.key);
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Text(g.label,
-                        style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                    const Spacer(),
-                    if (price != null)
-                      Text('¥ ${price.toStringAsFixed(2)} /L',
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 13)),
-                    if (price == null)
-                      const Text('—',
-                          style: TextStyle(color: Colors.white38, fontSize: 13)),
-                    if (price != null)
-                      SizedBox(
-                        height: 28,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            _priceCtrl.text = price.toStringAsFixed(2);
-                            setState(() => _error = null);
-                          },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white54),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            textStyle: const TextStyle(fontSize: 12),
-                          ),
-                          child: Text(s.t('使用', 'Use')),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            }),
-            const SizedBox(height: 4),
+            // 油价行：标号（左） / 价格（定宽右对齐） / 使用（定宽按钮），
+            // 三段留白固定，价格与按钮之间不再粘连；行间加浅分隔线。
+            for (final g in kFuelGrades) ...[
+              _buildPriceRow(s, g.label, current.priceOf(g.key)),
+              if (g != kFuelGrades.last)
+                const Divider(height: 1, color: Colors.white10),
+            ],
+            const SizedBox(height: 10),
             Text(
               _manual.any((m) => m.province == _province)
                   ? s.t('当前显示：本机录入价', 'Showing: locally entered price')
@@ -631,17 +630,69 @@ class _FuelSettingsPageState extends State<FuelSettingsPage> {
               style: const TextStyle(color: Colors.white38, fontSize: 11),
             ),
           ],
-          const SizedBox(height: 10),
-          Center(
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
             child: OutlinedButton.icon(
               onPressed: () => _showManualEntry(),
-              icon: const Icon(Icons.edit, size: 16, color: Colors.white),
-              label: Text(s.t('手动录入/修改当地油价', 'Enter/edit local prices')),
+              icon: const Icon(Icons.edit_outlined, size: 16, color: Colors.white),
+              label: Text(s.t('手动录入 / 修改当地油价', 'Enter / edit local prices')),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.white,
-                side: const BorderSide(color: Colors.white),
+                side: const BorderSide(color: Colors.white70),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 单行油价：标号（左）/ 价格（定宽右对齐）/ 使用（定宽按钮）。
+  /// 价格与按钮各自占固定宽度并留间距，避免文字和按钮挨在一起。
+  Widget _buildPriceRow(S s, String label, double? price) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        children: [
+          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+          const Spacer(),
+          SizedBox(
+            width: 92,
+            child: Text(
+              price != null ? '¥ ${price.toStringAsFixed(2)} /L' : '—',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                color: price != null ? Colors.white : Colors.white38,
+                fontSize: 13,
+                fontWeight: price != null ? FontWeight.w600 : FontWeight.normal,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 54,
+            height: 30,
+            child: price == null
+                ? const SizedBox.shrink()
+                : OutlinedButton(
+                    onPressed: () {
+                      _priceCtrl.text = price.toStringAsFixed(2);
+                      setState(() => _error = null);
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white70),
+                      padding: EdgeInsets.zero,
+                      textStyle: const TextStyle(fontSize: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: Text(s.t('使用', 'Use')),
+                  ),
           ),
         ],
       ),

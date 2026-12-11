@@ -124,6 +124,21 @@ void main() {
       expect(selected?.moto, MotoMarkerStyle.yamaha);
     });
 
+    testWidgets('两页都是固定单行：卡片从顶部整齐排列，不沉底不被裁切', (tester) async {
+      await _pumpSection(tester);
+      final pager = find.byKey(const ValueKey('vehicle-marker-pager'));
+      final pagerRect = tester.getRect(pager);
+      // 固定单行 128px：页_viewport 与卡片同高，卡片从顶部铺满。
+      expect(pagerRect.height, 128);
+      for (final key in ['porsche911', 'ferrari488Pista']) {
+        final card = tester.getRect(
+          find.byKey(Key('vehicle-marker-option-car-$key')),
+        );
+        expect(card.top, pagerRect.top, reason: '$key 卡片应贴着分页顶部，不沉底');
+        expect(card.bottom, pagerRect.bottom, reason: '$key 卡片不应被裁切');
+      }
+    });
+
     testWidgets('车型选项在 320 宽度与 1.3 倍文字下不溢出', (tester) async {
       await _pumpSection(tester, width: 320, textScale: 1.3);
       expect(find.byKey(const ValueKey('vehicle-marker-pager')), findsOneWidget);

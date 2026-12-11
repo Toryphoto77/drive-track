@@ -56,6 +56,83 @@ bool matchesTrackSearch(TrackPackage p, String query) {
       p.region.toLowerCase().contains(q);
 }
 
+/// 缩略图轮廓缓存（按包对象身份）：同一份 snapshot 内滚动重建直接命中，
+/// 刷新 / 编辑后 _refresh() 会 clear，旧对象一并释放，不会内存累积。
+final Map<TrackPackage, List<Offset>?> _thumbOutlineCache =
+    <TrackPackage, List<Offset>?>{};
+
+void clearThumbOutlineCache() => _thumbOutlineCache.clear();
+
+/// 赛道包缩略图轮廓：优先真实中心线投影，回落内置目录按名字匹配，
+/// 都没有返回 null（画旗标占位）。结果按包缓存，滚动重建不重复投影。
+List<Offset>? thumbOutlineFor(TrackPackage p) {
+  if (_thumbOutlineCache.containsKey(p)) return _thumbOutlineCache[p];
+  final outline = _computeThumbOutline(p);
+  _thumbOutlineCache[p] = outline;
+  return outline;
+}
+
+List<Offset>? _computeThumbOutline(TrackPackage p) {
+  if (p.centerline.length >= 2) {
+    return normalizeLatLon(p.centerline)
+        .map((o) => Offset(o.x, o.y))
+        .toList(growable: false);
+  }
+  // 仅无中心线时回落内置目录（十几条，开销可忽略）。
+  final names = [
+    p.nameCn.trim(),
+    p.nameEn.trim(),
+  ].where((e) => e.isNotEmpty).toList();
+  for (final t in allTracks) {
+    for (final n in names) {
+      if (n == t.nameCn ||
+          n == t.nameEn ||
+          n.contains(t.nameCn) ||
+          t.nameCn.contains(n)) {
+        if (t.outline.length < 2) return null;
+        return [for (final o in t.outline) Offset(o.x, o.y)];
+      }
+    }
+  }
+  return null;
+}
+
+/// 官方赛道包列表的惰性行：地区标题 或 赛道包。
+sealed class OfficialListRow {
+  const OfficialListRow();
+}
+
+class OfficialRegionRow extends OfficialListRow {
+  final String region;
+  final int count;
+  const OfficialRegionRow(this.region, this.count);
+
+  String get label => '$region · $count';
+}
+
+class OfficialPackageRow extends OfficialListRow {
+  final TrackPackage pkg;
+  const OfficialPackageRow(this.pkg);
+}
+
+/// 按地区分组 → 扁平化为（地区标题 + 每包一行）序列，供 SliverList.builder
+/// 惰性构建。纯函数，便于用大量包做行数 / 顺序回归测试。
+List<OfficialListRow> flattenOfficialPackages(
+  Map<String, List<TrackPackage>> grouped,
+  Iterable<String> regionOrder,
+) {
+  final rows = <OfficialListRow>[];
+  for (final region in regionOrder) {
+    final list = grouped[region];
+    if (list == null || list.isEmpty) continue;
+    rows.add(OfficialRegionRow(region, list.length));
+    for (final p in list) {
+      rows.add(OfficialPackageRow(p));
+    }
+  }
+  return rows;
+}
+
 String _sourceLabel(S s, TrackPackageSource src) => switch (src) {
   TrackPackageSource.official => s.t('官方', 'Official'),
   TrackPackageSource.measured => s.t('实测', 'Measured'),
@@ -136,6 +213,8 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
   Future<void> _refresh() async {
     final snap = await _service.loadAll();
     if (!mounted) return;
+    // 包对象可能已变（更新 / 编辑），旧轮廓缓存整体失效。
+    clearThumbOutlineCache();
     setState(() => _snap = snap);
   }
 
@@ -623,6 +702,9 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
       grouped.putIfAbsent(r, () => <TrackPackage>[]).add(p);
     }
     final regionOrder = grouped.keys.toList();
+    // 扁平化为（地区标题 + 每包一行），交给 SliverList.builder 惰性构建：
+    // 2598 个 _packageRow 不再一次性构造，只 build 进入视口的十几行。
+    final packageRows = flattenOfficialPackages(grouped, regionOrder);
     final verifiedCount =
         snap?.official
             .where((p) => p.verification == TrackPackageVerification.verified)
@@ -639,12 +721,20 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
       appBar: DtAppBar(title: Text(s.t('赛道资源', 'Track resources'))),
       body: snap == null
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: withAppBarTopInset(
-                context,
-                const EdgeInsets.fromLTRB(12, 12, 12, 24),
-              ),
-              children: [
+          : CustomScrollView(
+              slivers: [
+                // 顶部固定区（版本卡片 / 附近 / 我的赛道 / 更新 / 搜索 / 筛选）
+                // 数量很少，用 SliverToBoxAdapter 整块构建；2598 条官方包
+                // 在下方用 SliverList.builder 惰性构建，进页面不再一次性构造。
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: withAppBarTopInset(
+                      context,
+                      const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                 // 顶部：赛道库版本卡片（标题 + 当前版本 + 状态行 + 两个主按钮）。
                 // 显示的全部是本 App 真实数据：版本取 manifest 的 dataVersion，
                 // 状态与包数取真实检查结果。版本文本仍可点，策展 gate 不变。
@@ -757,38 +847,62 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
                   ),
                   const SizedBox(height: 8),
                 ],
+                      ], // Column（顶部固定区）结束
+                    ), // Padding 结束
+                  ), // SliverToBoxAdapter 结束
+                ),
+
+                // 官方赛道包：惰性构建。2598 条只 build 进入视口的十几行。
                 if (official.isEmpty &&
                     query.isEmpty &&
                     _verificationFilter != 0)
-                  Text(
-                    s.t('该筛选下暂无赛道', 'No tracks under this filter'),
-                    style: const TextStyle(color: Colors.white54, fontSize: 13),
-                  )
-                else
-                  for (final region in regionOrder) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4, bottom: 6),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text(
-                        s.t(
-                          '$region · ${grouped[region]!.length}',
-                          '$region · ${grouped[region]!.length}',
-                        ),
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        s.t('该筛选下暂无赛道', 'No tracks under this filter'),
+                        style:
+                            const TextStyle(color: Colors.white54, fontSize: 13),
                       ),
                     ),
-                    for (final p in grouped[region]!)
-                      _packageRow(
-                        p,
-                        update: updatesById[p.id],
-                        canReset: snap.overrideIds.contains(p.id),
-                        isUser: false,
-                        s: s,
-                      ),
-                  ],
+                  )
+                else
+                  SliverList.builder(
+                    itemCount: packageRows.length,
+                    itemBuilder: (context, index) {
+                      final row = packageRows[index];
+                      return switch (row) {
+                        OfficialRegionRow(:final label) => Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+                            child: Text(
+                              label,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        OfficialPackageRow(:final pkg) => Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: _packageRow(
+                              pkg,
+                              update: updatesById[pkg.id],
+                              canReset: snap.overrideIds.contains(pkg.id),
+                              isUser: false,
+                              s: s,
+                            ),
+                          ),
+                      };
+                    },
+                  ),
+                // 底部固定区（策展说明 + OSM 署名），同样只构建一次。
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                 const SizedBox(height: 20),
                 if (_curation) ...[
                   const SizedBox(height: 24),
@@ -839,6 +953,10 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
                     '$kOsmAttribution; OSM data is under ODbL.',
                   ),
                   style: const TextStyle(color: Colors.white38, fontSize: 11),
+                ),
+                      ], // Column（底部固定区）结束
+                    ), // Padding 结束
+                  ), // SliverToBoxAdapter 结束
                 ),
               ],
             ),
@@ -1229,13 +1347,7 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
   /// 而不是旗标占位符。仅当包没有中心线时，才回落到内置目录里按名字
   /// 匹配的示意轮廓；都没有才画旗标。
   Widget _packageThumb(TrackPackage p) {
-    List<Offset>? outline;
-    if (p.centerline.length >= 2) {
-      outline = normalizeLatLon(p.centerline)
-          .map((o) => Offset(o.x, o.y))
-          .toList();
-    }
-    outline ??= _catalogOutline(p);
+    final outline = thumbOutlineFor(p);
     return Container(
       width: 56,
       height: 56,
@@ -1254,26 +1366,6 @@ class _TrackLibraryPageState extends State<TrackLibraryPage> {
               ),
             ),
     );
-  }
-
-  /// 按中/英文名在目录里找轮廓；查不到返回 null，不画假形状。
-  List<Offset>? _catalogOutline(TrackPackage p) {
-    final names = [
-      p.nameCn.trim(),
-      p.nameEn.trim(),
-    ].where((e) => e.isNotEmpty).toList();
-    for (final t in allTracks) {
-      for (final n in names) {
-        if (n == t.nameCn ||
-            n == t.nameEn ||
-            n.contains(t.nameCn) ||
-            t.nameCn.contains(n)) {
-          if (t.outline.length < 2) return null;
-          return [for (final o in t.outline) Offset(o.x, o.y)];
-        }
-      }
-    }
-    return null;
   }
 
   Widget _badge(

@@ -470,41 +470,39 @@ class _VehicleMarkerSettingsSectionState
 
   Widget _gridPage(BuildContext context, S s, TripMode mode) {
     final options = _optionsFor(mode);
-    return LayoutBuilder(
-      builder: (context, constraints) => GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: options.length,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: constraints.maxWidth >= 520 ? 3 : 2,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          mainAxisExtent: 128,
-        ),
-        itemBuilder: (context, index) {
-          final option = options[index];
-          return _optionCard(
-            s: s,
-            key: option.key,
-            label: _markerName(s, option.key),
-            selected: option.sel == option.key,
-          );
-        },
+    // 汽车 / 摩托两页现在各只有 2 项，固定两列一行即可。
+    // 不再 shrinkWrap，也不按“选项最多的页”动态算高：外层 PageView 给
+    // 固定单行高度，卡片始终从顶部整齐排列，杜绝只有一行的页出现
+    // 大片空白、卡片沉底被容器切成半截的问题。
+    return GridView.builder(
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: options.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        mainAxisExtent: 128,
       ),
+      itemBuilder: (context, index) {
+        final option = options[index];
+        return _optionCard(
+          s: s,
+          key: option.key,
+          label: _markerName(s, option.key),
+          selected: option.sel == option.key,
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final maxRows = _tabs
-        .map((m) => _optionsFor(m).length)
-        .reduce((a, b) => a > b ? a : b);
-    final wide = MediaQuery.of(context).size.width >= 520;
-    final crossCount = wide ? 3 : 2;
-    final rows = (maxRows / crossCount).ceil();
-    // 每页高度按行数算，手势切换时两页等宽等高层不跳动。
-    final pageHeight = rows * 128.0 + (rows - 1) * 10.0;
+    // 两页各 2 项、固定两列一行，页高就是一行卡片的高度。
+    // 不再按“选项最多的页”动态算高——那样行数少的页会出现空白、
+    // 卡片被挤到底部裁切。固定高度让两页一致、卡片从顶部整齐排列。
+    const pageHeight = 128.0;
 
     Widget tabLabel(TripMode mode, String text) {
       final active = _tab == mode;
