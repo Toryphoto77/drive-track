@@ -61,6 +61,8 @@ import 'app_notice.dart';
 import 'corner_analysis.dart';
 import 'corner_loss.dart';
 import 'elevation_profile.dart';
+import 'track_elevation.dart';
+import 'track_3d_view.dart';
 import 'lap_coach.dart';
 // 走线叠加配色已抽到独立文件；此处导出以兼容既有调用/测试。
 export 'line_compare_colors.dart';
@@ -4127,6 +4129,33 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     );
   }
 
+  /// 用本行程实测海拔点打开 3D 起伏视图。
+  /// 每个轨迹点既是中心线点、也是它自己的设备回流海拔源，
+  /// 无需 DEM；平滑后按归一化高度画斜投影。
+  Future<void> _open3DView(List<TrackPoint> valid) async {
+    if (valid.length < 3) return;
+    final centerline = [
+      for (final p in valid) GeoPoint(p.lat, p.lon),
+    ];
+    final refs = [
+      for (final p in valid)
+        ElevationRef(lat: p.lat, lon: p.lon, alt: p.alt),
+    ];
+    final elevation = buildTrackElevation(
+      centerline: [
+        for (final p in valid) (lat: p.lat, lon: p.lon),
+      ],
+      deviceRefs: refs,
+      maxMatchM: 60,
+    );
+    if (!mounted) return;
+    await showTrack3DView(
+      context: context,
+      centerline: centerline,
+      elevation: elevation,
+    );
+  }
+
   Widget _elevationProfileCard(List<TrackPoint> pts) {
     final valid = pts.where((p) => p.altValid).toList();
     final profile = ElevationProfile.build([
@@ -4162,13 +4191,29 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            s.t('赛道高差剖面', 'Elevation profile'),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  s.t('赛道高差剖面', 'Elevation profile'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              if (valid.length >= 3)
+                TextButton.icon(
+                  onPressed: () => _open3DView(valid),
+                  icon: const Icon(Icons.view_in_ar, size: 16),
+                  label: Text(s.t('3D 起伏', '3D terrain')),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFFFF7043),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 4),
           Text(

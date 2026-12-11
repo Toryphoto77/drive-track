@@ -53,6 +53,8 @@ import 'video_camera_metadata.dart';
 import 'video_metadata_probe.dart';
 import 'video_gallery_page.dart';
 import 'video_import_match.dart';
+import 'video_lap_link.dart' show videoSegmentSpans;
+import 'video_pip_export.dart';
 import 'widgets.dart';
 
 /// HUD 版式。三种都只改“显示什么”，坐标系与安全区一致。
@@ -214,6 +216,14 @@ class _VideoHudPageState extends State<VideoHudPage> {
 
   /// 烧录输出高度档：null = 原画不缩放；1080 = 长边压到 1080p。
   int? _burnHeight = 1080;
+
+  // ---- 多机位画中画 ----
+  /// 画中画副视角段序号（null = 未启用画中画）。主视角是当前 [_segment]。
+  int? _pipSegment;
+
+  /// 画中画停靠角与大小。
+  PipCorner _pipCorner = PipCorner.bottomRight;
+  double _pipSizeRatio = 0.32;
 
   /// 兼容旧的按圈导出入口；自由裁切使用下面的视频时间（ms）。
   int? _trimLap;
@@ -1036,6 +1046,196 @@ class _VideoHudPageState extends State<VideoHudPage> {
   void _cancelBurn() {
     final id = _burnSessionId;
     if (id != null) FFmpegKit.cancel(id);
+  }
+
+  /// 多机位画中画成片：主视角 = 当前段，副视角 = [_pipSegment]。
+  ///
+  /// 两路按 trip_<ms> 文件名算出的行程时间轴 offset 对齐，导出窗口用
+  /// 现有自由裁切/按圈裁切的结果。副视角开录晚于导出起点时拒绝并提示，
+  /// 绝不编造对齐。命令构造见 video_pip_export.dart（纯函数、已单测）。
+  Future<void> _burnPipInApp() async {
+    if (_burning) return;
+    if (_videos.length < 2) {
+      // 段数不足时忽略残留的画中画选择，回落普通单路烧录。
+      return _burnInApp();
+    }
+    final pipIndex = _pipSegment;
+    if (pipIndex == null) {
+      if (mounted) {
+        showAppNotice(context, '请先选择副视角', AppNoticeKind.info);
+      }
+      return;
+    }
+    final spans = videoSegmentSpans(trip);
+    if (_segment >= spans.length || pipIndex >= spans.length) {
+      if (mounted) {
+        showAppNotice(context, '画中画时段不可用', AppNoticeKind.warning);
+      }
+      return;
+    }
+    final mainSpan = spans[_segment];
+    final pipSpan = spans[pipIndex];
+    // 导出起止已是行程绝对时间（含当前段手动 offset），直接用。
+    final startTrip = _exportStartTripMs;
+    final endTrip = _exportEndTripMs;
+    final layout = PipLayout(corner: _pipCorner, sizeRatio: _pipSizeRatio);
+    final longEdge = _burnHeight ?? 1080;
+    final plan = planPipExport(
+      main: PipTrack.fromSpan(_videos[_segment], mainSpan),
+      pip: PipTrack.fromSpan(_videos[pipIndex], pipSpan),
+      startTripMs: startTrip,
+      endTripMs: endTrip,
+      layout: layout,
+      outputLongEdge: longEdge,
+    );
+    if (plan == null) {
+      if (mounted) {
+        showAppNotice(
+          context,
+          '副视角未覆盖该时间段，无法对齐画中画。请重选副视角或调整导出范围。',
+          AppNoticeKind.warning,
+        );
+      }
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _burning = true;
+        _burnProgress = 0;
+        _burnOutput = null;
+        _burnError = null;
+        _burnEncoder = '';
+      });
+      _sheetRefresh?.call();
+    }
+    try {
+      // 与单路烧录共用 ASS，保证 HUD 内容一致。
+      final dir = await Native.getCacheDir();
+      final base = 'pip_${trip.id}';
+      final assPath = '$dir/$base.ass';
+      // _buildAss 的 ASS 时间轴已按导出起点归零，画中画直接复用同一份。
+      await File(assPath).writeAsString(_buildAss());
+      final outPath = '$dir/$base-HUD.mp4';
+
+      // overlay 输出 [out] 后再接 ass 滤镜，得到 [hud] 作为最终视频流。
+      final filterWithAss = '${plan.overlayFilter};[out]ass=${_filterPath(assPath)}[hud]';
+      final primary = await _pickEncoder();
+      final attempts = primary == 'mpeg4'
+          ? <String>['mpeg4']
+          : <String>[primary, 'mpeg4'];
+
+      for (final enc in attempts) {
+        if (!mounted) return;
+        setState(() {
+          _burning = true;
+          _burnEncoder = enc;
+          _burnProgress = 0;
+          _burnError = null;
+        });
+        _sheetRefresh?.call();
+        // 两路输入各自 -ss seek，filter_complex 做缩放+叠加+HUD，
+        // -map 显式取 [hud]（有多路 filter 输出时必须指定）。
+        final args = <String>[
+          '-y',
+          '-ss',
+          (plan.mainSeekMs / 1000).toStringAsFixed(3),
+          '-i',
+          plan.mainPath,
+          '-ss',
+          (plan.pipSeekMs / 1000).toStringAsFixed(3),
+          '-i',
+          plan.pipPath,
+          '-t',
+          (plan.durationMs / 1000).toStringAsFixed(3),
+          '-filter_complex',
+          filterWithAss,
+          '-map',
+          '[hud]',
+          ..._encoderArgs(enc),
+          '-c:a',
+          'aac',
+          '-b:a',
+          '192k',
+          '-movflags',
+          '+faststart',
+          outPath,
+        ];
+        final cmd = args.map(_quoteArg).join(' ');
+        final ok = await _runPipCommand(cmd, outPath, plan.durationMs, enc);
+        if (ok == true) return;
+        if (ok == null) return; // 用户取消
+        // ok == false：试下一个编码器
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _burning = false;
+          _burnError = '$e';
+        });
+        _sheetRefresh?.call();
+        showAppNotice(context, '画中画烧录异常：$e', AppNoticeKind.error);
+      }
+    }
+  }
+
+  /// 跑一次画中画烧录会话：成功 true / 失败 false / 取消 null。
+  Future<bool?> _runPipCommand(String cmd, String outPath, int durationMs, String enc) async {
+    final done = Completer<bool?>();
+    final session = await FFmpegKit.executeAsync(
+      cmd,
+      (Session s) async {
+        final code = await s.getReturnCode();
+        if (ReturnCode.isSuccess(code)) {
+          if (mounted) {
+            setState(() {
+              _burning = false;
+              _burnProgress = 1;
+              _burnOutput = outPath;
+            });
+            _sheetRefresh?.call();
+          }
+          if (!done.isCompleted) done.complete(true);
+        } else if (ReturnCode.isCancel(code)) {
+          if (mounted) {
+            setState(() {
+              _burning = false;
+              _burnProgress = 0;
+            });
+            _sheetRefresh?.call();
+            showAppNotice(context, '已取消烧录。', AppNoticeKind.info);
+          }
+          if (!done.isCompleted) done.complete(null);
+        } else {
+          final out = await s.getOutput();
+          try {
+            final dir = await Native.getCacheDir();
+            await File('$dir/pip_burn_error.txt').writeAsString(
+              '=== FFmpeg command ===\n$cmd\n\n=== Full output ===\n$out',
+            );
+          } catch (_) {}
+          if (mounted) {
+            setState(() {
+              _burning = false;
+              _burnError = _tail(out);
+            });
+            _sheetRefresh?.call();
+          }
+          if (!done.isCompleted) done.complete(false);
+        }
+      },
+      null,
+      (Statistics st) {
+        if (!mounted || durationMs <= 0) return;
+        final p = (st.getTime() / durationMs).clamp(0.0, 0.99);
+        setState(() => _burnProgress = p.toDouble());
+        _sheetRefresh?.call();
+      },
+    );
+    if (mounted) {
+      setState(() => _burnSessionId = session.getSessionId());
+    }
+    return done.future;
   }
 
   Future<void> _shareBurn() async {
@@ -3456,6 +3656,85 @@ class _VideoHudPageState extends State<VideoHudPage> {
                       ),
                     ],
                   ),
+                  if (_videos.length >= 2) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            s.t('多机位画中画', 'Multi-cam picture-in-picture'),
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        Switch(
+                          value: _pipSegment != null,
+                          onChanged: _burning
+                              ? null
+                              : (on) {
+                                  setState(() {
+                                    _pipSegment = on
+                                        ? (_segment == 0 ? 1 : 0)
+                                        : null;
+                                  });
+                                  refresh(() {});
+                                },
+                        ),
+                      ],
+                    ),
+                    if (_pipSegment != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        s.t('副视角', 'Secondary angle'),
+                        style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (var i = 0; i < _videos.length; i++)
+                            if (i != _segment)
+                              ChoiceChip(
+                                label: Text(s.t('第 ${i + 1} 段', 'Segment ${i + 1}')),
+                                selected: _pipSegment == i,
+                                onSelected: (_) {
+                                  setState(() => _pipSegment = i);
+                                  refresh(() {});
+                                },
+                              ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        s.t('小窗位置', 'PIP position'),
+                        style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final c in PipCorner.values)
+                            ChoiceChip(
+                              label: Text(
+                                switch (c) {
+                                  PipCorner.topLeft => s.t('左上', 'Top left'),
+                                  PipCorner.topRight => s.t('右上', 'Top right'),
+                                  PipCorner.bottomLeft => s.t('左下', 'Bottom left'),
+                                  PipCorner.bottomRight => s.t('右下', 'Bottom right'),
+                                },
+                              ),
+                              selected: _pipCorner == c,
+                              onSelected: (_) {
+                                setState(() => _pipCorner = c);
+                                refresh(() {});
+                              },
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
                   const SizedBox(height: 12),
                   if (_burning) ...[
                     LinearProgressIndicator(value: _burnProgress),
@@ -3481,7 +3760,10 @@ class _VideoHudPageState extends State<VideoHudPage> {
                       width: double.infinity,
                       height: 46,
                       child: FilledButton.icon(
-                        onPressed: _burnInApp,
+                        onPressed:
+                            _videos.length >= 2 && _pipSegment != null
+                                ? _burnPipInApp
+                                : _burnInApp,
                         style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFF1B1B1E),
                           foregroundColor: Colors.white,
@@ -3493,7 +3775,11 @@ class _VideoHudPageState extends State<VideoHudPage> {
                           Icons.movie_creation_outlined,
                           size: 18,
                         ),
-                        label: Text(s.t('开始烧录（手机内出片）', 'Burn in-app')),
+                        label: Text(
+                          _videos.length >= 2 && _pipSegment != null
+                              ? s.t('开始合成画中画（手机内出片）', 'Burn PIP in-app')
+                              : s.t('开始烧录（手机内出片）', 'Burn in-app'),
+                        ),
                       ),
                     ),
                     if (_burnOutput != null) ...[
