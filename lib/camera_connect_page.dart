@@ -62,14 +62,55 @@ void updateCameraLinkStatus(DeviceLinkStatus status) {
   cameraLinkStatus.value = status;
 }
 
+/// DJI 广播厂商 ID（ Ble 扫描回传的 companyId，已按无符号 16 位归一）：
+/// - 0x08AA = 2218：DJI 官方 company id（Osmo Nano 等）
+/// - 0xAA08 = 43528：字节序相反的同一 id（部分机型 / 抓包工具）
+/// - 0xAAF7 = 43767：Xtra Edge Pro（Action 5 Pro 的壳品牌）company id
+///
+/// 竞品（Osmosis / node-osmo / 第三方蓝牙遥控器）识别大疆运动相机靠的就是
+/// 这里的厂商数据 + FFF0 服务，**不是**去连相机的 Wi-Fi（相机热点根本不对
+/// 第三方手机开放）。名称只是提示，不可靠：遥控器模式下可能是空名、
+/// "XtraEdgePro-XXXX" 或别的名字。缺厂商数据时才会退回名称判断。
+const Set<int> djiManufacturerIds = {0x08AA, 0xAA08, 0xAAF7};
+
+/// 厂商数据首字节的 DJI 型号码：0x15 Action 5 Pro/Xtra、0x17 Osmo 360、
+/// 0x19 Osmo Nano、0x20 Pocket 3。型号码决定后续 profile，也可作为识别依据。
+const Set<int> djiModelBytes = {0x15, 0x17, 0x19, 0x20};
+
+/// BLE 广播厂商数据是否属于 DJI 运动相机（纯函数，可单测）。
+bool isDjiManufacturerData(dynamic raw) {
+  if (raw is! List) return false;
+  for (final item in raw) {
+    if (item is! Map) continue;
+    final id = item['companyId'];
+    final isDjiId = id is num && djiManufacturerIds.contains(id.toInt());
+    if (isDjiId) return true;
+    final data = item['data'];
+    if (data is List && data.isNotEmpty) {
+      final first = data.first;
+      // 型号字节只在“无 companyId”的裸广播里兜底；有明确公司 id 时
+      // 必须以 DJI id 为准，否则 Apple 等厂商数据里出现 0x15 会误伤。
+      final hasForeignId = id is num && id.toInt() != 0;
+      if (!hasForeignId &&
+          first is num &&
+          djiModelBytes.contains(first.toInt())) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /// 品牌自动识别（纯函数）：广播事实优先，名称其次。
 /// v1.8.6：放宽名称匹配——在售机型广播名五花八门（如 "Insta360 X4"、
 /// "OSMO ACTION"、"ONE RS"），只 contains 品牌全称会漏掉大半。
+/// v1.9.0：DJI 遥控器模式优先看厂商数据（见 [isDjiManufacturerData]）。
 CameraBrand identifyCameraBrand(Map<String, dynamic> dev) {
   final uuids = ((dev['serviceUuids'] as List?) ?? [])
       .map((e) => e.toString())
       .toList();
   if (isGoProAdvertisement(uuids)) return CameraBrand.gopro;
+  if (isDjiManufacturerData(dev['manufacturerData'])) return CameraBrand.dji;
   final name = (dev['name'] ?? '').toString().toLowerCase();
   if (name.contains('gopro') || name.contains('hero')) {
     return CameraBrand.gopro;
@@ -93,6 +134,10 @@ CameraBrand identifyCameraBrand(Map<String, dynamic> dev) {
   const dji = [
     'dji',
     'osmo',
+    // 遥控器模式下相机广播名可能只有遥控器前缀，不含 osmo/action。
+    'rc-',
+    'osmoaction',
+    'action 5 pro',
     'action 4',
     'action 5',
     'action 6',

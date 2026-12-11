@@ -252,8 +252,13 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                 const SizedBox(height: 4),
                 Text(
                   s.t(
-                    'OpenAI 兼容接口（chat/completions）。只有你在赛道分析页点“生成分析”时才发起请求，不会后台自动上传。',
-                    'OpenAI-compatible chat/completions. Requests are sent only when you tap “Generate analysis”.',
+                    'OpenAI 兼容接口（chat/completions）。联网后可接入：逐弯驾驶点评、圈速失分归因、'
+                    '基于实测数据的训练建议、赛后复盘问答。请求只在你主动触发时才发起，不后台自动上传；'
+                    'API Key 只存本机。分析页已移除常驻 AI 卡，改由这里统一配置。',
+                    'OpenAI-compatible chat/completions. With network enabled: per-corner coaching, '
+                    'lap-time loss attribution, data-based training tips and post-session Q&A. '
+                    'Requests only fire when you trigger them; no background upload; key stays on device. '
+                    'The analysis page no longer shows a permanent AI card; configure it here.',
                   ),
                   style: const TextStyle(
                     color: Colors.white54,

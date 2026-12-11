@@ -724,6 +724,24 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             val dev = result.device
             val uuids = result.scanRecord?.serviceUuids?.map { it.uuid.toString() } ?: emptyList()
+            // 与无过滤扫描一致：把广播里的厂商数据和完整设备名回传，
+            // DJI 遥控器模式靠 0x08AA / 0xAAF7 厂商 ID 识别，不能只看名字。
+            val mfg = mutableListOf<Map<String, Any>>()
+            result.scanRecord?.manufacturerSpecificData?.let { sparse ->
+                for (i in 0 until sparse.size()) {
+                    val id = sparse.keyAt(i)
+                    val bytes = sparse.valueAt(i)
+                    if (bytes != null && bytes.isNotEmpty()) {
+                        mfg.add(mapOf(
+                            "companyId" to (id and 0xFFFF),
+                            "data" to bytes.map { it.toInt() and 0xFF },
+                        ))
+                    }
+                }
+            }
+            val advName = result.scanRecord?.deviceName?.takeIf { it.isNotBlank() }
+                ?: dev.name
+                ?: dev.address
             val type = when {
                 uuids.any { it.contains("1818") } -> "功率计"
                 uuids.any { it.contains("1816") } -> "踏频/速度传感器"
@@ -732,10 +750,11 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
             }
             bleDevSink?.success(mapOf(
                 "address" to dev.address,
-                "name" to (dev.name ?: dev.address),
+                "name" to advName,
                 "rssi" to result.rssi,
                 "type" to type,
-                "serviceUuids" to uuids
+                "serviceUuids" to uuids,
+                "manufacturerData" to mfg,
             ))
         }
     }

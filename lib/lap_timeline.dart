@@ -96,6 +96,24 @@ List<int> timelineElapsedMs(List<TrackPoint> points) {
   return [for (final p in points) p.timeMs - t0];
 }
 
+/// 手势缩放后的可见时间窗（纯函数，便于单测）。
+/// [scale] < 1 = 放大（看局部），> 1 = 缩小（看全程）；
+/// [focalFrac] 为缩放焦点在整条时间轴上的比例 0..1。
+({int startMs, int endMs}) timelineVisibleRange({
+  required int totalMs,
+  required double scale,
+  double focalFrac = 0.5,
+}) {
+  final s = scale.clamp(0.05, 1.0);
+  final span = (totalMs * s).round().clamp(1, totalMs <= 0 ? 1 : totalMs);
+  final focal = (focalFrac.clamp(0.0, 1.0) * totalMs).round();
+  var start = focal - (span * focalFrac).round();
+  if (start < 0) start = 0;
+  if (start + span > totalMs) start = totalMs - span;
+  if (start < 0) start = 0;
+  return (startMs: start, endMs: start + span);
+}
+
 /// 统一时间轴视图。
 class LapTimelineView extends StatefulWidget {
   final List<TrackPoint> points;
@@ -142,9 +160,21 @@ class _LapTimelineViewState extends State<LapTimelineView> {
 
   int _localMs = 0;
 
+  /// 手势缩放状态：scale<1 放大看局部，1=全程。
+  double _viewScale = 1.0;
+  double _gestureBaseScale = 1.0;
+
+  /// 曲线筛选：默认显示速度/纵向G/横向G/合成G（G 值恒保留），
+  /// 加速度与高差按需加；用户点选后以选中集为准。
+  late Set<TimelineSeries> _selected;
+
+  /// 是否叠加对比圈曲线（有 referencePoints 时可用）。
+  bool _compare = true;
+
   @override
   void initState() {
     super.initState();
+    _selected = {..._series};
     widget.position?.addListener(_onExternal);
   }
 
@@ -169,13 +199,15 @@ class _LapTimelineViewState extends State<LapTimelineView> {
     if (v != null && v != _localMs) setState(() => _localMs = v);
   }
 
-  void _onPan(DragUpdateDetails d, double width, int totalMs) =>
-      _seekFromX(d.localPosition.dx, width, totalMs);
+  void _onPan(DragUpdateDetails d, double width,
+          ({int startMs, int endMs}) window) =>
+      _seekFromX(d.localPosition.dx, width, window);
 
-  void _seekFromX(double x, double width, int totalMs) {
-    if (totalMs <= 0 || width <= 0) return;
+  void _seekFromX(double x, double width, ({int startMs, int endMs}) window) {
+    if (width <= 0) return;
     final frac = (x / width).clamp(0.0, 1.0);
-    final ms = (frac * totalMs).round();
+    final span = window.endMs - window.startMs;
+    final ms = (window.startMs + frac * span).round();
     setState(() => _localMs = ms);
     widget.onSeekMs?.call(ms);
   }
@@ -201,15 +233,26 @@ class _LapTimelineViewState extends State<LapTimelineView> {
                 style: TextStyle(color: Colors.white54, fontSize: 12))),
       );
     }
-    final seriesCount = widget.expanded ? _series.length : 4;
-    final shown = _series.sublist(0, seriesCount);
+    final shown = _series.where(_selected.contains).toList();
+    if (shown.isEmpty) shown.addAll(const [TimelineSeries.speed]);
     final values = {for (final s in shown) s: timelineValues(s, pts)};
-    final refElapsed = widget.referencePoints == null
-        ? null
-        : timelineElapsedMs(widget.referencePoints!);
-    final refSpeed = widget.referencePoints == null
-        ? null
-        : timelineValues(TimelineSeries.speed, widget.referencePoints!);
+    final hasRef = (widget.referencePoints?.length ?? 0) >= 2;
+    final showCompare = _compare && hasRef;
+    final refElapsed = showCompare
+        ? timelineElapsedMs(widget.referencePoints!)
+        : null;
+    final refSpeed = showCompare
+        ? timelineValues(TimelineSeries.speed, widget.referencePoints!)
+        : null;
+
+    // 手势缩放后的可见窗口；播放头 seek 也落在窗口内。
+    final visible = timelineVisibleRange(
+      totalMs: totalMs,
+      scale: _viewScale,
+      focalFrac: (elapsed.last == 0)
+          ? 0.5
+          : (_localMs / elapsed.last).clamp(0.0, 1.0),
+    );
 
     final rows = <Widget>[
       if (widget.videoPaths.isNotEmpty)
@@ -224,9 +267,16 @@ class _LapTimelineViewState extends State<LapTimelineView> {
           final w = constraints.maxWidth.isFinite ? constraints.maxWidth : 320.0;
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => _seekFromX(d.localPosition.dx, w, totalMs),
-            onHorizontalDragStart: (d) => _seekFromX(d.localPosition.dx, w, totalMs),
-            onHorizontalDragUpdate: (d) => _onPan(d, w, totalMs),
+            // 双指捏合缩放时间轴窗口（不改动实测数据，只改可视范围）。
+            onScaleStart: (d) => _gestureBaseScale = _viewScale,
+            onScaleUpdate: (d) {
+              if (!mounted) return;
+              setState(() => _viewScale =
+                  (_gestureBaseScale / d.scale).clamp(0.05, 1.0));
+            },
+            onTapDown: (d) => _seekFromX(d.localPosition.dx, w, visible),
+            onHorizontalDragStart: (d) => _seekFromX(d.localPosition.dx, w, visible),
+            onHorizontalDragUpdate: (d) => _onPan(d, w, visible),
             child: CustomPaint(
               size: Size(w, widget.height),
               painter: _TimelinePainter(
@@ -237,6 +287,8 @@ class _LapTimelineViewState extends State<LapTimelineView> {
                 refElapsed: refElapsed,
                 refSpeed: refSpeed,
                 cursorMs: _localMs,
+                windowStartMs: visible.startMs,
+                windowEndMs: visible.endMs,
               ),
             ),
           );
@@ -249,27 +301,54 @@ class _LapTimelineViewState extends State<LapTimelineView> {
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Text(
-            '时间轴 ${( _localMs / 1000).toStringAsFixed(2)}s / ${(totalMs / 1000).toStringAsFixed(2)}s · 拖动对齐回放与视频',
+            '时间轴 ${(_localMs / 1000).toStringAsFixed(2)}s / ${(totalMs / 1000).toStringAsFixed(2)}s'
+            '${_viewScale < 0.999 ? ' · 可见 ${(visible.startMs / 1000).toStringAsFixed(1)}–${(visible.endMs / 1000).toStringAsFixed(1)}s' : ''}'
+            ' · 拖动对齐回放与视频 · 双指缩放时间窗',
             style: const TextStyle(color: Colors.white70, fontSize: 11),
           ),
         ),
         ...rows,
+        // 筛选：点曲线名切换显示（G 值三行默认在，用户可自行取舍）。
         Wrap(
-          spacing: 10,
-          runSpacing: 3,
+          spacing: 6,
+          runSpacing: 4,
           children: [
-            for (final s in shown)
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                      color: s.color, borderRadius: BorderRadius.circular(2)),
-                ),
-                const SizedBox(width: 3),
-                Text(s.label,
-                    style: const TextStyle(color: Colors.white70, fontSize: 10)),
-              ]),
+            for (final s in _series)
+              FilterChip(
+                key: ValueKey('timeline-filter-${s.name}'),
+                label: Text(s.label),
+                selected: _selected.contains(s),
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => setState(() {
+                  if (_selected.contains(s)) {
+                    _selected.remove(s);
+                  } else {
+                    _selected.add(s);
+                  }
+                }),
+              ),
+          ],
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            if (hasRef)
+              FilterChip(
+                key: const ValueKey('timeline-compare'),
+                label: const Text('对比参考圈'),
+                selected: _compare,
+                visualDensity: VisualDensity.compact,
+                onSelected: (v) => setState(() => _compare = v),
+              ),
+            if (_viewScale < 0.999)
+              ActionChip(
+                key: const ValueKey('timeline-zoom-reset'),
+                label: const Text('时间窗复位'),
+                avatar: const Icon(Icons.zoom_out_map, size: 14),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => setState(() => _viewScale = 1.0),
+              ),
           ],
         ),
       ],
@@ -284,6 +363,8 @@ class _TimelinePainter extends CustomPainter {
   final Map<TimelineSeries, List<double>> values;
   final List<int>? refElapsed;
   final List<double>? refSpeed;
+  final int windowStartMs, windowEndMs;
+
   _TimelinePainter({
     required this.elapsed,
     required this.totalMs,
@@ -292,7 +373,9 @@ class _TimelinePainter extends CustomPainter {
     required this.values,
     this.refElapsed,
     this.refSpeed,
-  });
+    this.windowStartMs = 0,
+    int? windowEndMs,
+  }) : windowEndMs = windowEndMs ?? totalMs;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -319,7 +402,9 @@ class _TimelinePainter extends CustomPainter {
       );
     }
 
-    double xAt(int ms) => (ms / totalMs).clamp(0.0, 1.0) * size.width;
+    final windowSpan = (windowEndMs - windowStartMs).clamp(1, totalMs).toDouble();
+    double xAt(int ms) =>
+        ((ms - windowStartMs) / windowSpan).clamp(0.0, 1.0) * size.width;
 
     for (var r = 0; r < series.length; r++) {
       final s = series[r];
@@ -357,7 +442,8 @@ class _TimelinePainter extends CustomPainter {
           if (!rv.isFinite) continue;
           // 参考圈按距离对齐到本圈时间轴：用差值比例缩放时间跨度。
           final frac = (refElapsed![i] / refElapsed!.last).clamp(0.0, 1.0);
-          final x = frac * size.width;
+          final x = ((frac * totalMs - windowStartMs) / windowSpan)
+              .clamp(0.0, 1.0) * size.width;
           final y = yAt(rv.clamp(lo, hi));
           if (!started) {
             rp.moveTo(x, y);
@@ -460,7 +546,9 @@ class _TimelinePainter extends CustomPainter {
       old.cursorMs != cursorMs ||
       old.elapsed.length != elapsed.length ||
       old.series.length != series.length ||
-      old.refSpeed != refSpeed;
+      old.refSpeed != refSpeed ||
+      old.windowStartMs != windowStartMs ||
+      old.windowEndMs != windowEndMs;
 }
 
 /// 视频条：显示已对时视频，播放头落在某段时高亮该段名。

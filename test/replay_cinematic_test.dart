@@ -1,7 +1,7 @@
-/// 第一阶段交互式运镜回放的 widget 回归：
-/// - 默认渲染运镜画笔 + 画中画小地图；
-/// - 手动选镜头 / 回到自动运镜都能点；
-/// - 小地图点按 seek 不抛错且进度改变。
+/// 交互式运镜回放的 widget 回归（v1.9.0 精简版）：
+/// - 默认卫星底图回放，镜头自动跟踪缩放；
+/// - 画面按钮全部移除，只留右下角一个全屏图标；
+/// - 播放条保留（回放核心控制），播放推进正常。
 import 'package:drive_track/models.dart';
 import 'package:drive_track/replay_3d.dart';
 import 'package:flutter/material.dart';
@@ -35,69 +35,45 @@ List<TrackPoint> _track() => [
     _pt(13000 + i * 1000, 31.3 + i * 0.0004, 31.3044 + i * 0.0002, (60 - i).toDouble()),
 ];
 
-/// 默认底图已是卫星回放；切到矢量运镜画笔再断言旧版交互。
-Future<void> _switchToVector(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('replay-3d-base-toggle')));
-  await tester.pump();
-}
-
 void main() {
-  testWidgets('默认启用交互式运镜与全览小地图', (tester) async {
+  testWidgets('默认卫星底图回放，无模式切换按钮', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(body: Replay3dView(points: [])),
       ),
     );
-    expect(find.byKey(const ValueKey('replay-3d-cinematic')), findsNothing);
+    expect(find.byKey(const ValueKey('replay-3d-satellite')), findsNothing);
 
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: Replay3dView(points: _track()))),
     );
-    // 默认卫星底图回放；切到矢量运镜验证旧版画笔与小地图仍在。
+    // 卫星底图是唯一默认画面；不再有矢量/GPU/机位等切换按钮。
     expect(find.byKey(const ValueKey('replay-3d-satellite')), findsOneWidget);
-    await _switchToVector(tester);
-    expect(find.byKey(const ValueKey('replay-3d-cinematic')), findsOneWidget);
-    expect(find.byKey(const ValueKey('replay-3d-minimap')), findsOneWidget);
+    expect(find.byKey(const ValueKey('replay-3d-base-toggle')), findsNothing);
+    expect(find.byKey(const ValueKey('replay-3d-native-toggle')), findsNothing);
+    expect(find.byKey(const ValueKey('replay-3d-auto-director')), findsNothing);
+    for (final mode in ['chase', 'drone', 'side', 'overview']) {
+      expect(find.byKey(ValueKey('replay-3d-camera-$mode')), findsNothing);
+    }
+    // 唯一按钮：画面右下角全屏图标。
     expect(
-      find.byKey(const ValueKey('replay-3d-auto-director')),
+      find.byKey(const ValueKey('replay-3d-fullscreen-icon')),
       findsOneWidget,
     );
-    for (final mode in ['chase', 'drone', 'side', 'overview']) {
-      expect(
-        find.byKey(ValueKey('replay-3d-camera-$mode')),
-        findsOneWidget,
-      );
-    }
   });
 
-  testWidgets('手动选镜头与自动运镜切换', (tester) async {
+  testWidgets('播放条保留且播放推进', (tester) async {
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: Replay3dView(points: _track()))),
     );
-    await tester.tap(find.byKey(const ValueKey('replay-3d-camera-side')));
+    expect(find.byKey(const ValueKey('replay-3d-slider')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('replay-3d-play-pause')));
     await tester.pump();
-    expect(find.textContaining('侧机位 · 手动'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('replay-3d-auto-director')));
-    await tester.pump();
-    expect(find.textContaining('· 自动'), findsOneWidget);
-  });
-
-  testWidgets('小地图点按可跳转播放位置', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: Replay3dView(points: _track()))),
-    );
-    await _switchToVector(tester);
-    final mini = find.byKey(const ValueKey('replay-3d-minimap'));
-    final before = tester
+    expect(find.byIcon(Icons.pause), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1200));
+    final v = tester
         .widget<Slider>(find.byKey(const ValueKey('replay-3d-slider')))
         .value;
-    await tester.tapAt(tester.getCenter(mini) + const Offset(6, -6));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 120));
-    final after = tester
-        .widget<Slider>(find.byKey(const ValueKey('replay-3d-slider')))
-        .value;
-    expect(after, isNot(closeTo(before, 1)));
+    expect(v, greaterThan(0));
   });
 }

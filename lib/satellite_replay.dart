@@ -29,6 +29,34 @@ import 'vehicle_markers.dart';
 /// 卫星回放镜头模式。
 enum SatReplayCamera { follow, overview }
 
+/// 镜头状态（纯函数结果，可单测）：底图固定铺满，镜头只做平滑跟随 +
+/// 按速度/曲率轻微推拉，彻底替代旧的「每帧把地图硬拖到车所在点」。
+class SatReplayCameraFrame {
+  final double scale;
+  final Offset anchor;
+  const SatReplayCameraFrame({required this.scale, required this.anchor});
+}
+
+/// 由当前速度相对区间的位置算自动运镜倍率（1.0~1.28）。
+/// 低速/起步拉远看全局，高速拉近看走线；不做 3D 透视，保证轨迹与卫片贴合。
+double satReplayAutoZoom(double speedKmh, double minKmh, double maxKmh) {
+  if (!speedKmh.isFinite || !minKmh.isFinite || !maxKmh.isFinite) return 1.0;
+  final span = (maxKmh - minKmh).clamp(1.0, 9999.0);
+  final t = ((speedKmh - minKmh) / span).clamp(0.0, 1.0);
+  return 1.0 + 0.28 * t;
+}
+
+/// 镜头锚点：跟随时把平滑后的车点放到画面中心偏下 (0.58)，
+/// 全览时锚点为 0（地图整体居中不动）。
+Offset satReplayAnchorOffset({
+  required SatReplayCamera camera,
+  required Offset smoothCar,
+  required Size size,
+}) =>
+    camera == SatReplayCamera.follow
+        ? Offset(size.width / 2 - smoothCar.dx, size.height * 0.58 - smoothCar.dy)
+        : Offset.zero;
+
 /// 卫星底图回放视图。
 ///
 /// [elapsedMs] 为相对首点的已播毫秒；[position] 非空时外部可 seek；
@@ -68,8 +96,18 @@ class _SatelliteReplayViewState extends State<SatelliteReplayView> {
   final AnalysisViewTransform _view = AnalysisViewTransform();
   SatReplayCamera _camera = SatReplayCamera.follow;
 
-  bool get _fallback => shouldFallbackToSchematic(_failedTiles.length);
-  bool get _useGcj => mapTileSourceStore.source.usesGcj;
+  /// 镜头锚点平滑跟随：地图固定在页面上，镜头缓动跟踪车而不是每帧硬跳到
+  /// 车所在点（那会让整张卫星影像“跑来跑去”）。0.12 的缓动让镜头有惯性。
+  Offset? _smoothAnchor;
+
+  bool get _fallback => shouldFallbackToSchematic(_failedTiles.length) &&
+      !_autoFallbackToAmap;
+  bool get _useGcj => _autoFallbackToAmap || mapTileSourceStore.source.usesGcj;
+
+  /// 清晰度兜底：用户选了谷歌影像但瓦片连续失败（国内常见不可达），
+  /// 自动回落到高德影像，而不是整幅退成矢量示意图——后者等于把真实
+  /// 卫星画面直接丢掉。只回落一次，且只在失败达到阈值时触发。
+  bool _autoFallbackToAmap = false;
 
   String _tileUrl(int z, int x, int y) => _useGcj
       ? amapSatelliteTileUrl(z, x, y)
@@ -90,12 +128,20 @@ class _SatelliteReplayViewState extends State<SatelliteReplayView> {
 
   void _onStoreChanged() {
     if (!mounted) return;
-    setState(() => _failedTiles.clear());
+    setState(() {
+      _failedTiles.clear();
+      _autoFallbackToAmap = false;
+    });
   }
 
   void _onTileError(String url) {
     if (_failedTiles.contains(url)) return;
     _failedTiles.add(url);
+    // 谷歌不可达 → 回落高德影像（保持真实影像清晰度，不退成示意图）。
+    if (!mapTileSourceStore.source.usesGcj &&
+        _failedTiles.length >= satelliteFallbackFailureThreshold) {
+      _autoFallbackToAmap = true;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() {});
     });
@@ -172,11 +218,35 @@ class _SatelliteReplayViewState extends State<SatelliteReplayView> {
           child: const Center(child: Text('轨迹范围无效')),
         );
       }
+      // 清晰度策略（v1.9.0）：瓦片级别按「屏幕物理像素」选，而不是只按
+      // 逻辑像素。基准级别仍是「整条轨迹入画」；再按 dpr × 当前放大倍率
+      // 抬级（长窄路线最受益——它原来被算到很低级别，整幅影像都是被拉伸
+      // 的糊图）。抬级受瓦片预算与各源上限双重约束，不会无限涨。
+      final idx = satReplayIndexAt(pts, widget.elapsedMs);
+      final speeds = [for (final p in pts) p.speed * 3.6];
+      final minK = speeds.reduce(math.min);
+      final maxK = speeds.reduce(math.max);
+      final followAutoZoom = satReplayAutoZoom(
+        speeds[idx.clamp(0, speeds.length - 1)],
+        minK,
+        maxK,
+      );
+      final dpr = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1.0;
+      final magnify = _camera == SatReplayCamera.follow
+          ? _view.scale * followAutoZoom
+          : _view.scale;
+      final sourceMaxZoom =
+          useGcj ? amapSatelliteMaxZoom : googleTileMaxZoom;
+      final zoomBoost = satReplayZoomBoost(
+        devicePixelRatio: dpr,
+        magnification: magnify,
+      );
       final zoom = analysisGeoZoom(
         bounds: bounds,
         widthPx: width,
         heightPx: mapH,
-        maxZoom: useGcj ? amapSatelliteMaxZoom : googleTileMaxZoom,
+        maxZoom: sourceMaxZoom,
+        extraZoom: zoomBoost,
       );
       final projector = AnalysisGeoProjector(
         bounds: bounds,
@@ -188,21 +258,28 @@ class _SatelliteReplayViewState extends State<SatelliteReplayView> {
           ? null
           : [for (final g in refGeo) projector.project(g.$1, g.$2)];
 
-      final idx = satReplayIndexAt(pts, widget.elapsedMs);
-      final speeds = [for (final p in pts) p.speed * 3.6];
-      final minK = speeds.reduce(math.min);
-      final maxK = speeds.reduce(math.max);
-
-      // 俯视镜头不做 3D 透视（否则轨迹与卫星影像错位），运镜体现为
-      // 「锚点平滑跟车 + 整条赛道入画」。跟随模式下把车放在画面中心偏下，
-      // 让前方赛道完美对应到真实地图。
-      final anchor = offsets[idx.clamp(0, offsets.length - 1)];
-      final anchorDx = _camera == SatReplayCamera.follow
-          ? width / 2 - anchor.dx
-          : 0.0;
-      final anchorDy = _camera == SatReplayCamera.follow
-          ? mapH * 0.58 - anchor.dy
-          : 0.0;
+      // 卫星地图固定在页面上；镜头平滑跟车 + 按速度轻微推拉。
+      // 关键：锚点用低通滤波后的车点，而不是每帧 raw 点——否则 GPS 抖动
+      // 会让整张影像“跑来跑去”。地图瓦片本身只画一次，镜头只动 transform。
+      final rawAnchor = offsets[idx.clamp(0, offsets.length - 1)];
+      final prevAnchor = _smoothAnchor ?? rawAnchor;
+      final smoothed = Offset(
+        prevAnchor.dx + (rawAnchor.dx - prevAnchor.dx) * 0.12,
+        prevAnchor.dy + (rawAnchor.dy - prevAnchor.dy) * 0.12,
+      );
+      // 只在镜头跟随时更新平滑锚点；全览模式直接固定全图。
+      if (_camera == SatReplayCamera.follow) {
+        _smoothAnchor = smoothed;
+      }
+      final autoZoom = followAutoZoom;
+      final anchor = _camera == SatReplayCamera.follow ? smoothed : rawAnchor;
+      final anchorOffset = satReplayAnchorOffset(
+        camera: _camera,
+        smoothCar: anchor,
+        size: Size(width, mapH),
+      );
+      final anchorDx = anchorOffset.dx;
+      final anchorDy = anchorOffset.dy;
 
       final styleKey =
           widget.vehicleStyleKey ?? VehicleMarkerSelection().keyFor(widget.vehicleMode);
@@ -242,7 +319,12 @@ class _SatelliteReplayViewState extends State<SatelliteReplayView> {
                         0,
                         1,
                       )
-                      ..scaleByDouble(_view.scale, _view.scale, 1, 1),
+                      ..scaleByDouble(
+                        _view.scale * autoZoom,
+                        _view.scale * autoZoom,
+                        1,
+                        1,
+                      ),
                     alignment: Alignment.center,
                     child: Stack(children: [
                       for (var y = projector.tileRange.y0;
@@ -259,6 +341,9 @@ class _SatelliteReplayViewState extends State<SatelliteReplayView> {
                               headers: const {'User-Agent': 'DriveTrack/1.8.4'},
                               fit: BoxFit.fill,
                               gaplessPlayback: true,
+                              // 清晰度：中高质量重采样（默认 low 在放大时
+                              // 会明显发虚、边缘锯齿）。
+                              filterQuality: FilterQuality.medium,
                               errorBuilder: (_, _, _) {
                                 _onTileError(_tileUrl(zoom, x, y));
                                 return Container(color: const Color(0xFF0A0A0A));
@@ -272,6 +357,7 @@ class _SatelliteReplayViewState extends State<SatelliteReplayView> {
                           speedsKmh: speeds,
                           minKmh: minK,
                           maxKmh: maxK,
+                          accuracyM: [for (final p in pts) p.hAcc],
                           referenceOffsets: refOffsets,
                           currentIndex: idx,
                           vehicleMode: widget.vehicleMode,
@@ -280,24 +366,8 @@ class _SatelliteReplayViewState extends State<SatelliteReplayView> {
                       ),
                     ]),
                   ),
-                  Positioned(
-                    left: 8,
-                    top: 6,
-                    child: _chip(_useGcj ? '高德卫星 · 轨迹贴合' : '卫星 · 轨迹贴合'),
-                  ),
-                  Positioned(
-                    right: 8,
-                    top: 6,
-                    child: GestureDetector(
-                      onTap: () => setState(() => _camera =
-                          _camera == SatReplayCamera.follow
-                              ? SatReplayCamera.overview
-                              : SatReplayCamera.follow),
-                      child: _chip(_camera == SatReplayCamera.follow
-                          ? '镜头跟车 · 点切全览'
-                          : '全程全览 · 点切跟车'),
-                    ),
-                  ),
+                  // 回放画面不放任何按钮：镜头自动跟踪缩放，双击复位、双指缩放。
+                  // 速度/G 读数由外层 Replay3dView 徽标统一显示，避免重复。
                   if (widget.showElevation)
                     Positioned(
                       left: 0,
@@ -318,15 +388,6 @@ class _SatelliteReplayViewState extends State<SatelliteReplayView> {
     });
   }
 
-  Widget _chip(String text) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(text,
-            style: const TextStyle(color: Colors.white70, fontSize: 10)),
-      );
 }
 
 /// 已播毫秒 → 轨迹点下标（取 timeMs ≤ 目标的最后一点）。
@@ -350,6 +411,7 @@ class _SatReplayTrackPainter extends CustomPainter {
   final List<Offset> offsets;
   final List<double> speedsKmh;
   final double minKmh, maxKmh;
+  final List<double> accuracyM;
   final List<Offset>? referenceOffsets;
   final int currentIndex;
   final TripMode vehicleMode;
@@ -360,6 +422,7 @@ class _SatReplayTrackPainter extends CustomPainter {
     required this.speedsKmh,
     required this.minKmh,
     required this.maxKmh,
+    this.accuracyM = const [],
     this.referenceOffsets,
     required this.currentIndex,
     required this.vehicleMode,
@@ -386,17 +449,45 @@ class _SatReplayTrackPainter extends CustomPainter {
       );
     }
 
-    // 速度彩虹轨迹：逐段着色。
+    // GPS 精度走线：先画每个实测点的水平精度误差带（半透明填充），再画
+    // 一条细中心线。这样“大粗线”变成能看出实际走线与定位可信度的样式，
+    // 精度差的点带宽更宽、更淡；带宽按轨迹整体尺度归一，避免固定像素。
     final span = (maxKmh - minKmh).clamp(1.0, 9999.0);
+    double accuracySpan = 1.0;
+    for (final o in offsets) {
+      accuracySpan = math.max(accuracySpan, (o - offsets.first).distance);
+    }
+    var accMax = 0.0;
+    for (final a in accuracyM) {
+      if (a.isFinite && a > 0) accMax = math.max(accMax, a);
+    }
+    final metersToPx = accuracySpan > 0 ? size.shortestSide / accuracySpan : 0.0;
     for (var i = 1; i < offsets.length; i++) {
       final t = ((speedsKmh[i] - minKmh) / span).clamp(0.0, 1.0);
+      final c = speedToRainbowColor(speedsKmh[i], minKmh, maxKmh);
+      // 误差带宽度：hAcc(m) × 米/像素，限制在 2~18px 之间。
+      final hAcc = i < accuracyM.length ? accuracyM[i] : 0.0;
+      final errPx = hAcc.isFinite && accMax > 0
+          ? (hAcc * metersToPx).clamp(2.0, 18.0)
+          : 3.0;
+      canvas.drawLine(
+        offsets[i - 1],
+        offsets[i],
+        Paint()
+          ..color = c.withValues(alpha: 0.12 + 0.10 * (1 - t))
+          ..strokeWidth = errPx
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    // 中心线：细、亮，真实走线一目了然。
+    for (var i = 1; i < offsets.length; i++) {
       final c = speedToRainbowColor(speedsKmh[i], minKmh, maxKmh);
       canvas.drawLine(
         offsets[i - 1],
         offsets[i],
         Paint()
-          ..color = c.withValues(alpha: 0.35 + 0.5 * t)
-          ..strokeWidth = 4.2
+          ..color = c
+          ..strokeWidth = 1.8
           ..strokeCap = StrokeCap.round,
       );
     }

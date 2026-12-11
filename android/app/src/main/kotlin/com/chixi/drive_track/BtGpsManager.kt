@@ -234,13 +234,38 @@ class BtGpsManager(
             val dev = result.device
             val uuids = result.scanRecord?.serviceUuids?.map { it.uuid.toString() }
                 ?: emptyList()
+            // DJI Osmo Action 遥控器模式：广播名可能是 'XtraEdgePro-XXXX'
+            // 或干脆为空，真正可靠的识别依据是厂商数据 + FFF0 服务。
+            // 必须把这些原始字节回传给 Dart，否则相机页只能按名字猜，
+            // 结果就是竞品能搜到、我们搜不到。
+            val mfg = mutableListOf<Map<String, Any>>()
+            result.scanRecord?.manufacturerSpecificData?.let { sparse ->
+                for (i in 0 until sparse.size()) {
+                    val id = sparse.keyAt(i)
+                    val bytes = sparse.valueAt(i)
+                    if (bytes != null && bytes.isNotEmpty()) {
+                        mfg.add(
+                            mapOf<String, Any>(
+                                "companyId" to (id and 0xFFFF),
+                                "data" to bytes.map { it.toInt() and 0xFF },
+                            ),
+                        )
+                    }
+                }
+            }
+            // 广播内的完整设备名：Android 的 dev.name 有时被系统缓存为空，
+            // scanRecord.deviceName 才是这次广播真正带出来的名字。
+            val advName = result.scanRecord?.deviceName?.takeIf { it.isNotBlank() }
+                ?: dev.name
+                ?: ""
             emitDevice(
                 mapOf<String, Any>(
                     "type" to "ble",
                     "address" to dev.address,
-                    "name" to (dev.name ?: ""),
+                    "name" to advName,
                     "rssi" to result.rssi,
                     "serviceUuids" to uuids,
+                    "manufacturerData" to mfg,
                 ),
             )
         }

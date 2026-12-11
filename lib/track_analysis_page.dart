@@ -108,6 +108,10 @@ const Color _kGhostCyan = Color(0xFF22D3EE);
 /// 走线着色模式。
 enum TrackLineColorMode { speed, delta }
 
+/// 分析页视图焦点（v1.9.0）：全部 / 只看数据 / 只看回放 / 只看视频。
+/// 只影响显示，不改任何统计口径；默认 all 保留既有测试契约。
+enum AnalysisFocus { all, data, replay, video }
+
 /// 赛后独立赛道分析页。
 class TrackAnalysisPage extends StatefulWidget {
   /// 赛道行程（含轨迹点；圈速见 [laps]）。
@@ -227,6 +231,9 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   /// 三条时间线一致。
   final ValueNotifier<int> _timelinePos = ValueNotifier<int>(0);
   bool _timelineExpanded = true;
+
+  /// 视图焦点筛选：只看数据 / 只看 3D 回放 / 只看视频（默认全部）。
+  AnalysisFocus _focus = AnalysisFocus.all;
 
   // 信息架构（用户定版）：按重要度分层，关键数据与传感器指标常驻，
   // 细节再展开。常驻区（不走折叠开关）——顶部走线/3D、圈速板、
@@ -3097,13 +3104,18 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
       backgroundColor: _kBg,
       extendBodyBehindAppBar: true,
       appBar: DtAppBar(
-        title: Text(
-          widget.trip.trackName.isEmpty
-              ? s.t('赛道分析', 'Track analysis')
-              : s.t(
-                  '${widget.trip.trackName} · 赛道分析',
-                  '${widget.trip.trackName} · Track analysis',
-                ),
+        // v1.9.0：setup 卡从页面下方移除，改到标题双击直接进入编辑。
+        title: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onDoubleTap: _editSessionSetup,
+          child: Text(
+            widget.trip.trackName.isEmpty
+                ? s.t('赛道分析（双击编辑 setup）', 'Track analysis (double-tap to edit setup)')
+                : s.t(
+                    '${widget.trip.trackName} · 赛道分析（双击编辑 setup）',
+                    '${widget.trip.trackName} · Track analysis (double-tap to edit setup)',
+                  ),
+          ),
         ),
       ),
       body: SingleChildScrollView(
@@ -3118,6 +3130,13 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
             // 每帧都要重画所有 CustomPaint 与卫星瓦片，明显掉帧。这里给每个
             // 区块包一层 RepaintBoundary（各自独立图层），滚动只做图层合成，
             // 不再重复栅格化；单块内数据变化也只重绘该块。
+            // v1.9.0 视图焦点：只看数据 / 只看回放 / 只看视频（默认全部）。
+            _rb(_focusSwitcher()),
+            if (_focus == AnalysisFocus.video) ...[
+              const SizedBox(height: 8),
+              _rb(_videoFocusCard()),
+            ],
+            const SizedBox(height: 8),
             // 顶部主视觉：走线图 + 3D 回放；下面紧跟圈速板。
             for (final w in _trackLineSection()) _rb(w),
             const SizedBox(height: 12),
@@ -3171,8 +3190,8 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                                 const SizedBox(height: 3),
                                 Text(
                                   s.t(
-                                    '导入运动相机视频，编辑后可发布到动态',
-                                    'Import a action-cam clip, edit it, then share to Feed',
+                                    '导入运动相机视频（可选相册或指定文件路径），编辑后可发布到动态',
+                                    'Import a action-cam clip (gallery or a chosen file path), edit it, then share to Feed',
                                   ),
                                   style: const TextStyle(
                                     color: Colors.white38,
@@ -3297,22 +3316,8 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
               // 圈速教练：逐弯给出 3~5 条可执行建议（数据不足直说）。
               _rb(_coachCard(coach, verifiedCount)),
               const SizedBox(height: 12),
-              // v1.9.0：AI 洞察——端侧规则分析常驻（不联网），云端 LLM
-              // 默认关闭、用户主动开启才上传本页实测数据。
-              _rb(_aiInsightCard(
-                selected: selected,
-                reference: reference,
-                bestMs: best?.durationMs ?? 0,
-                counted: counted,
-              )),
-              const SizedBox(height: 12),
-              // v1.9.0：手动「分段数据」卡已移除。分段改为赛道包内置
-              // （来源/门位由赛道资源决定，分析页只读展示），用户无需
-              // 手动分段；提交实测/审核入口保留在赛道包编辑器内。
-              if (widget.trip.trackId != null) ...[
-                _rb(_sessionSetupCard()),
-                const SizedBox(height: 12),
-              ],
+              // v1.9.0：AI 驾驶洞察卡已从分析页移除（改由独立 AI 设置页
+              // 承载联网能力）；setup 卡从下方移除，改到标题双击编辑。
             ],
             // 1) 关键数据：常驻（里程/时长/极速/G 极值，不折叠）。
             for (final w in _tripOverviewSection()) _rb(w),
@@ -4468,6 +4473,85 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
 
   /// 独立绘制层：滚动时复用已栅格化的区块，避免整页每帧重绘。
   Widget _rb(Widget child) => RepaintBoundary(child: child);
+
+  /// 只看视频：列出本行程已关联视频，点开进回放编辑页；无视频时给出导入入口。
+  Widget _videoFocusCard() {
+    final s = S.of(context);
+    final paths = widget.trip.videoPaths;
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.t('同步视频', 'Synced videos'),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (paths.isEmpty)
+            Text(
+              s.t('本节还没有关联视频，点上方「同步 / 添加视频」导入。',
+                  'No video linked yet. Import via “Sync / add video” above.'),
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
+            )
+          else
+            for (var i = 0; i < paths.length; i++)
+              ListTile(
+                key: ValueKey('focus-video-$i'),
+                dense: true,
+                leading: const Icon(Icons.movie_outlined, color: _kGhostCyan),
+                title: Text(
+                  paths[i].split('/').last,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const Icon(Icons.play_arrow,
+                    color: _kGhostCyan, size: 18),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => VideoReviewPage(
+                      trip: widget.trip,
+                      initialSegment: i,
+                    ),
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  /// 视图焦点切换（只看数据 / 只看回放 / 只看视频，默认全部）。
+  /// 只改显示，不改统计口径；切到回放时自动进入 3D 回放模式。
+  Widget _focusSwitcher() {
+    final s = S.of(context);
+    String label(AnalysisFocus f) => switch (f) {
+          AnalysisFocus.all => s.t('全部', 'All'),
+          AnalysisFocus.data => s.t('只看数据', 'Data only'),
+          AnalysisFocus.replay => s.t('只看回放', 'Replay only'),
+          AnalysisFocus.video => s.t('只看视频', 'Video only'),
+        };
+    return Wrap(
+      spacing: 6,
+      children: [
+        for (final f in AnalysisFocus.values)
+          ChoiceChip(
+            key: ValueKey('analysis-focus-${f.name}'),
+            label: Text(label(f)),
+            selected: _focus == f,
+            visualDensity: VisualDensity.compact,
+            onSelected: (_) => setState(() {
+              _focus = f;
+              if (f == AnalysisFocus.replay) _replay3d = true;
+              if (f == AnalysisFocus.video) _replay3d = true;
+            }),
+          ),
+      ],
+    );
+  }
 
   Widget _card({required Widget child}) {
     return Container(
@@ -5761,6 +5845,12 @@ class _SatelliteTrackMapState extends State<_SatelliteTrackMap> {
           heightPx: height,
           // 高德卫星 z>17 多为旧图/空图，压到 17 以内；谷歌卫星可到 19。
           maxZoom: useGcj ? amapSatelliteMaxZoom : googleTileMaxZoom,
+          // 清晰度：与 3D 回放同一策略——按设备物理像素与当前手势放大
+          // 倍率抬级，避免整幅影像被拉伸发虚（受预算与源上限约束）。
+          extraZoom: satReplayZoomBoost(
+            devicePixelRatio: MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1,
+            magnification: _view.scale,
+          ),
         );
         final projector = AnalysisGeoProjector(
           bounds: bounds,
@@ -6213,7 +6303,19 @@ class _LandscapeAnalysisState extends State<_LandscapeAnalysis> {
   final ValueNotifier<int> _pos = ValueNotifier<int>(0);
 
   @override
+  void initState() {
+    super.initState();
+    // 真横屏：强制锁定横屏方向（旧实现只把页面做成左右两栏，系统并未旋转）。
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+  }
+
+  @override
   void dispose() {
+    // 退出横屏恢复竖屏，避免记录页之后一直横着。
+    SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
     _pos.dispose();
     super.dispose();
   }

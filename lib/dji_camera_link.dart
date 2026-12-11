@@ -68,12 +68,36 @@ class DjiCameraStatus {
       );
 }
 
-/// 广播名/服务 UUID 是否像 DJI 运动相机（纯函数，便于单测）。
+/// 广播名 / 服务 UUID / 厂商数据是否像 DJI 运动相机（纯函数，便于单测）。
+///
+/// DJI 遥控器模式的广播可能没有可读名字；可靠的识别依据是 FFF0 服务和
+/// 厂商数据（0x08AA / 0xAA08 / 0xAAF7，型号字节 0x15/0x17/0x19/0x20）。
 bool isDjiCameraAdvertisement(Map<String, dynamic> dev) {
   final uuids = ((dev['serviceUuids'] as List?) ?? [])
       .map((e) => e.toString().toLowerCase())
       .toList();
   if (uuids.any((u) => u.contains('fff0'))) return true;
+  final mfg = dev['manufacturerData'];
+  if (mfg is List) {
+    for (final item in mfg) {
+      if (item is! Map) continue;
+      final id = item['companyId'];
+      if (id is num &&
+          (id.toInt() == 0x08AA ||
+              id.toInt() == 0xAA08 ||
+              id.toInt() == 0xAAF7)) {
+        return true;
+      }
+      final data = item['data'];
+      if (data is List &&
+          data.isNotEmpty &&
+          data.first is num &&
+          const {0x15, 0x17, 0x19, 0x20}.contains(data.first.toInt()) &&
+          !(id is num && id.toInt() != 0)) {
+        return true;
+      }
+    }
+  }
   final name = (dev['name'] ?? '').toString().toLowerCase();
   const names = ['dji', 'osmo', 'action 4', 'action 5', 'action4', 'action5',
     'xtraedgepro', 'nano'];

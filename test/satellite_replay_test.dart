@@ -4,6 +4,7 @@
 /// - 高程剖面只在有有效海拔时出现。
 import 'package:drive_track/models.dart';
 import 'package:drive_track/satellite_replay.dart';
+import 'package:drive_track/track_analysis_geo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -63,9 +64,35 @@ void main() {
       ),
     ));
     await tester.pump();
-    // 卫星视图渲染出高程剖面与镜头 chip（验证画面结构，不依赖网络瓦片）。
+    // v1.9.0：画面按钮已全部去掉，只保留高程剖面（读数由外层回放徽标显示）。
     expect(find.textContaining('高程剖面'), findsOneWidget);
-    expect(find.textContaining('轨迹贴合'), findsOneWidget);
+    expect(find.textContaining('轨迹贴合'), findsNothing);
+    expect(find.textContaining('镜头跟车'), findsNothing);
+  });
+
+  test('固定底图运镜：自动缩放随速度单调递增且有上下限', () {
+    expect(satReplayAutoZoom(0, 0, 100), closeTo(1.0, 1e-9));
+    expect(satReplayAutoZoom(100, 0, 100), closeTo(1.28, 1e-9));
+    expect(satReplayAutoZoom(50, 0, 100), greaterThan(satReplayAutoZoom(20, 0, 100)));
+    // 无效速度不推拉。
+    expect(satReplayAutoZoom(double.nan, 0, 100), 1.0);
+    // 镜头锚点：跟随把车放画面中心偏下，全览不平移。
+    final size = Size(400, 300);
+    final follow = satReplayAnchorOffset(
+      camera: SatReplayCamera.follow,
+      smoothCar: const Offset(100, 100),
+      size: size,
+    );
+    expect(follow.dx, 100); // 400/2 - 100
+    expect(follow.dy, closeTo(74, 1e-9)); // 300*0.58 - 100
+    expect(
+      satReplayAnchorOffset(
+        camera: SatReplayCamera.overview,
+        smoothCar: const Offset(100, 100),
+        size: size,
+      ),
+      Offset.zero,
+    );
   });
 
   test('altValid=false 的点不参与高程剖面', () {
@@ -75,5 +102,82 @@ void main() {
     ];
     final valid = noAlt.where((p) => p.altValid).toList();
     expect(valid.length, 0);
+  });
+
+  group('清晰度策略：按物理像素抬瓦片级别', () {
+    test('dpr=1 且未放大时不抬级', () {
+      expect(satReplayZoomBoost(devicePixelRatio: 1, magnification: 1), 0);
+    });
+
+    test('手机 dpr=3 抬 1 级；再放大 2x 抬 2 级', () {
+      expect(satReplayZoomBoost(devicePixelRatio: 3, magnification: 1), 1);
+      expect(satReplayZoomBoost(devicePixelRatio: 3, magnification: 2), 2);
+    });
+
+    test('抬级有上限；非法输入不抬级也不抛错', () {
+      expect(satReplayZoomBoost(devicePixelRatio: 3, magnification: 4), 3);
+      expect(
+        satReplayZoomBoost(
+          devicePixelRatio: double.nan,
+          magnification: double.nan,
+        ),
+        0,
+      );
+      expect(satReplayZoomBoost(devicePixelRatio: 0, magnification: 1), 0);
+    });
+
+    test('长窄路线抬级确实提高瓦片级别，且不超源上限', () {
+      // 6km × 0.2km 的东向直线：基准级别被"长边塞进画布"拉到很低。
+      const bounds = (
+        minLat: 30.0,
+        maxLat: 30.002,
+        minLon: 120.0,
+        maxLon: 120.06,
+      );
+      final base = analysisGeoZoom(
+        bounds: bounds,
+        widthPx: 320,
+        heightPx: 320,
+        maxZoom: 19,
+      );
+      final boosted = analysisGeoZoom(
+        bounds: bounds,
+        widthPx: 320,
+        heightPx: 320,
+        maxZoom: 19,
+        extraZoom: 3,
+      );
+      expect(boosted, greaterThan(base), reason: '抬级必须真的提高级别');
+      expect(
+        analysisGeoZoom(
+          bounds: bounds,
+          widthPx: 320,
+          heightPx: 320,
+          maxZoom: 15,
+          extraZoom: 3,
+        ),
+        15,
+        reason: '不得越过地图源上限（高德 z17 / 谷歌 z19）',
+      );
+    });
+
+    test('extraZoom 默认 0 时与旧行为一致', () {
+      const bounds = (
+        minLat: 30.0,
+        maxLat: 30.002,
+        minLon: 120.0,
+        maxLon: 120.06,
+      );
+      expect(
+        analysisGeoZoom(
+          bounds: bounds,
+          widthPx: 320,
+          heightPx: 320,
+          maxZoom: 19,
+          extraZoom: 0,
+        ),
+        analysisGeoZoom(bounds: bounds, widthPx: 320, heightPx: 320, maxZoom: 19),
+      );
+    });
   });
 }

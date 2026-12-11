@@ -895,24 +895,48 @@ class _Replay3dViewState extends State<Replay3dView>
                   Positioned(
                     left: 8,
                     top: 8,
-                    child: _ReplayBadge(
-                      key: const ValueKey('replay-3d-readout'),
-                      text: [
+                    child: Row(
+                      children: [
                         if (speedKmh != null)
-                          '${speedKmh.toStringAsFixed(0)} km/h',
-                        if (g != null) '${g.toStringAsFixed(2)} G',
-                      ].join(' · '),
+                          _ReplayBadge(
+                            key: const ValueKey('replay-3d-readout'),
+                            text: '${speedKmh.toStringAsFixed(0)} km/h',
+                          ),
+                        if (g != null) ...[
+                          const SizedBox(width: 4),
+                          _ReplayBadge(text: '${g.toStringAsFixed(2)} G'),
+                        ],
+                      ],
                     ),
                   ),
-                // 右上：视角说明。轮廓小地图已移除，徽标回到右上角。
+                // 画面右下角：唯一保留的全屏入口（其余按钮全部去掉）。
                 Positioned(
-                  right: 8,
-                  top: 8,
-                  child: _ReplayBadge(
-                    text: widget.cinematic && _follow
-                        ? '${_cameraMode.label} · ${_autoDirecting ? "自动" : "手动"}'
-                        : (_follow ? '镜头跟随全览' : '固定全览'),
-                    color: const Color(0xFF22D3EE),
+                  right: 10,
+                  bottom: 10,
+                  child: GestureDetector(
+                    key: const ValueKey('replay-3d-fullscreen-icon'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => showReplay3dFullscreen(
+                      context: context,
+                      points: widget.points,
+                      referencePoints: widget.referencePoints,
+                      currentLapNumber: widget.currentLapNumber,
+                      referenceLapNumber: widget.referenceLapNumber,
+                      currentLapMs: widget.currentLapMs,
+                      referenceLapMs: widget.referenceLapMs,
+                      vehicleMode: widget.vehicleMode,
+                      vehicleStyleKey: widget.vehicleStyleKey,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                      ),
+                      child: const Icon(Icons.fullscreen,
+                          size: 18, color: Colors.white),
+                    ),
                   ),
                 ),
                 // 左下：VS 双轨迹图例。
@@ -992,127 +1016,8 @@ class _Replay3dViewState extends State<Replay3dView>
             ),
           ],
         ),
-        Row(
-          children: [
-            // 速度无效时不显示速度，不编数。
-            if (speedKmh != null)
-              Text(
-                '${speedKmh.toStringAsFixed(0)} km/h',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            if (g != null)
-              Padding(
-                padding: const EdgeInsets.only(left: 10),
-                child: Text(
-                  'G ${g.toStringAsFixed(2)}',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              ),
-            const Spacer(),
-            ChoiceChip(
-              key: const ValueKey('replay-3d-follow'),
-              label: Text(_follow ? '镜头跟随全览' : '固定全览'),
-              selected: _follow,
-              onSelected: (v) => setState(() => _follow = v),
-              visualDensity: VisualDensity.compact,
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          children: [
-            for (final s in ReplaySpeed.values)
-              ChoiceChip(
-                key: ValueKey('replay-3d-speed-${s.label}'),
-                label: Text(s.label),
-                selected: _speed == s,
-                onSelected: (_) => setState(() => _speed = s),
-                visualDensity: VisualDensity.compact,
-              ),
-          ],
-        ),
-        if (widget.cinematic && _follow) ...[
-          const SizedBox(height: 2),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              for (final m in ReplayCameraMode.values)
-                ChoiceChip(
-                  key: ValueKey('replay-3d-camera-${m.name}'),
-                  label: Text(m.label),
-                  selected: !_autoDirecting && _cameraMode == m,
-                  onSelected: (_) {
-                    _autoDirecting = false;
-                    _manualUntilMs =
-                        DateTime.now().millisecondsSinceEpoch + 5000;
-                    _cameraMode = m;
-                    setState(() => _updateCamera(
-                      nowMs: DateTime.now().millisecondsSinceEpoch,
-                      force: true,
-                    ));
-                  },
-                  visualDensity: VisualDensity.compact,
-                ),
-              ChoiceChip(
-                key: const ValueKey('replay-3d-auto-director'),
-                label: const Text('自动运镜'),
-                selected: _autoDirecting,
-                onSelected: (_) => setState(() {
-                  _autoDirecting = !_autoDirecting;
-                  _manualUntilMs = 0;
-                  _manualYaw = 0;
-                  _manualZoom = 1;
-                  _updateCamera(
-                    nowMs: DateTime.now().millisecondsSinceEpoch,
-                    force: true,
-                  );
-                }),
-                visualDensity: VisualDensity.compact,
-              ),
-              ChoiceChip(
-                key: const ValueKey('replay-3d-base-toggle'),
-                label: Text(_satelliteBase ? '卫星底图' : '矢量运镜'),
-                selected: _satelliteBase,
-                onSelected: (_) =>
-                    setState(() => _satelliteBase = !_satelliteBase),
-                visualDensity: VisualDensity.compact,
-              ),
-              if (nativeReplay3dAvailable)
-                ChoiceChip(
-                  key: const ValueKey('replay-3d-native-toggle'),
-                  label: Text(_useNative3d ? 'GPU 真 3D' : '矢量运镜'),
-                  selected: _useNative3d,
-                  onSelected: (_) =>
-                      setState(() => _useNative3d = !_useNative3d),
-                  visualDensity: VisualDensity.compact,
-                ),
-              ActionChip(
-                key: const ValueKey('replay-3d-fullscreen'),
-                label: const Text('全屏沉浸'),
-                avatar: const Icon(Icons.fullscreen, size: 14),
-                onPressed: () => showReplay3dFullscreen(
-                  context: context,
-                  points: widget.points,
-                  referencePoints: widget.referencePoints,
-                  currentLapNumber: widget.currentLapNumber,
-                  referenceLapNumber: widget.referenceLapNumber,
-                  currentLapMs: widget.currentLapMs,
-                  referenceLapMs: widget.referenceLapMs,
-                  vehicleMode: widget.vehicleMode,
-                  vehicleStyleKey: widget.vehicleStyleKey,
-                ),
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-        ],
+        // 按钮全部去掉：倍速/机位/底图/GPU/全屏动作不再占据回放下方。
+        // 倍速固定 1x、镜头自动运镜、卫星底图；全屏保留画面右下角一个图标。
       ],
     );
   }

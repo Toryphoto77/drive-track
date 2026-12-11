@@ -378,22 +378,24 @@ void main() {
       expect(find.byIcon(Icons.play_arrow), findsOneWidget);
     });
 
-    testWidgets('倍速切换：2x 下 600 毫秒即到第 2 点', (tester) async {
+    testWidgets('v1.9.0：倍速按钮已移除，固定 1x 播放不崩', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(body: Replay3dView(points: _eastRun())),
         ),
       );
-      await tester.tap(find.byKey(const ValueKey('replay-3d-speed-2x')));
-      await tester.pump();
+      // 倍速切换按钮随“按钮全去掉”移除，倍速逻辑本身仍由纯函数覆盖。
+      expect(find.byKey(const ValueKey('replay-3d-speed-2x')), findsNothing);
+      expect(find.byKey(const ValueKey('replay-3d-speed-4x')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('replay-3d-play-pause')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 1200));
       expect(find.text('54 km/h'), findsOneWidget);
-      // 4x chip 同样可点，不崩。
-      await tester.tap(find.byKey(const ValueKey('replay-3d-speed-4x')));
-      await tester.pump();
-      expect(find.text('54 km/h'), findsOneWidget);
+      // 全屏图标是画面唯一按钮。
+      expect(
+        find.byKey(const ValueKey('replay-3d-fullscreen-icon')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('拖动 Slider 后位置跟随（速度与时间都变）', (tester) async {
@@ -468,7 +470,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('36 km/h'), findsOneWidget);
-      expect(find.textContaining('镜头跟随全览'), findsWidgets);
+      expect(
+        find.byKey(const ValueKey('replay-3d-fullscreen-icon')),
+        findsOneWidget,
+      );
       await Scrollable.ensureVisible(
         tester.element(find.byKey(const ValueKey('analysis-map-satellite'))),
         alignment: 0.5,

@@ -84,4 +84,25 @@ void main() {
     expect(timelineElapsedMs(const []), isEmpty);
     expect(timelineValues(TimelineSeries.speed, const []), isEmpty);
   });
+
+  test('手势缩放时间窗：scale=1 全程，<1 放大且焦点跟随、不越界', () {
+    final full = timelineVisibleRange(totalMs: 10000, scale: 1.0);
+    expect(full.startMs, 0);
+    expect(full.endMs, 10000);
+
+    // 放大到 20%，焦点在 80% 时窗口贴右边界，不越界。
+    final zoom = timelineVisibleRange(
+      totalMs: 10000,
+      scale: 0.2,
+      focalFrac: 0.8,
+    );
+    expect(zoom.endMs - zoom.startMs, closeTo(2000, 1));
+    expect(zoom.startMs, greaterThanOrEqualTo(0));
+    expect(zoom.endMs, lessThanOrEqualTo(10000));
+
+    // 极小 scale 也不会出现负起点或零宽窗口。
+    final tiny = timelineVisibleRange(totalMs: 1000, scale: 0.01, focalFrac: 0.0);
+    expect(tiny.startMs, 0);
+    expect(tiny.endMs, greaterThan(tiny.startMs));
+  });
 }

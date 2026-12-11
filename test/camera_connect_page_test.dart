@@ -139,6 +139,46 @@ void main() {
       );
     });
 
+    test('DJI 遥控器模式靠厂商数据识别（无可读名字也能进候选列表）', () {
+      // 竞品连的是大疆 BLE 遥控器模式，不是相机 Wi-Fi（热点不开放给第三方）。
+      // 广播名可能为空/奇怪，但厂商数据一定带 DJI company id。
+      for (final id in [0x08AA, 0xAA08, 0xAAF7]) {
+        final cam = ScannedCamera.fromScan({
+          'address': 'AA:BB:CC:DD:EE:F0',
+          'name': '',
+          'rssi': -52,
+          'serviceUuids': <String>[],
+          'manufacturerData': [
+            {'companyId': id, 'data': [0x15, 0, 0, 1, 2, 3, 4, 5, 3]},
+          ],
+        });
+        expect(cam.brand, CameraBrand.dji, reason: 'companyId=$id');
+        expect(cameraBrandIsGuideOnly(cam.brand), isFalse);
+      }
+      // Xtra Edge Pro 用型号字节 0x15 而非 DJI 官方 id 也能识别。
+      expect(
+        identifyCameraBrand({
+          'name': 'unknown remote',
+          'serviceUuids': <String>[],
+          'manufacturerData': [
+            {'companyId': 0xAAF7, 'data': [0x15, 0, 0]},
+          ],
+        }),
+        CameraBrand.dji,
+      );
+      // 无关厂商数据不应误伤。
+      expect(
+        identifyCameraBrand({
+          'name': 'AirPods',
+          'serviceUuids': <String>[],
+          'manufacturerData': [
+            {'companyId': 0x004C, 'data': [0x15, 0, 0]},
+          ],
+        }),
+        CameraBrand.unknown,
+      );
+    });
+
     test('unrecognized device is unknown and never a camera', () {
       expect(
         identifyCameraBrand({

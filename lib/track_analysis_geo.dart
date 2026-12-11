@@ -52,11 +52,16 @@ GeoBounds? analysisGeoBounds(List<({double lat, double lon})> points) {
 
 /// 按画布尺寸与轨迹范围选瓦片缩放：米/像素取横/纵两向中较粗者，
 /// 再按 [satelliteMaxTiles] 上限自动降级（超 64 张降一级重算）。
+///
+/// [extraZoom]（v1.9.0 清晰度策略）：在基准级别上再抬高几级，**且仍受
+/// 瓦片预算与 [maxZoom] 约束**（抬到超预算就逐级退回）。默认 0 时行为
+/// 与旧实现逐位一致，老调用方 / 老测试不受影响。
 int analysisGeoZoom({
   required GeoBounds bounds,
   required double widthPx,
   required double heightPx,
   int maxZoom = satelliteMaxZoom,
+  int extraZoom = 0,
 }) {
   if (widthPx <= 0 || heightPx <= 0) return satelliteMinZoom;
   final midLat = (bounds.minLat + bounds.maxLat) / 2;
@@ -80,7 +85,48 @@ int analysisGeoZoom({
     if (count <= satelliteMaxTiles) break;
     zoom--;
   }
+  if (extraZoom > 0) {
+    var boosted = (zoom + extraZoom).clamp(satelliteMinZoom, maxZoom);
+    while (boosted > zoom) {
+      final r = satelliteTileRange(
+        minLat: bounds.minLat,
+        maxLat: bounds.maxLat,
+        minLon: bounds.minLon,
+        maxLon: bounds.maxLon,
+        zoom: boosted,
+      );
+      final count = (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1);
+      if (count <= satelliteMaxTiles) break;
+      boosted--;
+    }
+    zoom = boosted;
+  }
   return zoom;
+}
+
+/// 清晰度策略：按设备像素比与当前放大倍率，算出应在基准瓦片级别上
+/// 抬高几级（0–[maxBoost]）。
+///
+/// 为什么必须抬级而不是放大图片：基准级别是按「整条轨迹塞进画布」
+/// 选的，长而窄的路线（点对点山路、直线加速）会被算到很低的级别；
+/// 手机 dpr 普遍 2.5–3.5，屏幕物理像素密度高于瓦片分辨率时，整幅
+/// 影像就是被拉伸的模糊图。双指放大 / 镜头推拉只是把同一张低级别图
+/// 再放大，越放越糊。抬级让瓦片原分辨率重新对齐物理像素，才是真清晰。
+///
+/// 纯函数，便于单测；非法输入不放大（返回 0），不抛错。
+int satReplayZoomBoost({
+  required double devicePixelRatio,
+  required double magnification,
+  int maxBoost = 3,
+}) {
+  final dp = devicePixelRatio.isFinite && devicePixelRatio > 0
+      ? devicePixelRatio
+      : 1.0;
+  final m = magnification.isFinite && magnification > 0 ? magnification : 1.0;
+  if (maxBoost <= 0) return 0;
+  final levels = math.log(dp * m) / math.ln2;
+  if (!levels.isFinite || levels < 0.5) return 0;
+  return levels.floor().clamp(0, maxBoost);
 }
 
 /// 地理投影：把经纬度落到画布屏幕坐标（等比缩放、居中）。

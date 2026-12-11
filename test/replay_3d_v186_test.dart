@@ -95,19 +95,20 @@ void main() {
       // v1.8.7：右上角赛道轮廓小地图已移除（遮挡画面信息）。
       expect(find.textContaining('赛道轮廓'), findsNothing);
       expect(find.textContaining('第三人称'), findsNothing);
-      expect(find.textContaining('镜头跟随全览'), findsWidgets);
+      // v1.9.0：回放下方按钮已全部移除，只留画面右下角一个全屏图标。
+      expect(find.byKey(const ValueKey('replay-3d-fullscreen-icon')), findsOneWidget);
+      expect(find.byKey(const ValueKey('replay-3d-follow')), findsNothing);
+      expect(find.byKey(const ValueKey('replay-3d-base-toggle')), findsNothing);
     });
 
-    testWidgets('切到固定全览同样渲染不抛错且无卫星字样', (tester) async {
+    testWidgets('回放没有其他模式切换按钮（镜头自动运镜）', (tester) async {
       await tester.pumpWidget(wrap(Replay3dView(points: _curvy())));
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('replay-3d-follow')));
-      await tester.pump();
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('固定全览'), findsWidgets);
-      // 回放内部不再出现"卫星"或"赛道轮廓"字样。
-      expect(find.textContaining('卫星'), findsNothing);
-      expect(find.textContaining('赛道轮廓'), findsNothing);
+      expect(find.byKey(const ValueKey('replay-3d-follow')), findsNothing);
+      expect(find.byKey(const ValueKey('replay-3d-auto-director')), findsNothing);
+      expect(find.byKey(const ValueKey('replay-3d-camera-side')), findsNothing);
+      expect(find.byKey(const ValueKey('replay-3d-fullscreen-icon')), findsOneWidget);
     });
 
     testWidgets('弯道轨迹播放推进不抛错', (tester) async {
