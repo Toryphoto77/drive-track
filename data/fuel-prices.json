@@ -1,8 +1,8 @@
 {
-  "publishDate": "2026-11-27",
+  "publishDate": "2026-12-11",
   "source": "金投网油价数据中心（各地发改委最高零售限价）",
   "sourceUrl": "https://datacenter.cngold.org/city_oil/all_price_by_year/",
-  "generatedAt": "2026-12-10T23:19:33+08:00",
+  "generatedAt": "2026-12-11T16:21:14+08:00",
   "provinces": [
     {
       "province": "上海",
