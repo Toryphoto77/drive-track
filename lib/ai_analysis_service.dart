@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'native.dart';
+import 'models.dart';
 
 /// AI 分析配置：OpenAI 兼容接口。
 ///
@@ -481,4 +482,139 @@ class AiAnalysisService {
   }
 
   void close() => _client.close(force: true);
+}
+
+/// 从本页实测数据构造 AI facts JSON（纯函数，可单测）。
+///
+/// 只写入实测事实：会话圈数/最佳圈、分析圈与参照圈的时间和速度极值、
+/// 相对速度差、有效弯角（按速度谷值）。缺失通道写 null，绝不编数。
+/// 传给 [localAnalysis]（端侧）或 [AiAnalysisService.analyze]（用户主动开启的云端）。
+String buildAiFacts({
+  required String mode,
+  String track = '',
+  required int lapCount,
+  required int bestLapMs,
+  required List<TrackPoint> analyzedPoints,
+  int? analyzedLapNumber,
+  required int analyzedDurationMs,
+  List<TrackPoint>? referencePoints,
+  int? referenceLapNumber,
+  int? referenceDurationMs,
+}) {
+  double maxKmhOf(List<TrackPoint> p) {
+    var m = 0.0;
+    for (final x in p) {
+      final v = x.speed * 3.6;
+      if (v.isFinite && v > m) m = v;
+    }
+    return m;
+  }
+
+  double avgKmhOf(List<TrackPoint> p) {
+    if (p.isEmpty) return 0;
+    var sum = 0.0, n = 0;
+    for (final x in p) {
+      final v = x.speed * 3.6;
+      if (v.isFinite && v >= 0) {
+        sum += v;
+        n++;
+      }
+    }
+    return n > 0 ? sum / n : 0;
+  }
+
+  double absMaxG(List<TrackPoint> p, bool lateral) {
+    var m = 0.0;
+    for (final x in p) {
+      if (!x.calibrated) continue;
+      final g = lateral ? x.latG.abs() : -x.longG; // 制动 G 取正值
+      if (g.isFinite && g > m) m = g;
+    }
+    return m;
+  }
+
+  final analyzed = <String, dynamic>{
+    'number': analyzedLapNumber,
+    'durationMs': analyzedDurationMs,
+    'maxSpeedKmh': maxKmhOf(analyzedPoints),
+    'avgSpeedKmh': avgKmhOf(analyzedPoints),
+    'maxLateralG': absMaxG(analyzedPoints, true),
+    'maxBrakeG': absMaxG(analyzedPoints, false),
+  };
+  Map<String, dynamic>? ref;
+  Map<String, dynamic>? delta;
+  if (referencePoints != null && referencePoints.length >= 2) {
+    ref = {
+      'number': referenceLapNumber,
+      'durationMs': referenceDurationMs,
+      'maxSpeedKmh': maxKmhOf(referencePoints),
+      'avgSpeedKmh': avgKmhOf(referencePoints),
+    };
+    // 按归一化位置插值比较速度差（同距离口径）。
+    var sum = 0.0, n = 0, maxGain = 0.0, maxLoss = 0.0;
+    double gainAt = 0, lossAt = 0;
+    final refLen = referencePoints.length;
+    for (var i = 0; i < analyzedPoints.length; i++) {
+      final j = (i / analyzedPoints.length * refLen).floor().clamp(0, refLen - 1);
+      final d = analyzedPoints[i].speed * 3.6 - referencePoints[j].speed * 3.6;
+      if (!d.isFinite) continue;
+      sum += d;
+      n++;
+      final pct = i / analyzedPoints.length * 100;
+      if (d > maxGain) {
+        maxGain = d;
+        gainAt = pct;
+      }
+      if (d < maxLoss) {
+        maxLoss = d;
+        lossAt = pct;
+      }
+    }
+    delta = {
+      'avgDeltaKmh': n > 0 ? sum / n : null,
+      'maxGainKmh': maxGain,
+      'maxGainAtPercent': gainAt,
+      'maxLossKmh': maxLoss,
+      'maxLossAtPercent': lossAt,
+    };
+  }
+
+  // 速度谷值近似弯角：低于邻域且速度有效，取最慢的若干处。
+  final corners = <Map<String, dynamic>>[];
+  const window = 4;
+  for (var i = window; i < analyzedPoints.length - window; i++) {
+    final v = analyzedPoints[i].speed * 3.6;
+    if (!v.isFinite) continue;
+    var isMin = true;
+    for (var k = i - window; k <= i + window; k++) {
+      if (k == i) continue;
+      final kv = analyzedPoints[k].speed * 3.6;
+      if (kv.isFinite && kv < v) {
+        isMin = false;
+        break;
+      }
+    }
+    if (!isMin) continue;
+    var exitK = v;
+    for (var k = i; k < analyzedPoints.length && k < i + window * 3; k++) {
+      final kv = analyzedPoints[k].speed * 3.6;
+      if (kv.isFinite && kv > exitK) exitK = kv;
+    }
+    corners.add({
+      'index': corners.length + 1,
+      'minKmh': v,
+      'exitKmh': exitK,
+    });
+  }
+  corners.sort((a, b) => (a['minKmh'] as double).compareTo(b['minKmh'] as double));
+
+  return jsonEncode({
+    'track': track,
+    'mode': mode,
+    'session': {'lapCount': lapCount, 'bestLapMs': bestLapMs},
+    'analyzedLap': analyzed,
+    if (ref != null) 'referenceLap': ref,
+    if (delta != null) 'speedDelta': delta,
+    'corners': corners.take(12).toList(),
+  });
 }

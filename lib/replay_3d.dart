@@ -35,6 +35,7 @@ import 'replay_camera.dart';
 import 'replay_cinematic.dart';
 import 'replay_geometry.dart';
 import 'replay_scene.dart';
+import 'satellite_replay.dart';
 import 'satellite_tiles.dart';
 import 'track_analysis_geo.dart';
 import 'vehicle_markers.dart';
@@ -251,6 +252,9 @@ class _Replay3dViewState extends State<Replay3dView>
   ReplayCameraMode _cameraMode = ReplayCameraMode.chase;
   bool _autoDirecting = true;
   bool _useNative3d = false;
+  /// 底图模式：true = 卫星底图回放（轨迹贴合真实道路，默认）；
+  /// false = 旧版纯矢量伪 3D 运镜（深色网格，弱网/偏好时可选）。
+  bool _satelliteBase = true;
   int _manualUntilMs = 0;
   double _manualYaw = 0;
   double _manualZoom = 1;
@@ -656,6 +660,32 @@ class _Replay3dViewState extends State<Replay3dView>
                               VehicleMarkerSelection().keyFor(
                                 widget.vehicleMode,
                               );
+                          // 卫星底图回放：GPS 轨迹压在真实卫星影像上，车模贴
+                          // 真实轨迹点（修复横躺/比例错误），高程剖面融入画面。
+                          // 复用本控件的播放引擎/进度条/倍速，只换画面渲染。
+                          if (_satelliteBase) {
+                            final styleKeySat =
+                                widget.vehicleStyleKey ??
+                                VehicleMarkerSelection().keyFor(
+                                  widget.vehicleMode,
+                                );
+                            return SatelliteReplayView(
+                              key: const ValueKey('replay-3d-satellite'),
+                              points: widget.points,
+                              referencePoints: widget.referencePoints,
+                              height: widget.height,
+                              elapsedMs: _elapsedMs,
+                              totalMs: _totalMs,
+                              vehicleMode: widget.vehicleMode,
+                              vehicleStyleKey: styleKeySat,
+                              showElevation: true,
+                              onSeekMs: (ms) {
+                                setState(() => _elapsedMs =
+                                    ms.clamp(0, _totalMs));
+                                _emitPosition();
+                              },
+                            );
+                          }
                           return GestureDetector(
                             key: const ValueKey('replay-3d-cinematic'),
                             behavior: HitTestBehavior.opaque,
@@ -1044,6 +1074,14 @@ class _Replay3dViewState extends State<Replay3dView>
                     force: true,
                   );
                 }),
+                visualDensity: VisualDensity.compact,
+              ),
+              ChoiceChip(
+                key: const ValueKey('replay-3d-base-toggle'),
+                label: Text(_satelliteBase ? '卫星底图' : '矢量运镜'),
+                selected: _satelliteBase,
+                onSelected: (_) =>
+                    setState(() => _satelliteBase = !_satelliteBase),
                 visualDensity: VisualDensity.compact,
               ),
               if (nativeReplay3dAvailable)

@@ -35,6 +35,12 @@ List<TrackPoint> _track() => [
     _pt(13000 + i * 1000, 31.3 + i * 0.0004, 31.3044 + i * 0.0002, (60 - i).toDouble()),
 ];
 
+/// 默认底图已是卫星回放；切到矢量运镜画笔再断言旧版交互。
+Future<void> _switchToVector(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('replay-3d-base-toggle')));
+  await tester.pump();
+}
+
 void main() {
   testWidgets('默认启用交互式运镜与全览小地图', (tester) async {
     await tester.pumpWidget(
@@ -47,6 +53,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: Replay3dView(points: _track()))),
     );
+    // 默认卫星底图回放；切到矢量运镜验证旧版画笔与小地图仍在。
+    expect(find.byKey(const ValueKey('replay-3d-satellite')), findsOneWidget);
+    await _switchToVector(tester);
     expect(find.byKey(const ValueKey('replay-3d-cinematic')), findsOneWidget);
     expect(find.byKey(const ValueKey('replay-3d-minimap')), findsOneWidget);
     expect(
@@ -78,6 +87,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: Replay3dView(points: _track()))),
     );
+    await _switchToVector(tester);
     final mini = find.byKey(const ValueKey('replay-3d-minimap'));
     final before = tester
         .widget<Slider>(find.byKey(const ValueKey('replay-3d-slider')))

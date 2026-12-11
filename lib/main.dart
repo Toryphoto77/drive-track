@@ -1720,7 +1720,12 @@ class _HomePageState extends State<HomePage>
             final staleReplay = lastMs > 0 && sampleMs + 1500 < lastMs;
             if (staleReplay) return;
             _lastInjectedExternalFix = fix;
-            _externalFixController.add(fix);
+            // dispose 时 _bleDataSub.cancel() 是异步的，队列里可能还有在途
+            // 事件正在投递；此时 controller 已 close，再 add 会抛
+            // "Bad state: Cannot add new events after calling close"。守住。
+            if (!_externalFixController.isClosed) {
+              _externalFixController.add(fix);
+            }
             _blediyActive = true;
             final speedValid = fix.speedMps != null;
             await _handleAutoStartFix(
@@ -1766,7 +1771,12 @@ class _HomePageState extends State<HomePage>
             final staleReplay = lastMs > 0 && sampleMs + 1500 < lastMs;
             if (staleReplay) return;
             _lastInjectedExternalFix = fix;
-            _externalFixController.add(fix);
+            // dispose 时 _bleDataSub.cancel() 是异步的，队列里可能还有在途
+            // 事件正在投递；此时 controller 已 close，再 add 会抛
+            // "Bad state: Cannot add new events after calling close"。守住。
+            if (!_externalFixController.isClosed) {
+              _externalFixController.add(fix);
+            }
             _blediyActive = true;
             final speedValid = fix.speedMps != null;
             await _handleAutoStartFix(

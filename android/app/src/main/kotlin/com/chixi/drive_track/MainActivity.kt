@@ -226,10 +226,23 @@ class TrackService : Service(), LocationListener {
             // Android 12+ 后台启动 / Android 14+ 缺定位型 FGS 权限都会
             // 在这里抛异常；服务内抛出的异常若不管同样是 FATAL。
             CrashLogger.log("TrackService.startForeground", e)
-            recordingActive = false
-            setRecordingFlag(false)
-            stopSelf()
-            return START_NOT_STICKY
+            // Android 16(targetSdk 36)：app 处于后台或无豁免时，带 location
+            // type 的 startForeground 会抛 SecurityException。降级为不带 type
+            // 的普通前台服务再试一次——通知仍在、录制不中断，定位靠已授予的
+            // 普通权限照常采集，只是放弃"声明为定位型 FGS"这一层优先级。
+            val fallbackOk = try {
+                startForeground(1, buildNotification())
+                true
+            } catch (e2: Exception) {
+                CrashLogger.log("TrackService.startForeground.fallback", e2)
+                false
+            }
+            if (!fallbackOk) {
+                recordingActive = false
+                setRecordingFlag(false)
+                stopSelf()
+                return START_NOT_STICKY
+            }
         }
         recordingActive = true
         runningInstance = this
@@ -2266,7 +2279,14 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                     // 证书锁定（TOFU）：只认云端网关域名，变更只上报不阻断。
                     "checkCloudCertPin" -> {
                         val host = call.argument<String>("host") ?: ""
-                        result.success(checkCloudCertPin(host))
+                        // MethodChannel 回调默认跑在主线程；checkCloudCertPin
+                        // 内含 HttpsURLConnection.connect() 的 DNS 解析，主线程
+                        // 网络会触发 NetworkOnMainThreadException（日志中反复
+                        // 出现）。丢到单线程池，完成后回主线程交付结果。
+                        Thread {
+                            val out = checkCloudCertPin(host)
+                            mainHandler.post { result.success(out) }
+                        }.start()
                     }
                     else -> result.notImplemented()
                 }

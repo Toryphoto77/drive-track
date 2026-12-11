@@ -103,6 +103,42 @@ void main() {
       );
     });
 
+    test('Action 5 Pro 广播名 XtraEdgePro-XXXX 识别为 DJI 并进候选列表', () {
+      // 回归：Action 5 Pro 的 BLE 广播名是 XtraEdgePro-XXXX（与 Wi-Fi SSID
+      // 同名），不含 osmo/action 字样。识别表里缺这个关键词时会被判 unknown，
+      // 又被 _cameras 过滤，导致开机扫描根本看不到相机。
+      for (final name in [
+        'XtraEdgePro-2DCA16',
+        'XTRAEdgepro-1234',
+        'xtraedgepro abcd',
+        'Xtra Edge Pro',
+      ]) {
+        final cam = ScannedCamera.fromScan({
+          'address': 'AA:BB:CC:DD:EE:9A',
+          'name': name,
+          'rssi': -48,
+          'serviceUuids': <String>[],
+        });
+        expect(cam.brand, CameraBrand.dji, reason: name);
+        expect(
+          cam.brand != CameraBrand.unknown || looksLikeActionCamera(cam.name),
+          isTrue,
+          reason: '$name 必须能进相机候选列表',
+        );
+        // 识别为 DJI 后走 BLE 直连，不再落向导页。
+        expect(cameraBrandIsGuideOnly(cam.brand), isFalse);
+      }
+      // 仍不能误伤无关设备。
+      expect(
+        identifyCameraBrand({
+          'address': 'AA:BB:CC:DD:EE:9B',
+          'name': 'XtraEdge headphones',
+          'serviceUuids': <String>[],
+        }),
+        CameraBrand.unknown,
+      );
+    });
+
     test('unrecognized device is unknown and never a camera', () {
       expect(
         identifyCameraBrand({

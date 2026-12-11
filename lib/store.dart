@@ -17,6 +17,7 @@ import 'public_trip.dart';
 import 'trip_storage.dart';
 import 'track_timing.dart';
 import 'vehicle_profile.dart';
+import 'video_lap_link.dart';
 
 /// XML 文本节点转义：赛道名 / 模式名进入 GPX 前必须转义。
 String _xmlEscape(String s) => s
@@ -1182,8 +1183,29 @@ class Store {
       ..writeln('Log Rate (Hz) : ${logRate.toStringAsFixed(2)}')
       ..writeln(
         'UTC Date Started : ${ddmmyyyy(start)} ${two(start.hour)}:${two(start.minute)}:${two(start.second)}',
-      )
-      ..writeln();
+      );
+    // v1.9.0：VBO 带入视频关联信息，写入 [comments]（ASCII，旧工具按
+    // ANSI 读取也不乱码；Circuit Tools/RaceChrono 会忽略注释段，不改标准列）。
+    // 每段的行程时间轴起点与 video_lap_link 同口径，便于外部工具把视频
+    // 与这一份数据对齐回放。
+    final videoSpans = videoSegmentSpans(trip);
+    if (videoSpans.isNotEmpty) {
+      b.writeln('Video Segments : ${videoSpans.length}');
+      for (final sp in videoSpans) {
+        final raw = trip.videoPaths.length > sp.index
+            ? trip.videoPaths[sp.index].split(RegExp(r'[\\/]')).last
+            : 'segment_${sp.index}';
+        // 文件名可能含中文/空格：只保留 ASCII 可打印字符，避免 ANSI 乱码。
+        final asciiName = raw
+            .replaceAll(RegExp(r'[^\x20-\x7E]'), '_')
+            .replaceAll(' ', '_');
+        b.writeln(
+          'Video $asciiName : start=${sp.offsetMs}ms '
+          '${sp.estimated ? "(estimated)" : "(from filename)"}',
+        );
+      }
+    }
+    b.writeln();
     if (gateLine != null || splitLines.isNotEmpty) {
       b.writeln('[laptiming]');
       if (gateLine != null) b.writeln(gateLine);

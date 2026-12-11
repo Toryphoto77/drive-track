@@ -223,6 +223,38 @@ void main() {
       expect(data.sourceLabel, '实测自动分段');
     });
 
+    test('赛道包固定 N 段自动生成 N-1 个门（可变段数）', () {
+      final pts = twoLapsWithPeaks();
+      for (final n in [2, 3, 6, 10]) {
+        final r = autoFixedSectors(pts, sectorCount: n);
+        expect(r, isNotNull, reason: 'sectorCount=$n');
+        expect(r!.gates.length, n - 1);
+        var prev = 0.0;
+        for (final g in r.gates) {
+          expect(g.fraction, greaterThan(prev));
+          expect(g.fraction, lessThan(1.0));
+          prev = g.fraction;
+        }
+      }
+      expect(autoFixedSectors(pts, sectorCount: 1), isNull);
+      expect(autoFixedSectors(pts, sectorCount: 100), isNull);
+    });
+
+    test('VBO 注释段带入视频关联信息（不破坏标准列）', () {
+      final pts = twoLapsWithPeaks();
+      final trip = tripOf(pts, track: true, laps: twoLapsJson()).copyWith(
+        videoPaths: const ['/videos/trip_60000.mp4', '/videos/trip_180000.mp4'],
+      );
+      final vbo = Store().toVbo(trip, trimmed: false);
+      expect(vbo, contains('Video Segments : 2'));
+      expect(vbo, contains('Video trip_60000.mp4 : start=60000ms'));
+      expect(vbo, contains('Video trip_180000.mp4 : start=180000ms'));
+      // 标准段仍在，未因注释改动被破坏。
+      expect(vbo, contains('[column names]'));
+      expect(vbo, contains('velocity kmh'));
+      expect(vbo, contains('[data]'));
+    });
+
     test('VBO 写入 Split 门，格式与 Start 门一致', () {
       final pts = twoLapsWithPeaks();
       final vbo = Store().toVbo(

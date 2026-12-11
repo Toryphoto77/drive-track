@@ -100,6 +100,11 @@ CameraBrand identifyCameraBrand(Map<String, dynamic> dev) {
     'action5',
     'action6',
     'nano',
+    // Action 5 Pro 的 BLE 广播名不走 OSMO/ACTION 系列，而是
+    // "XtraEdgePro-XXXX"（与它的 Wi-Fi SSID 同名）。缺这个关键词会被
+    // 当成未知品牌，在 _cameras 里被过滤掉——扫描列表里根本看不到相机。
+    'xtraedgepro',
+    'xtra edge',
   ];
   if (dji.any(name.contains)) return CameraBrand.dji;
   // 广播名为空时，FFF0 服务是 DJI 运动相机的可靠补充特征。
@@ -120,6 +125,8 @@ bool looksLikeActionCamera(String name) {
     'insta',
     'osmo',
     'action',
+    'xtraedgepro',
+    'xtra edge',
     'sjcam',
     'akas',
     ' yi ',

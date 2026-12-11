@@ -427,3 +427,101 @@ int _indexAtFraction(List<TrackPoint> points, int start, double fraction) {
     tangent: TrackDirection(dx / len, dy / len),
   );
 }
+
+/// 固定 N 段自动分段（对齐 Race Technology 的「fixed number of sectors」策略）。
+///
+/// 与 [autoMaxSpeedSplits] 互补：后者需要多圈速度峰聚类，本函数只需要一条
+/// 代表性单圈走线，就能生成 N-1 个分段门（N 取 2–99）。默认会把门从等距位置
+/// 轻微挪开弯心（弯心处切分段对看数据没帮助），挪动幅度不超过相邻间距的 20%，
+/// 保证段长大致均匀。用于赛道资源包预置分段——不再要求用户手动分段。
+///
+/// [points] 应为单圈实测点（时间递增）。返回 N-1 个 [AutoSectorGate]，
+/// fraction ∈ (0,1)。点数不足或 N 越界时返回 null。
+AutoSectorResult? autoFixedSectors(
+  List<TrackPoint> points, {
+  required int sectorCount,
+  double apexAvoidFraction = 0.2,
+}) {
+  if (sectorCount < 2 || sectorCount > 99) return null;
+  if (points.length < 12) return null;
+  final n = sectorCount - 1; // 门数
+  final lens = _buildSectorPathLengths(points);
+  if (lens.last <= 0) return null;
+  final gates = <AutoSectorGate>[];
+  for (var g = 1; g <= n; g++) {
+    var f = g / sectorCount;
+    // 曲率大的地方（弯心）向后挪一点，避免把门切在最需要连续看数据的弯里。
+    final idx0 = _indexAtFractionOf(points, f, lens);
+    final curve = _localCurvature(points, idx0);
+    if (curve > 0.25) {
+      final shift = (1.0 / sectorCount) * apexAvoidFraction.clamp(0.0, 0.45);
+      f = (f + shift).clamp(0.02, 0.98);
+    }
+    final idx = _indexAtFractionOf(points, f, lens);
+    final gate = _gateAt(points, idx);
+    if (gate == null) return null;
+    gates.add(AutoSectorGate(
+      fraction: f,
+      point: gate.point,
+      tangent: gate.tangent,
+      gateWidthM: 12,
+      label: 'S${g + 1}',
+    ));
+  }
+  return AutoSectorResult(
+    gates: gates,
+    confidence: 1.0,
+    note: '赛道包固定 $sectorCount 段（避开弯心）',
+  );
+}
+
+int _indexAtFractionOf(List<TrackPoint> pts, double fraction, List<double> lens) {
+  if (pts.isEmpty) return 0;
+  final f = fraction.clamp(0.0, 1.0);
+  final target = lens.last * f;
+  var lo = 0, hi = lens.length - 1;
+  while (lo < hi) {
+    final mid = (lo + hi + 1) >> 1;
+    if (lens[mid] <= target) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return lo;
+}
+
+// 单圈路径累计长度（供固定 N 段等距取门）。
+List<double> _buildSectorPathLengths(List<TrackPoint> pts) {
+  final lens = List<double>.filled(pts.length, 0);
+  for (var i = 1; i < pts.length; i++) {
+    final dx = (pts[i].lon - pts[i - 1].lon) *
+        111320 *
+        math.cos(pts[i].lat * math.pi / 180);
+    final dy = (pts[i].lat - pts[i - 1].lat) * 110540;
+    lens[i] = lens[i - 1] + math.sqrt(dx * dx + dy * dy);
+  }
+  return lens;
+}
+
+/// 该点附近的转角强度（度/米），用于判定弯心。
+double _localCurvature(List<TrackPoint> pts, int i) {
+  if (i < 1 || i >= pts.length - 1) return 0;
+  final a = pts[i - 1], b = pts[i], c = pts[i + 1];
+  final b1 = math.atan2(
+    (b.lat - a.lat) * 110540,
+    (b.lon - a.lon) * 111320 * math.cos(b.lat * math.pi / 180),
+  );
+  final b2 = math.atan2(
+    (c.lat - b.lat) * 110540,
+    (c.lon - b.lon) * 111320 * math.cos(c.lat * math.pi / 180),
+  );
+  var d = (b2 - b1).abs();
+  if (d > math.pi) d = 2 * math.pi - d;
+  final segM = math.sqrt(
+    math.pow((b.lon - a.lon) * 111320 * math.cos(b.lat * math.pi / 180), 2) +
+        math.pow((b.lat - a.lat) * 110540, 2),
+  );
+  if (segM < 1e-6) return 0;
+  return d / segM;
+}
