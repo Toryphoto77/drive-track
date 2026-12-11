@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 import 'app_bar_style.dart';
 import 'card_style.dart';
 import 'cloud_service.dart';
+import 'dt_page_route.dart';
 import 'models.dart';
+import 'replay_3d.dart';
 
 String _fmtDate(int ms) {
   final d = DateTime.fromMillisecondsSinceEpoch(ms);
@@ -459,13 +461,50 @@ class _PublicTripDetailPageState extends State<PublicTripDetailPage> {
                         Text('轨迹点太少，画不出轨迹线。',
                           style: TextStyle(color: Colors.white54, fontSize: 12),
                         )
-                      else
+                      else ...[
                         AspectRatio(
                           aspectRatio: 4 / 3,
                           child: CustomPaint(
                             painter: _TripPolylinePainter(points),
                           ),
                         ),
+                        const SizedBox(height: 10),
+                        // 数据回放：复用本机赛后分析页同一套 3D 回放视图，
+                        // 把公开行程的实测轨迹按时间推进播放（不插值、不编点）。
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              side: BorderSide(
+                                color: CardStyle.accent(context),
+                              ),
+                            ),
+                            icon: const Icon(Icons.play_circle_outline, size: 18),
+                            label: Text(
+                              S.of(context).t('3D 数据回放', '3D replay'),
+                            ),
+                            onPressed: () => Navigator.of(context).push(
+                              DtPageRoute(
+                                builder: (_) => Scaffold(
+                                  appBar: DtAppBar(
+                                    title: Text(
+                                      S.of(context).t('数据回放', 'Data replay'),
+                                    ),
+                                  ),
+                                  body: SingleChildScrollView(
+                                    child: Replay3dView(
+                                      points: points,
+                                      height:
+                                          MediaQuery.of(context).size.height - 120,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 );

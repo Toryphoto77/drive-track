@@ -7,17 +7,20 @@ library;
 
 import 'dart:math' as math;
 
-enum MaintenanceItem { service, tires, inspection }
+enum MaintenanceItem { service, tires, brakes, inspection }
 
 extension MaintenanceItemLabel on MaintenanceItem {
   String get label => switch (this) {
     MaintenanceItem.service => '保养',
     MaintenanceItem.tires => '轮胎',
+    MaintenanceItem.brakes => '刹车片',
     MaintenanceItem.inspection => '年检',
   };
 
   String get unit => switch (this) {
-    MaintenanceItem.service || MaintenanceItem.tires => 'km',
+    MaintenanceItem.service ||
+    MaintenanceItem.tires ||
+    MaintenanceItem.brakes => 'km',
     MaintenanceItem.inspection => '天',
   };
 }
@@ -29,6 +32,9 @@ class MaintenanceRules {
   /// 轮胎更换间隔（km）。
   final double tireIntervalKm;
 
+  /// 刹车片更换间隔（km）。赛道驾驶磨损更快，默认比轮胎保守。
+  final double brakeIntervalKm;
+
   /// 年检间隔（天）。
   final int inspectionIntervalDays;
 
@@ -38,6 +44,7 @@ class MaintenanceRules {
   const MaintenanceRules({
     this.serviceIntervalKm = 10000,
     this.tireIntervalKm = 40000,
+    this.brakeIntervalKm = 30000,
     this.inspectionIntervalDays = 365,
     this.warnRatio = 0.9,
   });
@@ -106,10 +113,11 @@ class MaintenanceReport {
   bool get hasAttention => due.isNotEmpty || warnings.isNotEmpty;
 }
 
-/// 评估三项维护。里程类传“自上次更换以来”的里程；年检传上次日期。
+/// 评估四项维护。里程类传“自上次更换以来”的里程；年检传上次日期。
 MaintenanceReport evaluateMaintenance({
   required double kmSinceService,
   required double kmSinceTires,
+  double kmSinceBrakes = 0,
   required DateTime? lastInspection,
   required DateTime now,
   MaintenanceRules rules = const MaintenanceRules(),
@@ -160,6 +168,7 @@ MaintenanceReport evaluateMaintenance({
   return MaintenanceReport([
     mileage(MaintenanceItem.service, kmSinceService, rules.serviceIntervalKm),
     mileage(MaintenanceItem.tires, kmSinceTires, rules.tireIntervalKm),
+    mileage(MaintenanceItem.brakes, kmSinceBrakes, rules.brakeIntervalKm),
     inspection,
   ]);
 }

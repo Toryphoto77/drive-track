@@ -402,7 +402,10 @@ class _AboutPageState extends State<AboutPage> {
           _linkCard(
             icon: Icons.font_download_outlined,
             title: s.t('字体与开源许可', 'Fonts & open-source licenses'),
-            subtitle: 'Orbitron · Racing Sans One',
+            subtitle: s.t(
+              'Orbitron · Racing Sans One · FFmpeg (GPL v3)',
+              'Orbitron · Racing Sans One · FFmpeg (GPL v3)',
+            ),
             onTap: () => showLicensePage(
               context: context,
               applicationName: 'DriveTrack',

@@ -6,10 +6,10 @@
 
 #import "GeneratedPluginRegistrant.h"
 
-#if __has_include(<ffmpeg_kit_flutter_new_video/FFmpegKitFlutterPlugin.h>)
-#import <ffmpeg_kit_flutter_new_video/FFmpegKitFlutterPlugin.h>
+#if __has_include(<ffmpeg_kit_flutter_new/FFmpegKitFlutterPlugin.h>)
+#import <ffmpeg_kit_flutter_new/FFmpegKitFlutterPlugin.h>
 #else
-@import ffmpeg_kit_flutter_new_video;
+@import ffmpeg_kit_flutter_new;
 #endif
 
 #if __has_include(<maplibre_gl/MapLibreMapsPlugin.h>)

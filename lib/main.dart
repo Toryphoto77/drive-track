@@ -103,6 +103,7 @@ import 'track_creation.dart';
 import 'track_creation_page.dart';
 import 'track_day_log.dart';
 import 'trip_analytics_page.dart';
+import 'rider_progress_page.dart';
 import 'vehicle_profile.dart';
 import 'vehicle_profile_page.dart';
 import 'settings_home_page.dart';
@@ -238,6 +239,7 @@ class AppPrefs extends ChangeNotifier {
   double? kwhPer100Km;
   double? lastServiceOdometerKm;
   double? lastTireChangeOdometerKm;
+  double? lastBrakeChangeOdometerKm;
   String lastInspectionDate = '';
   // 持续行驶 30–60 秒后在通知栏提示开始记录（默认关闭，误判敏感）。
   bool autoStartPrompt = false;
@@ -342,6 +344,8 @@ class AppPrefs extends ChangeNotifier {
         lastServiceOdometerKm = (svc != null && svc >= 0) ? svc : null;
         final tire = (j['lastTireChangeOdometerKm'] as num?)?.toDouble();
         lastTireChangeOdometerKm = (tire != null && tire >= 0) ? tire : null;
+        final brake = (j['lastBrakeChangeOdometerKm'] as num?)?.toDouble();
+        lastBrakeChangeOdometerKm = (brake != null && brake >= 0) ? brake : null;
         lastInspectionDate = (j['lastInspectionDate'] as String?) ?? '';
         autoStartPrompt = (j['autoStartPrompt'] as bool?) ?? false;
         username = (j['username'] as String?) ?? username;
@@ -429,6 +433,7 @@ class AppPrefs extends ChangeNotifier {
           'kwhPer100Km': kwhPer100Km,
           'lastServiceOdometerKm': lastServiceOdometerKm,
           'lastTireChangeOdometerKm': lastTireChangeOdometerKm,
+          'lastBrakeChangeOdometerKm': lastBrakeChangeOdometerKm,
           'lastInspectionDate': lastInspectionDate,
           'autoStartPrompt': autoStartPrompt,
         }),
@@ -550,6 +555,7 @@ class AppPrefs extends ChangeNotifier {
   Future<void> setMaintenanceSettings({
     double? lastServiceOdometerKm,
     double? lastTireChangeOdometerKm,
+    double? lastBrakeChangeOdometerKm,
     String? lastInspectionDate,
     double? kwhPer100Km,
   }) async {
@@ -561,6 +567,11 @@ class AppPrefs extends ChangeNotifier {
     if (lastTireChangeOdometerKm != null) {
       this.lastTireChangeOdometerKm = lastTireChangeOdometerKm >= 0
           ? lastTireChangeOdometerKm
+          : null;
+    }
+    if (lastBrakeChangeOdometerKm != null) {
+      this.lastBrakeChangeOdometerKm = lastBrakeChangeOdometerKm >= 0
+          ? lastBrakeChangeOdometerKm
           : null;
     }
     if (lastInspectionDate != null) {
@@ -7585,6 +7596,7 @@ class _HomePageState extends State<HomePage>
           kwhPer100Km: appPrefs.kwhPer100Km,
           lastServiceOdometerKm: appPrefs.lastServiceOdometerKm,
           lastTireChangeOdometerKm: appPrefs.lastTireChangeOdometerKm,
+          lastBrakeChangeOdometerKm: appPrefs.lastBrakeChangeOdometerKm,
           lastInspectionDate: appPrefs.lastInspectionDate,
           onSave: appPrefs.setMaintenanceSettings,
         ),
@@ -9732,11 +9744,39 @@ class _HomePageState extends State<HomePage>
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: BorderSide(color: red),
+                    ),
+                    icon: const Icon(Icons.trending_up, size: 18),
+                    label: Text(
+                      s.t('车手进步曲线', 'Progress curve'),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    onPressed: () => Navigator.push(
+                      context,
+                      DtPageRoute(
+                        builder: (_) => RiderProgressPage(
+                          metas: realTrips,
+                          loadTrip: store.loadTrip,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Text(
                   s.t(
-                    '街道模式统计累积的数据分析；赛道模式只统计圈速。',
-                    'Street mode: cumulative data analysis. Track mode: lap times only.',
+                    '街道模式统计累积的数据分析；赛道模式只统计圈速。进步曲线看同一赛道多次圈速的变化趋势。',
+                    'Street: cumulative analysis. Track: lap times. Progress curve shows lap trends across sessions on the same track.',
                   ),
                   style: const TextStyle(color: Colors.white54, fontSize: 12),
                 ),

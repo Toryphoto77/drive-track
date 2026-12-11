@@ -14,10 +14,12 @@ class MaintenancePage extends StatefulWidget {
   final double? kwhPer100Km;
   final double? lastServiceOdometerKm;
   final double? lastTireChangeOdometerKm;
+  final double? lastBrakeChangeOdometerKm;
   final String lastInspectionDate;
   final Future<void> Function({
     double? lastServiceOdometerKm,
     double? lastTireChangeOdometerKm,
+    double? lastBrakeChangeOdometerKm,
     String? lastInspectionDate,
     double? kwhPer100Km,
   })
@@ -31,6 +33,7 @@ class MaintenancePage extends StatefulWidget {
     required this.kwhPer100Km,
     required this.lastServiceOdometerKm,
     required this.lastTireChangeOdometerKm,
+    this.lastBrakeChangeOdometerKm,
     required this.lastInspectionDate,
     required this.onSave,
   });
@@ -42,12 +45,14 @@ class MaintenancePage extends StatefulWidget {
 class _MaintenancePageState extends State<MaintenancePage> {
   late double? _service = widget.lastServiceOdometerKm;
   late double? _tires = widget.lastTireChangeOdometerKm;
+  late double? _brakes = widget.lastBrakeChangeOdometerKm;
   late String _inspection = widget.lastInspectionDate;
   late double? _kwh = widget.kwhPer100Km;
 
   MaintenanceReport get _report => evaluateMaintenance(
     kmSinceService: kmSince(widget.odometerKm, _service),
     kmSinceTires: kmSince(widget.odometerKm, _tires),
+    kmSinceBrakes: kmSince(widget.odometerKm, _brakes),
     lastInspection: DateTime.tryParse(_inspection),
     now: DateTime.now(),
   );
@@ -56,6 +61,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
     await widget.onSave(
       lastServiceOdometerKm: _service,
       lastTireChangeOdometerKm: _tires,
+      lastBrakeChangeOdometerKm: _brakes,
       lastInspectionDate: _inspection,
       kwhPer100Km: _kwh,
     );
@@ -104,6 +110,8 @@ class _MaintenancePageState extends State<MaintenancePage> {
                         _service = widget.odometerKm;
                       } else if (st.item == MaintenanceItem.tires) {
                         _tires = widget.odometerKm;
+                      } else if (st.item == MaintenanceItem.brakes) {
+                        _brakes = widget.odometerKm;
                       }
                     });
                     _save();
@@ -191,11 +199,12 @@ class _MaintenancePageState extends State<MaintenancePage> {
           Row(
             children: [
               Icon(
-                st.item == MaintenanceItem.inspection
-                    ? Icons.fact_check
-                    : st.item == MaintenanceItem.tires
-                    ? Icons.tire_repair
-                    : Icons.build,
+                switch (st.item) {
+                  MaintenanceItem.inspection => Icons.fact_check,
+                  MaintenanceItem.tires => Icons.tire_repair,
+                  MaintenanceItem.brakes => Icons.settings,
+                  _ => Icons.build,
+                },
                 size: 16,
                 color: color,
               ),

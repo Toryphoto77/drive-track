@@ -305,8 +305,8 @@ class _FeedPageState extends State<FeedPage> {
         Text(
           noPublicAtAll
               ? s.t(
-                  '在「记录」页把行程标记为公开后，会显示在这里，未来可分享视频与数据。',
-                  'Mark a trip public on the Trips tab to see it here. Video & data sharing coming soon.',
+                  '在视频 HUD 页点「发布到动态」，或把行程标记为公开，视频封面与数据就会显示在这里。',
+                  'Tap "Publish to Feed" on the video HUD page, or mark a trip public — video cover and data appear here.',
                 )
               : s.t('切换到「推荐」查看其它动态。', 'Switch to For you to see other posts.'),
           textAlign: TextAlign.center,
