@@ -50,6 +50,9 @@ import 'video_multisource_align.dart';
 import 'djmd.dart';
 import 'phone_imu_align.dart';
 import 'video_camera_metadata.dart';
+import 'multicam_timebase.dart';
+import 'visual_cue_hints.dart';
+import 'frame_cue_detector.dart';
 import 'video_metadata_probe.dart';
 import 'video_gallery_page.dart';
 import 'video_import_match.dart';
@@ -170,6 +173,11 @@ class _VideoHudPageState extends State<VideoHudPage> {
 
   /// 最近一次多源自动对齐的可见说明（来源 / 锚点数 / 漂移）。
   String? _lastAlignSummary;
+
+  /// B：画面线索提示（实验原型）最近一次分析结果。
+  /// 只存展示用提示，绝不影响 _manualOffsetMs / 时间同步。
+  List<VisualHint> _visualHints = const [];
+  bool _cueScanning = false;
 
   /// 撤销 / 重做只记录手动对齐偏移（±步进）。
   final List<int> _offsetHistory = [];
@@ -1080,9 +1088,66 @@ class _VideoHudPageState extends State<VideoHudPage> {
     final endTrip = _exportEndTripMs;
     final layout = PipLayout(corner: _pipCorner, sizeRatio: _pipSizeRatio);
     final longEdge = _burnHeight ?? 1080;
+
+    // A：把主/副两段各自的相机绝对 UTC 统一到行程时间轴。
+    // 探测失败一律返回 null，模块自动回退文件名基准，绝不编造同步。
+    // 主段开录文件名时间 = trip.startMs + 段偏移；副段同理。
+    Directory? probeTmp;
+    int? mainUtc, pipUtc;
+    try {
+      probeTmp = await Directory.systemTemp.createTemp('dt_pip_tb');
+      final mainFileMs = trip.startMs + mainSpan.offsetMs;
+      final pipFileMs = trip.startMs + pipSpan.offsetMs;
+      mainUtc = await _probeSegmentCameraUtc(
+        videoPath: _videos[_segment],
+        fileCreatedMs: mainFileMs,
+        durationMs: mainSpan.lengthMs,
+        tmp: probeTmp,
+      );
+      pipUtc = await _probeSegmentCameraUtc(
+        videoPath: _videos[pipIndex],
+        fileCreatedMs: pipFileMs,
+        durationMs: pipSpan.lengthMs,
+        tmp: probeTmp,
+      );
+    } catch (_) {
+      // 探测异常不影响导出，按文件名基准继续。
+    } finally {
+      try {
+        await probeTmp?.delete(recursive: true);
+      } catch (_) {}
+    }
+    final tb = resolveMulticamTimebase(
+      segments: [
+        CameraTimebaseSegment(
+          path: _videos[_segment],
+          fileCreatedMs: trip.startMs + mainSpan.offsetMs,
+          cameraStartUtcMs: mainUtc,
+          index: mainSpan.index,
+          utcSource: 'GoPro GPMD',
+        ),
+        CameraTimebaseSegment(
+          path: _videos[pipIndex],
+          fileCreatedMs: trip.startMs + pipSpan.offsetMs,
+          cameraStartUtcMs: pipUtc,
+          index: pipSpan.index,
+          utcSource: 'GoPro GPMD',
+        ),
+      ],
+      tripStartMs: trip.startMs,
+      tripEndMs: trip.endMs,
+    );
+    if (tb.hasConflict && mounted) {
+      showAppNotice(context, tb.note, AppNoticeKind.warning);
+    }
+    PipTrack _trackFor(ResolvedTimebase t) => PipTrack(
+          path: t.path,
+          offsetMs: t.offsetMs,
+          estimated: t.isEstimated,
+        );
     final plan = planPipExport(
-      main: PipTrack.fromSpan(_videos[_segment], mainSpan),
-      pip: PipTrack.fromSpan(_videos[pipIndex], pipSpan),
+      main: _trackFor(tb.tracks[0]),
+      pip: _trackFor(tb.tracks[1]),
       startTripMs: startTrip,
       endTripMs: endTrip,
       layout: layout,
@@ -1520,6 +1585,38 @@ class _VideoHudPageState extends State<VideoHudPage> {
                               ),
                             ),
                           ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          height: 34,
+                          child: OutlinedButton.icon(
+                            onPressed: _cueScanning ? null : _scanVisualCues,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white70,
+                              side: BorderSide(
+                                color: accent.withValues(alpha: 0.35),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            icon: _cueScanning
+                                ? const SizedBox(
+                                    width: 13,
+                                    height: 13,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.visibility_outlined, size: 15),
+                            label: Text(
+                              S.of(context).t(
+                                '画面线索提示（实验）',
+                                'Visual cues (beta)',
+                              ),
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                          ),
+                        ),
                         _timeRow(accent),
                         _editorControls(accent),
                         const SizedBox(height: 2),
@@ -2919,6 +3016,170 @@ class _VideoHudPageState extends State<VideoHudPage> {
       debugPrint('camera metadata probe failed: $e');
       return null;
     }
+  }
+
+  /// 探测任意一段视频的相机绝对 UTC 开录时刻（多机位画中画统一基准用）。
+  ///
+  /// 只认 GoPro GPMD 且带位置证据的锚点；其它来源返回 null，由
+  /// [resolveMulticamTimebase] 回退到文件名时间。失败一律静默，不打断导出。
+  Future<int?> _probeSegmentCameraUtc({
+    required String videoPath,
+    required int fileCreatedMs,
+    required int durationMs,
+    required Directory tmp,
+  }) async {
+    try {
+      final probe = await probeVideoFile(videoPath);
+      if (!probe.hasGpmd) return null;
+      final anchor = await _tryCameraMetadataAnchor(
+        videoPath: videoPath,
+        fileCreatedMs: fileCreatedMs,
+        durationMs: durationMs,
+        tmp: tmp,
+        probe: probe,
+      );
+      return anchor?.cameraStartUtcMs;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// B（实验原型）：抽灰度帧 → 画面线索 → 提示。
+  ///
+  /// 严格边界：只产出展示用提示，**不修改** _manualOffsetMs / 任何同步量。
+  /// 提示里的时间用已经确定的偏移换算，仅用于把用户导航到那一帧。
+  Future<void> _scanVisualCues() async {
+    if (_cueScanning || _videos.isEmpty) return;
+    final path = _currentPath;
+    if (!File(path).existsSync()) {
+      _notice('视频文件不存在，无法分析画面');
+      return;
+    }
+    setState(() => _cueScanning = true);
+    Directory? tmp;
+    try {
+      tmp = await Directory.systemTemp.createTemp('dt_cues');
+      final out = File('${tmp.path}/gray.raw');
+      final session = await FFmpegKit.execute(
+        '-y -i "$path" -vf "${FrameExtractSpec.filter}" '
+        '-pix_fmt gray -f rawvideo "${out.path}"',
+      );
+      final code = await session.getReturnCode();
+      if (!ReturnCode.isSuccess(code) || !await out.exists()) {
+        if (mounted) _notice('画面分析失败，该视频可能已损坏或编码不受支持');
+        return;
+      }
+      final raw = await out.readAsBytes();
+      final detector = FrameDiffCueDetector(extractor: (_) async => raw);
+      final cues = await detector.detect(videoPath: path);
+      if (cues.isEmpty) {
+        if (mounted) {
+          setState(() => _visualHints = const []);
+          _notice('未检测到明显画面变化线索');
+        }
+        return;
+      }
+      final events = <CueEventRef>[
+        for (final e in trip.events)
+          CueEventRef(label: e.label, startMs: e.startMs, endMs: e.endMs),
+      ];
+      // offset 用当前已经确定的对齐偏移，仅作展示定位，不被本方法改写。
+      final hints = buildVisualHints(
+        cues: cues,
+        offsetMs: _offsetMs,
+        events: events,
+        tripDurationMs: trip.endMs - trip.startMs,
+      );
+      if (mounted) {
+        setState(() => _visualHints = hints);
+        _showVisualHintsSheet();
+      }
+    } catch (e) {
+      debugPrint('visual cue scan failed: $e');
+      if (mounted) _notice('画面分析失败，请稍后重试');
+    } finally {
+      if (mounted) setState(() => _cueScanning = false);
+      try {
+        await tmp?.delete(recursive: true);
+      } catch (_) {}
+    }
+  }
+
+  /// 展示画面线索提示（明确标注：仅提示、未用于对齐）。
+  void _showVisualHintsSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF141417),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.visibility_outlined,
+                      color: Colors.white70, size: 18),
+                  const SizedBox(width: 8),
+                  Text(
+                    S.of(context).t('画面线索提示（实验）', 'Visual cues (beta)'),
+                    style: const TextStyle(
+                        color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                S.of(context).t(
+                  '由画面变化检测得出，仅供回头核对遥测；不参与时间同步，也不会改动对齐。',
+                  'From frame-change detection only. For review, not sync — alignment is untouched.',
+                ),
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: _visualHints.length,
+                  itemBuilder: (_, i) {
+                    final h = _visualHints[i];
+                    final corroborated =
+                        h.level == VisualHintLevel.corroborated;
+                    return ListTile(
+                      dense: true,
+                      leading: Icon(
+                        corroborated ? Icons.link : Icons.info_outline,
+                        color: corroborated
+                            ? const Color(0xFFE53935)
+                            : Colors.white54,
+                        size: 18,
+                      ),
+                      title: Text(
+                        h.kind.label,
+                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                      ),
+                      subtitle: Text(
+                        h.text,
+                        style: const TextStyle(color: Colors.white60, fontSize: 11),
+                      ),
+                      trailing: Text(
+                        _fmtOffset(h.tripMs - trip.startMs),
+                        style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   /// DJI 文件名 `DJI_YYYYMMDDHHMMSS_xxxx_D.MP4` 的开录时间，
