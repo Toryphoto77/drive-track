@@ -213,6 +213,10 @@ class Replay3dView extends StatefulWidget {
   /// 交互式运镜回放（默认开）。关闭时回到旧版固定全览画笔。
   final bool cinematic;
 
+  /// 播放进度条 / 播放键是否显示。横屏上下分屏时高度很紧，
+  /// 由右侧时间轴统一驱动进度，这里可只留画面。
+  final bool showTransport;
+
   /// 车模（复用车库选择）；不传时按汽车默认车标显示。
   final TripMode vehicleMode;
   final String? vehicleStyleKey;
@@ -229,6 +233,7 @@ class Replay3dView extends StatefulWidget {
     this.position,
     this.onPositionChanged,
     this.cinematic = true,
+    this.showTransport = true,
     this.vehicleMode = TripMode.car,
     this.vehicleStyleKey,
   });
@@ -964,6 +969,7 @@ class _Replay3dViewState extends State<Replay3dView>
             ),
           ),
         ),
+        if (widget.showTransport) ...[
         const SizedBox(height: 4),
         // VS 圈速差：有当前圈与对比圈用时才显示（不编数）。
         if (deltaLabel != null && hasRef)
@@ -1018,6 +1024,7 @@ class _Replay3dViewState extends State<Replay3dView>
         ),
         // 按钮全部去掉：倍速/机位/底图/GPU/全屏动作不再占据回放下方。
         // 倍速固定 1x、镜头自动运镜、卫星底图；全屏保留画面右下角一个图标。
+        ],
       ],
     );
   }

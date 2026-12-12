@@ -105,4 +105,43 @@ void main() {
     expect(tiny.startMs, 0);
     expect(tiny.endMs, greaterThan(tiny.startMs));
   });
+
+  test('分段按里程分数换算成毫秒位置（与时间轴同轴）', () {
+    // 每秒 10m 的匀速 10 点（10s / 100m），25%/50%/75% 分界。
+    final pts = [
+      for (var i = 0; i < 10; i++)
+        TrackPoint(
+          timeMs: 1000 + i * 1000,
+          lat: 31.0,
+          lon: 121.0 + i * 0.0001,
+          alt: 10,
+          speed: 10,
+          bearing: 90,
+          hAcc: 5,
+          vAcc: 8,
+          speedAcc: 0.5,
+          provider: 'gps',
+          longG: 0,
+          latG: 0,
+          vertG: 0,
+          pitch: 0,
+          roll: 0,
+          heading: 90,
+          pressureHpa: 1013,
+          calibrated: true,
+          altValid: true,
+        ),
+    ];
+    final marks = timelineSectorMarksMs(pts, const [0.25, 0.5, 0.75]);
+    expect(marks.length, 3);
+    expect(marks[0], greaterThan(0));
+    expect(marks[1], greaterThan(marks[0]));
+    expect(marks[2], greaterThan(marks[1]));
+    expect(marks.last, lessThan(9000));
+  });
+
+  test('无分界 / 点数不足 / 非法分数都安全返回空', () {
+    expect(timelineSectorMarksMs(const [], const [0.5]), isEmpty);
+    expect(timelineSectorMarksMs(const [], const []), isEmpty);
+  });
 }

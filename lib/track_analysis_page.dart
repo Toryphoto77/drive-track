@@ -49,10 +49,13 @@
 /// - 扇区待核的赛道：分段表用“第 1 段/第 2 段…”通用标签，分段点
 ///   缩放不可用（无分界点可缩），界面写明原因，不硬标 S1/S2/S3。
 
+import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart';
 
 import 'amap_service.dart';
 import 'app_bar_style.dart';
@@ -60,6 +63,7 @@ import 'app_locale.dart';
 import 'app_notice.dart';
 import 'corner_analysis.dart';
 import 'corner_loss.dart';
+import 'driver_evaluation.dart';
 import 'elevation_profile.dart';
 import 'track_elevation.dart';
 import 'track_3d_view.dart';
@@ -232,6 +236,10 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   final ValueNotifier<int> _timelinePos = ValueNotifier<int>(0);
   bool _timelineExpanded = true;
 
+  /// 替换视频后本页立即生效的路径覆盖（[widget.trip] 不可变，改不了原件）。
+  List<String>? _videoPathsOverride;
+  List<String> get _videoPaths => _videoPathsOverride ?? widget.trip.videoPaths;
+
   /// 视图焦点筛选：只看数据 / 只看 3D 回放 / 只看视频（默认全部）。
   AnalysisFocus _focus = AnalysisFocus.all;
 
@@ -241,7 +249,6 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   // 可折叠区——弯角分析、速度差与得失（默认展开），全场统计
   // （默认收起）。上一版把总览/速度/海拔也默认收起，导致
   // 传感器数据一进页面全是折叠条，已纠正。
-  bool _hideTrackLine = false;
   bool _hideSummary = true;
   bool _hideCorners = false;
   bool _hideSpeedDelta = false;
@@ -249,21 +256,8 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   // 否则手机晃动会被当成倾角，宁可不画也不编数据。
   bool _leanMountedConfirmed = false;
 
-  // 全程走线图底图切换（默认卫星；只影响本页会话状态）。
-  // true = 卫星地图，false = 归一化示意图（弱网与色弱用户兜底）。
-  bool _satelliteMap = true;
-
-  // 赛道库轮廓视图：与赛道库/赛道详情页同一 TrackInfo.outline 数据源，
-  // 保证结算页看到的赛道形状与赛道库一致（轮廓为示意，非官方测绘）。
-  bool _catalogView = false;
-
-  // 全程走线图 3D 回放模式（默认关，用户主动切过去；
-  // 只影响本页会话状态；开时卫星/示意两 chip 均不选中，走线图
-  // 区改画 Replay3dView，参考圈叠加开关与图例不出现）。
-  bool _replay3d = false;
-
-  // 全程走线图参考圈叠加开关（默认开，只影响本页会话状态；
-  // 无参照圈时开关不出现，见 _tripOverviewSection）。
+  // 3D 回放是否叠加参照圈（默认开；页面已无切换按钮，只保留这个口径，
+  // 供回放把参照圈轨迹一起画出来）。
   bool _showReferenceOverlay = true;
 
   /// 加入对比的同赛道行程（null = 参照圈仍来自当前行程）。
@@ -291,6 +285,12 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     return _sliceCache.putIfAbsent(key, () => _sliceLap(trip, lap));
   }
 
+  List<CornerAnalysis> _cornersFor(Lap lap) => _cornerCache.putIfAbsent(
+        // 圈号会在「对比行程」里重号，key 必须带上行程身份与起止。
+        '${identityHashCode(_tripForLap(lap))}:${lap.number}:${lap.startMs}:${lap.endMs}',
+        () => analyzeCorners(_sliceFor(lap).points),
+      );
+
   /// 与 scrub / 视窗无关的重计算缓存。
   ///
   /// analyzeCorners / compareLapSpeeds / buildCornerLossReport /
@@ -307,6 +307,11 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   LapSpeedDeltaSummary? _cachedSpeedDelta;
   CornerLossReport? _cachedLossReport;
   late CoachReport _cachedCoach;
+  DriverEvaluation? _cachedDriverEval;
+
+  /// 每圈弯角识别结果（跨圈「同弯最好成绩」用）。按圈号缓存，
+  /// 拖动游标时不再重复跑曲率计算。
+  final Map<String, List<CornerAnalysis>> _cornerCache = {};
   int _cachedVerifiedCount = 0;
 
   /// 参照圈来源标签：对比行程时带上日期，避免两段记录圈号混淆。
@@ -851,6 +856,381 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  /// 驾驶评估卡（VDE 风格的「冠军教练」层）。
+  ///
+  /// 只说两件事，且都有实测依据：
+  /// 1. 你自己的理论圈——本场每圈同弯最好的一次拼起来是多少，本圈差多少；
+  /// 2. 逐弯技术画像——抓地利用度 / 弯心速度 / 出弯加速 / 转向平滑，
+  ///    按「可省毫秒」排序，点一行直接把回放与视频跳到该弯入口。
+  /// 分数是「本场相对」，不冒充冠军标准；数据不足写在卡片底部。
+  Widget _driverEvalCard(DriverEvaluation ev) {
+    final s = S.of(context);
+    final focus = ev.topFocus(3);
+    final restCount = ev.corners.where((c) => c.potentialMs > 0).length - focus.length;
+    final restMs = ev.corners
+            .where((c) => c.potentialMs > 0)
+            .fold<double>(0, (a, c) => a + c.potentialMs) -
+        focus.fold<double>(0, (a, c) => a + c.potentialMs);
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.workspace_premium_outlined,
+                  size: 16, color: _kGhostCyan),
+              const SizedBox(width: 6),
+              Text(
+                s.t('驾驶评估', 'Driver evaluation'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: _kGhostCyan.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  '${ev.grade} · ${ev.gradeScore.toStringAsFixed(0)}',
+                  style: const TextStyle(
+                    color: _kGhostCyan,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                s.t('本机实测 · 本场相对', 'On-device · relative to your session'),
+                style: const TextStyle(color: Colors.white38, fontSize: 10),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            s.t(
+              '用你自己每圈同弯最好的一次拼成理论圈，再逐弯告诉你差在哪、能省多少。',
+              'Stitches your best corners in this session into a theoretical lap, then shows where and how much you can save.',
+            ),
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+          const SizedBox(height: 8),
+          // 潜力摘要：本圈 → 你自己的理论圈。
+          Container(
+            key: const ValueKey('driver-eval-potential'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.04),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.t('本圈', 'This lap'),
+                        style: const TextStyle(color: Colors.white38, fontSize: 10),
+                      ),
+                      Text(
+                        replayTimeLabel(ev.lapMs.round()),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.arrow_forward, size: 14, color: Colors.white24),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.t('你的理论圈', 'Your theoretical lap'),
+                          style: const TextStyle(color: Colors.white38, fontSize: 10),
+                        ),
+                        Text(
+                          replayTimeLabel(ev.theoreticalMs.round()),
+                          style: const TextStyle(
+                            color: _kGhostCyan,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      s.t('还能省', 'Left on table'),
+                      style: const TextStyle(color: Colors.white38, fontSize: 10),
+                    ),
+                    Text(
+                      ev.potentialMs > 0
+                          ? '${(ev.potentialMs / 1000).toStringAsFixed(2)}s'
+                          : s.t('已最佳', 'Best'),
+                      style: TextStyle(
+                        color: ev.potentialMs > 0
+                            ? const Color(0xFF4ADE80)
+                            : Colors.white38,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          // 四个达成率（全部相对本场上限）。
+          _evalBar(s.t('抓地利用', 'Grip usage'), ev.gripUsePct, _kGhostCyan),
+          _evalBar(s.t('弯心达成', 'Apex speed'), ev.apexPct, const Color(0xFF4ADE80)),
+          _evalBar(s.t('出弯效率', 'Exit drive'), ev.exitPct, const Color(0xFFF59E0B)),
+          _evalBar(s.t('转向平滑', 'Steering smoothness'), ev.smoothPct,
+              const Color(0xFFA78BFA)),
+          if (ev.gpsEstimated)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                s.t('G 值为 GPS 估算（未标定 IMU），仅供参考。',
+                    'G values are GPS-estimated (IMU not calibrated); indicative only.'),
+                style: const TextStyle(color: Colors.white38, fontSize: 10),
+              ),
+            ),
+          const SizedBox(height: 10),
+          Text(
+            s.t('先改这几个弯 · 点一行跳到该弯回放', 'Fix these first · tap to jump'),
+            style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+          ),
+          const SizedBox(height: 6),
+          if (focus.isEmpty)
+            Text(
+              s.t('每个弯都已是本场最好的一次。', 'Every corner is already your best this session.'),
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
+            )
+          else
+            for (final c in focus) _evalCornerRow(c, s),
+          if (restCount > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                s.t(
+                  '其余 $restCount 个弯合计还能省 ${(restMs / 1000).toStringAsFixed(2)}s',
+                  '$restCount more corner(s): ${(restMs / 1000).toStringAsFixed(2)}s total',
+                ),
+                style: const TextStyle(color: Colors.white38, fontSize: 10.5),
+              ),
+            ),
+          for (final l in ev.limitations)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                '· $l',
+                style: const TextStyle(color: Colors.white38, fontSize: 10.5),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _evalBar(String label, double pct, Color color) {
+    final v = pct.clamp(0.0, 100.0);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 62,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white54, fontSize: 10.5),
+            ),
+          ),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                value: v / 100,
+                minHeight: 6,
+                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                valueColor: AlwaysStoppedAnimation<Color>(color),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 34,
+            child: Text(
+              '${v.toStringAsFixed(0)}%',
+              textAlign: TextAlign.right,
+              style: TextStyle(color: color, fontSize: 10.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 逐弯「往哪儿改」的定性提示：按最明显的短板给方向（不编数值）。
+  String _evalHint(CornerTechnique c, S s) {
+    if (c.gripUsePct < 70) {
+      return s.t('抓地没用满：先修走线，别只堆入弯速度', 'Not using full grip: fix the line before adding speed');
+    }
+    if (c.apexGapKmh != null && c.apexGapKmh! < -3) {
+      return s.t('弯心偏慢：晚点刹、更早贴内线', 'Apex too slow: brake later, tuck in earlier');
+    }
+    if (c.smoothnessPct < 40) {
+      return s.t('方向偏碎：慢入快出更容易顺', 'Choppy steering: slow in, fast out');
+    }
+    return s.t('出弯开油还能再早一点', 'Get on the throttle a touch earlier');
+  }
+
+  Widget _evalCornerRow(CornerTechnique c, S s) {
+    final gradeColor = switch (c.grade) {
+      'A' => const Color(0xFF4ADE80),
+      'B' => _kGhostCyan,
+      'C' => const Color(0xFFF59E0B),
+      _ => const Color(0xFFF87171),
+    };
+    // 差在哪：只说有数据的项，不堆形容词。
+    final bits = <String>[];
+    if (c.apexGapKmh != null && c.apexGapKmh! < -0.5) {
+      bits.add(s.t(
+        '弯心 ${c.apexKmh.toStringAsFixed(0)} km/h（最好慢 ${c.apexGapKmh!.abs().toStringAsFixed(1)}）',
+        'apex ${c.apexKmh.toStringAsFixed(0)} km/h (${c.apexGapKmh!.abs().toStringAsFixed(1)} down)',
+      ));
+    } else {
+      bits.add(s.t(
+        '弯心 ${c.apexKmh.toStringAsFixed(0)} km/h',
+        'apex ${c.apexKmh.toStringAsFixed(0)} km/h',
+      ));
+    }
+    bits.add(s.t(
+      '抓地 ${c.gripUsePct.toStringAsFixed(0)}%',
+      'grip ${c.gripUsePct.toStringAsFixed(0)}%',
+    ));
+    if (c.bestMs != null) {
+      bits.add(s.t(
+        '该弯 ${(c.timeMs / 1000).toStringAsFixed(2)}s / 最好 ${(c.bestMs! / 1000).toStringAsFixed(2)}s',
+        'corner ${(c.timeMs / 1000).toStringAsFixed(2)}s / best ${(c.bestMs! / 1000).toStringAsFixed(2)}s',
+      ));
+    } else {
+      bits.add(s.t(
+        '该弯 ${(c.timeMs / 1000).toStringAsFixed(2)}s',
+        'corner ${(c.timeMs / 1000).toStringAsFixed(2)}s',
+      ));
+    }
+    return InkWell(
+      key: ValueKey('driver-eval-corner-${c.cornerNo}'),
+      borderRadius: BorderRadius.circular(8),
+      onTap: () {
+        // 跳到这个弯的入弯点：时间轴、3D 回放、已对时视频同时跟过去。
+        _timelinePos.value = c.entryMs.round();
+        showAppNotice(
+          context,
+          s.t('已跳到 T${c.cornerNo} 回放位置', 'Jumped to T${c.cornerNo}'),
+          AppNoticeKind.info,
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 26,
+              height: 18,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: gradeColor.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                'T${c.cornerNo}',
+                style: TextStyle(
+                  color: gradeColor,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              width: 16,
+              height: 18,
+              alignment: Alignment.center,
+              child: Text(
+                c.grade,
+                style: TextStyle(
+                  color: gradeColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    bits.join(' · '),
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 11,
+                      height: 1.3,
+                    ),
+                  ),
+                  Text(
+                    _evalHint(c, s),
+                    style: const TextStyle(
+                      color: Colors.white38,
+                      fontSize: 10,
+                      height: 1.25,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              c.potentialMs > 0
+                  ? '-${(c.potentialMs / 1000).toStringAsFixed(2)}s'
+                  : s.t('最佳', 'best'),
+              style: TextStyle(
+                color: c.potentialMs > 0
+                    ? const Color(0xFF4ADE80)
+                    : Colors.white38,
+                fontSize: 11.5,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const Icon(Icons.chevron_right, size: 16, color: Colors.white24),
+          ],
+        ),
       ),
     );
   }
@@ -1877,31 +2257,14 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   /// 轨迹走线图（含 3D 回放）——区块置顶并放大（地图 220 → 340），
   /// 3D 回放按钮排到第一个。原来这段挂在“本节行程总览”中段，用户
   /// 反馈想一进页面就看到走线，故抽成独立区块放在页面最上方。
+  /// 3D 回放（本页唯一视图）+ 统一时间轴，合并成同一张卡。
+  ///
+  /// 口径变化（用户反馈）：不再提供「卫星地图 / 示意地图 / 赛道库轮廓 /
+  /// 参考圈叠加」这一排切换按钮——这一页只做 3D 回放；视图筛选、横屏、
+  /// 分段入口统一收进右上角菜单，时间轴紧贴回放下方、同一张卡同一播放头。
   List<Widget> _trackLineSection() {
     final s = S.of(context);
-    final trip = widget.trip;
-    final pts = trip.points;
-    // 全程走线切片（复用本页 _TrackLineDiagram，按速度着色）。
-    _LapSlice? wholeSlice;
-    if (pts.length >= 2) {
-      final dists = speedIntegratedDistances(pts);
-      wholeSlice = _LapSlice(
-        pts,
-        dists,
-        pts.map((p) => p.timeMs - pts.first.timeMs).toList(),
-      );
-    }
-    // 参照圈切片（点数 < 2 时不画叠加线）。
-    _LapSlice? refSlice;
-    int? refLapNumber;
-    if (_reference != null) {
-      final rs = _sliceFor(_reference!);
-      if (rs.points.length >= 2) {
-        refSlice = rs;
-        refLapNumber = _reference!.number;
-      }
-    }
-    final showRefOverlay = _showReferenceOverlay && refSlice != null;
+    final pts = widget.trip.points;
 
     // 3D 回放：有计入圈时以「分析圈」为当前圈，并与对比圈同屏 VS。
     _LapSlice? replaySlice;
@@ -1939,376 +2302,236 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
       }
     }
     final replayRefPoints = _showReferenceOverlay ? replayRefSlice : null;
-    final catalog = _catalogTrack;
-    final catalogOutline = (catalog != null && catalog.outline.length >= 3)
-        ? catalog.outline
-        : null;
-    final catalogSlice = (catalogOutline != null && replaySlice != null)
-        ? replaySlice
-        : wholeSlice;
-    // 走线卡补充：弯角号 / 分段起点标注。优先用分析圈（单圈）算，
-    // 无圈时用整节轨迹算（同一弯在整节上按像素距离去重，只标一次）；
-    // 分段分数只在单圈切片上有意义，无分析圈时不画，避免错位。
-    // 弯号 / 分段点只认赛道包：包里没有弯角表就不标弯号，
-    // 避免把轨迹抖动识别成的“弯”冒充官方编号。
-    final packageMarks = analysisMarksForPackage(_package);
-    final hasPackageSectors = packageMarks.any((m) => !m.corner);
-    final marks = <AnalysisTrackMark>[
-      ...packageMarks,
-      if (!hasPackageSectors && replaySlice != null)
-        ..._sectorMarksFor(replaySlice, _sectorData),
-    ];
-    // 走线卡补充：弯段坡度复用“赛道高差剖面”同一算法。
-    final cornerGrades = pts.length >= 2
-        ? buildCornerGrades(pts, analyzeCorners(pts))
-        : const <CornerGrade>[];
-    return [
-      _sectionHeader(
-        s.t('轨迹走线图', 'Track line'),
-        'hide-track-line',
-        _hideTrackLine,
-        (v) => setState(() => _hideTrackLine = v),
-      ),
-      if (!_hideTrackLine)
-        _card(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 底图切换（默认卫星；只影响本页会话状态）。
-              Wrap(
-                spacing: 6,
-                children: [
-                  // 3D 回放模式放第一个（用户指定位置）。
-                  ChoiceChip(
-                    key: const ValueKey('analysis-map-3d-replay'),
-                    label: Text(s.t('3D 回放', '3D replay')),
-                    selected: _replay3d,
-                    onSelected: (_) => setState(() {
-                      _replay3d = true;
-                      _catalogView = false;
-                    }),
+    final slice = replaySlice;
+    final slicePoints = slice?.points ?? pts;
+
+    final header = Row(
+      children: [
+        Text(
+          s.t('3D 回放', '3D replay'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
                   ),
-                  ChoiceChip(
-                    key: const ValueKey('analysis-map-satellite'),
-                    label: Text(s.t('卫星地图', 'Satellite')),
-                    selected: _satelliteMap && !_replay3d && !_catalogView,
-                    onSelected: (_) => setState(() {
-                      _satelliteMap = true;
-                      _replay3d = false;
-                      _catalogView = false;
-                    }),
-                  ),
-                  ChoiceChip(
-                    key: const ValueKey('analysis-map-schematic'),
-                    label: Text(s.t('示意地图', 'Schematic')),
-                    selected: !_satelliteMap && !_replay3d && !_catalogView,
-                    onSelected: (_) => setState(() {
-                      _satelliteMap = false;
-                      _replay3d = false;
-                      _catalogView = false;
-                    }),
-                  ),
-                  if (catalogOutline != null)
-                    ChoiceChip(
-                      key: const ValueKey('analysis-map-catalog'),
-                      label: Text(s.t('赛道库轮廓', 'Track outline')),
-                      selected: _catalogView && !_replay3d,
-                      onSelected: (_) => setState(() {
-                        _catalogView = true;
-                        _replay3d = false;
-                      }),
-                    ),
-                  if (_reference != null && !_catalogView)
-                    ChoiceChip(
-                      key: const ValueKey('reference-overlay-toggle'),
-                      label: Text(s.t('参考圈叠加', 'Reference lap')),
-                      selected: _showReferenceOverlay,
-                      onSelected: (_) => setState(
-                        () => _showReferenceOverlay = !_showReferenceOverlay,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (_replay3d)
-                Replay3dView(
-                  points: replaySlice?.points ?? pts,
-                  referencePoints: replayRefPoints?.points,
-                  currentLapNumber: replayLapNumber,
-                  referenceLapNumber: replayRefLapNumber,
-                  currentLapMs: replayLapMs,
-                  referenceLapMs: replayRefLapMs,
-                  height: 380,
-                  // 统一时间轴：回放与六曲线/视频共用同一播放头。
-                  position: _timelinePos,
-                  onPositionChanged: (ms) {
-                    if (_timelinePos.value != ms) _timelinePos.value = ms;
-                  },
-                )
-              else if (_catalogView && catalog != null)
-                TrackSchematicDiagram(
-                  track: catalog,
-                  height: 320,
-                  showCorners: true,
-                  showSectors: true,
-                )
-              else if (wholeSlice == null)
-                Text(
-                  s.t('暂无轨迹点，走线为空', 'No track points; line is empty'),
-                  style: const TextStyle(color: Colors.white54, fontSize: 12),
-                )
-              else if (_satelliteMap)
-                _SatelliteTrackMap(
-                  slice: wholeSlice,
-                  referenceSlice: refSlice,
-                  referenceLapNumber: refLapNumber,
-                  showReferenceOverlay: _showReferenceOverlay,
-                  catalog: catalog,
-                  fallbackSlice: catalogSlice,
-                  height: 340,
-                  marks: marks,
-                )
-              else
-                _TrackLineDiagram(
-                  slice: catalogSlice ?? wholeSlice,
-                  deltaCurve: List<double>.filled(pts.length, 0),
-                  mode: TrackLineColorMode.speed,
-                  scrubIndex: 0,
-                  referenceSlice: showRefOverlay ? refSlice : null,
-                  catalogOutline: catalogOutline,
-                  marks: marks,
-                  interactive: true,
-                  height: 340,
                 ),
-              const SizedBox(height: 6),
-              Text(
-                _replay3d
-                    ? s.t(
-                        '交互式运镜：自动按弯道/速度切换追车、航拍、侧机位；拖画面转视角、'
-                            '双指缩放、双击回自动，右下角小地图可点按跳转；仅作复盘示意，不用于计时判定',
-                        'Interactive camera: chase / drone / side shots follow corners and speed; '
-                            'drag to orbit, pinch to zoom, double tap for auto, tap the minimap to seek. '
-                            'Review only, not for timing',
-                      )
-                    : _catalogView
-                    ? s.t(
-                        '与赛道库同一轮廓数据源（按公开布局重绘的示意图，非官网原图）',
-                        'Same outline source as the track library (redrawn schematic, not the official map)',
-                      )
-                    : s.t(
-                        '走线按速度着色，仅作复盘示意，不用于计时判定；'
-                            '卫星瓦片加载失败时作为走线对照底图',
-                        'Line colored by speed; review only, not for timing. '
-                            'Used as the fallback base map when satellite tiles fail',
-                      ),
-                style: const TextStyle(color: Colors.white54, fontSize: 11),
-              ),
-              // 图例：起终点、弯角号、分段起点（有才显示）。
-              if (!_replay3d && !_catalogView) ...[
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
-                  children: [
-                    _LegendDot(_kGreen, s.t('S 起点', 'S start')),
-                    _LegendDot(_kRed, s.t('F 终点', 'F finish')),
-                    if (marks.any((m) => m.corner))
-                      _LegendDot(
-                        const Color(0xFFF59E0B),
-                        s.t('弯角号', 'Corner no.'),
-                      ),
-                    if (marks.any((m) => !m.corner))
-                      _LegendDot(
-                        const Color(0xFFEAB308),
-                        s.t('分段起点', 'Sector start'),
-                      ),
-                    if (catalogOutline != null && !_satelliteMap)
-                      _LegendDot(
-                        Colors.white38,
-                        s.t('赛道库轮廓', 'Track-library outline'),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  s.t(
-                    '弯号 / 分段起点取自赛道包；包里没有弯角表时不自动编号，'
-                    '没有分段点时只显示已核证据分界。',
-                    'Corner numbers and sector starts come from the track package. '
-                    'No auto-numbering when the package has no corner table.',
-                  ),
-                  style: const TextStyle(color: Colors.white38, fontSize: 10),
-                ),
-                if (cornerGrades.isNotEmpty) ...[
-                  const SizedBox(height: 8),
+                if (replayLapNumber != null) ...[
+                  const SizedBox(width: 8),
                   Text(
-                    s.t(
-                      '弯段坡度（轨迹识别段，非官方弯号）',
-                      'Detected bend grades (not official corner numbers)',
-                    ),
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 4,
-                    children: [
-                      for (final g in cornerGrades.take(6))
-                        Text(
-                          '${s.t('识别段', 'Seg')}${g.cornerIndex} '
-                          '${_signedPct(g.gradePct)}',
-                          style: TextStyle(
-                            color: g.gradePct >= 0
-                                ? _kGreen
-                                : const Color(0xFFFF7043),
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      if (cornerGrades.length > 6)
-                        Text(
-                          s.t(
-                            '其余 ${cornerGrades.length - 6} 个弯略',
-                            '${cornerGrades.length - 6} more omitted',
-                          ),
-                          style: const TextStyle(
-                            color: Colors.white38,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                    ],
+                    s.t('第 $replayLapNumber 圈', 'Lap $replayLapNumber'),
+                    style: const TextStyle(color: Colors.white54, fontSize: 11),
                   ),
                 ],
-              ],
-              if (!_replay3d &&
-                  !_catalogView &&
-                  catalogOutline != null &&
-                  !_satelliteMap)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    s.t(
-                      '灰色细线 = 赛道库轮廓（与赛道库同一数据源）',
-                      'Thin gray line = track library outline (same source)',
-                    ),
-                    style: const TextStyle(color: Colors.white38, fontSize: 11),
-                  ),
-                ),
-              if (showRefOverlay && !_replay3d)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    s.t(
-                      '青色 = 参照圈（第 $refLapNumber 圈）',
-                      'Cyan = reference lap (lap $refLapNumber)',
-                    ),
-                    style: const TextStyle(color: _kGhostCyan, fontSize: 11),
-                  ),
-                ),
-            ],
-          ),
+                const Spacer(),
+                _replayMenu(
+                  slice: slice,
+                  refSlice: replayRefSlice,
+                  lapNumber: replayLapNumber,
+                  refLapNumber: replayRefLapNumber,
+                  lapMs: replayLapMs,
+                  refLapMs: replayRefLapMs,
+                  pts: pts,
         ),
-        // 统一时间轴：一圈的速度/加速度/纵G/横G/合成G/高差共轴对比，
-        // 播放头与上方 3D 回放、已对时视频三者联动。
-        if ((replaySlice?.points.length ?? 0) >= 2 || pts.length >= 2)
-          _card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      ],
+    );
+    // 只看数据时仍保留这张卡的头（标题 + 菜单）：否则菜单跟着回放一起隐藏，
+    // 用户就没有入口切回其它视图。
+    if (_focus == AnalysisFocus.data) {
+      return [_card(child: header)];
+    }
+    return [
+      _card(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            header,
+            const SizedBox(height: 8),
+            Replay3dView(
+              key: const ValueKey('analysis-3d-replay'),
+              points: slicePoints,
+              referencePoints: replayRefPoints?.points,
+              currentLapNumber: replayLapNumber,
+              referenceLapNumber: replayRefLapNumber,
+              currentLapMs: replayLapMs,
+              referenceLapMs: replayRefLapMs,
+              height: 380,
+              // 统一时间轴：回放与六曲线/视频共用同一播放头。
+              position: _timelinePos,
+              onPositionChanged: (ms) {
+                if (_timelinePos.value != ms) _timelinePos.value = ms;
+              },
+            ),
+            const SizedBox(height: 10),
+            Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
+            const SizedBox(height: 8),
+            // 时间轴与回放同一张卡、同一播放头：拖播放头，上面 3D 回放同步跳。
+            LapTimelineView(
+              key: const ValueKey('analysis-unified-timeline'),
+              points: slicePoints,
+              referencePoints: replayRefSlice?.points,
+              position: _timelinePos,
+              onSeekMs: (ms) {
+                if (_timelinePos.value != ms) _timelinePos.value = ms;
+              },
+              videoPaths: _videoPaths,
+              videoOffsetsMs: [
+                for (final sp in videoSegmentSpans(widget.trip)) sp.offsetMs,
+              ],
+              sectorFractions: _timelineSectorFractions(slice),
+              expanded: _timelineExpanded,
+              height: 300,
+            ),
+            // 分段与实际分段耗时：与上方时间轴同一套里程分界（同一数据源）。
+            if (_timelineSectorFractions(slice).isNotEmpty) ...[
+              const SizedBox(height: 6),
+              _sectorSplitRow(slicePoints, _timelineSectorFractions(slice)),
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
+
+  /// 分段耗时行：按赛道包分界点切段，逐段给出本圈实测用时。
+  /// 只在有核实分界时显示——没有分界就不编 S1/S2/S3。
+  Widget _sectorSplitRow(List<TrackPoint> points, List<double> fractions) {
+    final marks = timelineSectorMarksMs(points, fractions);
+    if (marks.isEmpty) return const SizedBox.shrink();
+    final bounds = <int>[0, ...marks, points.last.timeMs - points.first.timeMs];
+    return Wrap(
+      key: const ValueKey('analysis-sector-splits'),
+      spacing: 10,
+      runSpacing: 4,
+      children: [
+        for (var i = 0; i < bounds.length - 1; i++)
+          Text(
+            'S${i + 1} ${((bounds[i + 1] - bounds[i]) / 1000).toStringAsFixed(2)}s',
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+      ],
+    );
+  }
+
+  /// 时间轴分段参照：赛道包里的分界点（圈距离分数 0~1）。
+  /// 没有核实分段就返回空——不猜、不硬标 S1/S2/S3。
+  List<double> _timelineSectorFractions(_LapSlice? slice) {
+    if (slice == null || slice.totalDistance <= 0) return const [];
+    final data = _sectorData;
+    if (data == null || !data.hasBoundaries) return const [];
+    final fr = data.fractionsFromGates.isNotEmpty
+        ? data.fractionsFromGates
+        : data.boundaries;
+    return [for (final f in fr) f.clamp(0.0, 1.0)];
+  }
+
+  /// 3D 回放卡右上角菜单：视图筛选 / 横屏沉浸 / 视频管理 / 分段入口，
+  /// 全部收进一个入口，页面上不再铺一排按钮。
+  Widget _replayMenu({
+    required _LapSlice? slice,
+    required _LapSlice? refSlice,
+    required int? lapNumber,
+    required int? refLapNumber,
+    required int? lapMs,
+    required int? refLapMs,
+    required List<TrackPoint> pts,
+  }) {
+    final s = S.of(context);
+    String focusLabel(AnalysisFocus f) => switch (f) {
+          AnalysisFocus.all => s.t('全部内容', 'Everything'),
+          AnalysisFocus.data => s.t('只看数据', 'Data only'),
+          AnalysisFocus.replay => s.t('只看回放', 'Replay only'),
+          AnalysisFocus.video => s.t('只看视频', 'Video only'),
+        };
+    return PopupMenuButton<String>(
+      key: const ValueKey('analysis-replay-menu'),
+      icon: const Icon(Icons.more_vert, size: 20, color: Colors.white70),
+      tooltip: s.t('显示与操作', 'Display & actions'),
+      onSelected: (v) {
+        if (v == 'landscape') {
+          _openLandscape(
+            replaySlice: slice,
+            replayRefSlice: refSlice,
+            replayLapNumber: lapNumber,
+            replayRefLapNumber: refLapNumber,
+            replayLapMs: lapMs,
+            replayRefLapMs: refLapMs,
+            pts: pts,
+          );
+          return;
+        }
+        if (v == 'videos') {
+          setState(() => _focus = AnalysisFocus.video);
+          return;
+        }
+        if (v == 'submit') {
+          _showSubmitSectorDialog();
+          return;
+        }
+        if (v == 'evidence') {
+          _showEvidenceList();
+          return;
+        }
+        final hit = AnalysisFocus.values.firstWhere(
+          (f) => 'focus:${f.name}' == v,
+          orElse: () => _focus,
+        );
+        setState(() => _focus = hit);
+      },
+      itemBuilder: (_) => [
+        for (final f in AnalysisFocus.values)
+          PopupMenuItem(
+            value: 'focus:${f.name}',
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        s.t('统一时间轴分析', 'Unified timeline'),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    ChoiceChip(
-                      key: const ValueKey('analysis-timeline-expand'),
-                      label: Text(_timelineExpanded ? '收起' : '全部六项'),
-                      selected: _timelineExpanded,
-                      visualDensity: VisualDensity.compact,
-                      onSelected: (_) => setState(
-                        () => _timelineExpanded = !_timelineExpanded,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    ActionChip(
-                      key: const ValueKey('analysis-landscape'),
-                      label: Text(s.t('横屏模式', 'Landscape')),
-                      avatar: const Icon(Icons.screen_rotation, size: 14),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _openLandscape(
-                        replaySlice: replaySlice,
-                        replayRefSlice: replayRefSlice,
-                        replayLapNumber: replayLapNumber,
-                        replayRefLapNumber: replayRefLapNumber,
-                        replayLapMs: replayLapMs,
-                        replayRefLapMs: replayRefLapMs,
-                        pts: pts,
-                      ),
-                    ),
-                    // 分段改由赛道包内置；提交实测/审核入口收进这里，
-                    // 保留原能力但不再占据独立大卡。
-                    if (widget.trip.trackId != null)
-                      PopupMenuButton<String>(
-                        key: const ValueKey('analysis-sector-menu'),
-                        icon: const Icon(Icons.more_vert, size: 18,
-                            color: Colors.white70),
-                        onSelected: (v) {
-                          if (v == 'submit') _showSubmitSectorDialog();
-                          if (v == 'evidence') _showEvidenceList();
-                        },
-                        itemBuilder: (_) => [
-                          PopupMenuItem(
-                            value: 'submit',
-                            child: Text(s.t('提交实测分段', 'Submit sectors')),
-                          ),
-                          PopupMenuItem(
-                            value: 'evidence',
-                            child: Text(s.t('审核证据', 'Review evidence')),
-                          ),
-                        ],
-                      ),
-                  ],
+                Icon(
+                  _focus == f ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                  size: 16,
+                  color: _focus == f ? _kGhostCyan : Colors.white38,
                 ),
-                const SizedBox(height: 8),
-                LapTimelineView(
-                  key: const ValueKey('analysis-unified-timeline'),
-                  points: replaySlice?.points ?? pts,
-                  referencePoints: replayRefSlice?.points,
-                  position: _timelinePos,
-                  onSeekMs: (ms) {
-                    if (_timelinePos.value != ms) _timelinePos.value = ms;
-                  },
-                  videoPaths: widget.trip.videoPaths,
-                  videoOffsetsMs: [
-                    for (final sp in videoSegmentSpans(widget.trip)) sp.offsetMs,
-                  ],
-                  expanded: _timelineExpanded,
-                  height: 300,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  s.t(
-                    '全部曲线共用一条毫秒时间轴：拖动播放头，上方 3D 回放与已对时'
-                    '视频同时跳到同一时刻，便于对照弯道里的技术动作。',
-                    'All curves share one millisecond timeline: drag the playhead '
-                    'and the 3D replay plus aligned video jump to the same instant.',
-                  ),
-                  style: const TextStyle(color: Colors.white54, fontSize: 11),
-                ),
+                const SizedBox(width: 8),
+                Text(focusLabel(f), style: const TextStyle(fontSize: 13)),
               ],
             ),
           ),
-    ];
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: 'landscape',
+          child: Row(
+            children: [
+              const Icon(Icons.screen_rotation, size: 16, color: Colors.white70),
+              const SizedBox(width: 8),
+              Text(s.t('横屏数据工作台', 'Landscape workbench'),
+                  style: const TextStyle(fontSize: 13)),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'videos',
+          child: Row(
+            children: [
+              const Icon(Icons.video_library_outlined,
+                  size: 16, color: Colors.white70),
+              const SizedBox(width: 8),
+              Text(s.t('管理 / 替换已关联视频', 'Manage / replace videos'),
+                  style: const TextStyle(fontSize: 13)),
+            ],
+          ),
+        ),
+        if (widget.trip.trackId != null) ...[
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: 'submit',
+            child: Text(s.t('提交实测分段', 'Submit sectors'),
+                style: const TextStyle(fontSize: 13)),
+          ),
+          PopupMenuItem(
+            value: 'evidence',
+            child: Text(s.t('审核证据', 'Review evidence'),
+                style: const TextStyle(fontSize: 13)),
+          ),
+        ],
+      ],
+    );
   }
 
   /// 横屏沉浸模式：左侧 3D 卫星回放 + 视频，右侧统一时间轴成绩对比。
@@ -2332,10 +2555,9 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
           referenceLapNumber: replayRefLapNumber,
           currentLapMs: replayLapMs,
           referenceLapMs: replayRefLapMs,
-          videoPaths: widget.trip.videoPaths,
-          videoOffsetsMs: [
-            for (final sp in videoSegmentSpans(widget.trip)) sp.offsetMs,
-          ],
+          videoPaths: _videoPaths,
+          videoSpans: videoSegmentSpans(widget.trip),
+          sectorFractions: _timelineSectorFractions(replaySlice),
           vehicleMode: widget.trip.mode,
         ),
       ),
@@ -3027,9 +3249,11 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
       _cachedRefSpeedValues = showRefSpeedLine
           ? [for (final d in sSlice.distances) _refSpeedAt(rSlice, d)]
           : null;
-      _cachedCorners = sSlice == null
-          ? const <CornerAnalysis>[]
-          : analyzeCorners(sSlice.points);
+      _cachedCorners = sSlice == null || selected == null
+          ? (sSlice == null
+              ? const <CornerAnalysis>[]
+              : analyzeCorners(sSlice.points))
+          : _cornersFor(selected);
       _cachedSpeedDelta =
           (sSlice != null &&
               rSlice != null &&
@@ -3067,6 +3291,37 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
         laps: laps,
         obdSamples: widget.trip.obdSamples,
       );
+      // 驾驶评估：拿本场每圈同弯的最好一次，拼出「你自己的理论圈」。
+      // 只取有实测点的圈，最多 24 圈——普通赛道一圈 10~20 个弯，
+      // 再多对结论帮助有限，也能挡住上百圈的极端数据拖慢首帧。
+      if (sSlice == null || sSlice.points.length < 5) {
+        _cachedDriverEval = null;
+      } else {
+        final pool = <Lap>[];
+        for (final l in laps) {
+          if (pool.length >= 24) break;
+          if (_sliceFor(l).points.length >= 5) pool.add(l);
+        }
+        _cachedDriverEval = buildDriverEvaluation(
+          analyzed: LapCorners(
+            lapNumber: selected?.number ?? 0,
+            points: sSlice.points,
+            corners: _cachedCorners,
+            durationMs: (selected?.durationMs ??
+                    (sSlice.points.last.timeMs - sSlice.points.first.timeMs))
+                .toDouble(),
+          ),
+          session: [
+            for (final l in pool)
+              LapCorners(
+                lapNumber: l.number,
+                points: _sliceFor(l).points,
+                corners: _cornersFor(l),
+                durationMs: l.durationMs.toDouble(),
+              ),
+          ],
+        );
+      }
       var vCount = 0;
       for (final l in laps) {
         if (_verificationFor(l).verified) vCount++;
@@ -3081,6 +3336,7 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
     final speedDelta = _cachedSpeedDelta;
     final lossReport = _cachedLossReport;
     final coach = _cachedCoach;
+    final driverEval = _cachedDriverEval;
     final verifiedCount = _cachedVerifiedCount;
 
     // 传感器曲线的数据切片：有分析圈用分析圈；无圈速时退回整节实测
@@ -3130,18 +3386,19 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
             // 每帧都要重画所有 CustomPaint 与卫星瓦片，明显掉帧。这里给每个
             // 区块包一层 RepaintBoundary（各自独立图层），滚动只做图层合成，
             // 不再重复栅格化；单块内数据变化也只重绘该块。
-            // v1.9.0 视图焦点：只看数据 / 只看回放 / 只看视频（默认全部）。
-            _rb(_focusSwitcher()),
+            // v1.9.0 视图筛选已收进 3D 回放卡右上角菜单（页面上不再铺按钮）。
             if (_focus == AnalysisFocus.video) ...[
-              const SizedBox(height: 8),
               _rb(_videoFocusCard()),
+              const SizedBox(height: 8),
             ],
-            const SizedBox(height: 8),
-            // 顶部主视觉：走线图 + 3D 回放；下面紧跟圈速板。
+            // 顶部主视觉：3D 回放 + 统一时间轴（同一张卡）。只看数据时
+            // 这张卡只留标题与菜单，保证任何视图下都能切回来。
             for (final w in _trackLineSection()) _rb(w),
             const SizedBox(height: 12),
             // v1.8.7：赛道结束 / 分析页直接接视频同步入口，和记录详情同一条链。
-            if (widget.store != null) ...[
+            if (widget.store != null &&
+                (_focus == AnalysisFocus.all ||
+                    _focus == AnalysisFocus.video)) ...[
               _rb(
                 Material(
                   color: _kCard,
@@ -3214,6 +3471,8 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
               ),
               const SizedBox(height: 12),
             ],
+            // 只看回放 / 只看视频时，下面整段数据卡片收起。
+            if (_showDataCards) ...[
             _rb(
               Material(
                 color: _kCard,
@@ -3310,6 +3569,11 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                 ),
               ),
               const SizedBox(height: 12),
+              // 驾驶评估：你自己的理论圈 + 逐弯技术与可省毫秒（点弯可跳回放）。
+              if (driverEval != null && !driverEval.isEmpty) ...[
+                _rb(_driverEvalCard(driverEval)),
+                const SizedBox(height: 12),
+              ],
               // 归因主卡：圈速板下方直接回答“慢在哪几个弯、慢多少、为什么”。
               _rb(_cornerLossCard(lossReport, selected, reference)),
               const SizedBox(height: 12),
@@ -3430,6 +3694,7 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                 _rb(
                   _speedDeltaCard(speedDelta, deltaCurve, selected, reference),
                 ),
+            ],
             ],
           ],
         ),
@@ -4474,10 +4739,15 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   /// 独立绘制层：滚动时复用已栅格化的区块，避免整页每帧重绘。
   Widget _rb(Widget child) => RepaintBoundary(child: child);
 
-  /// 只看视频：列出本行程已关联视频，点开进回放编辑页；无视频时给出导入入口。
+  /// 数据类卡片是否显示：只看回放 / 只看视频时把下面整段数据收起。
+  bool get _showDataCards =>
+      _focus == AnalysisFocus.all || _focus == AnalysisFocus.data;
+
+  /// 只看视频：列出本行程已关联视频，可点开回放、也可**替换**（上传错了时用）；
+  /// 无视频时给出导入入口。
   Widget _videoFocusCard() {
     final s = S.of(context);
-    final paths = widget.trip.videoPaths;
+    final paths = _videoPaths;
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4493,8 +4763,8 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
           const SizedBox(height: 8),
           if (paths.isEmpty)
             Text(
-              s.t('本节还没有关联视频，点上方「同步 / 添加视频」导入。',
-                  'No video linked yet. Import via “Sync / add video” above.'),
+              s.t('本节还没有关联视频，点上方「同步 / 添加视频」或这里添加。',
+                  'No video linked yet. Import via “Sync / add video” above, or add one here.'),
               style: const TextStyle(color: Colors.white54, fontSize: 12),
             )
           else
@@ -4508,8 +4778,40 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                   overflow: TextOverflow.ellipsis,
                 ),
-                trailing: const Icon(Icons.play_arrow,
-                    color: _kGhostCyan, size: 18),
+                subtitle: Text(
+                  s.t('第 ${i + 1} 段', 'Segment ${i + 1}'),
+                  style: const TextStyle(color: Colors.white38, fontSize: 10),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      key: ValueKey('focus-video-replace-$i'),
+                      tooltip: s.t('替换这段视频', 'Replace this clip'),
+                      icon: const Icon(Icons.swap_horiz,
+                          color: Colors.white54, size: 18),
+                      onPressed: () async {
+                        final store = widget.store;
+                        if (store == null) return;
+                        final updated = await replaceSyncedVideo(
+                          context,
+                          store: store,
+                          trip: widget.trip,
+                          index: i,
+                        );
+                        if (!mounted || updated == null) return;
+                        setState(() => _videoPathsOverride = updated.videoPaths);
+                        showAppNotice(
+                          context,
+                          s.t('第 ${i + 1} 段视频已替换。',
+                              'Segment ${i + 1} replaced.'),
+                          AppNoticeKind.success,
+                        );
+                      },
+                    ),
+                    const Icon(Icons.play_arrow, color: _kGhostCyan, size: 18),
+                  ],
+                ),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => VideoReviewPage(
@@ -4519,37 +4821,18 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
                   ),
                 ),
               ),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('focus-video-add'),
+              onPressed: _openVideoSync,
+              icon: const Icon(Icons.add, size: 16),
+              label: Text(s.t('再添加一段视频', 'Add another clip')),
+            ),
+          ),
         ],
       ),
-    );
-  }
-
-  /// 视图焦点切换（只看数据 / 只看回放 / 只看视频，默认全部）。
-  /// 只改显示，不改统计口径；切到回放时自动进入 3D 回放模式。
-  Widget _focusSwitcher() {
-    final s = S.of(context);
-    String label(AnalysisFocus f) => switch (f) {
-          AnalysisFocus.all => s.t('全部', 'All'),
-          AnalysisFocus.data => s.t('只看数据', 'Data only'),
-          AnalysisFocus.replay => s.t('只看回放', 'Replay only'),
-          AnalysisFocus.video => s.t('只看视频', 'Video only'),
-        };
-    return Wrap(
-      spacing: 6,
-      children: [
-        for (final f in AnalysisFocus.values)
-          ChoiceChip(
-            key: ValueKey('analysis-focus-${f.name}'),
-            label: Text(label(f)),
-            selected: _focus == f,
-            visualDensity: VisualDensity.compact,
-            onSelected: (_) => setState(() {
-              _focus = f;
-              if (f == AnalysisFocus.replay) _replay3d = true;
-              if (f == AnalysisFocus.video) _replay3d = true;
-            }),
-          ),
-      ],
     );
   }
 
@@ -6273,14 +6556,30 @@ class _ElevationPainter extends CustomPainter {
       old.pathTotalM != pathTotalM;
 }
 
-/// 横屏沉浸分析：左侧卫星 3D 回放 + 视频时间线，右侧统一六曲线。
-/// 两者共享一个 [ValueNotifier] 播放头，拖动任一侧全场联动。
+/// 横屏工作台左侧主视区：3D 回放 / 视频 / 上下双屏。
+enum _LandscapeStage { replay, video, both }
+
+/// 横屏数据分析工作台（v1.9.0 test17 重做）。
+///
+/// 设计口径：
+/// - **去掉顶栏**：横屏每一像素都贵，整条 AppBar 删掉，退出用左上角一个小
+///   「关闭」键 / 系统返回，剩下的高度全给画面和曲线；
+/// - **左侧主视区三档**：3D 回放 / 视频 / 上下双屏（上面地图、下面视频），
+///   按场景切换，不把两套控件挤在一屏；
+/// - **右侧与竖屏同一套操作**：复用同一个 [LapTimelineView]，曲线筛选、
+///   加入传感器通道、对比参考圈、双击只看一条、双指缩放、时间窗复位
+///   全部一致，只是撑满可用高度（`fillHeight`）并压成单行标题；
+/// - **一个播放头贯穿三处**：`_pos` 同时驱动左侧 3D 回放、左侧视频、右侧
+///   曲线；拖曲线左视频跟着跳，播视频地图跟着走，绝不各走各的。
 class _LandscapeAnalysis extends StatefulWidget {
   final List<TrackPoint> points;
   final List<TrackPoint>? referencePoints;
   final int? currentLapNumber, referenceLapNumber, currentLapMs, referenceLapMs;
   final List<String> videoPaths;
-  final List<int> videoOffsetsMs;
+  final List<VideoSegmentSpan> videoSpans;
+
+  /// 赛道分段边界（圈距离分数 0~1）：右侧时间轴画分段带 + 分界线。
+  final List<double> sectorFractions;
   final TripMode vehicleMode;
 
   const _LandscapeAnalysis({
@@ -6291,7 +6590,8 @@ class _LandscapeAnalysis extends StatefulWidget {
     this.currentLapMs,
     this.referenceLapMs,
     this.videoPaths = const [],
-    this.videoOffsetsMs = const [],
+    this.videoSpans = const [],
+    this.sectorFractions = const [],
     this.vehicleMode = TripMode.car,
   });
 
@@ -6301,6 +6601,12 @@ class _LandscapeAnalysis extends StatefulWidget {
 
 class _LandscapeAnalysisState extends State<_LandscapeAnalysis> {
   final ValueNotifier<int> _pos = ValueNotifier<int>(0);
+  _LandscapeStage _stage = _LandscapeStage.replay;
+
+  /// 上下双屏的分割比例（上面地图占可用高度）：可拖拽分隔条调整，
+  /// 双击复位到默认 0.58。只在本页会话内记住，不写盘。
+  static const double _kSplitDefault = 0.58;
+  double _splitRatio = _kSplitDefault;
 
   @override
   void initState() {
@@ -6322,62 +6628,646 @@ class _LandscapeAnalysisState extends State<_LandscapeAnalysis> {
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('分析 · 横屏沉浸'),
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: () => Navigator.of(context).pop(),
+      backgroundColor: _kBg,
+      // 没有 AppBar：SafeArea 直接就是内容，顶栏那 56dp 全还给画面。
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 6, child: _stagePane(s)),
+              const SizedBox(width: 6),
+              Expanded(flex: 5, child: _dataPane(s)),
+            ],
+          ),
         ),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              flex: 5,
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    Replay3dView(
-                      points: widget.points,
-                      referencePoints: widget.referencePoints,
-                      currentLapNumber: widget.currentLapNumber,
-                      referenceLapNumber: widget.referenceLapNumber,
-                      currentLapMs: widget.currentLapMs,
-                      referenceLapMs: widget.referenceLapMs,
-                      height: 280,
-                      vehicleMode: widget.vehicleMode,
-                      position: _pos,
-                      onPositionChanged: (ms) {
-                        if (_pos.value != ms) _pos.value = ms;
-                      },
-                    ),
-                  ],
+    );
+  }
+
+  // ---------------- 左侧主视区 ----------------
+
+  Widget _stagePane(S s) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 30,
+          child: Row(
+            children: [
+              IconButton(
+                key: const ValueKey('landscape-close'),
+                icon: const Icon(Icons.close, size: 18, color: Colors.white70),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                tooltip: s.t('退出横屏', 'Exit landscape'),
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+              Flexible(
+                child: Text(
+                  s.t('横屏工作台', 'Workbench'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white38, fontSize: 10.5),
                 ),
               ),
+              const Spacer(),
+              for (final st in _LandscapeStage.values) _stageChip(s, st),
+            ],
+          ),
+        ),
+        Expanded(child: _stageBody()),
+      ],
+    );
+  }
+
+  Widget _stageChip(S s, _LandscapeStage st) {
+    final on = _stage == st;
+    final icon = switch (st) {
+      _LandscapeStage.replay => Icons.threed_rotation,
+      _LandscapeStage.video => Icons.videocam_outlined,
+      _LandscapeStage.both => Icons.vertical_split,
+    };
+    final label = switch (st) {
+      _LandscapeStage.replay => s.t('3D', '3D'),
+      _LandscapeStage.video => s.t('视频', 'Video'),
+      _LandscapeStage.both => s.t('双屏', 'Split'),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(left: 3),
+      child: GestureDetector(
+        key: ValueKey('landscape-stage-${st.name}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _stage = st),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: on ? _kGhostCyan.withValues(alpha: 0.18) : Colors.white10,
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(
+              color: on ? _kGhostCyan : Colors.white12,
+              width: on ? 1 : 0.6,
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 5,
-              child: SingleChildScrollView(
-                child: LapTimelineView(
-                  points: widget.points,
-                  referencePoints: widget.referencePoints,
-                  position: _pos,
-                  onSeekMs: (ms) {
-                    if (_pos.value != ms) _pos.value = ms;
-                  },
-                  videoPaths: widget.videoPaths,
-                  videoOffsetsMs: widget.videoOffsetsMs,
-                  expanded: true,
-                  height: 420,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: on ? _kGhostCyan : Colors.white54),
+              const SizedBox(width: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  color: on ? _kGhostCyan : Colors.white54,
+                  fontSize: 10,
+                  fontWeight: on ? FontWeight.w600 : FontWeight.w400,
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _stageBody() {
+    switch (_stage) {
+      case _LandscapeStage.replay:
+        return _replayPane(showTransport: true);
+      case _LandscapeStage.video:
+        return _videoPane();
+      case _LandscapeStage.both:
+        // 上下分屏：上面地图、下面视频，播放头共用一个；
+        // 中间分隔条可上下拖拽，按自己想要的比例分配（视频面板可放大/缩小）。
+        return LayoutBuilder(builder: (context, c) {
+          final h = c.maxHeight.isFinite ? c.maxHeight : 300.0;
+          const handleH = 12.0;
+          final room = math.max(60.0, h - handleH);
+          // 地图最少 90px、视频最少 70px，其余按比例分。
+          final top = (room * _splitRatio)
+              .clamp(90.0, math.max(90.0, room - 70.0))
+              .toDouble();
+          return Column(
+            children: [
+              SizedBox(height: top, child: _replayPane(showTransport: false)),
+              _splitHandle(
+                height: handleH,
+                onDrag: (dy) => setState(() {
+                  _splitRatio =
+                      ((top + dy) / room).clamp(0.15, 0.85).toDouble();
+                }),
+              ),
+              Expanded(child: _videoPane()),
+            ],
+          );
+        });
+    }
+  }
+
+  /// 上下分屏的分隔条：拖动改比例、双击复位；两侧留一点视觉留白。
+  Widget _splitHandle({required double height, required ValueChanged<double> onDrag}) {
+    return GestureDetector(
+      key: const ValueKey('landscape-split-handle'),
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: (d) => onDrag(d.delta.dy),
+      onDoubleTap: () => setState(() => _splitRatio = _kSplitDefault),
+      child: SizedBox(
+        height: height,
+        child: Center(
+          child: Container(
+            width: 46,
+            height: 4,
+            decoration: BoxDecoration(
+              color: Colors.white24,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _replayPane({required bool showTransport}) {
+    return LayoutBuilder(builder: (context, c) {
+      final avail = c.maxHeight.isFinite ? c.maxHeight : 260.0;
+      // 传输条（播放键 + 进度条）约 58px；有 VS 圈速差那一行再加 22px。
+      // 上下分屏不显示传输条，画面直接吃满这一格。
+      final hasDelta = (widget.referencePoints?.length ?? 0) >= 2 &&
+          widget.currentLapMs != null &&
+          widget.referenceLapMs != null;
+      final chrome = 58.0 + (hasDelta ? 22.0 : 0.0);
+      final mapH = showTransport ? (avail - chrome).clamp(100.0, avail) : avail;
+      return Replay3dView(
+        key: const ValueKey('landscape-3d-replay'),
+        points: widget.points,
+        referencePoints: widget.referencePoints,
+        currentLapNumber: widget.currentLapNumber,
+        referenceLapNumber: widget.referenceLapNumber,
+        currentLapMs: widget.currentLapMs,
+        referenceLapMs: widget.referenceLapMs,
+        height: mapH,
+        showTransport: showTransport,
+        vehicleMode: widget.vehicleMode,
+        position: _pos,
+        onPositionChanged: (ms) {
+          if (_pos.value != ms) _pos.value = ms;
+        },
+      );
+    });
+  }
+
+  Widget _videoPane() {
+    if (widget.videoPaths.isEmpty) {
+      return _stageHint(
+        Icons.videocam_off_outlined,
+        S.of(context).t('本节还没有关联视频',
+            'No video linked to this session'),
+        S.of(context).t(
+          '回竖屏页右上角菜单「管理 / 替换已关联视频」关联后再进来',
+          'Link one from the portrait page menu “Manage / replace videos”',
+        ),
+      );
+    }
+    return _LandscapeVideoPane(
+      key: const ValueKey('landscape-video-pane'),
+      paths: widget.videoPaths,
+      spans: widget.videoSpans,
+      sliceStartMs:
+          widget.points.isNotEmpty ? widget.points.first.timeMs : 0,
+      position: _pos,
+    );
+  }
+
+  Widget _stageHint(IconData icon, String title, String hint) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.black,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 26, color: Colors.white24),
+            const SizedBox(height: 6),
+            Text(title,
+                style: const TextStyle(color: Colors.white54, fontSize: 12)),
+            const SizedBox(height: 2),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Text(
+                hint,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white30, fontSize: 10),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // ---------------- 右侧数据区 ----------------
+
+  Widget _dataPane(S s) {
+    final pts = widget.points;
+    final marks = timelineSectorMarksMs(pts, widget.sectorFractions);
+    final bounds = marks.isEmpty
+        ? const <int>[]
+        : <int>[0, ...marks, pts.last.timeMs - pts.first.timeMs];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: LapTimelineView(
+            key: const ValueKey('landscape-unified-timeline'),
+            points: pts,
+            referencePoints: widget.referencePoints,
+            position: _pos,
+            onSeekMs: (ms) {
+              if (_pos.value != ms) _pos.value = ms;
+            },
+            videoPaths: widget.videoPaths,
+            videoOffsetsMs: [for (final sp in widget.videoSpans) sp.offsetMs],
+            sectorFractions: widget.sectorFractions,
+            // 撑满右侧可用高度；标题压成一行，窄栏里也不换行挤掉曲线。
+            fillHeight: true,
+            compactHeader: true,
+          ),
+        ),
+        if (bounds.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 2, left: 2, right: 2),
+            child: Wrap(
+              key: const ValueKey('landscape-sector-splits'),
+              spacing: 8,
+              children: [
+                for (var i = 0; i < bounds.length - 1; i++)
+                  Text(
+                    'S${i + 1} '
+                    '${((bounds[i + 1] - bounds[i]) / 1000).toStringAsFixed(2)}s',
+                    style: const TextStyle(
+                        color: Colors.white60, fontSize: 10),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 横屏工作台左侧的视频面板（v1.9.0 test17）。
+///
+/// 与右侧时间轴共用一个 [ValueListenable] 播放头：
+/// - 播放头动（用户拖曲线 / 拖动回放进度条）→ 视频 seek 到同一毫秒；
+/// - 视频在播 → 反过来推进播放头，地图与曲线跟着走。
+/// 两侧只在漂移超过 ±350ms 时才纠正，避免互相拉扯成抖动。
+class _LandscapeVideoPane extends StatefulWidget {
+  final List<String> paths;
+  final List<VideoSegmentSpan> spans;
+
+  /// 本圈切片首点的行程绝对毫秒：把「圈内相对毫秒」换算成视频段内毫秒。
+  final int sliceStartMs;
+  final ValueNotifier<int> position;
+
+  const _LandscapeVideoPane({
+    super.key,
+    required this.paths,
+    required this.spans,
+    required this.sliceStartMs,
+    required this.position,
+  });
+
+  @override
+  State<_LandscapeVideoPane> createState() => _LandscapeVideoPaneState();
+}
+
+class _LandscapeVideoPaneState extends State<_LandscapeVideoPane> {
+  VideoPlayerController? _c;
+  int _active = -1;
+  bool _playing = false;
+  bool _preparing = false;
+  String? _error;
+  int _lastSeekWallMs = 0;
+  int _lastPushedMs = -1;
+
+  /// 播放时 100ms 插值定时器：video_player 的 position 约 500ms 才跳一次，
+  /// 直接用它驱动地图会一顿一顿。这里按「上次真实 tick + 墙上时间」外推，
+  /// 每次真实 tick 再把基准校回来，地图/曲线就顺了。
+  Timer? _smoother;
+  int _tickPosMs = 0;
+  int _tickWallMs = 0;
+
+  /// 被外部拖动后的「静默期」：这段时间内视频不往播放头回写，
+  /// 否则用户刚拖到 20s，下一帧又被视频的旧位置抢回去。
+  int _suppressPushUntilMs = 0;
+
+  /// 正在切下一段（防重入）。
+  bool _advancing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.position.addListener(_onPosition);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _bootstrap();
+    });
+  }
+
+  @override
+  void dispose() {
+    _smoother?.cancel();
+    widget.position.removeListener(_onPosition);
+    final c = _c;
+    _c = null;
+    c?.removeListener(_onTick);
+    c?.dispose();
+    super.dispose();
+  }
+
+  /// 播放头（圈内相对 ms）→ 命中的视频段 + 段内 ms。
+  /// 落在视频覆盖范围之外时贴最近的一端（首段贴 0、末段贴片尾），不编时间。
+  ({int index, int localMs}) _target(int posMs) {
+    final hit = videoSeekAt(widget.spans, widget.sliceStartMs + posMs);
+    return hit ?? (index: -1, localMs: 0);
+  }
+
+  VideoSegmentSpan? _spanAt(int index) {
+    for (final sp in widget.spans) {
+      if (sp.index == index) return sp;
+    }
+    return null;
+  }
+
+  Future<void> _bootstrap() async {
+    final t = _target(widget.position.value);
+    if (t.index < 0 || t.index >= widget.paths.length) return;
+    await _open(t.index, t.localMs);
+  }
+
+  Future<void> _open(int index, int localMs, {bool autoplay = false}) async {
+    if (index < 0 || index >= widget.paths.length) return;
+    final path = widget.paths[index];
+    if (!File(path).existsSync()) {
+      setState(() {
+        _active = index;
+        _preparing = false;
+        _error = '视频文件不在这台机器上（可能只在原机）';
+      });
+      return;
+    }
+    final old = _c;
+    _c = null;
+    old?.removeListener(_onTick);
+    await old?.dispose();
+    if (!mounted) return;
+    final c = VideoPlayerController.file(File(path));
+    _c = c;
+    _active = index;
+    _preparing = true;
+    _error = null;
+    c.addListener(_onTick);
+    setState(() {});
+    try {
+      await c.initialize();
+      if (!mounted || _c != c) return;
+      final dur = c.value.duration.inMilliseconds;
+      final hi = dur > 0 ? math.max(0, dur - 30) : localMs;
+      final target = localMs.clamp(0, hi).toInt();
+      if (target > 0) await c.seekTo(Duration(milliseconds: target));
+      if (autoplay) await c.play();
+      if (!mounted || _c != c) return;
+      setState(() {
+        _preparing = false;
+        _playing = autoplay;
+      });
+    } catch (_) {
+      if (!mounted || _c != c) return;
+      setState(() {
+        _preparing = false;
+        _playing = false;
+        _error = S.of(context).t(
+          '应用内播放失败（可能编码不支持），可在竖屏页用系统播放器打开',
+          'In-app playback failed (unsupported codec?); open it from the portrait page',
+        );
+      });
+    }
+  }
+
+  void _onTick() {
+    final c = _c;
+    if (!mounted || c == null) return;
+    final v = c.value;
+    if (v.hasError) {
+      if (_error == null) {
+        setState(() {
+          _playing = false;
+          _error = S.of(context).t('应用内播放失败', 'In-app playback failed');
+        });
+      }
+      return;
+    }
+    final wasPlaying = _playing;
+    if (v.isPlaying != _playing) setState(() => _playing = v.isPlaying);
+    final dur = v.duration.inMilliseconds;
+    if (!v.isPlaying) {
+      _smoother?.cancel();
+      _smoother = null;
+      // 段播到片尾（不是用户暂停）→ 自动续到下一段，多段录制不用手动点。
+      final ended = dur > 0 && v.position.inMilliseconds >= dur - 60;
+      if (wasPlaying && ended && !_advancing) _advanceToNextSpan();
+      return;
+    }
+    _tickPosMs = v.position.inMilliseconds;
+    _tickWallMs = DateTime.now().millisecondsSinceEpoch;
+    _startSmoother();
+    if (DateTime.now().millisecondsSinceEpoch < _suppressPushUntilMs) return;
+    final sp = _spanAt(_active);
+    if (sp == null) return;
+    // 视频 → 播放头：让地图与曲线跟着视频跑。
+    final pos = sp.offsetMs + _tickPosMs - widget.sliceStartMs;
+    final clamped = math.max(0, pos);
+    if ((clamped - _lastPushedMs).abs() < 40) return;
+    _lastPushedMs = clamped;
+    if (widget.position.value != clamped) widget.position.value = clamped;
+  }
+
+  /// 这一段播完了：切到下一段并从 0 继续播（播放头随之前移）。
+  Future<void> _advanceToNextSpan() async {
+    if (_advancing || !mounted) return;
+    _advancing = true;
+    try {
+      var next = -1;
+      for (final sp in widget.spans) {
+        if (sp.index > _active) {
+          next = sp.index;
+          break;
+        }
+      }
+      if (next < 0 || next >= widget.paths.length) return;
+      await _open(next, 0, autoplay: true);
+    } finally {
+      _advancing = false;
+    }
+  }
+
+  /// 播放期间每 100ms 外推一次播放头（见 [_smoother] 注释）。
+  void _startSmoother() {
+    if (_smoother != null) return;
+    _smoother = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      final c = _c;
+      final sp = _spanAt(_active);
+      if (!mounted || c == null || sp == null || !c.value.isPlaying) return;
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      if (nowMs < _suppressPushUntilMs) return;
+      final dur = c.value.duration.inMilliseconds;
+      var est = _tickPosMs + (nowMs - _tickWallMs);
+      if (dur > 0) est = est.clamp(0, dur);
+      final pos = math.max(0, sp.offsetMs + est - widget.sliceStartMs);
+      if ((pos - _lastPushedMs).abs() < 30) return;
+      _lastPushedMs = pos;
+      if (widget.position.value != pos) widget.position.value = pos;
+    });
+  }
+
+  void _onPosition() {
+    if (!mounted) return;
+    final t = _target(widget.position.value);
+    if (t.index < 0) return;
+    final c = _c;
+    if (c == null || _preparing) return;
+    if (!c.value.isInitialized) return;
+    if (t.index != _active) {
+      _open(t.index, t.localMs, autoplay: _playing);
+      return;
+    }
+    final cur = c.value.position.inMilliseconds;
+    final drift = (cur - t.localMs).abs();
+    // 播放中的正常推进不纠正；只有真的被拖走了才 seek。
+    if (drift < 350) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    // 被明显拖动：立刻对齐，并在之后 300ms 内禁止视频回写播放头，
+    // 免得用户刚拖到新位置又被旧播放位置抢回去。
+    if (drift >= 1200) {
+      _suppressPushUntilMs = now + 300;
+      _lastSeekWallMs = now;
+      _lastPushedMs = widget.position.value;
+      c.seekTo(Duration(milliseconds: t.localMs));
+      return;
+    }
+    if (now - _lastSeekWallMs < 220) return;
+    _lastSeekWallMs = now;
+    _lastPushedMs = widget.position.value;
+    c.seekTo(Duration(milliseconds: t.localMs));
+  }
+
+  Future<void> _togglePlay() async {
+    final c = _c;
+    if (c == null || !c.value.isInitialized) {
+      final t = _target(widget.position.value);
+      if (t.index >= 0) await _open(t.index, t.localMs, autoplay: true);
+      return;
+    }
+    if (c.value.isPlaying) {
+      await c.pause();
+      if (mounted) setState(() => _playing = false);
+      return;
+    }
+    final t = _target(widget.position.value);
+    final cur = c.value.position.inMilliseconds;
+    if ((cur - t.localMs).abs() > 500) {
+      await c.seekTo(Duration(milliseconds: t.localMs));
+    }
+    await c.play();
+    if (mounted) setState(() => _playing = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final c = _c;
+    final ready = c != null && c.value.isInitialized;
+    final sp = _spanAt(_active);
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.black,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white12),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (ready)
+            FittedBox(
+              fit: BoxFit.cover,
+              child: SizedBox(
+                width: c.value.size.width,
+                height: c.value.size.height,
+                child: VideoPlayer(c),
+              ),
+            )
+          else if (_error != null)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white54, fontSize: 10.5),
+                ),
+              ),
+            )
+          else
+            const Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          // 点画面 = 播放 / 暂停（不铺按钮，保持画面干净）。
+          Positioned.fill(
+            child: GestureDetector(
+              key: const ValueKey('landscape-video-toggle'),
+              behavior: HitTestBehavior.opaque,
+              onTap: _togglePlay,
+              child: const SizedBox.expand(),
+            ),
+          ),
+          if (ready && !_playing)
+            IgnorePointer(
+              child: Center(
+                child: Icon(Icons.play_circle_outline,
+                    size: 38, color: Colors.white.withValues(alpha: 0.72)),
+              ),
+            ),
+          // 左下角：第几段 + 文件名（纯标识，不做挡画面的按钮栏）。
+          Positioned(
+            left: 6,
+            bottom: 5,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                sp == null
+                    ? s.t('视频', 'Video')
+                    : '${s.t('第 ${sp.index + 1} 段', 'Clip ${sp.index + 1}')}'
+                        ' · ${widget.paths[sp.index].split('/').last}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white70, fontSize: 9.5),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

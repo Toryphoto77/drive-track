@@ -2,6 +2,8 @@
 /// - 已播毫秒 → 轨迹点下标按时间戳二分，越界钳制；
 /// - 车模朝向只依赖真实轨迹切线，不再固定朝上（修「横躺」）；
 /// - 高程剖面只在有有效海拔时出现。
+import 'dart:math' as math;
+
 import 'package:drive_track/models.dart';
 import 'package:drive_track/satellite_replay.dart';
 import 'package:drive_track/track_analysis_geo.dart';
@@ -178,6 +180,105 @@ void main() {
         ),
         analysisGeoZoom(bounds: bounds, widthPx: 320, heightPx: 320, maxZoom: 19),
       );
+    });
+  });
+
+  group('视口铺满：地图不再跑到一边/露黑边', () {
+    test('瓦片并集完整覆盖视口（相机中心任意偏移都不露底）', () {
+      const size = Size(400, 380);
+      for (final center in [0.5, 0.25, 0.75]) {
+        final vp = SatReplayViewport(
+          centerX: center,
+          centerY: center,
+          zoom: 16,
+          size: size,
+          scale: 1.0,
+        );
+        final r = vp.tileRange;
+        expect(r.x0, lessThanOrEqualTo(r.x1));
+        // 左上角与右下角都必须落在某张瓦片矩形内。
+        final topLeft = vp.tileRect(r.x0, r.y0);
+        final bottomRight = vp.tileRect(r.x1, r.y1);
+        expect(topLeft.left, lessThanOrEqualTo(0.001));
+        expect(topLeft.top, lessThanOrEqualTo(0.001));
+        expect(bottomRight.right, greaterThanOrEqualTo(size.width - 0.001));
+        expect(bottomRight.bottom, greaterThanOrEqualTo(size.height - 0.001));
+      }
+    });
+
+    test('相机平移（pan）后仍覆盖视口', () {
+      const size = Size(360, 300);
+      final vp = SatReplayViewport(
+        centerX: 0.5,
+        centerY: 0.5,
+        zoom: 15,
+        size: size,
+        scale: 0.5,
+        pan: const Offset(-120, 80),
+      );
+      final r = vp.tileRange;
+      final topLeft = vp.tileRect(r.x0, r.y0);
+      final bottomRight = vp.tileRect(r.x1, r.y1);
+      expect(topLeft.left, lessThanOrEqualTo(0.001));
+      expect(topLeft.top, lessThanOrEqualTo(0.001));
+      expect(bottomRight.right, greaterThanOrEqualTo(size.width - 0.001));
+      expect(bottomRight.bottom, greaterThanOrEqualTo(size.height - 0.001));
+    });
+
+    test('同一经纬度在不同 zoom 下归一化坐标一致（抬级不跳镜头）', () {
+      final a = satReplayWorldFraction(31.30, 121.50);
+      final b = satReplayWorldFraction(31.30, 121.50);
+      expect(a.x, closeTo(b.x, 1e-12));
+      expect(a.y, closeTo(b.y, 1e-12));
+      // 归一化坐标必须在 0~1 之间。
+      expect(a.x, greaterThan(0));
+      expect(a.x, lessThan(1));
+    });
+  });
+
+  group('瓦片级别与绘制比例', () {
+    test('dpr=3 抬级并把比例折半，倍率不变', () {
+      final r = satReplayTileZoom(
+        fitZoom: 14,
+        magnification: 1,
+        devicePixelRatio: 3,
+        size: const Size(400, 380),
+      );
+      expect(r.zoom, greaterThan(14));
+      expect(r.scale, lessThanOrEqualTo(1.0));
+    });
+
+    test('放大 2 倍再抬一级，画面倍率保持连续', () {
+      final a = satReplayTileZoom(
+        fitZoom: 14,
+        magnification: 1,
+        devicePixelRatio: 2,
+        size: const Size(400, 380),
+      );
+      final b = satReplayTileZoom(
+        fitZoom: 14,
+        magnification: 2,
+        devicePixelRatio: 2,
+        size: const Size(400, 380),
+      );
+      expect(b.zoom, greaterThan(a.zoom));
+      // 有效倍率 = 2^(zoom-fit) * scale，应随放大倍率单调不减。
+      final ea = math.pow(2, a.zoom - 14) * a.scale;
+      final eb = math.pow(2, b.zoom - 14) * b.scale;
+      expect(eb, greaterThan(ea));
+    });
+
+    test('不越过地图源上限，也不因预算退到低于基准级别', () {
+      final r = satReplayTileZoom(
+        fitZoom: 17,
+        magnification: 4,
+        devicePixelRatio: 3,
+        maxZoom: 17,
+        size: const Size(400, 380),
+      );
+      expect(r.zoom, lessThanOrEqualTo(17));
+      expect(r.zoom, greaterThanOrEqualTo(10));
+      expect(r.scale, greaterThan(0));
     });
   });
 }

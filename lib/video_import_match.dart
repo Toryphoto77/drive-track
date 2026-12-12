@@ -64,6 +64,56 @@ Future<VideoLinkResult?> linkVideoToTrip(
   }
 }
 
+/// 替换已关联的第 [index] 段视频（上传错了素材时用）。
+///
+/// 与「追加」不同：先选新素材 → 重命名成 trip_<ms>.mp4 → **就地替换**
+/// 该段路径（顺序不变，对时偏移沿用该段），再进编辑页重新对时。
+/// 旧文件不删（可能被动态页分享引用），只解除本行程的引用。
+Future<Trip?> replaceSyncedVideo(
+  BuildContext context, {
+  required Store store,
+  required Trip trip,
+  required int index,
+}) async {
+  if (index < 0 || index >= trip.videoPaths.length) return null;
+  final picked = await Navigator.of(context).push<VideoPickResult>(
+    DtPageRoute(builder: (_) => const VideoGalleryPage()),
+  );
+  if (picked == null) return null;
+  try {
+    final src = File(picked.path);
+    final dir = src.parent;
+    var ms = picked.createdMs;
+    var target = File('${dir.path}/trip_$ms.mp4');
+    while (target.existsSync() && target.path != src.path) {
+      ms += 1;
+      target = File('${dir.path}/trip_$ms.mp4');
+    }
+    if (src.path != target.path) src.renameSync(target.path);
+    final paths = [...trip.videoPaths];
+    paths[index] = target.path;
+    final updated = await store.updateTripVideoPaths(trip.id, paths);
+    if (updated == null) return null;
+    if (!context.mounted) return updated;
+    await Navigator.of(context).push(
+      DtPageRoute(
+        builder: (_) => VideoHudPage(
+          trip: updated,
+          store: store,
+          initialVideoPath: target.path,
+        ),
+      ),
+    );
+    return updated;
+  } catch (e, st) {
+    CrashLog.ignore(e, st);
+    if (context.mounted) {
+      showAppNotice(context, '替换失败：$e', AppNoticeKind.error);
+    }
+    return null;
+  }
+}
+
 /// 统一入口：选视频 → （可选）选行程 → 关联 → 视频编辑页。
 ///
 /// [preselectedTrip] 非空 = 记录页入口，跳过选行程。

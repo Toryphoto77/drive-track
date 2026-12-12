@@ -236,37 +236,43 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('默认卫星地图；测试环境瓦片失败达阈值后回落赛道库轮廓',
+    testWidgets('页面只保留 3D 回放：卫星/示意切换按钮全部移除，改由右上角菜单',
         (tester) async {
       await pumpPage(tester);
-      // 默认卫星模式：卫星 chip 存在；瓦片加载失败达阈值后回落，
-      // 有赛道库轮廓时优先用真实轮廓（不再是“假图/示意”），状态行写明
-      // 回落原因，不白屏。
+      // v1.9.0：这一页只做 3D 回放，卫星 / 示意 / 参考圈叠加按钮全部拿掉；
+      // 视图筛选收进回放卡右上角菜单。
+      expect(find.text('3D 回放'), findsWidgets);
       expect(
         find.byKey(const ValueKey('analysis-map-satellite')),
-        findsOneWidget,
-      );
-      expect(
-        find.text('卫星图未加载，已回落赛道库真实轮廓（灰线）+ 实测走线'),
-        findsOneWidget,
-      );
-      expect(find.text('暂无轨迹点，走线为空'), findsNothing);
-    });
-
-    testWidgets('切到示意地图后显示归一化走线文案', (tester) async {
-      await pumpPage(tester);
-      await scrollUnderAppBarThenTap(
-        tester,
-        find.byKey(const ValueKey('analysis-map-schematic')),
-      );
-      expect(
-        find.textContaining('走线按速度着色，仅作复盘示意，不用于计时判定'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('卫星图未加载，已回落赛道库真实轮廓（灰线）+ 实测走线'),
         findsNothing,
       );
+      expect(
+        find.byKey(const ValueKey('analysis-map-schematic')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('reference-overlay-toggle')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('analysis-replay-menu')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('3D 回放与统一时间轴并成同一张卡，播放头共用', (tester) async {
+      await pumpPage(tester);
+      expect(
+        find.byKey(const ValueKey('analysis-3d-replay')),
+        findsWidgets,
+      );
+      expect(
+        find.byKey(const ValueKey('analysis-unified-timeline')),
+        findsOneWidget,
+      );
+      // 旧「轨迹走线图」标题已改名为 3D 回放，且不再有整块隐藏开关。
+      expect(find.text('轨迹走线图'), findsNothing);
+      expect(find.byKey(const ValueKey('hide-track-line')), findsNothing);
     });
 
     testWidgets('速度曲线常驻显示（传感器核心不再默认折叠）', (tester) async {
@@ -277,21 +283,16 @@ void main() {
       expect(find.text('曲线（距离轴）'), findsOneWidget);
     });
 
-    testWidgets('走线图区块隐藏开关隐藏卫星/示意切换', (tester) async {
+    testWidgets('右上角菜单可切「只看数据」：回放卡收起', (tester) async {
       await pumpPage(tester);
-      expect(
-        find.byKey(const ValueKey('analysis-map-satellite')),
-        findsOneWidget,
-      );
-      await scrollUnderAppBarThenTap(
-        tester,
-        find.byKey(const ValueKey('hide-track-line')),
-      );
-      expect(
-        find.byKey(const ValueKey('analysis-map-satellite')),
-        findsNothing,
-      );
-      expect(find.text('轨迹走线图'), findsOneWidget);
+      final menu = find.byKey(const ValueKey('analysis-replay-menu'));
+      expect(menu, findsOneWidget);
+      await scrollUnderAppBarThenTap(tester, menu);
+      await tester.tap(find.text('只看数据'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('analysis-3d-replay')), findsNothing);
+      // 数据卡片仍在。
+      expect(find.text('关键数据'), findsOneWidget);
     });
 
     testWidgets('关键数据常驻显示（不再默认折叠）', (tester) async {

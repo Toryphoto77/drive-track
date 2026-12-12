@@ -445,26 +445,19 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('默认仍是卫星视图，3D 回放 chip 存在', (tester) async {
+    testWidgets('默认就是 3D 回放（无需切换），不再有视图切换 chip', (tester) async {
       await pumpPage(tester, _tripWithPoints(_eastRun()));
+      // v1.9.0：这一页只做 3D 回放，3D 回放直接常驻。
+      expect(find.byKey(const ValueKey('analysis-3d-replay')), findsWidgets);
       expect(
         find.byKey(const ValueKey('analysis-map-3d-replay')),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(find.byKey(const ValueKey('replay-3d-play-pause')), findsNothing);
+      expect(find.byKey(const ValueKey('replay-3d-play-pause')), findsOneWidget);
     });
 
-    testWidgets('切到 3D 回放出现播放条，再切回卫星恢复原视图', (tester) async {
+    testWidgets('3D 回放常驻：播放条、速度读数与右下角全屏图标都在', (tester) async {
       await pumpPage(tester, _tripWithPoints(_eastRun()));
-      // 顶栏半透后，滚到视口顶端的内容会滑到栏下、点按被顶栏拦截，
-      // 故先把目标滚到视口中部再点（模拟真实使用）。
-      await Scrollable.ensureVisible(
-        tester.element(find.byKey(const ValueKey('analysis-map-3d-replay'))),
-        alignment: 0.5,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('analysis-map-3d-replay')));
-      await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('replay-3d-play-pause')),
         findsOneWidget,
@@ -474,27 +467,19 @@ void main() {
         find.byKey(const ValueKey('replay-3d-fullscreen-icon')),
         findsOneWidget,
       );
-      await Scrollable.ensureVisible(
-        tester.element(find.byKey(const ValueKey('analysis-map-satellite'))),
-        alignment: 0.5,
+      // 底部那排倍速 / 机位 / 底图 / GPU 按钮已全部去掉。
+      expect(
+        find.byKey(const ValueKey('replay-3d-speed-2x')),
+        findsNothing,
       );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('analysis-map-satellite')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('replay-3d-play-pause')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('replay-3d-base-toggle')),
+        findsNothing,
+      );
     });
 
-    testWidgets('点不足的行程切 3D 回放显示占位文案', (tester) async {
+    testWidgets('点不足的行程显示占位文案', (tester) async {
       await pumpPage(tester, _tripWithPoints([_pt(1000, 31.34, 121.22)]));
-      // 3D 回放 chip 现在位于置顶走线区块，滚到视口中部再点，
-      // 避免落在顶栏下方被拦截。
-      await Scrollable.ensureVisible(
-        tester.element(find.byKey(const ValueKey('analysis-map-3d-replay'))),
-        alignment: 0.5,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('analysis-map-3d-replay')));
-      await tester.pumpAndSettle();
       expect(find.text('轨迹点不足，无法 3D 回放'), findsOneWidget);
     });
   });

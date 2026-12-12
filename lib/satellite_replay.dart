@@ -57,6 +57,131 @@ Offset satReplayAnchorOffset({
         ? Offset(size.width / 2 - smoothCar.dx, size.height * 0.58 - smoothCar.dy)
         : Offset.zero;
 
+/// 经纬度 → 归一化世界坐标（0~1，等于分数瓦片坐标 ÷ 2^zoom）。
+///
+/// 用归一化坐标做相机插值，跨瓦片级别平滑（级别变了数值不变），
+/// 不会出现「抬级瞬间镜头跳一下」。
+({double x, double y}) satReplayWorldFraction(double lat, double lon) {
+  const z = 20;
+  final n = math.pow(2, z).toDouble();
+  return (x: satelliteTileX(lon, z) / n, y: satelliteTileY(lat, z) / n);
+}
+
+/// 铺满视口的相机式卫星投影（纯逻辑，可单测）。
+///
+/// 与 [AnalysisGeoProjector] 的本质区别：后者把「整条轨迹的外接矩形」等比
+/// 铺满画布，只要镜头一平移就会露出没有瓦片的空白——这正是旧版「地图跑到
+/// 画面左边、右边一条黑边」的根因。
+///
+/// 这里反过来：**先定相机，再按视口反算需要哪些瓦片**。瓦片是全世界都有的，
+/// 所以画面永远平铺满，镜头随便跟车都不露底；轨迹用同一投影换算，仍然贴在
+/// 真实道路上。
+class SatReplayViewport {
+  static const int _tilePx = 256;
+
+  /// 相机中心（归一化世界坐标 0~1）。
+  final double centerX;
+  final double centerY;
+  final int zoom;
+  final Size size;
+
+  /// 瓦片图像像素 → 逻辑像素的比例：≤1 是缩小画（清晰），>1 才是放大。
+  final double scale;
+
+  /// 屏幕像素级的额外平移（用户拖动 / 让车位于画面偏下）。
+  final Offset pan;
+
+  const SatReplayViewport({
+    required this.centerX,
+    required this.centerY,
+    required this.zoom,
+    required this.size,
+    required this.scale,
+    this.pan = Offset.zero,
+  });
+
+  double get worldPx => _tilePx * math.pow(2.0, zoom).toDouble();
+
+  double get _cx => centerX * worldPx;
+  double get _cy => centerY * worldPx;
+
+  /// 经纬度 → 屏幕坐标。
+  Offset project(double lat, double lon) {
+    final wx = satelliteTileX(lon, zoom) * _tilePx;
+    final wy = satelliteTileY(lat, zoom) * _tilePx;
+    return Offset(
+      size.width / 2 + (wx - _cx) * scale + pan.dx,
+      size.height / 2 + (wy - _cy) * scale + pan.dy,
+    );
+  }
+
+  /// 覆盖当前视口所需的瓦片行列范围（外扩 1 圈，避免拖动时闪白边）。
+  ({int x0, int x1, int y0, int y1}) get tileRange {
+    final n = 1 << zoom;
+    final s = scale.isFinite && scale > 0 ? scale : 1.0;
+    // 只需覆盖视口本身（每帧按新视口重算，不会露边），留 4px 余量即可，
+    // 不用外扩一整圈瓦片——那会让瓦片请求数翻倍。
+    final halfW = (size.width / 2 + pan.dx.abs()) / s + 4;
+    final halfH = (size.height / 2 + pan.dy.abs()) / s + 4;
+    final x0 = ((_cx - halfW) / _tilePx).floor().clamp(0, n - 1);
+    final x1 = ((_cx + halfW) / _tilePx).ceil().clamp(0, n - 1);
+    final y0 = ((_cy - halfH) / _tilePx).floor().clamp(0, n - 1);
+    final y1 = ((_cy + halfH) / _tilePx).ceil().clamp(0, n - 1);
+    return (x0: x0, x1: x1, y0: y0, y1: y1);
+  }
+
+  /// 某瓦片在屏幕上的矩形。
+  Rect tileRect(int x, int y) => Rect.fromLTWH(
+        size.width / 2 + (x * _tilePx - _cx) * scale + pan.dx,
+        size.height / 2 + (y * _tilePx - _cy) * scale + pan.dy,
+        _tilePx * scale,
+        _tilePx * scale,
+      );
+
+  int get tileCount {
+    final r = tileRange;
+    return (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1);
+  }
+}
+
+/// 选瓦片级别与绘制比例（纯函数，可单测）。
+///
+/// 口径：让瓦片的**图像像素**按屏幕物理像素 1:1（或更密）落屏，而不是把低
+/// 级别图放大。dpr=3 的手机在「整条赛道入画」的基准级别上再抬 ceil(log2(3))
+/// ≈ 2 级；用户双指放大 2 倍再抬 1 级。抬级同步把 [scale] 折半，画面倍率
+/// 不变、只换更清晰的瓦片。瓦片预算超了才降级（scale 同步翻倍，倍率仍
+/// 不变，只是略微变糊），保证不把手机拖慢。
+({int zoom, double scale}) satReplayTileZoom({
+  required int fitZoom,
+  required double magnification,
+  required double devicePixelRatio,
+  required Size size,
+  int maxZoom = satelliteMaxZoom,
+  int tileBudget = satelliteMaxTiles,
+}) {
+  final m = magnification.isFinite && magnification > 0 ? magnification : 1.0;
+  final dpr =
+      devicePixelRatio.isFinite && devicePixelRatio > 0 ? devicePixelRatio : 1.0;
+  var zoom = (fitZoom + math.log(m * dpr) / math.ln2)
+      .ceil()
+      .clamp(fitZoom, maxZoom < fitZoom ? fitZoom : maxZoom);
+  var scale = m * math.pow(2, fitZoom - zoom).toDouble();
+  int count(int z, double s) {
+    final perTile = 256.0 * (s.isFinite && s > 0 ? s : 1.0);
+    final cols = (size.width / perTile).ceil() + 2;
+    final rows = (size.height / perTile).ceil() + 2;
+    return cols * rows;
+  }
+
+  while (zoom > satelliteMinZoom && count(zoom, scale) > tileBudget) {
+    zoom--;
+    scale *= 2;
+  }
+  if (scale > 4.0) scale = 4.0;
+  if (!scale.isFinite || scale <= 0) scale = 1.0;
+  return (zoom: zoom, scale: scale);
+}
+
 /// 卫星底图回放视图。
 ///
 /// [elapsedMs] 为相对首点的已播毫秒；[position] 非空时外部可 seek；
@@ -93,12 +218,21 @@ class SatelliteReplayView extends StatefulWidget {
 
 class _SatelliteReplayViewState extends State<SatelliteReplayView> {
   final Set<String> _failedTiles = {};
-  final AnalysisViewTransform _view = AnalysisViewTransform();
   SatReplayCamera _camera = SatReplayCamera.follow;
 
-  /// 镜头锚点平滑跟随：地图固定在页面上，镜头缓动跟踪车而不是每帧硬跳到
-  /// 车所在点（那会让整张卫星影像“跑来跑去”）。0.12 的缓动让镜头有惯性。
-  Offset? _smoothAnchor;
+  /// 用户双指放大倍率（1=按整条赛道入画）。
+  double _zoomScale = 1.0;
+
+  /// 相机中心（归一化世界坐标）：低通平滑跟车，避免 GPS 抖动让整幅影像
+  /// 每帧跳；级别变化时数值不变，所以抬级不会跳镜头。
+  ({double x, double y})? _camFrac;
+
+  /// 手动拖动查看：跟随时每帧回弹，松手后镜头自动回到车上。
+  Offset _pan = Offset.zero;
+  Offset _panBase = Offset.zero;
+  Offset _gestureStart = Offset.zero;
+  double _gestureBaseScale = 1.0;
+  bool _dragging = false;
 
   bool get _fallback => shouldFallbackToSchematic(_failedTiles.length) &&
       !_autoFallbackToAmap;
@@ -147,7 +281,7 @@ class _SatelliteReplayViewState extends State<SatelliteReplayView> {
     });
   }
 
-  void _seekFromTap(Offset local, Size size, AnalysisGeoProjector projector,
+  void _seekFromTap(Offset local, Size size, SatReplayViewport vp,
       List<Offset> offsets) {
     if (offsets.length < 2 || widget.totalMs <= 0) return;
     // 找离点击位置最近的轨迹点 → 用它的时间作为 seek 目标。
@@ -218,10 +352,9 @@ class _SatelliteReplayViewState extends State<SatelliteReplayView> {
           child: const Center(child: Text('轨迹范围无效')),
         );
       }
-      // 清晰度策略（v1.9.0）：瓦片级别按「屏幕物理像素」选，而不是只按
-      // 逻辑像素。基准级别仍是「整条轨迹入画」；再按 dpr × 当前放大倍率
-      // 抬级（长窄路线最受益——它原来被算到很低级别，整幅影像都是被拉伸
-      // 的糊图）。抬级受瓦片预算与各源上限双重约束，不会无限涨。
+      // —— 相机先行：先定相机中心与瓦片级别，再按视口反算瓦片 ——
+      // 地图永远平铺满画面（瓦片覆盖整个世界），镜头平移/缩放都不会露黑边；
+      // 这是「卫星地图固定在页面上、只由镜头运镜跟随轨迹」的实现口径。
       final idx = satReplayIndexAt(pts, widget.elapsedMs);
       final speeds = [for (final p in pts) p.speed * 3.6];
       final minK = speeds.reduce(math.min);
@@ -232,54 +365,69 @@ class _SatelliteReplayViewState extends State<SatelliteReplayView> {
         maxK,
       );
       final dpr = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1.0;
-      final magnify = _camera == SatReplayCamera.follow
-          ? _view.scale * followAutoZoom
-          : _view.scale;
+      final magnify =
+          _camera == SatReplayCamera.follow ? _zoomScale * followAutoZoom : _zoomScale;
       final sourceMaxZoom =
           useGcj ? amapSatelliteMaxZoom : googleTileMaxZoom;
-      final zoomBoost = satReplayZoomBoost(
-        devicePixelRatio: dpr,
-        magnification: magnify,
-      );
-      final zoom = analysisGeoZoom(
+      // 基准级别 = 整条赛道入画；再按 dpr × 放大倍率抬级（见 satReplayTileZoom）。
+      final fitZoom = analysisGeoZoom(
         bounds: bounds,
         widthPx: width,
         heightPx: mapH,
         maxZoom: sourceMaxZoom,
-        extraZoom: zoomBoost,
       );
-      final projector = AnalysisGeoProjector(
-        bounds: bounds,
+      final tileZoom = satReplayTileZoom(
+        fitZoom: fitZoom,
+        magnification: magnify,
+        devicePixelRatio: dpr,
+        maxZoom: sourceMaxZoom,
+        size: Size(width, mapH),
+      );
+      final zoom = tileZoom.zoom;
+
+      final carGeo = geo[idx.clamp(0, geo.length - 1)];
+      final carFrac = satReplayWorldFraction(carGeo.$1, carGeo.$2);
+      final boundsCenter = satReplayWorldFraction(
+        (bounds.minLat + bounds.maxLat) / 2,
+        (bounds.minLon + bounds.maxLon) / 2,
+      );
+      if (_camera == SatReplayCamera.follow) {
+        final prev = _camFrac;
+        // 低通滤波：镜头有惯性，GPS 抖动不会让整幅影像抖。
+        _camFrac = prev == null
+            ? carFrac
+            : (
+                x: prev.x + (carFrac.x - prev.x) * 0.16,
+                y: prev.y + (carFrac.y - prev.y) * 0.16,
+              );
+      }
+      final cam =
+          _camera == SatReplayCamera.follow ? (_camFrac ?? carFrac) : boundsCenter;
+
+      // 手动拖动只是「偷看」：跟随时松手自动回弹到车上。
+      final dragPan = Offset(
+        _pan.dx.clamp(-width * 0.4, width * 0.4),
+        _pan.dy.clamp(-mapH * 0.4, mapH * 0.4),
+      );
+      if (!_dragging && _pan != Offset.zero) {
+        _pan = _pan * 0.86;
+        if (_pan.distance < 0.6) _pan = Offset.zero;
+      }
+      // 跟随时把车放在画面高度 58% 处，前方赛道留更多画面。
+      final lift = _camera == SatReplayCamera.follow ? mapH * (0.5 - 0.58) : 0.0;
+      final vp = SatReplayViewport(
+        centerX: cam.x,
+        centerY: cam.y,
         zoom: zoom,
         size: Size(width, mapH),
+        scale: tileZoom.scale,
+        pan: dragPan + Offset(0, lift),
       );
-      final offsets = [for (final g in geo) projector.project(g.$1, g.$2)];
+      final offsets = [for (final g in geo) vp.project(g.$1, g.$2)];
       final refOffsets = refGeo == null
           ? null
-          : [for (final g in refGeo) projector.project(g.$1, g.$2)];
-
-      // 卫星地图固定在页面上；镜头平滑跟车 + 按速度轻微推拉。
-      // 关键：锚点用低通滤波后的车点，而不是每帧 raw 点——否则 GPS 抖动
-      // 会让整张影像“跑来跑去”。地图瓦片本身只画一次，镜头只动 transform。
-      final rawAnchor = offsets[idx.clamp(0, offsets.length - 1)];
-      final prevAnchor = _smoothAnchor ?? rawAnchor;
-      final smoothed = Offset(
-        prevAnchor.dx + (rawAnchor.dx - prevAnchor.dx) * 0.12,
-        prevAnchor.dy + (rawAnchor.dy - prevAnchor.dy) * 0.12,
-      );
-      // 只在镜头跟随时更新平滑锚点；全览模式直接固定全图。
-      if (_camera == SatReplayCamera.follow) {
-        _smoothAnchor = smoothed;
-      }
-      final autoZoom = followAutoZoom;
-      final anchor = _camera == SatReplayCamera.follow ? smoothed : rawAnchor;
-      final anchorOffset = satReplayAnchorOffset(
-        camera: _camera,
-        smoothCar: anchor,
-        size: Size(width, mapH),
-      );
-      final anchorDx = anchorOffset.dx;
-      final anchorDy = anchorOffset.dy;
+          : [for (final g in refGeo) vp.project(g.$1, g.$2)];
+      final range = vp.tileRange;
 
       final styleKey =
           widget.vehicleStyleKey ?? VehicleMarkerSelection().keyFor(widget.vehicleMode);
@@ -297,74 +445,66 @@ class _SatelliteReplayViewState extends State<SatelliteReplayView> {
             clipBehavior: Clip.antiAlias,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onScaleStart: (d) => _view.start(d.localFocalPoint),
-              onScaleUpdate: (d) => setState(() => _view.update(
-                    d.scale,
-                    d.localFocalPoint,
-                    viewport: Size(width, mapH),
-                  )),
-              onScaleEnd: (_) => _view.end(),
+              onScaleStart: (d) {
+                _dragging = true;
+                _gestureBaseScale = _zoomScale;
+                _gestureStart = d.localFocalPoint;
+                _panBase = _pan;
+              },
+              onScaleUpdate: (d) {
+                if (!mounted) return;
+                setState(() {
+                  _zoomScale =
+                      (_gestureBaseScale * d.scale).clamp(0.6, 6.0);
+                  _pan = _panBase + (d.localFocalPoint - _gestureStart);
+                });
+              },
+              onScaleEnd: (_) => _dragging = false,
               onDoubleTap: () => setState(() {
-                _view.reset();
+                _zoomScale = 1.0;
+                _pan = Offset.zero;
                 _camera = SatReplayCamera.follow;
+                _camFrac = null;
               }),
-              onTapUp: (d) => _seekFromTap(d.localPosition, Size(width, mapH), projector, offsets),
+              onTapUp: (d) =>
+                  _seekFromTap(d.localPosition, Size(width, mapH), vp, offsets),
               child: Stack(
                 children: [
-                  Transform(
-                    transform: Matrix4.identity()
-                      ..translateByDouble(
-                        _view.translate.dx + anchorDx * _view.scale,
-                        _view.translate.dy + anchorDy * _view.scale,
-                        0,
-                        1,
-                      )
-                      ..scaleByDouble(
-                        _view.scale * autoZoom,
-                        _view.scale * autoZoom,
-                        1,
-                        1,
-                      ),
-                    alignment: Alignment.center,
-                    child: Stack(children: [
-                      for (var y = projector.tileRange.y0;
-                          y <= projector.tileRange.y1;
-                          y++)
-                        for (var x = projector.tileRange.x0;
-                            x <= projector.tileRange.x1;
-                            x++)
-                          Positioned.fromRect(
-                            rect: projector.tileScreenRect(x, y),
-                            child: Image.network(
-                              _tileUrl(zoom, x, y),
-                              key: ValueKey('sat-replay-$zoom-$x-$y-${mapTileSourceStore.source.name}'),
-                              headers: const {'User-Agent': 'DriveTrack/1.8.4'},
-                              fit: BoxFit.fill,
-                              gaplessPlayback: true,
-                              // 清晰度：中高质量重采样（默认 low 在放大时
-                              // 会明显发虚、边缘锯齿）。
-                              filterQuality: FilterQuality.medium,
-                              errorBuilder: (_, _, _) {
-                                _onTileError(_tileUrl(zoom, x, y));
-                                return Container(color: const Color(0xFF0A0A0A));
-                              },
-                            ),
-                          ),
-                      CustomPaint(
-                        size: Size(width, mapH),
-                        painter: _SatReplayTrackPainter(
-                          offsets: offsets,
-                          speedsKmh: speeds,
-                          minKmh: minK,
-                          maxKmh: maxK,
-                          accuracyM: [for (final p in pts) p.hAcc],
-                          referenceOffsets: refOffsets,
-                          currentIndex: idx,
-                          vehicleMode: widget.vehicleMode,
-                          vehicleStyleKey: styleKey,
+                  for (var y = range.y0; y <= range.y1; y++)
+                    for (var x = range.x0; x <= range.x1; x++)
+                      Positioned.fromRect(
+                        rect: vp.tileRect(x, y),
+                        child: Image.network(
+                          _tileUrl(zoom, x, y),
+                          key: ValueKey(
+                              'sat-replay-$zoom-$x-$y-${mapTileSourceStore.source.name}'),
+                          headers: const {'User-Agent': 'DriveTrack/1.8.4'},
+                          fit: BoxFit.fill,
+                          gaplessPlayback: true,
+                          // 缩着画时（scale≤1）用 low 就够清晰且省算力；
+                          // 放大时才用 medium，避免边缘锯齿。
+                          filterQuality: tileZoom.scale < 0.95
+                              ? FilterQuality.low
+                              : FilterQuality.medium,
+                          errorBuilder: (_, _, _) {
+                            _onTileError(_tileUrl(zoom, x, y));
+                            return Container(color: const Color(0xFF0A0A0A));
+                          },
                         ),
                       ),
-                    ]),
+                  CustomPaint(
+                    size: Size(width, mapH),
+                    painter: _SatReplayTrackPainter(
+                      offsets: offsets,
+                      speedsKmh: speeds,
+                      minKmh: minK,
+                      maxKmh: maxK,
+                      accuracyM: [for (final p in pts) p.hAcc],
+                      referenceOffsets: refOffsets,
+                      currentIndex: idx,
+                      vehicleMode: widget.vehicleMode,
+                      vehicleStyleKey: styleKey,
+                    ),
                   ),
                   // 回放画面不放任何按钮：镜头自动跟踪缩放，双击复位、双指缩放。
                   // 速度/G 读数由外层 Replay3dView 徽标统一显示，避免重复。
@@ -507,7 +647,7 @@ class _SatReplayTrackPainter extends CustomPainter {
       spanY = math.max(spanY, o.dy);
     }
     final trackSpan = math.max(spanX, spanY);
-    final carSize = (trackSpan * 0.09).clamp(16.0, 34.0);
+    final carSize = (trackSpan * 0.09).clamp(20.0, 40.0);
 
     // 光晕定位点。
     canvas.drawCircle(
@@ -518,11 +658,13 @@ class _SatReplayTrackPainter extends CustomPainter {
     canvas.save();
     canvas.translate(at.dx - carSize / 2, at.dy - carSize / 2);
     // VehicleMarkerPainter 默认车头朝上（0°）；屏幕 y 轴向下，故用 heading+90。
+    // 回放用车统一画成小红车（bodyColor 覆盖默认配色），在卫星影像上更醒目。
     VehicleMarkerPainter(
       mode: vehicleMode,
       styleKey: vehicleStyleKey,
       headingDeg: heading + 90,
       highContrast: true,
+      bodyColor: vehicleMode == TripMode.car ? const Color(0xFFE10600) : null,
     ).paint(canvas, Size(carSize, carSize));
     canvas.restore();
   }

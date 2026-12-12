@@ -137,6 +137,28 @@ LapVideoTarget? locateLapVideo(Trip trip, Lap lap) {
   );
 }
 
+/// 行程绝对毫秒 → 命中的视频段 + 段内毫秒（横屏工作台视频面板用）。
+///
+/// 与 [locateLapVideo] 同一口径：只认实测段边界，落在覆盖范围之外时
+/// 贴最近的一端（早于首段 → 首段 0ms；晚于末段 → 末段片尾），不编时间。
+/// 无视频段时返回 null。
+({int index, int localMs})? videoSeekAt(
+  List<VideoSegmentSpan> spans,
+  int tripMs,
+) {
+  if (spans.isEmpty) return null;
+  for (final s in spans) {
+    if (tripMs >= s.offsetMs && tripMs < s.endMs) {
+      return (index: s.index, localMs: (tripMs - s.offsetMs).clamp(0, s.lengthMs));
+    }
+  }
+  if (tripMs < spans.first.offsetMs) {
+    return (index: spans.first.index, localMs: 0);
+  }
+  final last = spans.last;
+  return (index: last.index, localMs: last.lengthMs);
+}
+
 /// 覆盖该圈的视频段序号（去重、按顺序）；用于“导出这一圈”。
 /// 没有覆盖段时返回空列表（不拿无关段充数）。
 List<int> videoSegmentsForLap(Trip trip, Lap lap) {

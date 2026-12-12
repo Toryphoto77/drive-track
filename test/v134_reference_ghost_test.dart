@@ -214,10 +214,10 @@ void main() {
     });
   });
 
-  group('分析页参考圈叠加门控', () {
-    testWidgets('无计入圈：开关不出现、两处都不画第二条线', (tester) async {
+  group('分析页参考圈叠加（v1.9.0：按钮已并入回放卡菜单）', () {
+    testWidgets('无计入圈：不画第二条线，也不出现参照圈图例', (tester) async {
       await _pumpAnalysis(tester, [_lap1(dwell: true), _lap2(dwell: true)]);
-      await _scrollAnalysisTo(tester, find.text('轨迹走线图'));
+      await _scrollAnalysisTo(tester, find.text('3D 回放'));
       expect(
         find.byKey(const ValueKey('reference-overlay-toggle')),
         findsNothing,
@@ -226,22 +226,14 @@ void main() {
       expect(find.textContaining('红色 = 第'), findsNothing);
     });
 
-    testWidgets('默认参照圈 = 分析圈：速度曲线只一条线，走线叠加仍显示', (tester) async {
+    testWidgets('3D 回放卡存在，页面上不再有参考圈叠加按钮', (tester) async {
       await _pumpAnalysis(tester, [_lap1(), _lap2()]);
-      await _scrollAnalysisTo(
-        tester,
-        find.byKey(const ValueKey('reference-overlay-toggle')),
-      );
+      await _scrollAnalysisTo(tester, find.text('3D 回放'));
+      expect(find.byKey(const ValueKey('analysis-3d-replay')), findsWidgets);
       expect(
         find.byKey(const ValueKey('reference-overlay-toggle')),
-        findsOneWidget,
+        findsNothing,
       );
-      // 走线图例：参照圈为默认最佳圈（第 1 圈）。
-      expect(find.text('青色 = 参照圈（第 1 圈）'), findsOneWidget);
-      // 速度曲线常驻（无折叠开关）；参照圈就是分析圈，只画一条红线，
-      // 无双线图例。
-      await _scrollAnalysisTo(tester, find.text('曲线（距离轴）'));
-      expect(find.textContaining('红色 = 第'), findsNothing);
     });
 
     testWidgets('切换分析圈后速度曲线出现参照圈第二条线与图例', (tester) async {
@@ -257,17 +249,6 @@ void main() {
       // 速度曲线常驻（无折叠开关），直接验证参照圈第二条线与图例。
       await _scrollAnalysisTo(tester, find.text('曲线（距离轴）'));
       expect(find.text('红色 = 第 2 圈 · 青色 = 参照圈（第 1 圈）'), findsOneWidget);
-    });
-
-    testWidgets('关闭叠加开关后走线图例消失，开关本身仍在', (tester) async {
-      await _pumpAnalysis(tester, [_lap1(), _lap2()]);
-      final toggle = find.byKey(const ValueKey('reference-overlay-toggle'));
-      await _scrollAnalysisTo(tester, toggle);
-      expect(find.text('青色 = 参照圈（第 1 圈）'), findsOneWidget);
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('青色 = 参照圈'), findsNothing);
-      expect(toggle, findsOneWidget);
     });
   });
 
