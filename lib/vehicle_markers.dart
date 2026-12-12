@@ -229,6 +229,12 @@ class VehicleMarkerPainter extends CustomPainter {
   /// 车体主色；不传时按模式取默认值（汽车深灰 / 摩托黑 / 自行车灰）。
   final Color? bodyColor;
 
+  /// 回放专用车色覆盖：Car 模式下 911 / 488 的车漆是固定配色（见
+  /// [_paintCar]），bodyColor 对它们无效。3D 回放需要一个统一醒目的
+  /// 「小红车」当前位置图标，故单独给这个入口传色，强制覆盖固定车漆；
+  /// 地图车库 / 车标选择页不传，保持 911 黑 / 488 红的实拍语义不变。
+  final Color? replayBodyColor;
+
   /// 朝向（度，0 = 正北朝上）；地图层按 GPS 航向传入，静态预览传 0。
   final double headingDeg;
 
@@ -260,6 +266,7 @@ class VehicleMarkerPainter extends CustomPainter {
     required this.mode,
     required this.styleKey,
     this.bodyColor,
+    this.replayBodyColor,
     this.headingDeg = 0,
     this.pitchDeg = 0,
     this.zoom = 1,
@@ -343,11 +350,13 @@ class VehicleMarkerPainter extends CustomPainter {
     };
     // 911 按实拍图固定为黑色车漆，488 Pista 固定为红色车漆与白色条纹；
     // 两者不再跟随主题色，避免用户换主题后和参考图对不上。
-    final base = switch (meshKey) {
-      '911' => const Color(0xFF262B31),
-      'pista' => const Color(0xFFD40808),
-      _ => bodyColor ?? const Color(0xFF52636F),
-    };
+    // 只有 3D 回放这一种入口传 replayBodyColor，强制覆盖成醒目的小红车。
+    final base = replayBodyColor ??
+        switch (meshKey) {
+          '911' => const Color(0xFF262B31),
+          'pista' => const Color(0xFFD40808),
+          _ => bodyColor ?? const Color(0xFF52636F),
+        };
     final mesh = isKart
         ? Vehicle3DMesh.kart(meshKey)
         : Vehicle3DMesh.car(meshKey);
@@ -395,14 +404,16 @@ class VehicleMarkerPainter extends CustomPainter {
           _ => 0.12 + 0.88 * math.pow(face.illumination, 2.2),
         };
         // 黑色 911 用“深色环境光→车漆高光”的插值，纯黑相乘会把
-        // 分面全部压成一片，看不出车顶/车尾转折。
-        if (isBody && meshKey == '911') {
+        // 分面全部压成一片，看不出车顶/车尾转折。回放覆盖成红车时不能
+        // 再用这个近黑底，否则红色被压暗；改走下面的“红车较亮”分支。
+        if (isBody && meshKey == '911' && replayBodyColor == null) {
           color = Color.lerp(
             const Color(0xFF05070A),
             materialColor,
             0.30 + 0.70 * math.pow(face.illumination, 1.6),
           )!;
-        } else if (isBody && meshKey == 'pista') {
+        } else if (isBody &&
+            (meshKey == 'pista' || replayBodyColor != null)) {
           // 红色车漆整体更亮，避免后立面被压成暗红。
           color = Color.lerp(
             Colors.black,
@@ -773,6 +784,7 @@ class VehicleMarkerPainter extends CustomPainter {
       old.mode != mode ||
       old.styleKey != styleKey ||
       old.bodyColor != bodyColor ||
+      old.replayBodyColor != replayBodyColor ||
       old.headingDeg != headingDeg ||
       old.pitchDeg != pitchDeg ||
       old.zoom != zoom ||
@@ -780,6 +792,36 @@ class VehicleMarkerPainter extends CustomPainter {
       old.viewYawDeg != viewYawDeg ||
       old.highContrast != highContrast;
 }
+
+/// 3D 回放当前位置用的「小红车」车色（F1 红，深色卫星底上也醒目）。
+const Color kReplayVehicleRed = Color(0xFFE10600);
+
+/// 3D 回放当前位置的统一小红车画笔。
+///
+/// 复用地图车标的三维模型与高对比光照，但强制把车漆覆盖成 [kReplayVehicleRed]
+/// （[replayBodyColor]），避免默认 911 在回放里显示成小黑车。
+/// [headingDeg] 语义与地图一致：0 = 车头朝上，屏幕坐标系下按 GPS 航向传入。
+VehicleMarkerPainter replayVehicleMarkerPainter({
+  required TripMode mode,
+  required String styleKey,
+  double headingDeg = 0,
+  double pitchDeg = 0,
+  double zoom = 1,
+  bool viewFromRear = false,
+  double viewYawDeg = 0,
+}) =>
+    VehicleMarkerPainter(
+      mode: mode,
+      styleKey: styleKey,
+      bodyColor: kReplayVehicleRed,
+      replayBodyColor: kReplayVehicleRed,
+      headingDeg: headingDeg,
+      pitchDeg: pitchDeg,
+      zoom: zoom,
+      viewFromRear: viewFromRear,
+      viewYawDeg: viewYawDeg,
+      highContrast: true,
+    );
 
 /// 按模式与选择返回车标 Widget（地图层直接用这个，不用自己拼画笔）。
 ///

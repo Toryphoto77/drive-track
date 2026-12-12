@@ -30,7 +30,6 @@ import 'map_tile_source.dart';
 import 'models.dart';
 import 'native_replay_3d.dart';
 import 'perspective_projection.dart';
-import 'recording_map_page.dart';
 import 'replay_camera.dart';
 import 'replay_cinematic.dart';
 import 'replay_geometry.dart';
@@ -660,11 +659,6 @@ class _Replay3dViewState extends State<Replay3dView>
                             nowMs: DateTime.now().millisecondsSinceEpoch,
                             force: false,
                           );
-                          final styleKey =
-                              widget.vehicleStyleKey ??
-                              VehicleMarkerSelection().keyFor(
-                                widget.vehicleMode,
-                              );
                           // 卫星底图回放：GPS 轨迹压在真实卫星影像上，车模贴
                           // 真实轨迹点（修复横躺/比例错误），高程剖面融入画面。
                           // 复用本控件的播放引擎/进度条/倍速，只换画面渲染。
@@ -755,7 +749,10 @@ class _Replay3dViewState extends State<Replay3dView>
                                       samplePos: _samplePos,
                                       camera: _cameraRig.current,
                                       vehicleMode: widget.vehicleMode,
-                                      vehicleStyleKey: styleKey,
+                                      vehicleStyleKey: widget.vehicleStyleKey ??
+                                      VehicleMarkerSelection().keyFor(
+                                        widget.vehicleMode,
+                                      ),
                                       autoDirecting: _autoDirecting,
                                       shotReason: _shotReason,
                                     ),
@@ -809,6 +806,11 @@ class _Replay3dViewState extends State<Replay3dView>
                                   currentSample: sIdx,
                                   headingRad: heading,
                                   speedKmh: curSpeed,
+                                  vehicleMode: widget.vehicleMode,
+                                  vehicleStyleKey: widget.vehicleStyleKey ??
+                                      VehicleMarkerSelection().keyFor(
+                                        widget.vehicleMode,
+                                      ),
                                   referenceSamples: refSamples,
                                 ),
                               ),
@@ -886,6 +888,11 @@ class _Replay3dViewState extends State<Replay3dView>
                                   refGeo: refGeo,
                                   points: widget.points,
                                   currentIndex: _index,
+                                  vehicleMode: widget.vehicleMode,
+                                  vehicleStyleKey: widget.vehicleStyleKey ??
+                                      VehicleMarkerSelection().keyFor(
+                                        widget.vehicleMode,
+                                      ),
                                 ),
                               ),
                             ),
@@ -1113,6 +1120,8 @@ class _ReplayOverlayPainter extends CustomPainter {
   final List<(double lat, double lon)>? refGeo;
   final int currentIndex;
   final List<TrackPoint> points;
+  final TripMode vehicleMode;
+  final String vehicleStyleKey;
 
   _ReplayOverlayPainter({
     required this.projector,
@@ -1120,6 +1129,8 @@ class _ReplayOverlayPainter extends CustomPainter {
     this.refGeo,
     required this.currentIndex,
     required this.points,
+    required this.vehicleMode,
+    required this.vehicleStyleKey,
   });
 
   @override
@@ -1183,7 +1194,7 @@ class _ReplayOverlayPainter extends CustomPainter {
     canvas.drawCircle(projected.first, 5, Paint()..color = Colors.greenAccent);
     canvas.drawCircle(projected.last, 5, Paint()..color = Colors.white);
 
-    // 当前位置：与地图页一致的蓝色带光晕箭头（不再是白心红环）。
+    // 当前位置：地图车标同款小红车，贴真实轨迹点、朝向取切线。
     if (currentIndex >= 0 && currentIndex < projected.length) {
       final pos = projected[currentIndex];
       var headingDeg = 0.0;
@@ -1201,26 +1212,27 @@ class _ReplayOverlayPainter extends CustomPainter {
       } else if (points[currentIndex].bearing.isFinite) {
         headingDeg = points[currentIndex].bearing;
       }
-      final v = recordingMapArrowVertices(pos, headingDeg);
-      final rad = headingDeg * math.pi / 180;
-      final fwd = Offset(math.sin(rad), -math.cos(rad));
-      final notch = pos - fwd * 4;
-      const haloR = 14.0;
+      const carSize = 44.0;
+      const haloR = 16.0;
       canvas.drawCircle(
         pos,
         haloR,
         Paint()
-          ..shader = const RadialGradient(
-            colors: [Color(0x590A84FF), Color(0x000A84FF)],
+          ..shader = RadialGradient(
+            colors: [
+              kReplayVehicleRed.withValues(alpha: 0.30),
+              kReplayVehicleRed.withValues(alpha: 0.0),
+            ],
           ).createShader(Rect.fromCircle(center: pos, radius: haloR)),
       );
-      final path = Path()
-        ..moveTo(v.tip.dx, v.tip.dy)
-        ..lineTo(v.baseRight.dx, v.baseRight.dy)
-        ..lineTo(notch.dx, notch.dy)
-        ..lineTo(v.baseLeft.dx, v.baseLeft.dy)
-        ..close();
-      canvas.drawPath(path, Paint()..color = const Color(0xFF0A84FF));
+      canvas.save();
+      canvas.translate(pos.dx - carSize / 2, pos.dy - carSize / 2);
+      replayVehicleMarkerPainter(
+        mode: vehicleMode,
+        styleKey: vehicleStyleKey,
+        headingDeg: headingDeg + 90,
+      ).paint(canvas, const Size(carSize, carSize));
+      canvas.restore();
     }
 
     // 速度标注 + 图例（画在最上层，不随相机变形）。
@@ -1409,7 +1421,9 @@ class _ReplayOverlayPainter extends CustomPainter {
       old.currentIndex != currentIndex ||
       old.projector != projector ||
       old.geo != geo ||
-      old.refGeo != refGeo;
+      old.refGeo != refGeo ||
+      old.vehicleMode != vehicleMode ||
+      old.vehicleStyleKey != vehicleStyleKey;
 }
 
 /// 瓦片失败回落：深色网格，避免纯黑。
@@ -1450,12 +1464,16 @@ class _ChasePainter extends CustomPainter {
   final int currentSample;
   final double headingRad;
   final double speedKmh;
+  final TripMode vehicleMode;
+  final String vehicleStyleKey;
 
   _ChasePainter({
     required this.samples,
     required this.currentSample,
     required this.headingRad,
     required this.speedKmh,
+    required this.vehicleMode,
+    required this.vehicleStyleKey,
     this.referenceSamples,
   });
 
@@ -1586,37 +1604,41 @@ class _ChasePainter extends CustomPainter {
 
     _paintRoadMarkings(canvas, samples, f, r, proj, drawOrder: order);
     _paintChaseCornerLabels(canvas, size, samples, f, r, proj, order);
-    // 车模已移除：改用地图页同款蓝色带光晕箭头，常驻屏幕锚点。
-    _paintReplayArrow(canvas, size, pitchDeg);
+    // 当前位置：地图车标同款小红车，常驻屏幕锚点。
+    _paintReplayCar(canvas, size, pitchDeg);
   }
 
-  /// 复用地图页的蓝色带光晕箭头。场景已按车头朝向旋转，箭头恒朝屏幕上方。
-  void _paintReplayArrow(Canvas canvas, Size size, double pitchDeg) {
+  /// 复用地图车标画笔的红色小车。场景已按车头朝向旋转，车头恒朝屏幕上方，
+  /// 故 headingDeg = 0；用尾后 3/4 视角让立体车身在跟随画面里更可辨。
+  void _paintReplayCar(Canvas canvas, Size size, double pitchDeg) {
     final center = Offset(
       size.width / 2,
       size.height * perspectiveVehicleFractionForPitch(pitchDeg),
     );
-    const headingDeg = 0.0;
-    final v = recordingMapArrowVertices(center, headingDeg);
-    final rad = headingDeg * math.pi / 180;
-    final fwd = Offset(math.sin(rad), -math.cos(rad));
-    final notch = center - fwd * 4;
-    const haloR = 16.0;
+    // 跟随画面底座比俯视大，车标给到 48–58px，避免缩成一个点。
+    final carSize = (math.min(size.width, size.height) * 0.14).clamp(44.0, 58.0);
+    const haloR = 22.0;
     canvas.drawCircle(
       center,
       haloR,
       Paint()
-        ..shader = const RadialGradient(
-          colors: [Color(0x590A84FF), Color(0x000A84FF)],
+        ..shader = RadialGradient(
+          colors: [
+            kReplayVehicleRed.withValues(alpha: 0.34),
+            kReplayVehicleRed.withValues(alpha: 0.0),
+          ],
         ).createShader(Rect.fromCircle(center: center, radius: haloR)),
     );
-    final path = Path()
-      ..moveTo(v.tip.dx, v.tip.dy)
-      ..lineTo(v.baseRight.dx, v.baseRight.dy)
-      ..lineTo(notch.dx, notch.dy)
-      ..lineTo(v.baseLeft.dx, v.baseLeft.dy)
-      ..close();
-    canvas.drawPath(path, Paint()..color = const Color(0xFF0A84FF));
+    canvas.save();
+    canvas.translate(center.dx - carSize / 2, center.dy - carSize / 2);
+    replayVehicleMarkerPainter(
+      mode: vehicleMode,
+      styleKey: vehicleStyleKey,
+      headingDeg: 0,
+      viewFromRear: true,
+      viewYawDeg: 12,
+    ).paint(canvas, Size(carSize, carSize));
+    canvas.restore();
   }
 
   void _paintSky(Canvas canvas, Size size, double horizonY) {
@@ -1903,5 +1925,7 @@ class _ChasePainter extends CustomPainter {
       old.headingRad != headingRad ||
       old.speedKmh != speedKmh ||
       old.samples.length != samples.length ||
+      old.vehicleMode != vehicleMode ||
+      old.vehicleStyleKey != vehicleStyleKey ||
       old.referenceSamples?.length != referenceSamples?.length;
 }

@@ -647,24 +647,23 @@ class _SatReplayTrackPainter extends CustomPainter {
       spanY = math.max(spanY, o.dy);
     }
     final trackSpan = math.max(spanX, spanY);
-    final carSize = (trackSpan * 0.09).clamp(20.0, 40.0);
+    // 与地图车标（36–48px）同一观感：底图上别小到只剩一个点。
+    final carSize = (trackSpan * 0.10).clamp(28.0, 52.0);
 
-    // 光晕定位点。
+    // 光晕定位点：暖色光晕配小红车，深色卫星底上也一眼可见。
     canvas.drawCircle(
       at,
       carSize * 0.62,
-      Paint()..color = const Color(0xFF22D3EE).withValues(alpha: 0.22),
+      Paint()..color = kReplayVehicleRed.withValues(alpha: 0.20),
     );
     canvas.save();
     canvas.translate(at.dx - carSize / 2, at.dy - carSize / 2);
-    // VehicleMarkerPainter 默认车头朝上（0°）；屏幕 y 轴向下，故用 heading+90。
-    // 回放用车统一画成小红车（bodyColor 覆盖默认配色），在卫星影像上更醒目。
-    VehicleMarkerPainter(
+    // 车头朝上默认 0°；屏幕 y 轴向下，故用 heading+90。
+    // 回放用车统一画成小红车（replayBodyColor 强制覆盖 911 的固定黑漆）。
+    replayVehicleMarkerPainter(
       mode: vehicleMode,
       styleKey: vehicleStyleKey,
       headingDeg: heading + 90,
-      highContrast: true,
-      bodyColor: vehicleMode == TripMode.car ? const Color(0xFFE10600) : null,
     ).paint(canvas, Size(carSize, carSize));
     canvas.restore();
   }
