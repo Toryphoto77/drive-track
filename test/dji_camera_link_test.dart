@@ -61,4 +61,30 @@ void main() {
       expect(f, isNull); // 伪造 CRC 的帧必须被拒。
     });
   });
+
+  group('失败码 → 可执行提示', () {
+    test('write_call_failed 指向遥控器模式与关闭 DJI Mimo', () {
+      final h = djiLinkErrorHint('write_call_failed');
+      expect(h.zh.contains('遥控器'), isTrue);
+      expect(h.en.toLowerCase().contains('remote'), isTrue);
+    });
+
+    test('不可写与写失败给同一类指引', () {
+      expect(
+        djiLinkErrorHint('characteristic_not_writable').zh,
+        djiLinkErrorHint('write_call_failed').zh,
+      );
+    });
+
+    test('超时提示要求确认遥控器模式与亮屏', () {
+      expect(djiLinkErrorHint('pairing_timeout').zh.contains('配对响应'), isTrue);
+      // 带后缀的超时（pairing_timeout:xxx）同样命中。
+      expect(djiLinkErrorHint('pairing_timeout:write_busy').zh.contains('配对响应'), isTrue);
+    });
+
+    test('未知码不抛错且给出通用指引', () {
+      expect(djiLinkErrorHint(null).zh.isNotEmpty, isTrue);
+      expect(djiLinkErrorHint('something_new').en.isNotEmpty, isTrue);
+    });
+  });
 }

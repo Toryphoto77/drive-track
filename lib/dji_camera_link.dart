@@ -112,6 +112,68 @@ class DjiLinkResult {
   const DjiLinkResult.fail(this.error) : ok = false;
 }
 
+/// 把原生/Dart 的失败码翻成可执行的中英文提示（纯函数，便于单测）。
+///
+/// 真实用户看到的应该是一句「该怎么做」，而不是 `write_call_failed`
+/// 这种底层返回码；原始码附带在括号里，便于反馈时定位。
+({String zh, String en}) djiLinkErrorHint(String? raw) {
+  final code = (raw ?? '').toLowerCase();
+  bool has(String k) => code.contains(k);
+
+  if (has('characteristic_not_writable') || has('write_call_failed')) {
+    return (
+      zh: '相机拒绝写入遥控指令。请把相机切到「遥控器」模式，并先在手机上彻底关闭 DJI Mimo，再重试',
+      en: 'The camera rejected the remote command. Switch it to Remote mode, fully close DJI Mimo, then retry',
+    );
+  }
+  if (has('write_too_long')) {
+    return (
+      zh: '数据包超过蓝牙单包上限，请重连相机后再试',
+      en: 'Packet exceeds the BLE MTU; reconnect the camera and retry',
+    );
+  }
+  if (has('characteristic_not_found')) {
+    return (
+      zh: '没找到相机的遥控服务，可能仍被其他手机或遥控器占用。请断开其他连接后重试',
+      en: 'Camera remote service not found; it may still be in use by another phone or remote. Disconnect others and retry',
+    );
+  }
+  if (has('notify_subscribe_failed')) {
+    return (
+      zh: '订阅相机通知失败，请先关闭 DJI Mimo 抢占的连接后重试',
+      en: 'Failed to subscribe to camera notifications; close DJI Mimo first and retry',
+    );
+  }
+  if (has('pairing_timeout')) {
+    return (
+      zh: '等不到相机配对响应。请确认相机在「遥控器」模式、屏幕亮着，然后重试',
+      en: 'No pairing response from the camera. Make sure it is in Remote mode with the screen on, then retry',
+    );
+  }
+  if (has('write_busy')) {
+    return (
+      zh: '相机正在处理上一条指令，稍等一秒再重试',
+      en: 'The camera is still handling the previous command; wait a second and retry',
+    );
+  }
+  if (has('not_connected')) {
+    return (
+      zh: '蓝牙链路已断开，请重新连接相机',
+      en: 'BLE link dropped; reconnect the camera',
+    );
+  }
+  if (has('gatt_status_') || has('disconnected')) {
+    return (
+      zh: '蓝牙连接被相机中断（空闲会自动断开），请在相机旁重试',
+      en: 'The camera dropped the BLE link (it disconnects when idle); retry next to the camera',
+    );
+  }
+  return (
+    zh: '连接失败，请确认相机已开机且蓝牙未被其他设备占用',
+    en: 'Connection failed; check the camera is on and not paired to another device',
+  );
+}
+
 class DjiCameraLink {
   DjiCameraLink({this.onState, this.onStatus, this.onLog});
 
@@ -127,9 +189,13 @@ class DjiCameraLink {
   int _reqSeq = 0x1234;
   DumlFrame? _lastAck;
 
+  /// 协商到的 ATT MTU（原生回调更新）。默认 23；DJI 请求 517。
+  int _lastMtu = 23;
+
   DjiLinkState get state => _state;
   DjiCameraStatus get status => _status;
   String? get address => _address;
+  int get mtu => _lastMtu;
 
   void _setState(DjiLinkState s) {
     _state = s;
@@ -162,9 +228,19 @@ class DjiCameraLink {
   void _onNativeEvent(dynamic e) {
     if (e is! Map) return;
     final type = e['type']?.toString();
+    if (type == 'mtu') {
+      final v = e['value'];
+      if (v is num && v > 0) _lastMtu = v.toInt();
+      return;
+    }
     if (type == 'bleNotification') {
       final uuid = e['characteristicUuid']?.toString().toLowerCase() ?? '';
-      if (!uuid.contains(djiBleNotifyUuid)) return;
+      // 通知不一定只落在 fff4：部分机型（如 Pocket 3 之外的型号）走 fff5，
+      // 只认 fff4 会把 07/45 配对响应整个丢掉，表现为「一直等不到回应」。
+      if (!uuid.contains(djiBleNotifyUuid) &&
+          !uuid.contains(djiBleWriteUuid)) {
+        return;
+      }
       final raw = e['bytes'];
       if (raw is! List || raw.isEmpty) return;
       final bytes = Uint8List.fromList(raw.map((x) => (x as num).toInt()).toList());
@@ -287,11 +363,13 @@ class DjiCameraLink {
   Future<DjiLinkResult> connect(String address) async {
     try {
       _address = address;
+      _lastMtu = 23;
       _setState(DjiLinkState.connecting);
       await Native.setBleAutoReconnect(false);
       await Native.connectBle(address, requestBond: false);
-      // 等服务发现完成，Dart 侧订阅才能找到特征（原生会发 servicesDiscovered）。
-      await Future<void>.delayed(const Duration(milliseconds: 600));
+      // 等服务发现完成 + MTU 协商（517）。DUML 配对帧 51 字节，MTU 仍是
+      // 23 时一次写放不下，必须等到协商结果（失败也会走到超时）。
+      await _waitMtu(const Duration(milliseconds: 1200));
       final sub = await Native.subscribeBleCharacteristic(
         address,
         djiBleServiceUuid,
@@ -301,17 +379,37 @@ class DjiCameraLink {
         _setState(DjiLinkState.failed);
         return DjiLinkResult.fail(sub['error']?.toString() ?? 'notify_subscribe_failed');
       }
-      // 先写 fff4 [01 00] 打开通知/配对窗口，再发会话唤醒帧。
-      final arm = await Native.writeBleCharacteristic(
+      // 通知也可能从 fff5 来，顺手订阅；失败不影响主链路。
+      try {
+        await Native.subscribeBleCharacteristic(
+          address,
+          djiBleServiceUuid,
+          djiBleWriteUuid,
+        );
+      } catch (_) {
+        // 特征不存在（部分固件只有 fff4 通知）时忽略。
+      }
+      // fff4 在绝大多数相机上只有 WRITE_NO_RESPONSE 属性：先按无回执写。
+      // 真失败（不可写/未连接）再试带回执；两次都失败也不中断——配对实际
+      // 走 fff5，arm 只是把相机的配对窗口打开。
+      var arm = await Native.writeBleCharacteristic(
         address,
         djiBleServiceUuid,
-        'fff4',
+        djiBleNotifyUuid,
         [0x01, 0x00],
-        withResponse: true,
+        withResponse: false,
       );
       if (arm['ok'] != true) {
-        _setState(DjiLinkState.failed);
-        return DjiLinkResult.fail(arm['error']?.toString() ?? 'pair_arm_failed');
+        arm = await Native.writeBleCharacteristic(
+          address,
+          djiBleServiceUuid,
+          djiBleNotifyUuid,
+          [0x01, 0x00],
+          withResponse: true,
+        );
+      }
+      if (arm['ok'] != true) {
+        _log('arm 写入失败（${arm['error'] ?? 'unknown'}），继续尝试配对');
       }
       // Mimo 抓包：配对前先发 00/2B `04 00` 唤醒，睡眠相机才响应 07/45。
       await _write(dumlSessionWake());
@@ -320,11 +418,11 @@ class DjiCameraLink {
       // identifier 必须固定且被相机认可：用 dji-remote/osmosis 通用 blob，
       // 相机按此 key 记住授权；换成自有短字符串会被当成新 App 反复要确认。
       const identifier = '284ae5b8d76b3375a04a6417ad71bea3';
-      final r = await _write(dumlSetPairingPin(identifier, msgId: _nextMsgId()));
-      if (r['ok'] != true) {
-        _setState(DjiLinkState.failed);
-        return DjiLinkResult.fail(r['error']?.toString() ?? 'pair_write_failed');
-      }
+      // fff5 是无回执写，首帧可能丢；协议要求同 identifier 重发。每 600ms
+      // 重发一次、最多 3 次，比「写一次等 20 秒」可靠得多。
+      final pinMsgId = _nextMsgId();
+      var sent = 0;
+      String? lastError;
       // 已配对时相机会立刻回 00 01；首次需用户在屏幕同意，给 20s 窗口。
       final deadline = DateTime.now().add(const Duration(seconds: 20));
       while (DateTime.now().isBefore(deadline)) {
@@ -332,13 +430,34 @@ class DjiCameraLink {
             _state == DjiLinkState.awaitingApproval) {
           return DjiLinkResult.ok();
         }
-        await Future<void>.delayed(const Duration(milliseconds: 200));
+        if (sent < 3) {
+          final r = await _write(dumlSetPairingPin(identifier, msgId: pinMsgId));
+          sent++;
+          if (r['ok'] != true) {
+            lastError = r['error']?.toString();
+            if (sent >= 3) {
+              _setState(DjiLinkState.failed);
+              return DjiLinkResult.fail(lastError ?? 'pair_write_failed');
+            }
+          }
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 600));
       }
       _setState(DjiLinkState.failed);
-      return const DjiLinkResult.fail('pairing_timeout');
+      return DjiLinkResult.fail(
+        lastError == null ? 'pairing_timeout' : 'pairing_timeout:$lastError',
+      );
     } catch (e) {
       _setState(DjiLinkState.failed);
       return DjiLinkResult.fail(e.toString());
+    }
+  }
+
+  /// 等 MTU 协商结果（最多 [timeout]）；设备不支持大 MTU 时到点即返回。
+  Future<void> _waitMtu(Duration timeout) async {
+    final deadline = DateTime.now().add(timeout);
+    while (DateTime.now().isBefore(deadline) && _lastMtu < 100) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
     }
   }
 

@@ -639,6 +639,11 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
     private var lastBleAddress: String? = null
     private var autoReconnect = true
 
+    // v1.9.0：当前协商到的 ATT MTU（默认 23）。写特征时据此决定单包载荷
+    // （MTU-3）以及是否需要分片——DJI 的 DUML 配对帧 51 字节，MTU 23 下
+    // 一次写必然失败/被截断，这是「能扫到但连不上」的直接原因之一。
+    private var currentMtu: Int = 23
+
     // v1.8.9：独立相机 GATT 通道。GoPro 的连接验证与快门控制走这条专用连接，
     // 与遥测硬件占用的主 gatt 并存、互不挤占（竞品 GATT 池的精简版）。
     // 关键约束：本通道绝不动 lastBleAddress、绝不触发 autoReconnect，
@@ -810,6 +815,9 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                 }
                 gatt.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                // 断连后 MTU 归位：新链路要重新协商，沿用旧值会让写特征
+                // 按过大的单包载荷发出去而被截断。
+                currentMtu = 23
                 emitOnMain {
                     failPendingWrite("disconnected")
                     bleDataSink?.success(mapOf("type" to "disconnected"))
@@ -862,6 +870,8 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
 
         override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
             // 只回传事实，不影响现有连接流程；Dart 侧可按需展示诊断。
+            // v1.9.0：同时记下 MTU，写特征据此分片。
+            if (status == BluetoothGatt.GATT_SUCCESS) currentMtu = mtu.coerceAtLeast(23)
             emitOnMain {
                 bleDataSink?.success(mapOf("type" to "mtu", "value" to mtu, "status" to status))
             }
@@ -990,6 +1000,36 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
         pendingWriteResult = null
         pendingWriteUuid = null
         pending.success(mapOf("ok" to false, "error" to error))
+    }
+
+    // v1.9.0：无回执长帧分片写。首片立即发，其余按 24ms 节奏排队——BLE
+    // 无回执写之间必须有间隔，连续写会丢包。返回是否成功发出首片。
+    private fun writeChunked(
+        g: BluetoothGatt,
+        ch: BluetoothGattCharacteristic,
+        value: ByteArray,
+        chunk: Int,
+    ): Boolean {
+        var offset = 0
+        fun writeNext(): Boolean {
+            if (offset >= value.size) return true
+            val end = (offset + chunk).coerceAtMost(value.size)
+            ch.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            ch.value = value.copyOfRange(offset, end)
+            val ok = g.writeCharacteristic(ch)
+            offset = end
+            return ok
+        }
+        if (!writeNext()) return false
+        fun scheduleRest() {
+            if (offset >= value.size) return
+            handler.postDelayed({
+                writeNext()
+                scheduleRest()
+            }, 24)
+        }
+        scheduleRest()
+        return true
     }
 
     // 主线程上统一处理特征读结果（新旧两个回调共用）：电量上报 +
@@ -1681,27 +1721,69 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                             val ch = findCharacteristic(svc, chr)
                             if (ch == null) {
                                 result.success(mapOf("ok" to false, "error" to "characteristic_not_found"))
-                            } else if (withResp && pendingWriteResult != null) {
-                                // 上一笔带回执的写还没收到回调；Android 会拒绝并发写。
-                                result.success(mapOf("ok" to false, "error" to "write_busy"))
                             } else {
-                                ch.writeType = if (withResp) BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                                    else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-                                ch.value = bytes
-                                val ok = g.writeCharacteristic(ch)
-                                if (!withResp) {
-                                    result.success(mapOf("ok" to ok))
-                                } else if (!ok) {
-                                    result.success(mapOf("ok" to false, "error" to "write_call_failed"))
+                                // v1.9.0：按特征**真实属性**选写类型。
+                                // DJI 的 fff4（arm pairing）只有 WRITE_NO_RESPONSE
+                                // 属性，旧代码按调用方要求强制 WRITE_TYPE_DEFAULT，
+                                // gatt.writeCharacteristic() 直接返回 false →
+                                // Dart 侧只看到 write_call_failed（用户实测
+                                // 「能扫到但连不上」的根因）。这里改成：
+                                //   要回执但特征不支持回执 → 降级为无回执；
+                                //   要无回执但特征只支持回执 → 升级为回执；
+                                //   两者都没有 → 明确报 characteristic_not_writable。
+                                val props = ch.properties
+                                val canWrite = (props and BluetoothGattCharacteristic.PROPERTY_WRITE) != 0
+                                val canWriteNoResp =
+                                    (props and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
+                                if (!canWrite && !canWriteNoResp) {
+                                    result.success(
+                                        mapOf("ok" to false, "error" to "characteristic_not_writable")
+                                    )
                                 } else {
-                                    pendingWriteResult = result
-                                    pendingWriteUuid = ch.uuid.toString()
-                                    // 设备断连/协议栈卡死时回调可能永远不来，超时放掉结果。
-                                    handler.postDelayed({
-                                        if (pendingWriteResult === result) {
-                                            failPendingWrite("write_timeout")
+                                    val useResp = when {
+                                        withResp && canWrite -> true
+                                        canWriteNoResp -> false
+                                        else -> true
+                                    }
+                                    if (useResp && pendingWriteResult != null) {
+                                        // 上一笔带回执的写还没收到回调；Android 会拒绝并发写。
+                                        result.success(mapOf("ok" to false, "error" to "write_busy"))
+                                    } else {
+                                        ch.writeType = if (useResp)
+                                            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                                        else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                                        val maxPayload = (currentMtu - 3).coerceAtLeast(20)
+                                        if (useResp && bytes.size > maxPayload) {
+                                            result.success(
+                                                mapOf("ok" to false, "error" to "write_too_long")
+                                            )
+                                        } else if (!useResp && bytes.size > maxPayload) {
+                                            // 无回执长帧（DUML 配对帧 51B）按 MTU 分片，
+                                            // 否则会被协议栈截断，相机收不到完整命令。
+                                            result.success(
+                                                mapOf("ok" to writeChunked(g, ch, bytes, maxPayload))
+                                            )
+                                        } else {
+                                            ch.value = bytes
+                                            val ok = g.writeCharacteristic(ch)
+                                            if (!useResp) {
+                                                result.success(mapOf("ok" to ok))
+                                            } else if (!ok) {
+                                                result.success(
+                                                    mapOf("ok" to false, "error" to "write_call_failed")
+                                                )
+                                            } else {
+                                                pendingWriteResult = result
+                                                pendingWriteUuid = ch.uuid.toString()
+                                                // 设备断连/协议栈卡死时回调可能永远不来，超时放掉结果。
+                                                handler.postDelayed({
+                                                    if (pendingWriteResult === result) {
+                                                        failPendingWrite("write_timeout")
+                                                    }
+                                                }, 3000)
+                                            }
                                         }
-                                    }, 3000)
+                                    }
                                 }
                             }
                         }

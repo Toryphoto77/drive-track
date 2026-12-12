@@ -571,10 +571,13 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
       final result = await _dji.connect(cam.address);
       if (!mounted) return;
       if (!result.ok) {
+        final hint = djiLinkErrorHint(result.error);
         showAppNotice(
           context,
-          S.of(context).t('大疆相机连接失败：${result.error}',
-              'DJI camera connection failed: ${result.error}'),
+          S.of(context).t(
+            '大疆相机连接失败：${hint.zh}（${result.error}）',
+            'DJI camera connection failed: ${hint.en} (${result.error})',
+          ),
           AppNoticeKind.warning,
         );
         return;
