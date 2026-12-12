@@ -4,7 +4,6 @@ import 'crash_log.dart';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 
 import 'app_bar_style.dart';
@@ -13,10 +12,7 @@ import 'import_style.dart';
 import 'models.dart';
 import 'native.dart';
 import 'store.dart';
-import 'track_library.dart';
-import 'track_sector_evidence.dart';
-import 'track_timing.dart';
-import 'trip_export_tasks.dart';
+import 'trip_export_actions.dart';
 
 /// 数据导出 / 备份页（侧拉菜单“数据导出/备份”的落点）。
 ///
@@ -96,8 +92,6 @@ class _DataExportPageState extends State<DataExportPage> {
 
   Future<void> _load() async {
     await widget.store.init();
-    // VBO 导出是同步接口，先把本机已采纳分段证据预热进缓存。
-    await SectorEvidenceService.instance.loadAll();
     final metas = await widget.store.loadIndex();
     if (mounted) {
       setState(() {
@@ -112,85 +106,9 @@ class _DataExportPageState extends State<DataExportPage> {
     try {
       final trip = await widget.store.loadTrip(meta.id);
       if (trip == null) return;
-      final dir = await widget.store.cacheDir();
-      // 赛道包只查一次，GPX 航点与 CSV 分段门控共用。
-      // 注：TrackPackage 无 startFinish 字段，起终线取 pkg.start
-      //（与计时接线 _buildLapTimer 同口径），缺失时回落 pkg.finish。
-      GeoPoint? startFinish;
-      var sectorPoints = const <GeoPoint>[];
-      bool? hasSectorPoints;
-      final trackId = trip.trackId;
-      if (trip.isTrackMode && trackId != null && trackId.isNotEmpty) {
-        final pkg = (await TrackLibraryService.instance.loadAll()).packageById(
-          trackId,
-        );
-        if (pkg != null) {
-          hasSectorPoints = pkg.hasSectors;
-          if (pkg.hasSectors || pkg.start != null || pkg.finish != null) {
-            startFinish = pkg.start ?? pkg.finish;
-            sectorPoints = pkg.sectorPoints;
-          }
-        }
-      }
-      if (kind == 'gpx') {
-        final path = '$dir/trip_${trip.id}.gpx';
-        // 赛道行程且赛道包有起终点/分段点时，GPX 加分段航点（写在
-        // <trk> 之前）；查不到包或包无分段点时不传参数（老行为不变）。
-        // 大文本拼装走后台 isolate，参数只用 Map / List / 基本类型。
-        final text = await compute(exportGpxTask, <String, Object?>{
-          'trip': trip.toJson(),
-          'trimmed': trip.trimPrivacy,
-          'startFinish': startFinish == null
-              ? null
-              : [startFinish.lat, startFinish.lon],
-          'sectorPoints': sectorPoints.map((p) => [p.lat, p.lon]).toList(),
-        });
-        await File(path).writeAsString(text);
-        await Native.shareFiles(
-          [path],
-          'application/gpx+xml',
-          '驰迹 GPX（${trip.trimPrivacy ? '已截掉首尾' : '完整轨迹'}）',
-        );
-      } else if (kind == 'vbo') {
-        // VBO（Racelogic VBOX 文本）：RaceChrono / dragy 均原生支持，
-        // 与 CSV 一样为完整数据（不截首尾）。
-        final path = '$dir/trip_${trip.id}.vbo';
-        final text = await compute(exportVboTask, <String, Object?>{
-          'trip': trip.toJson(),
-          'trimmed': false,
-        });
-        await File(path).writeAsString(text);
-        await Native.shareFiles(
-          [path],
-          'application/octet-stream',
-          '驰迹 VBO（完整数据，可导入 Circuit Tools / RaceChrono / dragy）',
-        );
-      } else {
-        // 逐点 CSV 只保留一种列结构；赛道圈速放独立文件，
-        // 否则 Excel / pandas / 车机软件会把第二段当脏数据。
-        final path = '$dir/trip_${trip.id}.csv';
-        final text = await compute(exportCsvTask, <String, Object?>{
-          'trip': trip.toJson(),
-          'trimmed': false,
-          'hasSectorPoints': hasSectorPoints,
-        });
-        await File(path).writeAsString(text);
-        final files = <String>[path];
-        final laps = await compute(exportLapsCsvTask, <String, Object?>{
-          'trip': trip.toJson(),
-          'hasSectorPoints': hasSectorPoints,
-        });
-        if (laps.isNotEmpty) {
-          final lapsPath = '$dir/trip_${trip.id}_laps.csv';
-          await File(lapsPath).writeAsString(laps);
-          files.add(lapsPath);
-        }
-        await Native.shareFiles(
-          files,
-          'text/csv',
-          '驰迹 CSV（完整数据${files.length > 1 ? ' + 圈速表' : ''}）',
-        );
-      }
+      // 导出管线（VBO / GPX / CSV 的格式、命名、隐私口径）统一在
+      // trip_export_actions.dart，本页只负责按钮与忙碌态。
+      await shareTripExport(trip: trip, store: widget.store, kind: kind);
     } finally {
       if (mounted) setState(() => _busyId = null);
     }

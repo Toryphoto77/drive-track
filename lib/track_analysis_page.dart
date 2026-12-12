@@ -95,6 +95,7 @@ import 'track_sector_evidence.dart';
 import 'track_session_display.dart';
 import 'track_timing.dart';
 import 'track_widgets.dart';
+import 'trip_export_actions.dart';
 import 'verified_lap.dart';
 import 'video_import_match.dart';
 import 'video_lap_link.dart';
@@ -115,6 +116,82 @@ enum TrackLineColorMode { speed, delta }
 /// 分析页视图焦点（v1.9.0）：全部 / 只看数据 / 只看回放 / 只看视频。
 /// 只影响显示，不改任何统计口径；默认 all 保留既有测试契约。
 enum AnalysisFocus { all, data, replay, video }
+
+/// 分析页标题（纯函数，便于单测）。
+///
+/// 用户 2026-12-12 定版格式：`赛道名 · 第 N 节 · yyyy-MM-dd`。
+/// - 赛道名缺失（老行程/手动记录）时用「赛道分析」，不编赛道名；
+/// - 节次号缺失（旧行程没有 sessionNo）时不补号、不按顺序猜，
+///   直接省掉这一段——节次号只在保存赛道行程时按同赛道同日递增写入；
+/// - 日期取行程起点本地日期，不写时长。
+String analysisPageTitle({
+  required String trackName,
+  required int? sessionNo,
+  required int startMs,
+  String fallbackName = '赛道分析',
+}) {
+  final d = DateTime.fromMillisecondsSinceEpoch(startMs);
+  final date =
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+  final name = trackName.trim().isEmpty ? fallbackName : trackName.trim();
+  if (sessionNo == null || sessionNo <= 0) return '$name · $date';
+  return '$name · 第 $sessionNo 节 · $date';
+}
+
+/// 顶栏标题：装得下就原样显示，装不下时可横向拖动看全。
+///
+/// 刻意不做自动跑马灯：标题在顶栏里一直来回跑会抢注意力，而且无限
+/// 循环动画会让依赖 pumpAndSettle 的页面测试永远不收敛。这里用横向
+/// 滚动 + 右侧小箭头提示「还有内容」，用户想看就拖。
+class _ScrollableTitle extends StatelessWidget {
+  final String text;
+  const _ScrollableTitle({required this.text});
+
+  static const _style = TextStyle(
+    color: Colors.white,
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    height: 1.15,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth.isFinite ? constraints.maxWidth : 200.0;
+        final tp = TextPainter(
+          text: TextSpan(text: text, style: _style),
+          maxLines: 1,
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final overflow = tp.width > maxW - 1;
+        return Tooltip(
+          message: text,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const ClampingScrollPhysics(),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(text, style: _style, maxLines: 1, softWrap: false),
+                if (overflow) ...[
+                  const SizedBox(width: 2),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 14,
+                    color: Colors.white38,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
 
 /// 赛后独立赛道分析页。
 class TrackAnalysisPage extends StatefulWidget {
@@ -235,6 +312,9 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
   /// 三条时间线一致。
   final ValueNotifier<int> _timelinePos = ValueNotifier<int>(0);
   bool _timelineExpanded = true;
+
+  /// 导出中（顶栏分享菜单）：防重复点击，按钮显示进度。
+  bool _exporting = false;
 
   /// 替换视频后本页立即生效的路径覆盖（[widget.trip] 不可变，改不了原件）。
   List<String>? _videoPathsOverride;
@@ -1680,6 +1760,109 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
         ],
       ),
     );
+  }
+
+  /// 顶栏分享 / 导出菜单：VBO（首选）+ GPX + CSV。
+  /// 三个格式的生成与命名统一走 trip_export_actions.dart，本页不加新格式。
+  Widget _exportButton() {
+    final s = S.of(context);
+    return PopupMenuButton<String>(
+      key: const ValueKey('analysis-export-menu'),
+      tooltip: s.t('分享 / 导出', 'Share / export'),
+      enabled: !_exporting,
+      icon: _exporting
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white70,
+              ),
+            )
+          : const Icon(Icons.ios_share, size: 20, color: Colors.white70),
+      onSelected: _shareTrip,
+      itemBuilder: (_) => [
+        _exportItem(
+          'vbo',
+          Icons.speed,
+          s.t('VBO（推荐）', 'VBO (recommended)'),
+          s.t(
+            'Circuit Tools / RaceChrono / dragy 通用 · 完整数据',
+            'Works in Circuit Tools / RaceChrono / dragy · full data',
+          ),
+        ),
+        _exportItem(
+          'gpx',
+          Icons.route,
+          'GPX 1.1',
+          s.t(
+            '轨迹 + 分段航点 · 按隐私开关截首尾',
+            'Track + sector waypoints · privacy trim applies',
+          ),
+        ),
+        _exportItem(
+          'csv',
+          Icons.table_chart,
+          'CSV',
+          s.t(
+            '逐点表 + 圈速表 · 完整数据',
+            'Per-point table + laps table · full data',
+          ),
+        ),
+      ],
+    );
+  }
+
+  PopupMenuItem<String> _exportItem(
+    String value,
+    IconData icon,
+    String title,
+    String subtitle,
+  ) {
+    return PopupMenuItem<String>(
+      value: value,
+      height: 54,
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: Colors.white54),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 13)),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white38, fontSize: 10),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _shareTrip(String kind) async {
+    final store = widget.store;
+    if (store == null || _exporting) return;
+    setState(() => _exporting = true);
+    try {
+      await shareTripExport(trip: widget.trip, store: store, kind: kind);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(S.of(context).t('导出失败，请重试。', 'Export failed, please retry.')),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
   }
 
   Future<void> _editSessionSetup() async {
@@ -3360,19 +3543,36 @@ class _TrackAnalysisPageState extends State<TrackAnalysisPage> {
       backgroundColor: _kBg,
       extendBodyBehindAppBar: true,
       appBar: DtAppBar(
-        // v1.9.0：setup 卡从页面下方移除，改到标题双击直接进入编辑。
+        // 标题格式（用户 2026-12-12 定）：赛道名 · 第 N 节 · 日期；
+        // 太长可横向拖动看全（缩略号只用于手机竖屏，不截断数据）。
+        // setup 编辑仍是双击标题（v1.9.0 起 setup 卡已从页面下方移除）。
         title: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onDoubleTap: _editSessionSetup,
-          child: Text(
-            widget.trip.trackName.isEmpty
-                ? s.t('赛道分析（双击编辑 setup）', 'Track analysis (double-tap to edit setup)')
-                : s.t(
-                    '${widget.trip.trackName} · 赛道分析（双击编辑 setup）',
-                    '${widget.trip.trackName} · Track analysis (double-tap to edit setup)',
-                  ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _ScrollableTitle(
+                text: analysisPageTitle(
+                  trackName: widget.trip.trackName,
+                  sessionNo: widget.trip.sessionNo,
+                  startMs: widget.trip.startMs,
+                  fallbackName: s.t('赛道分析', 'Track analysis'),
+                ),
+              ),
+              Text(
+                s.t('双击标题编辑 setup', 'Double-tap title to edit setup'),
+                style: const TextStyle(color: Colors.white38, fontSize: 10),
+              ),
+            ],
           ),
         ),
+        // 分享 / 导出放标题右侧：VBO 为第一格式，GPX / CSV 一并给。
+        // 没有 Store（部分测试/嵌入场景）时入口隐藏，不显示一个点了就废的按钮。
+        actions: [
+          if (widget.store != null) _exportButton(),
+        ],
       ),
       body: SingleChildScrollView(
         padding: withAppBarTopInset(

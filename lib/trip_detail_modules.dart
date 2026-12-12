@@ -14,6 +14,7 @@ import 'app_locale.dart';
 import 'card_style.dart';
 import 'fuel_page.dart';
 import 'altitude_profile.dart';
+import 'gg_plot.dart';
 import 'models.dart';
 import 'photo_points.dart';
 
@@ -718,26 +719,25 @@ class TripGChartCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            _tr(context, 'G-G 散点图（红圈为 1g）', 'G-G plot (red ring is 1g)'),
+            _tr(context, 'G-G 散点图（圆环为 1g）', 'G-G plot (ring is 1g)'),
             style: const TextStyle(color: Colors.white70, fontSize: 12),
           ),
           const SizedBox(height: 6),
           if (points.length < 2)
             _none(context)
           else
-            SizedBox(
-              height: 200,
-              width: double.infinity,
-              child: CustomPaint(painter: _GGScatterPainter(points: points)),
+            GgPlot(points: points, height: 230),
+          if (points.length >= 2) ...[
+            const SizedBox(height: 4),
+            Text(
+              _tr(
+                context,
+                '横轴 = 横向 G（右弯为正），纵轴 = 纵向 G（加速向上）· 点越亮合成 G 越大 · 右上角可切换连线/着色/网格',
+                'X = lateral G (positive right), Y = longitudinal G (accel up) · brighter = more combined G · gear icon toggles options',
+              ),
+              style: const TextStyle(color: Colors.white38, fontSize: 10.5),
             ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              _LegendDot(Colors.white, _tr(context, '纵向', 'Long')),
-              const SizedBox(width: 12),
-              _LegendDot(const Color(0xFFE10600), _tr(context, '横向', 'Lat')),
-            ],
-          ),
+          ],
           const SizedBox(height: 8),
           if (points.length < 2)
             _none(context)
@@ -860,91 +860,6 @@ class TripGChartCard extends StatelessWidget {
             fontSize: 15,
             fontWeight: FontWeight.bold,
           ),
-        ),
-      ],
-    );
-  }
-}
-
-/// G-G 散点图画笔：深色底 + 网格 + 红白配色；横轴横向 G、纵轴纵向 G，
-/// 量程取实测最大绝对值（下限 0.5g），红圈为 1g 参考（量程 >=1g 时画）。
-class _GGScatterPainter extends CustomPainter {
-  final List<TrackPoint> points;
-  const _GGScatterPainter({required this.points});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFF101010),
-    );
-    var range = 0.5;
-    for (final p in points) {
-      range = math.max(range, p.longG.abs());
-      range = math.max(range, p.latG.abs());
-    }
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-    final s = math.min(size.width, size.height) / 2 / range;
-    final grid = Paint()
-      ..color = Colors.white.withValues(alpha: 0.12)
-      ..strokeWidth = 1;
-    for (final f in [-1.0, -0.5, 0.5, 1.0]) {
-      canvas.drawLine(
-        Offset(cx + f * range * s, 0),
-        Offset(cx + f * range * s, size.height),
-        grid,
-      );
-      canvas.drawLine(
-        Offset(0, cy - f * range * s),
-        Offset(size.width, cy - f * range * s),
-        grid,
-      );
-    }
-    final axis = Paint()
-      ..color = Colors.white.withValues(alpha: 0.45)
-      ..strokeWidth = 1.5;
-    canvas.drawLine(Offset(cx, 0), Offset(cx, size.height), axis);
-    canvas.drawLine(Offset(0, cy), Offset(size.width, cy), axis);
-    if (range >= 1) {
-      canvas.drawCircle(
-        Offset(cx, cy),
-        s,
-        Paint()
-          ..color = const Color(0xFFE10600).withValues(alpha: 0.6)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
-      );
-    }
-    final dot = Paint()..color = Colors.white.withValues(alpha: 0.85);
-    for (final p in points) {
-      canvas.drawCircle(Offset(cx + p.latG * s, cy - p.longG * s), 2.5, dot);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _GGScatterPainter old) => old.points != points;
-}
-
-class _LegendDot extends StatelessWidget {
-  final Color color;
-  final String label;
-  const _LegendDot(this.color, this.label);
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: const TextStyle(color: Colors.white70, fontSize: 12),
         ),
       ],
     );

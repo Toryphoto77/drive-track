@@ -20,6 +20,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app_locale.dart';
+import 'gg_plot.dart';
 import 'models.dart';
 
 /// 参考圈对比线用的青色（与回放 / 走线页同一色号）。
@@ -234,6 +235,44 @@ List<int> timelineElapsedMs(List<TrackPoint> points) {
   return (startMs: start, endMs: start + span);
 }
 
+/// 以某个锚点时间为中心/焦点缩放后的可见时间窗（纯函数，便于单测）。
+///
+/// 与 [timelineVisibleRange] 的区别：这里保留「锚点时间落在
+/// [focalFrac] 位置」这一约束——手势缩放要围绕双指中心，手指往哪边
+/// 捏，放大的就是那一段；[focalFrac] 随手指移动而变，天然支持
+/// 双指平移（把窗口拖到别的时间段）。
+({int startMs, int endMs}) timelineWindowForAnchor({
+  required int totalMs,
+  required double scale,
+  required int anchorMs,
+  double focalFrac = 0.5,
+}) {
+  if (totalMs <= 0) return (startMs: 0, endMs: 0);
+  final s = scale.clamp(0.05, 1.0);
+  final span = (totalMs * s).round().clamp(1, totalMs);
+  final f = focalFrac.clamp(0.0, 1.0);
+  var start = anchorMs - (span * f).round();
+  if (start + span > totalMs) start = totalMs - span;
+  if (start < 0) start = 0;
+  return (startMs: start, endMs: start + span);
+}
+
+/// 相对时间序列里离 [ms] 最近的点下标（二分，纯函数）。
+/// 时间轴画笔与实时 G 图共用同一口径，避免两处各写一份。
+int timelineNearestIndex(List<int> elapsed, int ms) {
+  if (elapsed.isEmpty) return 0;
+  var lo = 0, hi = elapsed.length - 1;
+  while (lo < hi) {
+    final mid = (lo + hi + 1) >> 1;
+    if (elapsed[mid] <= ms) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return lo;
+}
+
 /// 分段边界（按圈距离分数 0~1）→ 时间轴毫秒位置（纯函数，可单测）。
 ///
 /// 分段是按**距离**划分的，时间轴横轴是**时间**，所以要先把分数换算成
@@ -290,6 +329,10 @@ class LapTimelineView extends StatefulWidget {
   final bool fillHeight;
   final bool compactHeader;
 
+  /// 是否在图表右侧显示「实时 G 图」（随播放头走的小 G-G 图）。
+  /// 只影响显示，不改任何数据口径；菜单里可随时开关。
+  final bool showLiveGg;
+
   const LapTimelineView({
     super.key,
     required this.points,
@@ -303,6 +346,7 @@ class LapTimelineView extends StatefulWidget {
     this.expanded = false,
     this.fillHeight = false,
     this.compactHeader = false,
+    this.showLiveGg = true,
   });
 
   @override
@@ -316,7 +360,25 @@ class _LapTimelineViewState extends State<LapTimelineView> {
 
   /// 手势缩放状态：scale<1 放大看局部，1=全程。
   double _viewScale = 1.0;
-  double _gestureBaseScale = 1.0;
+
+  /// 缩放窗口起点（相对首点 ms）；仅 [_viewScale] < 1 时有效。
+  /// 起点而不是「焦点比例」是从 2026-12-12 起改的口径：双指缩放要
+  /// 围绕双指中心，就得记住窗口绝对位置，否则每次缩放都被光标拽回去。
+  int _windowStartMs = 0;
+
+  /// 当前图表的总时长（build 时写入，手势算锚点要用）。
+  int _totalMs = 0;
+
+  /// 双指触摸中的指针位置（local）。用 Listener 直接读原始指针：
+  /// 不参与手势竞技场，所以单指上下滚动页面、横向拖动 scrub、双击
+  /// 只看一条曲线全部照旧；只有两指同时按下才进入缩放。
+  final Map<int, Offset> _pointers = {};
+  double? _pinchStartSpan;
+  double _pinchStartScale = 1.0;
+  int _pinchAnchorMs = 0;
+
+  /// 是否显示图表右侧的实时 G 图（菜单可关）。
+  bool _showLiveGg = true;
 
   /// 曲线筛选：默认显示行驶基础族（速度/加速度/G/高差），
   /// 传感器族按需勾选；没有数据的曲线菜单里置灰。
@@ -338,6 +400,7 @@ class _LapTimelineViewState extends State<LapTimelineView> {
   void initState() {
     super.initState();
     _selected = {...kTimelineDefaultSeries};
+    _showLiveGg = widget.showLiveGg;
     widget.position?.addListener(_onExternal);
   }
 
@@ -366,8 +429,84 @@ class _LapTimelineViewState extends State<LapTimelineView> {
           ({int startMs, int endMs}) window) =>
       _seekFromX(d.localPosition.dx, width, window);
 
+  /// 当前可见时间窗：scale=1 时就是全程，<1 时按 [_windowStartMs] 取片段。
+  ({int startMs, int endMs}) _visibleWindow(int totalMs) {
+    if (_viewScale >= 0.999 || totalMs <= 0) {
+      return (startMs: 0, endMs: totalMs < 0 ? 0 : totalMs);
+    }
+    final span = (totalMs * _viewScale).round().clamp(1, totalMs).toInt();
+    final start = _windowStartMs.clamp(0, math.max(0, totalMs - span)).toInt();
+    return (startMs: start, endMs: start + span);
+  }
+
+  /// 双指中心对应的相对时间（缩放锚点）。
+  int _msAtX(double x) {
+    final w = _chartSize.width;
+    if (w <= 0) return 0;
+    final win = _visibleWindow(_totalMs);
+    final frac = (x / w).clamp(0.0, 1.0);
+    return (win.startMs + frac * (win.endMs - win.startMs)).round();
+  }
+
+  bool get _pinching => _pointers.length >= 2;
+
+  void _pinchDown(PointerDownEvent e) {
+    _pointers[e.pointer] = e.localPosition;
+    if (_pointers.length == 2) {
+      _pinchStartSpan = _spanOfPointers();
+      _pinchStartScale = _viewScale;
+      _pinchAnchorMs = _msAtX(_focalOfPointers().dx);
+    }
+  }
+
+  void _pinchMove(PointerMoveEvent e) {
+    if (!_pointers.containsKey(e.pointer)) return;
+    _pointers[e.pointer] = e.localPosition;
+    if (_pointers.length != 2 || _pinchStartSpan == null) return;
+    final span = _spanOfPointers();
+    if (!span.isFinite || span <= 0 || _pinchStartSpan! <= 0) return;
+    final scale = (_pinchStartScale * _pinchStartSpan! / span).clamp(0.05, 1.0);
+    final w = _chartSize.width;
+    final focalFrac = w <= 0
+        ? 0.5
+        : (_focalOfPointers().dx / w).clamp(0.0, 1.0);
+    final win = timelineWindowForAnchor(
+      totalMs: _totalMs,
+      scale: scale,
+      anchorMs: _pinchAnchorMs,
+      focalFrac: focalFrac,
+    );
+    if (!mounted) return;
+    setState(() {
+      _viewScale = scale;
+      _windowStartMs = win.startMs;
+    });
+  }
+
+  void _pinchUp(PointerEvent e) {
+    _pointers.remove(e.pointer);
+    if (_pointers.length < 2) _pinchStartSpan = null;
+  }
+
+  double _spanOfPointers() {
+    final p = _pointers.values.toList();
+    if (p.length < 2) return 0;
+    return (p[0] - p[1]).distance;
+  }
+
+  Offset _focalOfPointers() {
+    final p = _pointers.values.toList();
+    if (p.isEmpty) return Offset.zero;
+    if (p.length == 1) return p.first;
+    return Offset(
+      (p[0].dx + p[1].dx) / 2,
+      (p[0].dy + p[1].dy) / 2,
+    );
+  }
+
   void _seekFromX(double x, double width, ({int startMs, int endMs}) window) {
-    if (width <= 0) return;
+    // 双指缩放中不接受单指 seek，否则捏合会拖着播放头乱跳。
+    if (_pinching || width <= 0) return;
     final frac = (x / width).clamp(0.0, 1.0);
     final span = window.endMs - window.startMs;
     final ms = (window.startMs + frac * span).round();
@@ -418,13 +557,11 @@ class _LapTimelineViewState extends State<LapTimelineView> {
     final sectorMs = timelineSectorMarksMs(pts, widget.sectorFractions);
 
     // 手势缩放后的可见窗口；播放头 seek 也落在窗口内。
-    final visible = timelineVisibleRange(
-      totalMs: totalMs,
-      scale: _viewScale,
-      focalFrac: (elapsed.last == 0)
-          ? 0.5
-          : (_localMs / elapsed.last).clamp(0.0, 1.0),
-    );
+    _totalMs = totalMs;
+    final visible = _visibleWindow(totalMs);
+    final zoomLabel = _viewScale < 0.999
+        ? ' · ${(1 / _viewScale).toStringAsFixed(1)}×'
+        : '';
 
     final rows = <Widget>[
       if (widget.videoPaths.isNotEmpty)
@@ -471,8 +608,8 @@ class _LapTimelineViewState extends State<LapTimelineView> {
               child: Text(
                 widget.compactHeader
                     ? '时间轴 ${(_localMs / 1000).toStringAsFixed(2)}s / '
-                        '${(totalMs / 1000).toStringAsFixed(2)}s'
-                    : '时间轴 ${(_localMs / 1000).toStringAsFixed(2)}s / ${(totalMs / 1000).toStringAsFixed(2)}s'
+                        '${(totalMs / 1000).toStringAsFixed(2)}s$zoomLabel'
+                    : '时间轴 ${(_localMs / 1000).toStringAsFixed(2)}s / ${(totalMs / 1000).toStringAsFixed(2)}s$zoomLabel'
                         '${_viewScale < 0.999 ? ' · 可见 ${(visible.startMs / 1000).toStringAsFixed(1)}–${(visible.endMs / 1000).toStringAsFixed(1)}s' : ''}'
                         ' · 拖动对齐回放与视频 · 双指缩放 · 双击只看一种数据',
                 // 竖屏可换行显示完整手势提示；横屏工作台压成一行不挤曲线。
@@ -484,6 +621,8 @@ class _LapTimelineViewState extends State<LapTimelineView> {
             PopupMenuButton<String>(
               key: const ValueKey('timeline-menu'),
               icon: const Icon(Icons.more_vert, size: 18, color: Colors.white70),
+              iconSize: 18,
+              padding: EdgeInsets.zero,
               tooltip: s.t('显示设置', 'Display options'),
               onSelected: (v) {
                 if (v == 'all') {
@@ -505,7 +644,14 @@ class _LapTimelineViewState extends State<LapTimelineView> {
                   return;
                 }
                 if (v == 'reset') {
-                  setState(() => _viewScale = 1.0);
+                  setState(() {
+                    _viewScale = 1.0;
+                    _windowStartMs = 0;
+                  });
+                  return;
+                }
+                if (v == 'livegg') {
+                  setState(() => _showLiveGg = !_showLiveGg);
                   return;
                 }
                 if (v == 'compare') {
@@ -573,6 +719,24 @@ class _LapTimelineViewState extends State<LapTimelineView> {
                   value: 'default',
                   child: Text(s.t('恢复默认曲线', 'Default series'),
                       style: const TextStyle(fontSize: 13)),
+                ),
+                PopupMenuItem(
+                  value: 'livegg',
+                  height: 36,
+                  child: Row(
+                    children: [
+                      Icon(
+                        _showLiveGg
+                            ? Icons.check_box
+                            : Icons.check_box_outline_blank,
+                        size: 16,
+                        color: _showLiveGg ? _kTimelineCyan : Colors.white38,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(s.t('实时 G-G 图（随播放头）', 'Live G-G dot'),
+                          style: const TextStyle(fontSize: 13)),
+                    ],
+                  ),
                 ),
                 if (_viewScale < 0.999)
                   PopupMenuItem(
@@ -642,7 +806,14 @@ class _LapTimelineViewState extends State<LapTimelineView> {
     );
   }
 
-  /// 曲线绘制面：手势（点按/拖动 seek、双指缩放、双击只看一条）+ 画笔。
+  /// 曲线绘制面：手势（点按/拖动 seek、双指缩放、双击只看一条）+ 画笔
+  /// + 右侧实时 G 图。
+  ///
+  /// 双指缩放改用 [Listener] 直接读原始指针，而不是 GestureDetector 的
+  /// onScale*：同一层里既有横向拖动（scrub）又有 scale 时，横向拖动
+  /// 识别器会先赢下手势竞技场，双指捏合根本收不到——这正是「双击放大
+  /// 之后手势缩放缺失」的根因。Listener 不进竞技场，两指按下时自己做
+  /// 缩放，单指滚动页面/拖动 scrub/双击全部不受影响。
   Widget _chartBody({
     required List<TimelineSeries> shown,
     required ({int startMs, int endMs}) visible,
@@ -654,39 +825,79 @@ class _LapTimelineViewState extends State<LapTimelineView> {
     Map<TimelineSeries, List<double>>? refValues,
   }) {
     return LayoutBuilder(builder: (context, constraints) {
-      final w = constraints.maxWidth.isFinite ? constraints.maxWidth : 320.0;
+      final maxW = constraints.maxWidth.isFinite ? constraints.maxWidth : 320.0;
       final h = constraints.maxHeight.isFinite ? constraints.maxHeight : widget.height;
+      // 实时 G 图占右侧一条竖带；高度不够时（横屏窄高）跟着缩，
+      // 最小 48px，再小就没有可读性了。整条宽度 < 220 时干脆不显示：
+      // 挤出来的那点图还不如把时间轴留宽。
+      final dotSize = _showLiveGg && maxW >= 220
+          ? math.min(
+              math.min(widget.compactHeader ? 66.0 : 86.0, maxW * 0.32),
+              math.max(48.0, h - 8),
+            )
+          : 0.0;
+      final w = math.max(120.0, maxW - (dotSize > 0 ? dotSize + 6 : 0));
       _chartSize = Size(w, h);
-      return GestureDetector(
+      final cursorIndex = timelineNearestIndex(elapsed, _localMs);
+      final chart = Listener(
         behavior: HitTestBehavior.opaque,
-        // 双指捏合缩放时间轴窗口（不改动实测数据，只改可视范围）。
-        onScaleStart: (d) => _gestureBaseScale = _viewScale,
-        onScaleUpdate: (d) {
-          if (!mounted) return;
-          setState(() =>
-              _viewScale = (_gestureBaseScale / d.scale).clamp(0.05, 1.0));
-        },
-        onTapDown: (d) => _seekFromX(d.localPosition.dx, w, visible),
-        onHorizontalDragStart: (d) => _seekFromX(d.localPosition.dx, w, visible),
-        onHorizontalDragUpdate: (d) => _onPan(d, w, visible),
-        // 双击某一行：只看这一种数据；再双击恢复全部。
-        onDoubleTapDown: (d) => _doubleTapY = d.localPosition.dy,
-        onDoubleTap: () => _toggleIsolate(_doubleTapY, shown.length),
-        child: CustomPaint(
-          size: Size(w, h),
-          painter: _TimelinePainter(
-            elapsed: elapsed,
-            totalMs: totalMs,
-            series: shown,
-            values: values,
-            refElapsed: refElapsed,
-            refValues: refValues,
-            cursorMs: _localMs,
-            windowStartMs: visible.startMs,
-            windowEndMs: visible.endMs,
-            sectorMs: sectorMs,
+        onPointerDown: _pinchDown,
+        onPointerMove: _pinchMove,
+        onPointerUp: _pinchUp,
+        onPointerCancel: _pinchUp,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          // 单指：点按 / 拖动 scrub（与旧行为一致）。
+          onTapDown: (d) => _seekFromX(d.localPosition.dx, w, visible),
+          onHorizontalDragStart: (d) =>
+              _seekFromX(d.localPosition.dx, w, visible),
+          onHorizontalDragUpdate: (d) => _onPan(d, w, visible),
+          // 双击某一行：只看这一种数据；再双击恢复全部。
+          onDoubleTapDown: (d) => _doubleTapY = d.localPosition.dy,
+          onDoubleTap: () => _toggleIsolate(_doubleTapY, shown.length),
+          child: CustomPaint(
+            key: const ValueKey('timeline-plot'),
+            size: Size(w, h),
+            painter: _TimelinePainter(
+              elapsed: elapsed,
+              totalMs: totalMs,
+              series: shown,
+              values: values,
+              refElapsed: refElapsed,
+              refValues: refValues,
+              cursorMs: _localMs,
+              windowStartMs: visible.startMs,
+              windowEndMs: visible.endMs,
+              sectorMs: sectorMs,
+            ),
           ),
         ),
+      );
+      if (dotSize <= 0) {
+        return SizedBox(width: w, height: h, child: chart);
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(width: w, height: h, child: chart),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: dotSize,
+            height: h,
+            child: Center(
+              // 小图不接手势：拖动/缩放/双击照旧落到时间轴上。
+              child: IgnorePointer(
+                child: GgLiveDot(
+                  key: const ValueKey('timeline-live-gg'),
+                  points: widget.points,
+                  cursorIndex: cursorIndex,
+                  size: dotSize,
+                  trailPoints: 30,
+                ),
+              ),
+            ),
+          ),
+        ],
       );
     });
   }
@@ -896,7 +1107,7 @@ class _TimelinePainter extends CustomPainter {
       );
 
       // 行标签 + 当前值。
-      final idx = _nearestIndex(elapsed, cursorMs);
+      final idx = timelineNearestIndex(elapsed, cursorMs);
       final curVal = idx < v.length ? v[idx] : double.nan;
       _label(canvas, s.label, Offset(4, top + 3), Colors.white.withValues(alpha: 0.6));
       if (curVal.isFinite) {
@@ -931,19 +1142,6 @@ class _TimelinePainter extends CustomPainter {
       3.5,
       Paint()..color = Colors.red,
     );
-  }
-
-  int _nearestIndex(List<int> e, int ms) {
-    var lo = 0, hi = e.length - 1;
-    while (lo < hi) {
-      final mid = (lo + hi + 1) >> 1;
-      if (e[mid] <= ms) {
-        lo = mid;
-      } else {
-        hi = mid - 1;
-      }
-    }
-    return lo;
   }
 
   void _label(Canvas c, String text, Offset at, Color color) {
