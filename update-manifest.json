@@ -1,26 +1,26 @@
 {
     "_comment":  "DriveTrack 在线更新清单（国内优先通道）。每次发版必须同步 versionName / versionCode / apkUrl / notes；推到 main 后须刷新 jsDelivr 缓存：https://purge.jsdelivr.net/gh/Toryphoto77/drive-track@main/update-manifest.json。apkUrl 是旧版 App 读取的 arm64 下载地址，指向 CloudBase 国内 CDN；新客户端按 apks.\u003cabi\u003e 选择架构，cdnUrl 国内优先，url 保留 GitHub Release 兜底。每个包必须按实际 APK 计算 sha256。1.7.7 三 ABI 使用 apk/1.7.7/ 前缀，由 tools/upload_cdn.ps1 上传并验证。",
-    "versionName":  "1.9.0",
-    "versionCode":  7118,
-    "apkUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.9.0/DriveTrack-v1.9.0-release-universal.apk",
-    "sha256":  "fe1a78e1504e5bf701d7a340b250ae807fbcc35768a8a2d38b67ec328e33ce09",
+    "versionName":  "1.9.1",
+    "versionCode":  7143,
+    "apkUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.9.1/DriveTrack-v1.9.1-release-arm64-v8a.apk",
+    "sha256":  "5a77ee194cb0df6f16b379f8e76f705a97be05d21903584a260a9f34acb0570a",
     "apks":  {
                  "arm64-v8a":  {
-                                   "url":  "https://github.com/Toryphoto77/drive-track/releases/download/v1.9.0/DriveTrack-v1.9.0-release-universal.apk",
-                                   "sha256":  "fe1a78e1504e5bf701d7a340b250ae807fbcc35768a8a2d38b67ec328e33ce09",
-                                   "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.9.0/DriveTrack-v1.9.0-release-universal.apk"
+                                   "url":  "https://github.com/Toryphoto77/drive-track/releases/download/v1.9.1/DriveTrack-v1.9.1-release-arm64-v8a.apk",
+                                   "sha256":  "5a77ee194cb0df6f16b379f8e76f705a97be05d21903584a260a9f34acb0570a",
+                                   "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.9.1/DriveTrack-v1.9.1-release-arm64-v8a.apk"
                                },
                  "armeabi-v7a":  {
-                                     "url":  "https://github.com/Toryphoto77/drive-track/releases/download/v1.9.0/DriveTrack-v1.9.0-release-universal.apk",
-                                     "sha256":  "fe1a78e1504e5bf701d7a340b250ae807fbcc35768a8a2d38b67ec328e33ce09",
-                                     "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.9.0/DriveTrack-v1.9.0-release-universal.apk"
+                                     "url":  "https://github.com/Toryphoto77/drive-track/releases/download/v1.9.1/DriveTrack-v1.9.1-release-armeabi-v7a.apk",
+                                     "sha256":  "a3593cd2a8ff6d7a5822817e5c7510bdd71c3e0557291009d5ef7fffba69ab72",
+                                     "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.9.1/DriveTrack-v1.9.1-release-armeabi-v7a.apk"
                                  },
                  "x86_64":  {
-                                "url":  "https://github.com/Toryphoto77/drive-track/releases/download/v1.9.0/DriveTrack-v1.9.0-release-universal.apk",
-                                "sha256":  "fe1a78e1504e5bf701d7a340b250ae807fbcc35768a8a2d38b67ec328e33ce09",
-                                "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.9.0/DriveTrack-v1.9.0-release-universal.apk"
+                                "url":  "https://github.com/Toryphoto77/drive-track/releases/download/v1.9.1/DriveTrack-v1.9.1-release-x86_64.apk",
+                                "sha256":  "37fd94d5d54ef108cb463a6b0427208a0d2b958a85a29079f2328130893e45a9",
+                                "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.9.1/DriveTrack-v1.9.1-release-x86_64.apk"
                             }
              },
-    "notes":  "1.9.0：性能优化正式版。修复进阶赛道分析页首次进入卡顿约 30 秒的问题（对比计算由逐点重算改为参照圈预计算索引 + 二分查询）；优化冷启动后页面卡顿：大行程对象构造整体移入后台 isolate、启动期最佳圈刷新改为分批并发并防重入、赛道种子包解密解析改后台执行。冷启动进页面滑动与赛道分析页加载流畅度大幅提升。功能与 1.8.9 一致，无新增页面。",
-    "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.9.0/DriveTrack-v1.9.0-release-universal.apk"
+    "notes":  "1.9.1 正式版：运动相机联动与驾驶分析全面升级（自 1.9.0 起的累计大改动）。【运动相机遥控】新增 Insta360 BLE 直连遥控（配对授权 + 开录/停录）；DJI Osmo Action 录像改用官方 R-SDK 1D03 链路（真机验证可正常开录与遥控），GoPro/DJI/Insta360 三品牌统一由相机会话分发快门，赛道/街道模式开录自动联动外接相机；已配对相机落盘「我的设备」，录制页恢复 REC 红点标识。【视频回传】DJI 新增 WiFi 视频回传：连接相机热点后拉取媒体清单、勾选下载并登记到系统相册，原片含 GPMD/djmd 元数据。【多设备共存】运动相机与 GPS 遥测改用独立 GATT 通道，扫描与落盘自动识别并排除相机品牌，三者不再互顶。【驾驶分析】横屏工作台重做，视频窗口支持拖拽分屏并新增驾驶评估卡；G-G 散点图与实时 G 时间轴按参考样式重做、随回放逐段生成点云，支持 VBO/GPX/CSV 导出与双指缩放；3D 回放改为地图同款红色立体车标（去掉地面黑圈/光晕），赛道 3D 起伏页重做（按海拔分层设色 + 高程幕帘 + 剖面带），并移除地形摘要。【赛道资源】官方赛道图不再展示，仅保留自绘示意轮廓（标注不用于导航计时）与 ODbL 署名，资源页收敛为「附近赛道 / 我的赛道」。【体验优化】冷启动与赛道分析页卡顿治理：大行程对象构造移入后台 isolate、最佳圈刷新分批并发、对比计算改预计算索引 + 二分查询。",
+    "cdnUrl":  "https://6472-drive-track-d6gpv6d2863f6eabe-1527215761.tcb.qcloud.la/apk/1.9.1/DriveTrack-v1.9.1-release-arm64-v8a.apk"
 }
