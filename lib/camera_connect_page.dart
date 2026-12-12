@@ -547,6 +547,18 @@ class _CameraConnectPageState extends State<CameraConnectPage> {
       );
       return;
     }
+    // v1.9.0-test18：连接前先停扫。LOW_LATENCY 扫描会持续抢控制器时隙，
+    // 刚建立的 GATT 链路几秒内就会因 supervision timeout 掉线；原生在链路
+    // 建立后也会兜底停扫，两处都做，避免扫描未被停掉时把相机挤掉。
+    if (_scanning) {
+      try {
+        await Native.stopBleScan();
+      } catch (e, st) {
+        CrashLog.ignore(e, st);
+      }
+      if (!mounted) return;
+      setState(() => _scanning = false);
+    }
     if (cam.brand == CameraBrand.gopro) {
       await _connectGoPro(cam);
       return;

@@ -589,10 +589,13 @@ class _ExternalGpsSectionState extends State<ExternalGpsSection> {
         final addr = (e['address'] ?? '').toString();
         // 只认本区发起的连接：页级传感器连接不再误翻本区状态。
         if (_connectingAddress != null && _connectingAddress != addr) return;
+        // 原生在链路建立时已停掉扫描（避免扫描与连接抢时隙把已连设备
+        // 挤掉），这里同步 UI 状态，不留下「还在扫」的假象。
         setState(() {
           _connectedAddress = addr.isEmpty ? null : addr;
           _connectedChannel = addr.isEmpty ? null : 'ble';
           _connectingAddress = null;
+          _adaptScanning = false;
         });
         _publishGpsStatus();
         _notifyPaired();

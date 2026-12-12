@@ -228,7 +228,9 @@ class DjiCameraLink {
   void _onNativeEvent(dynamic e) {
     if (e is! Map) return;
     final type = e['type']?.toString();
-    if (type == 'mtu') {
+    // 只认相机通道的 MTU：主 gatt（遥测硬件）协商出的数值与本链路无关，
+    // 混着用会让分片尺寸算错。
+    if (type == 'cameraMtu') {
       final v = e['value'];
       if (v is num && v > 0) _lastMtu = v.toInt();
       return;
@@ -245,7 +247,8 @@ class DjiCameraLink {
       if (raw is! List || raw.isEmpty) return;
       final bytes = Uint8List.fromList(raw.map((x) => (x as num).toInt()).toList());
       _onDumlBytes(bytes);
-    } else if (type == 'disconnected' && _state != DjiLinkState.disconnected) {
+    } else if ((type == 'cameraDisconnected' || type == 'disconnected') &&
+        _state != DjiLinkState.disconnected) {
       _setState(DjiLinkState.disconnected);
     }
   }
@@ -351,9 +354,11 @@ class DjiCameraLink {
     }
   }
 
+  /// DUML 帧无回执写（走**相机专用** GATT 通道，绝不碰主 gatt）。
+  /// fff4 在绝大多数相机上只有 WRITE_NO_RESPONSE 属性；原生层按本通道
+  /// 协商到的 MTU 自动分片，所以 51 字节配对帧在 MTU 23 下也能发出去。
   Future<Map<String, dynamic>> _write(Uint8List frame) =>
-      Native.writeBleCharacteristic(
-        _address!,
+      Native.writeCameraBleCharacteristic(
         djiBleServiceUuid,
         djiBleWriteUuid,
         frame,
@@ -365,13 +370,20 @@ class DjiCameraLink {
       _address = address;
       _lastMtu = 23;
       _setState(DjiLinkState.connecting);
-      await Native.setBleAutoReconnect(false);
-      await Native.connectBle(address, requestBond: false);
+      // v1.9.0-test18：走独立相机通道。以前走 connectBle（主 gatt），
+      // 相机和遥测硬件抢同一个连接槽 —— 连上相机后再连 GPS，connectBle 里
+      // 的 gatt?.close() 直接把相机断掉。相机通道与主 gatt 完全隔离，
+      // 两条链路可以真正并存；也不再调 setBleAutoReconnect(false)（那是
+      // 全局开关，会把遥测硬件的断线重连一起关掉）。
+      final conn = await Native.connectCameraBle(address, mtu: 517);
+      if (conn['ok'] != true) {
+        _setState(DjiLinkState.failed);
+        return DjiLinkResult.fail(conn['error']?.toString() ?? 'connect_failed');
+      }
       // 等服务发现完成 + MTU 协商（517）。DUML 配对帧 51 字节，MTU 仍是
       // 23 时一次写放不下，必须等到协商结果（失败也会走到超时）。
       await _waitMtu(const Duration(milliseconds: 1200));
-      final sub = await Native.subscribeBleCharacteristic(
-        address,
+      final sub = await Native.subscribeCameraBleCharacteristic(
         djiBleServiceUuid,
         djiBleNotifyUuid,
       );
@@ -381,8 +393,7 @@ class DjiCameraLink {
       }
       // 通知也可能从 fff5 来，顺手订阅；失败不影响主链路。
       try {
-        await Native.subscribeBleCharacteristic(
-          address,
+        await Native.subscribeCameraBleCharacteristic(
           djiBleServiceUuid,
           djiBleWriteUuid,
         );
@@ -392,16 +403,14 @@ class DjiCameraLink {
       // fff4 在绝大多数相机上只有 WRITE_NO_RESPONSE 属性：先按无回执写。
       // 真失败（不可写/未连接）再试带回执；两次都失败也不中断——配对实际
       // 走 fff5，arm 只是把相机的配对窗口打开。
-      var arm = await Native.writeBleCharacteristic(
-        address,
+      var arm = await Native.writeCameraBleCharacteristic(
         djiBleServiceUuid,
         djiBleNotifyUuid,
         [0x01, 0x00],
         withResponse: false,
       );
       if (arm['ok'] != true) {
-        arm = await Native.writeBleCharacteristic(
-          address,
+        arm = await Native.writeCameraBleCharacteristic(
           djiBleServiceUuid,
           djiBleNotifyUuid,
           [0x01, 0x00],
@@ -497,7 +506,8 @@ class DjiCameraLink {
   Future<void> disconnect() async {
     _setState(DjiLinkState.disconnected);
     _pending = Uint8List(0);
-    await Native.disconnectBle();
+    // 只断相机通道：以前调 disconnectBle() 会把主 gatt（遥测硬件）一起断掉。
+    await Native.disconnectCameraBle();
   }
 
   /// 请求相机 WiFi 凭证（配对成功后）。两条查询间隔 500ms，避免丢包。

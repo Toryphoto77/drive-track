@@ -373,6 +373,9 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                 { map -> emitOnMain { bleDataSink?.success(map) } },
                 { map -> emitOnMain { btGpsDevSink?.success(map) } },
             )
+            // 让扫描知道是否已有 BLE 链路在跑：有则降级扫描模式，
+            // 避免 LOW_LATENCY 抢时隙把已连接的相机/硬件挤掉。
+            btGpsManager!!.hostBusy = { gatt != null || cameraGatt != null }
         }
         return btGpsManager!!
     }
@@ -649,6 +652,12 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
     // 关键约束：本通道绝不动 lastBleAddress、绝不触发 autoReconnect，
     // 否则断线重连会把硬件从主 gatt 上挤掉。
     private var cameraGatt: BluetoothGatt? = null
+    // v1.9.0-test18：相机通道自己的 ATT MTU（默认 23）。DJI 的 DUML 帧常
+    // 超过 20 字节，必须按本通道协商到的 MTU 分片；绝不能借用主 gatt 的
+    // currentMtu——两个连接各自协商，数值不同。
+    private var cameraMtu: Int = 23
+    // 相机通道期望的 MTU：0 = 不协商（GoPro 现状，保持默认 23）。
+    private var cameraWantedMtu: Int = 0
     private var cameraPendingConnect: MethodChannel.Result? = null
     private var cameraPendingWrite: MethodChannel.Result? = null
     private var cameraPendingWriteUuid: String? = null
@@ -770,6 +779,13 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
         gatt = dev.connectGatt(this, false, gattCallback)
     }
 
+    /// 停掉本进程发起的两种 BLE 扫描（过滤 + 无过滤）。
+    /// 连接建立后必须停：扫描与连接争抢同一控制器的收发时隙。
+    private fun stopAllScans() {
+        try { bluetoothAdapter?.bluetoothLeScanner?.stopScan(bleScanCallback) } catch (_: Exception) {}
+        try { btGpsManager?.stopUnfilteredScan() } catch (_: Exception) {}
+    }
+
     private fun clearBondReceiver() {
         bondReceiver?.let {
             try { unregisterReceiver(it) } catch (_: Exception) {}
@@ -806,6 +822,10 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 reconnectAttempts = 0
+                // v1.9.0-test18：链路一建立就停扫。LOW_LATENCY 扫描会持续
+                // 占满控制器时隙，让并行连接（相机）因 supervision timeout
+                // 掉线；后续再扫描会按「已有连接」自动降级为 BALANCED。
+                stopAllScans()
                 val addr = gatt.device.address
                 val name = gatt.device.name ?: ""
                 emitOnMain {
@@ -917,6 +937,7 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
     private val cameraGattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
+                stopAllScans()
                 emitOnMain { bleDataSink?.success(mapOf("type" to "cameraConnected")) }
                 g.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
@@ -928,6 +949,7 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                     cameraPendingWriteUuid = null
                     bleDataSink?.success(mapOf("type" to "cameraDisconnected"))
                 }
+                cameraMtu = 23
                 g.close()
                 if (cameraGatt === g) cameraGatt = null
             }
@@ -940,6 +962,25 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                     cameraPendingConnect!!.success(mapOf("ok" to ok))
                     cameraPendingConnect = null
                 }
+            }
+            // 相机通道同样要协商大 MTU：DJI DUML 帧 51 字节、GoPro Get Version
+            // 也是多字节帧，默认 23 会让单包只剩 20 字节。延时避开描述符写入。
+            if (cameraWantedMtu > 0) {
+                val want = cameraWantedMtu
+                handler.postDelayed({
+                    try { g.requestMtu(want) } catch (_: Exception) {}
+                }, 200)
+            }
+        }
+
+        override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+            if (status == BluetoothGatt.GATT_SUCCESS) cameraMtu = mtu.coerceAtLeast(23)
+            emitOnMain {
+                bleDataSink?.success(mapOf(
+                    "type" to "cameraMtu",
+                    "value" to mtu,
+                    "status" to status,
+                ))
             }
         }
 
@@ -1010,6 +1051,7 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
         value: ByteArray,
         chunk: Int,
     ): Boolean {
+        if (value.isEmpty()) return true
         var offset = 0
         fun writeNext(): Boolean {
             if (offset >= value.size) return true
@@ -1901,6 +1943,8 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                             } else {
                                 try { cameraGatt?.close() } catch (_: Exception) {}
                                 cameraGatt = null
+                                cameraMtu = 23
+                                cameraWantedMtu = call.argument<Int>("mtu") ?: 0
                                 cameraPendingWrite?.success(mapOf("ok" to false, "error" to "replaced"))
                                 cameraPendingWrite = null
                                 cameraPendingWriteUuid = null
@@ -1933,6 +1977,11 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                             is List<*> -> raw.map { (it as Number).toByte() }.toByteArray()
                             else -> ByteArray(0)
                         }
+                        // v1.9.0-test18：withResponse=false 走无回执写并按本通道
+                        // MTU 分片（DJI 的 DUML 帧要 51 字节，fff4 只有
+                        // WRITE_NO_RESPONSE 属性，按 DEFAULT 写会直接失败），
+                        // 分片发完即返回 ok，ACK 由通知帧确认。
+                        val withResponse = call.argument<Boolean>("withResponse") ?: true
                         val g = cameraGatt
                         if (g == null) {
                             result.success(mapOf("ok" to false, "error" to "not_connected"))
@@ -1940,6 +1989,13 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
                             val ch = findCharacteristicIn(g, svc, chr)
                             if (ch == null) {
                                 result.success(mapOf("ok" to false, "error" to "characteristic_not_found"))
+                            } else if (!withResponse) {
+                                val chunk = (cameraMtu - 3).coerceAtLeast(20)
+                                val ok = writeChunked(g, ch, bytes, chunk)
+                                result.success(
+                                    if (ok) mapOf("ok" to true)
+                                    else mapOf("ok" to false, "error" to "write_call_failed")
+                                )
                             } else if (cameraPendingWrite != null) {
                                 result.success(mapOf("ok" to false, "error" to "write_busy"))
                             } else {
@@ -2913,7 +2969,13 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
             ScanFilter.Builder().setServiceUuid(android.os.ParcelUuid(UUID.fromString("00001816-0000-1000-8000-00805f9b34fb"))).build(),
             ScanFilter.Builder().setServiceUuid(android.os.ParcelUuid(UUID.fromString("0000180d-0000-1000-8000-00805f9b34fb"))).build()
         )
-        val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+        // v1.9.0-test18：已有 BLE 链路（遥测硬件或相机）在跑时，扫描必须降级。
+        // SCAN_MODE_LOW_LATENCY 会持续占满控制器时隙，并行连接的对端（尤其是
+        // 空闲 5s 就断 BLE 的 DJI）会因 supervision timeout 掉线——这正是
+        // 「连上相机后再连 GPS，相机就断」的第二个成因。
+        val busy = gatt != null || cameraGatt != null
+        val mode = if (busy) ScanSettings.SCAN_MODE_BALANCED else ScanSettings.SCAN_MODE_LOW_LATENCY
+        val settings = ScanSettings.Builder().setScanMode(mode).build()
         try {
             scanner.startScan(filters, settings, bleScanCallback)
         } catch (_: Exception) {

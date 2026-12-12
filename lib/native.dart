@@ -334,8 +334,16 @@ class Native {
   /// v1.8.9 独立相机 GATT 通道：GoPro 验证/快门专用，与遥测硬件主连接并存。
   /// 四条方法都不碰主 gatt，也不触发断线自动重连。
   /// 通知仍走 bleData 流，带 source:'camera' 与 characteristicUuid。
-  static Future<Map<String, dynamic>> connectCameraBle(String address) async {
-    final r = await _m.invokeMethod('connectCameraBle', {'address': address});
+  static Future<Map<String, dynamic>> connectCameraBle(
+    String address, {
+    /// 期望的 ATT MTU：0 = 不协商（GoPro 现状）。DJI 传 517——DUML 帧 51
+    /// 字节，且它的通知帧可达 256B，MTU 23 会截断。
+    int mtu = 0,
+  }) async {
+    final r = await _m.invokeMethod('connectCameraBle', {
+      'address': address,
+      'mtu': mtu,
+    });
     return Map<String, dynamic>.from(r as Map);
   }
 
@@ -353,12 +361,17 @@ class Native {
   static Future<Map<String, dynamic>> writeCameraBleCharacteristic(
     String serviceUuid,
     String characteristicUuid,
-    List<int> bytes,
-  ) async {
+    List<int> bytes, {
+    /// false = 无回执写（按相机通道自己的 MTU 分片，发完即返回）。
+    /// DJI 的 fff4 只有 WRITE_NO_RESPONSE 属性，按默认回执写会直接失败；
+    /// GoPro 的 GP-0073 有回执，保持 true。
+    bool withResponse = true,
+  }) async {
     final r = await _m.invokeMethod('writeCameraBleCharacteristic', {
       'serviceUuid': serviceUuid,
       'characteristicUuid': characteristicUuid,
       'bytes': bytes,
+      'withResponse': withResponse,
     });
     return Map<String, dynamic>.from(r as Map);
   }

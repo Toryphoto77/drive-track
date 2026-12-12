@@ -34,8 +34,10 @@ class BtGpsManager(
     private val emitDevice: (Map<String, Any>) -> Unit,
 ) {
     companion object {
+        // 注意：这里曾是 "…-00805F1A34B"（少一位、也不是合法 UUID 长度），
+        // UUID.fromString 会抛 IllegalArgumentException，SPP 兜底路径一直不可用。
         val SPP_UUID: UUID =
-            UUID.fromString("00001101-0000-1000-8000-00805F1A34B")
+            UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     }
 
     private fun adapter(): BluetoothAdapter? {
@@ -289,8 +291,13 @@ class BtGpsManager(
         return try {
             val scanner = adapter()?.bluetoothLeScanner ?: return false
             try { scanner.stopScan(unfilteredScanCallback) } catch (_: Exception) {}
+            // v1.9.0-test18：本类的扫描用于「找设备」，一旦已有 BLE 链路在跑
+            // （主 gatt 遥测或相机 cameraGatt），LOW_LATENCY 会占满时隙，
+            // 让并行连接因 supervision timeout 掉线。由宿主传入 busy 降级。
+            val mode = if (hostBusy()) ScanSettings.SCAN_MODE_BALANCED
+            else ScanSettings.SCAN_MODE_LOW_LATENCY
             val settings = ScanSettings.Builder()
-                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .setScanMode(mode)
                 .build()
             scanner.startScan(null, settings, unfilteredScanCallback)
             true
@@ -300,6 +307,9 @@ class BtGpsManager(
             false
         }
     }
+
+    /** 宿主（MainActivity）告知当前是否已有 BLE 连接在跑。 */
+    var hostBusy: () -> Boolean = { false }
 
     fun stopUnfilteredScan() {
         try {
