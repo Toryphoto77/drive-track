@@ -1,0 +1,75 @@
+{
+  "id": "kart_osm_530969694",
+  "nameCn": "卡丁车赛道（OSM 530969694）",
+  "nameEn": "",
+  "region": "韩国",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 530969694（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 412 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2017-10-08）；境外赛道（韩国），位置据OSM",
+  "centerline": [
+    {
+      "lat": 37.463665,
+      "lon": 126.485111
+    },
+    {
+      "lat": 37.463628,
+      "lon": 126.485135
+    },
+    {
+      "lat": 37.463581,
+      "lon": 126.485146
+    },
+    {
+      "lat": 37.463548,
+      "lon": 126.485143
+    },
+    {
+      "lat": 37.463518,
+      "lon": 126.485119
+    },
+    {
+      "lat": 37.463178,
+      "lon": 126.48459
+    },
+    {
+      "lat": 37.463163,
+      "lon": 126.48451
+    },
+    {
+      "lat": 37.463195,
+      "lon": 126.484415
+    },
+    {
+      "lat": 37.464088,
+      "lon": 126.483624
+    },
+    {
+      "lat": 37.464516,
+      "lon": 126.484365
+    },
+    {
+      "lat": 37.463665,
+      "lon": 126.485111
+    }
+  ],
+  "lengthM": 412,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 37.463665,
+    "lon": 126.485111
+  },
+  "finish": {
+    "lat": 37.463665,
+    "lon": 126.485111
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

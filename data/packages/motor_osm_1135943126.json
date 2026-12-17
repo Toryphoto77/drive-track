@@ -1,0 +1,119 @@
+{
+  "id": "motor_osm_1135943126",
+  "nameCn": "广东竞速国际赛车场",
+  "nameEn": "Guangdong International Circuit",
+  "region": "中国",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 1135943126（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 1467 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度",
+  "centerline": [
+    {
+      "lat": 23.063169,
+      "lon": 113.549527
+    },
+    {
+      "lat": 23.060506,
+      "lon": 113.548805
+    },
+    {
+      "lat": 23.059585,
+      "lon": 113.548556
+    },
+    {
+      "lat": 23.059432,
+      "lon": 113.548604
+    },
+    {
+      "lat": 23.059388,
+      "lon": 113.548728
+    },
+    {
+      "lat": 23.05906,
+      "lon": 113.548576
+    },
+    {
+      "lat": 23.058799,
+      "lon": 113.548814
+    },
+    {
+      "lat": 23.058225,
+      "lon": 113.549208
+    },
+    {
+      "lat": 23.057944,
+      "lon": 113.549452
+    },
+    {
+      "lat": 23.058564,
+      "lon": 113.550099
+    },
+    {
+      "lat": 23.058421,
+      "lon": 113.550304
+    },
+    {
+      "lat": 23.058412,
+      "lon": 113.550589
+    },
+    {
+      "lat": 23.058364,
+      "lon": 113.550675
+    },
+    {
+      "lat": 23.059809,
+      "lon": 113.551642
+    },
+    {
+      "lat": 23.060082,
+      "lon": 113.551609
+    },
+    {
+      "lat": 23.060958,
+      "lon": 113.55112
+    },
+    {
+      "lat": 23.061881,
+      "lon": 113.550417
+    },
+    {
+      "lat": 23.062369,
+      "lon": 113.549945
+    },
+    {
+      "lat": 23.062621,
+      "lon": 113.549924
+    },
+    {
+      "lat": 23.062882,
+      "lon": 113.550015
+    },
+    {
+      "lat": 23.063114,
+      "lon": 113.550096
+    },
+    {
+      "lat": 23.063169,
+      "lon": 113.549527
+    }
+  ],
+  "lengthM": 1467,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 23.063169,
+    "lon": 113.549527
+  },
+  "finish": {
+    "lat": 23.063169,
+    "lon": 113.549527
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

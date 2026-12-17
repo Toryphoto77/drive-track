@@ -1,0 +1,104 @@
+{
+  "id": "kart_osm_1425231410",
+  "nameCn": "卡丁车赛道（OSM 1425231410）",
+  "nameEn": "",
+  "region": "中国台湾",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1425231410（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 425 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-08-27）；近期更新；境外赛道（中国台湾），位置据OSM；OSM 最近修改 2025-08-27",
+  "centerline": [
+    {
+      "lat": 22.551254,
+      "lon": 120.551673
+    },
+    {
+      "lat": 22.551367,
+      "lon": 120.551014
+    },
+    {
+      "lat": 22.551341,
+      "lon": 120.550832
+    },
+    {
+      "lat": 22.551278,
+      "lon": 120.550764
+    },
+    {
+      "lat": 22.551197,
+      "lon": 120.550759
+    },
+    {
+      "lat": 22.55093,
+      "lon": 120.550907
+    },
+    {
+      "lat": 22.550875,
+      "lon": 120.5513
+    },
+    {
+      "lat": 22.550828,
+      "lon": 120.551454
+    },
+    {
+      "lat": 22.550577,
+      "lon": 120.551577
+    },
+    {
+      "lat": 22.550292,
+      "lon": 120.551671
+    },
+    {
+      "lat": 22.550244,
+      "lon": 120.551734
+    },
+    {
+      "lat": 22.550241,
+      "lon": 120.551877
+    },
+    {
+      "lat": 22.550304,
+      "lon": 120.551958
+    },
+    {
+      "lat": 22.55041,
+      "lon": 120.551998
+    },
+    {
+      "lat": 22.550997,
+      "lon": 120.552042
+    },
+    {
+      "lat": 22.551138,
+      "lon": 120.551986
+    },
+    {
+      "lat": 22.551199,
+      "lon": 120.551892
+    },
+    {
+      "lat": 22.551254,
+      "lon": 120.551673
+    }
+  ],
+  "lengthM": 425,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 22.551254,
+    "lon": 120.551673
+  },
+  "finish": {
+    "lat": 22.551254,
+    "lon": 120.551673
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2025-08-27"
+}

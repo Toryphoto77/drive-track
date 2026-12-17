@@ -1,0 +1,72 @@
+{
+  "id": "kart_osm_1458822376",
+  "nameCn": "卡丁车赛道（OSM 1458822376）",
+  "nameEn": "",
+  "region": "湖北",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1458822376（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 630 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-12-15）；近期更新；OSM 最近修改 2025-12-15",
+  "centerline": [
+    {
+      "lat": 30.484782,
+      "lon": 114.423125
+    },
+    {
+      "lat": 30.484633,
+      "lon": 114.423103
+    },
+    {
+      "lat": 30.484681,
+      "lon": 114.422628
+    },
+    {
+      "lat": 30.483065,
+      "lon": 114.422273
+    },
+    {
+      "lat": 30.48294,
+      "lon": 114.422628
+    },
+    {
+      "lat": 30.483077,
+      "lon": 114.422676
+    },
+    {
+      "lat": 30.482876,
+      "lon": 114.423346
+    },
+    {
+      "lat": 30.484582,
+      "lon": 114.423656
+    },
+    {
+      "lat": 30.484747,
+      "lon": 114.423677
+    },
+    {
+      "lat": 30.484782,
+      "lon": 114.423125
+    }
+  ],
+  "lengthM": 630,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 30.484782,
+    "lon": 114.423125
+  },
+  "finish": {
+    "lat": 30.484782,
+    "lon": 114.423125
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2025-12-15"
+}

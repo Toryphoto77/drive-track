@@ -1,0 +1,75 @@
+{
+  "id": "kart_osm_561767094",
+  "nameCn": "문경 카트월드",
+  "nameEn": "",
+  "region": "韩国",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 561767094（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 304 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2018-02-16）；境外赛道（韩国），位置据OSM",
+  "centerline": [
+    {
+      "lat": 36.755467,
+      "lon": 128.077794
+    },
+    {
+      "lat": 36.755559,
+      "lon": 128.07802
+    },
+    {
+      "lat": 36.7554,
+      "lon": 128.078183
+    },
+    {
+      "lat": 36.755153,
+      "lon": 128.078446
+    },
+    {
+      "lat": 36.754727,
+      "lon": 128.078696
+    },
+    {
+      "lat": 36.754489,
+      "lon": 128.078146
+    },
+    {
+      "lat": 36.754631,
+      "lon": 128.078049
+    },
+    {
+      "lat": 36.754775,
+      "lon": 128.077977
+    },
+    {
+      "lat": 36.755153,
+      "lon": 128.077845
+    },
+    {
+      "lat": 36.755383,
+      "lon": 128.077792
+    },
+    {
+      "lat": 36.755467,
+      "lon": 128.077794
+    }
+  ],
+  "lengthM": 304,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 36.755467,
+    "lon": 128.077794
+  },
+  "finish": {
+    "lat": 36.755467,
+    "lon": 128.077794
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

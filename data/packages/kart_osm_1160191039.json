@@ -1,0 +1,63 @@
+{
+  "id": "kart_osm_1160191039",
+  "nameCn": "MUGIUDA BASE",
+  "nameEn": "",
+  "region": "日本",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 1160191039（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 327 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2023-04-06）；境外赛道（日本），位置据OSM",
+  "centerline": [
+    {
+      "lat": 31.654767,
+      "lon": 130.438629
+    },
+    {
+      "lat": 31.654545,
+      "lon": 130.43797
+    },
+    {
+      "lat": 31.654236,
+      "lon": 130.437876
+    },
+    {
+      "lat": 31.654092,
+      "lon": 130.438243
+    },
+    {
+      "lat": 31.654135,
+      "lon": 130.438631
+    },
+    {
+      "lat": 31.653888,
+      "lon": 130.438771
+    },
+    {
+      "lat": 31.653993,
+      "lon": 130.439009
+    },
+    {
+      "lat": 31.654767,
+      "lon": 130.438629
+    }
+  ],
+  "lengthM": 327,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 31.654767,
+    "lon": 130.438629
+  },
+  "finish": {
+    "lat": 31.654767,
+    "lon": 130.438629
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

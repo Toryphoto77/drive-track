@@ -1,0 +1,64 @@
+{
+  "id": "kart_osm_1009871906",
+  "nameCn": "アイダラジコンコース",
+  "nameEn": "",
+  "region": "日本",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1009871906（highway=raceway，sport=rc_car）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 182 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-03-04）；近期更新；境外赛道（日本），位置据OSM；OSM 最近修改 2025-03-04",
+  "centerline": [
+    {
+      "lat": 34.925745,
+      "lon": 134.202088
+    },
+    {
+      "lat": 34.925247,
+      "lon": 134.202358
+    },
+    {
+      "lat": 34.925365,
+      "lon": 134.202695
+    },
+    {
+      "lat": 34.925777,
+      "lon": 134.202457
+    },
+    {
+      "lat": 34.925817,
+      "lon": 134.202415
+    },
+    {
+      "lat": 34.925822,
+      "lon": 134.202358
+    },
+    {
+      "lat": 34.925822,
+      "lon": 134.202297
+    },
+    {
+      "lat": 34.925745,
+      "lon": 134.202088
+    }
+  ],
+  "lengthM": 182,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 34.925745,
+    "lon": 134.202088
+  },
+  "finish": {
+    "lat": 34.925745,
+    "lon": 134.202088
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2025-03-04"
+}

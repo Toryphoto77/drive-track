@@ -1,0 +1,108 @@
+{
+  "id": "kart_osm_1125366516",
+  "nameCn": "樂福卡丁車",
+  "nameEn": "Love Kart",
+  "region": "中国台湾",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1125366516（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 366 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-05-05）；近期更新；境外赛道（中国台湾），位置据OSM；OSM 最近修改 2026-05-05",
+  "centerline": [
+    {
+      "lat": 25.14151,
+      "lon": 121.397042
+    },
+    {
+      "lat": 25.14157,
+      "lon": 121.39704
+    },
+    {
+      "lat": 25.14162,
+      "lon": 121.397038
+    },
+    {
+      "lat": 25.141669,
+      "lon": 121.397025
+    },
+    {
+      "lat": 25.141729,
+      "lon": 121.397007
+    },
+    {
+      "lat": 25.142032,
+      "lon": 121.396871
+    },
+    {
+      "lat": 25.142066,
+      "lon": 121.396868
+    },
+    {
+      "lat": 25.14209,
+      "lon": 121.396877
+    },
+    {
+      "lat": 25.142176,
+      "lon": 121.396948
+    },
+    {
+      "lat": 25.142171,
+      "lon": 121.396998
+    },
+    {
+      "lat": 25.142159,
+      "lon": 121.397027
+    },
+    {
+      "lat": 25.142127,
+      "lon": 121.397042
+    },
+    {
+      "lat": 25.142063,
+      "lon": 121.397069
+    },
+    {
+      "lat": 25.14213,
+      "lon": 121.397264
+    },
+    {
+      "lat": 25.142043,
+      "lon": 121.397354
+    },
+    {
+      "lat": 25.142252,
+      "lon": 121.397641
+    },
+    {
+      "lat": 25.142343,
+      "lon": 121.397873
+    },
+    {
+      "lat": 25.141982,
+      "lon": 121.398133
+    },
+    {
+      "lat": 25.14151,
+      "lon": 121.397042
+    }
+  ],
+  "lengthM": 366,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 25.14151,
+    "lon": 121.397042
+  },
+  "finish": {
+    "lat": 25.14151,
+    "lon": 121.397042
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2026-05-05"
+}

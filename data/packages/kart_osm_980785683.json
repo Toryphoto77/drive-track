@@ -1,0 +1,79 @@
+{
+  "id": "kart_osm_980785683",
+  "nameCn": "永安卡丁車場",
+  "nameEn": "",
+  "region": "中国台湾",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 980785683（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 655 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2022-09-29）；境外赛道（中国台湾），位置据OSM",
+  "centerline": [
+    {
+      "lat": 24.981362,
+      "lon": 121.017902
+    },
+    {
+      "lat": 24.981257,
+      "lon": 121.018519
+    },
+    {
+      "lat": 24.981268,
+      "lon": 121.018982
+    },
+    {
+      "lat": 24.983206,
+      "lon": 121.019266
+    },
+    {
+      "lat": 24.983322,
+      "lon": 121.019278
+    },
+    {
+      "lat": 24.983333,
+      "lon": 121.019002
+    },
+    {
+      "lat": 24.983377,
+      "lon": 121.018514
+    },
+    {
+      "lat": 24.982888,
+      "lon": 121.018231
+    },
+    {
+      "lat": 24.98276,
+      "lon": 121.018203
+    },
+    {
+      "lat": 24.982342,
+      "lon": 121.017958
+    },
+    {
+      "lat": 24.981931,
+      "lon": 121.017906
+    },
+    {
+      "lat": 24.981362,
+      "lon": 121.017902
+    }
+  ],
+  "lengthM": 655,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 24.981362,
+    "lon": 121.017902
+  },
+  "finish": {
+    "lat": 24.981362,
+    "lon": 121.017902
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

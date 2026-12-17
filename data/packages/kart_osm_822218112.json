@@ -1,0 +1,99 @@
+{
+  "id": "kart_osm_822218112",
+  "nameCn": "주행 실습장",
+  "nameEn": "",
+  "region": "韩国",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 822218112（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 522 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2020-07-02）；境外赛道（韩国），位置据OSM",
+  "centerline": [
+    {
+      "lat": 36.404343,
+      "lon": 126.582561
+    },
+    {
+      "lat": 36.403757,
+      "lon": 126.582592
+    },
+    {
+      "lat": 36.403736,
+      "lon": 126.582402
+    },
+    {
+      "lat": 36.403261,
+      "lon": 126.582443
+    },
+    {
+      "lat": 36.403224,
+      "lon": 126.582648
+    },
+    {
+      "lat": 36.402725,
+      "lon": 126.582607
+    },
+    {
+      "lat": 36.402613,
+      "lon": 126.582694
+    },
+    {
+      "lat": 36.402555,
+      "lon": 126.582853
+    },
+    {
+      "lat": 36.40258,
+      "lon": 126.583007
+    },
+    {
+      "lat": 36.402659,
+      "lon": 126.58311
+    },
+    {
+      "lat": 36.402721,
+      "lon": 126.583166
+    },
+    {
+      "lat": 36.404277,
+      "lon": 126.583213
+    },
+    {
+      "lat": 36.404405,
+      "lon": 126.583125
+    },
+    {
+      "lat": 36.404459,
+      "lon": 126.583002
+    },
+    {
+      "lat": 36.404479,
+      "lon": 126.582802
+    },
+    {
+      "lat": 36.404422,
+      "lon": 126.582653
+    },
+    {
+      "lat": 36.404343,
+      "lon": 126.582561
+    }
+  ],
+  "lengthM": 522,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 36.404343,
+    "lon": 126.582561
+  },
+  "finish": {
+    "lat": 36.404343,
+    "lon": 126.582561
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

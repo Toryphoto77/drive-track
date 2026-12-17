@@ -1,0 +1,87 @@
+{
+  "id": "kart_osm_826514626",
+  "nameCn": "잠실카트체험장",
+  "nameEn": "",
+  "region": "韩国",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 826514626（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 323 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2020-07-15）；境外赛道（韩国），位置据OSM",
+  "centerline": [
+    {
+      "lat": 37.51721,
+      "lon": 127.06818
+    },
+    {
+      "lat": 37.517221,
+      "lon": 127.068258
+    },
+    {
+      "lat": 37.517302,
+      "lon": 127.068898
+    },
+    {
+      "lat": 37.517331,
+      "lon": 127.069085
+    },
+    {
+      "lat": 37.51771,
+      "lon": 127.06902
+    },
+    {
+      "lat": 37.518005,
+      "lon": 127.068894
+    },
+    {
+      "lat": 37.518031,
+      "lon": 127.068696
+    },
+    {
+      "lat": 37.518046,
+      "lon": 127.068152
+    },
+    {
+      "lat": 37.51804,
+      "lon": 127.068102
+    },
+    {
+      "lat": 37.518027,
+      "lon": 127.068077
+    },
+    {
+      "lat": 37.518011,
+      "lon": 127.068063
+    },
+    {
+      "lat": 37.517992,
+      "lon": 127.068063
+    },
+    {
+      "lat": 37.517874,
+      "lon": 127.068077
+    },
+    {
+      "lat": 37.51721,
+      "lon": 127.06818
+    }
+  ],
+  "lengthM": 323,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 37.51721,
+    "lon": 127.06818
+  },
+  "finish": {
+    "lat": 37.51721,
+    "lon": 127.06818
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

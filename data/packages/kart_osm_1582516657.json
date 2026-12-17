@@ -1,0 +1,100 @@
+{
+  "id": "kart_osm_1582516657",
+  "nameCn": "卡丁车赛道（OSM 1582516657）",
+  "nameEn": "",
+  "region": "青海",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1582516657（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 777 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-11-21）；近期更新；OSM 最近修改 2026-11-21",
+  "centerline": [
+    {
+      "lat": 36.364418,
+      "lon": 94.84166
+    },
+    {
+      "lat": 36.364652,
+      "lon": 94.84179
+    },
+    {
+      "lat": 36.365079,
+      "lon": 94.841747
+    },
+    {
+      "lat": 36.365065,
+      "lon": 94.841234
+    },
+    {
+      "lat": 36.364114,
+      "lon": 94.841259
+    },
+    {
+      "lat": 36.363975,
+      "lon": 94.8409
+    },
+    {
+      "lat": 36.364024,
+      "lon": 94.840418
+    },
+    {
+      "lat": 36.363189,
+      "lon": 94.840468
+    },
+    {
+      "lat": 36.363119,
+      "lon": 94.840715
+    },
+    {
+      "lat": 36.363835,
+      "lon": 94.841629
+    },
+    {
+      "lat": 36.364263,
+      "lon": 94.842118
+    },
+    {
+      "lat": 36.364587,
+      "lon": 94.842538
+    },
+    {
+      "lat": 36.364686,
+      "lon": 94.842519
+    },
+    {
+      "lat": 36.364796,
+      "lon": 94.842303
+    },
+    {
+      "lat": 36.364348,
+      "lon": 94.841951
+    },
+    {
+      "lat": 36.364338,
+      "lon": 94.841778
+    },
+    {
+      "lat": 36.364418,
+      "lon": 94.84166
+    }
+  ],
+  "lengthM": 777,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 36.364418,
+    "lon": 94.84166
+  },
+  "finish": {
+    "lat": 36.364418,
+    "lon": 94.84166
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2026-11-21"
+}

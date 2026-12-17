@@ -1,0 +1,104 @@
+{
+  "id": "motor_osm_1549061011",
+  "nameCn": "자유로 자동차극장",
+  "nameEn": "Jayuro Auto Cinema",
+  "region": "韩国",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1549061011（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 933 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-08-12）；近期更新；境外赛道（韩国），位置据OSM；OSM 最近修改 2026-08-12",
+  "centerline": [
+    {
+      "lat": 37.779933,
+      "lon": 126.684986
+    },
+    {
+      "lat": 37.779179,
+      "lon": 126.683578
+    },
+    {
+      "lat": 37.778965,
+      "lon": 126.683272
+    },
+    {
+      "lat": 37.778779,
+      "lon": 126.683079
+    },
+    {
+      "lat": 37.778584,
+      "lon": 126.682928
+    },
+    {
+      "lat": 37.778347,
+      "lon": 126.682788
+    },
+    {
+      "lat": 37.778092,
+      "lon": 126.6827
+    },
+    {
+      "lat": 37.777892,
+      "lon": 126.682665
+    },
+    {
+      "lat": 37.777842,
+      "lon": 126.682681
+    },
+    {
+      "lat": 37.777812,
+      "lon": 126.682714
+    },
+    {
+      "lat": 37.77779,
+      "lon": 126.68277
+    },
+    {
+      "lat": 37.77736,
+      "lon": 126.685253
+    },
+    {
+      "lat": 37.777354,
+      "lon": 126.685286
+    },
+    {
+      "lat": 37.778087,
+      "lon": 126.685614
+    },
+    {
+      "lat": 37.778429,
+      "lon": 126.685878
+    },
+    {
+      "lat": 37.778877,
+      "lon": 126.686415
+    },
+    {
+      "lat": 37.779925,
+      "lon": 126.685065
+    },
+    {
+      "lat": 37.779933,
+      "lon": 126.684986
+    }
+  ],
+  "lengthM": 933,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 37.779933,
+    "lon": 126.684986
+  },
+  "finish": {
+    "lat": 37.779933,
+    "lon": 126.684986
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2026-08-12"
+}

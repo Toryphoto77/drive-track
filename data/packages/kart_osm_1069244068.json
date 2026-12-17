@@ -1,0 +1,75 @@
+{
+  "id": "kart_osm_1069244068",
+  "nameCn": "墾丁國際卡丁樂園",
+  "nameEn": "",
+  "region": "中国台湾",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 1069244068（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 559 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2023-09-20）；境外赛道（中国台湾），位置据OSM",
+  "centerline": [
+    {
+      "lat": 22.049822,
+      "lon": 120.724268
+    },
+    {
+      "lat": 22.050106,
+      "lon": 120.724726
+    },
+    {
+      "lat": 22.049179,
+      "lon": 120.725672
+    },
+    {
+      "lat": 22.049066,
+      "lon": 120.725711
+    },
+    {
+      "lat": 22.048848,
+      "lon": 120.725415
+    },
+    {
+      "lat": 22.049009,
+      "lon": 120.725033
+    },
+    {
+      "lat": 22.049106,
+      "lon": 120.724701
+    },
+    {
+      "lat": 22.048808,
+      "lon": 120.724145
+    },
+    {
+      "lat": 22.049009,
+      "lon": 120.723846
+    },
+    {
+      "lat": 22.049239,
+      "lon": 120.72364
+    },
+    {
+      "lat": 22.049822,
+      "lon": 120.724268
+    }
+  ],
+  "lengthM": 559,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 22.049822,
+    "lon": 120.724268
+  },
+  "finish": {
+    "lat": 22.049822,
+    "lon": 120.724268
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

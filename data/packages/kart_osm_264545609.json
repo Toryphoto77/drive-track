@@ -1,0 +1,63 @@
+{
+  "id": "kart_osm_264545609",
+  "nameCn": "卡丁车赛道（OSM 264545609）",
+  "nameEn": "",
+  "region": "俄罗斯",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 264545609（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 265 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2014-03-05）；境外赛道（俄罗斯），位置据OSM",
+  "centerline": [
+    {
+      "lat": 52.230561,
+      "lon": 104.313444
+    },
+    {
+      "lat": 52.230594,
+      "lon": 104.313658
+    },
+    {
+      "lat": 52.230533,
+      "lon": 104.313842
+    },
+    {
+      "lat": 52.230401,
+      "lon": 104.313896
+    },
+    {
+      "lat": 52.22966,
+      "lon": 104.313505
+    },
+    {
+      "lat": 52.229824,
+      "lon": 104.312969
+    },
+    {
+      "lat": 52.229965,
+      "lon": 104.312884
+    },
+    {
+      "lat": 52.230561,
+      "lon": 104.313444
+    }
+  ],
+  "lengthM": 265,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 52.230561,
+    "lon": 104.313444
+  },
+  "finish": {
+    "lat": 52.230561,
+    "lon": 104.313444
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

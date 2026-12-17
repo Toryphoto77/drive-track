@@ -1,0 +1,79 @@
+{
+  "id": "kart_osm_927674436",
+  "nameCn": "番禺赛车场",
+  "nameEn": "",
+  "region": "广东",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 927674436（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 660 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2021-04-08）",
+  "centerline": [
+    {
+      "lat": 22.928995,
+      "lon": 113.3192
+    },
+    {
+      "lat": 22.928639,
+      "lon": 113.319045
+    },
+    {
+      "lat": 22.926424,
+      "lon": 113.319093
+    },
+    {
+      "lat": 22.926429,
+      "lon": 113.319519
+    },
+    {
+      "lat": 22.926853,
+      "lon": 113.319501
+    },
+    {
+      "lat": 22.926876,
+      "lon": 113.319672
+    },
+    {
+      "lat": 22.927078,
+      "lon": 113.319721
+    },
+    {
+      "lat": 22.928043,
+      "lon": 113.319682
+    },
+    {
+      "lat": 22.928623,
+      "lon": 113.319605
+    },
+    {
+      "lat": 22.928775,
+      "lon": 113.319521
+    },
+    {
+      "lat": 22.928878,
+      "lon": 113.31953
+    },
+    {
+      "lat": 22.928995,
+      "lon": 113.3192
+    }
+  ],
+  "lengthM": 660,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 22.928995,
+    "lon": 113.3192
+  },
+  "finish": {
+    "lat": 22.928995,
+    "lon": 113.3192
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

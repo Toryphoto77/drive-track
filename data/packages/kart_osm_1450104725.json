@@ -1,0 +1,112 @@
+{
+  "id": "kart_osm_1450104725",
+  "nameCn": "Low Friction Circle",
+  "nameEn": "Low Friction Circle",
+  "region": "河南",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1450104725（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 136 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-11-12）；近期更新；OSM 最近修改 2025-11-12",
+  "centerline": [
+    {
+      "lat": 34.415132,
+      "lon": 113.924536
+    },
+    {
+      "lat": 34.415143,
+      "lon": 113.924462
+    },
+    {
+      "lat": 34.415133,
+      "lon": 113.924387
+    },
+    {
+      "lat": 34.415105,
+      "lon": 113.92432
+    },
+    {
+      "lat": 34.41506,
+      "lon": 113.924267
+    },
+    {
+      "lat": 34.415004,
+      "lon": 113.924234
+    },
+    {
+      "lat": 34.414943,
+      "lon": 113.924224
+    },
+    {
+      "lat": 34.414881,
+      "lon": 113.924238
+    },
+    {
+      "lat": 34.414827,
+      "lon": 113.924275
+    },
+    {
+      "lat": 34.414783,
+      "lon": 113.924334
+    },
+    {
+      "lat": 34.414758,
+      "lon": 113.924409
+    },
+    {
+      "lat": 34.414754,
+      "lon": 113.924489
+    },
+    {
+      "lat": 34.414773,
+      "lon": 113.924566
+    },
+    {
+      "lat": 34.414813,
+      "lon": 113.92463
+    },
+    {
+      "lat": 34.414867,
+      "lon": 113.924676
+    },
+    {
+      "lat": 34.414932,
+      "lon": 113.924696
+    },
+    {
+      "lat": 34.414998,
+      "lon": 113.924689
+    },
+    {
+      "lat": 34.415058,
+      "lon": 113.924655
+    },
+    {
+      "lat": 34.415103,
+      "lon": 113.924603
+    },
+    {
+      "lat": 34.415132,
+      "lon": 113.924536
+    }
+  ],
+  "lengthM": 136,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 34.415132,
+    "lon": 113.924536
+  },
+  "finish": {
+    "lat": 34.415132,
+    "lon": 113.924536
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2025-11-12"
+}

@@ -1,0 +1,108 @@
+{
+  "id": "kart_osm_1510005338",
+  "nameCn": "温州国际卡丁车赛道综合体",
+  "nameEn": "",
+  "region": "浙江",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1510005338（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收；高德POI补名",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 345 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-05-06）；近期更新；名称来自高德POI/逆地理；OSM 最近修改 2026-05-06",
+  "centerline": [
+    {
+      "lat": 27.936196,
+      "lon": 120.903031
+    },
+    {
+      "lat": 27.936278,
+      "lon": 120.903259
+    },
+    {
+      "lat": 27.9364,
+      "lon": 120.903537
+    },
+    {
+      "lat": 27.936397,
+      "lon": 120.903648
+    },
+    {
+      "lat": 27.93633,
+      "lon": 120.903746
+    },
+    {
+      "lat": 27.936173,
+      "lon": 120.903826
+    },
+    {
+      "lat": 27.93612,
+      "lon": 120.903889
+    },
+    {
+      "lat": 27.935946,
+      "lon": 120.904233
+    },
+    {
+      "lat": 27.935844,
+      "lon": 120.904267
+    },
+    {
+      "lat": 27.935654,
+      "lon": 120.904275
+    },
+    {
+      "lat": 27.935589,
+      "lon": 120.904215
+    },
+    {
+      "lat": 27.935604,
+      "lon": 120.904106
+    },
+    {
+      "lat": 27.935651,
+      "lon": 120.904051
+    },
+    {
+      "lat": 27.935969,
+      "lon": 120.903789
+    },
+    {
+      "lat": 27.936043,
+      "lon": 120.903628
+    },
+    {
+      "lat": 27.936099,
+      "lon": 120.903417
+    },
+    {
+      "lat": 27.936063,
+      "lon": 120.903357
+    },
+    {
+      "lat": 27.935972,
+      "lon": 120.903337
+    },
+    {
+      "lat": 27.936196,
+      "lon": 120.903031
+    }
+  ],
+  "lengthM": 345,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 27.936196,
+    "lon": 120.903031
+  },
+  "finish": {
+    "lat": 27.936196,
+    "lon": 120.903031
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2026-05-06"
+}

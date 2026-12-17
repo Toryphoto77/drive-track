@@ -1,0 +1,107 @@
+{
+  "id": "kart_osm_264543752",
+  "nameCn": "舒馬克賽車場",
+  "nameEn": "",
+  "region": "中国台湾",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 264543752（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 313 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2024-09-05）；境外赛道（中国台湾），位置据OSM",
+  "centerline": [
+    {
+      "lat": 24.274813,
+      "lon": 120.744637
+    },
+    {
+      "lat": 24.27472,
+      "lon": 120.744696
+    },
+    {
+      "lat": 24.273856,
+      "lon": 120.744879
+    },
+    {
+      "lat": 24.273949,
+      "lon": 120.744996
+    },
+    {
+      "lat": 24.274069,
+      "lon": 120.745009
+    },
+    {
+      "lat": 24.274268,
+      "lon": 120.745092
+    },
+    {
+      "lat": 24.274367,
+      "lon": 120.745146
+    },
+    {
+      "lat": 24.274418,
+      "lon": 120.745165
+    },
+    {
+      "lat": 24.274505,
+      "lon": 120.745245
+    },
+    {
+      "lat": 24.274506,
+      "lon": 120.745318
+    },
+    {
+      "lat": 24.274704,
+      "lon": 120.745281
+    },
+    {
+      "lat": 24.274854,
+      "lon": 120.745222
+    },
+    {
+      "lat": 24.274919,
+      "lon": 120.745188
+    },
+    {
+      "lat": 24.274958,
+      "lon": 120.745137
+    },
+    {
+      "lat": 24.274984,
+      "lon": 120.745051
+    },
+    {
+      "lat": 24.27499,
+      "lon": 120.744973
+    },
+    {
+      "lat": 24.274971,
+      "lon": 120.744885
+    },
+    {
+      "lat": 24.274931,
+      "lon": 120.744796
+    },
+    {
+      "lat": 24.274813,
+      "lon": 120.744637
+    }
+  ],
+  "lengthM": 313,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 24.274813,
+    "lon": 120.744637
+  },
+  "finish": {
+    "lat": 24.274813,
+    "lon": 120.744637
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

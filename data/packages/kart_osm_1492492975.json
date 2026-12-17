@@ -1,0 +1,104 @@
+{
+  "id": "kart_osm_1492492975",
+  "nameCn": "卡丁车赛道（OSM 1492492975）",
+  "nameEn": "",
+  "region": "江苏",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1492492975（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 146 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-03-25）；近期更新；OSM 最近修改 2026-03-25",
+  "centerline": [
+    {
+      "lat": 32.007768,
+      "lon": 118.833253
+    },
+    {
+      "lat": 32.007691,
+      "lon": 118.832994
+    },
+    {
+      "lat": 32.007652,
+      "lon": 118.832986
+    },
+    {
+      "lat": 32.007538,
+      "lon": 118.83307
+    },
+    {
+      "lat": 32.007564,
+      "lon": 118.833128
+    },
+    {
+      "lat": 32.007582,
+      "lon": 118.833209
+    },
+    {
+      "lat": 32.007552,
+      "lon": 118.833286
+    },
+    {
+      "lat": 32.007585,
+      "lon": 118.833335
+    },
+    {
+      "lat": 32.007659,
+      "lon": 118.833311
+    },
+    {
+      "lat": 32.007599,
+      "lon": 118.833125
+    },
+    {
+      "lat": 32.007601,
+      "lon": 118.833067
+    },
+    {
+      "lat": 32.007649,
+      "lon": 118.833043
+    },
+    {
+      "lat": 32.00768,
+      "lon": 118.83307
+    },
+    {
+      "lat": 32.00767,
+      "lon": 118.833163
+    },
+    {
+      "lat": 32.007677,
+      "lon": 118.833237
+    },
+    {
+      "lat": 32.0077,
+      "lon": 118.833289
+    },
+    {
+      "lat": 32.007728,
+      "lon": 118.833294
+    },
+    {
+      "lat": 32.007768,
+      "lon": 118.833253
+    }
+  ],
+  "lengthM": 146,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 32.007768,
+    "lon": 118.833253
+  },
+  "finish": {
+    "lat": 32.007768,
+    "lon": 118.833253
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2026-03-25"
+}

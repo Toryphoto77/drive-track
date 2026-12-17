@@ -1,0 +1,84 @@
+{
+  "id": "kart_osm_1321786670",
+  "nameCn": "ククル読谷サーキット",
+  "nameEn": "",
+  "region": "日本",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1321786670（highway=raceway，sport=motor;karting;motocross）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 350 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-01-02）；近期更新；境外赛道（境外），位置据OSM；OSM 最近修改 2025-01-02",
+  "centerline": [
+    {
+      "lat": 26.407646,
+      "lon": 127.721159
+    },
+    {
+      "lat": 26.407659,
+      "lon": 127.721857
+    },
+    {
+      "lat": 26.40711,
+      "lon": 127.721868
+    },
+    {
+      "lat": 26.407103,
+      "lon": 127.721797
+    },
+    {
+      "lat": 26.406687,
+      "lon": 127.721796
+    },
+    {
+      "lat": 26.406665,
+      "lon": 127.721459
+    },
+    {
+      "lat": 26.406896,
+      "lon": 127.721423
+    },
+    {
+      "lat": 26.406895,
+      "lon": 127.721295
+    },
+    {
+      "lat": 26.407184,
+      "lon": 127.721288
+    },
+    {
+      "lat": 26.407189,
+      "lon": 127.721242
+    },
+    {
+      "lat": 26.407252,
+      "lon": 127.72124
+    },
+    {
+      "lat": 26.407261,
+      "lon": 127.721169
+    },
+    {
+      "lat": 26.407646,
+      "lon": 127.721159
+    }
+  ],
+  "lengthM": 350,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 26.407646,
+    "lon": 127.721159
+  },
+  "finish": {
+    "lat": 26.407646,
+    "lon": 127.721159
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2025-01-02"
+}

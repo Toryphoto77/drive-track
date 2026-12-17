@@ -1,0 +1,112 @@
+{
+  "id": "kart_osm_1135736691",
+  "nameCn": "Ha Noi Super Karting",
+  "nameEn": "",
+  "region": "东南亚",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1135736691（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 362 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-05-30）；近期更新；境外赛道（东南亚），位置据OSM；OSM 最近修改 2026-05-30",
+  "centerline": [
+    {
+      "lat": 20.963002,
+      "lon": 105.853132
+    },
+    {
+      "lat": 20.962944,
+      "lon": 105.853156
+    },
+    {
+      "lat": 20.962725,
+      "lon": 105.853467
+    },
+    {
+      "lat": 20.962517,
+      "lon": 105.853407
+    },
+    {
+      "lat": 20.962468,
+      "lon": 105.853535
+    },
+    {
+      "lat": 20.962323,
+      "lon": 105.853503
+    },
+    {
+      "lat": 20.962334,
+      "lon": 105.853411
+    },
+    {
+      "lat": 20.961838,
+      "lon": 105.853287
+    },
+    {
+      "lat": 20.961783,
+      "lon": 105.853233
+    },
+    {
+      "lat": 20.961755,
+      "lon": 105.85316
+    },
+    {
+      "lat": 20.961743,
+      "lon": 105.853018
+    },
+    {
+      "lat": 20.961768,
+      "lon": 105.852937
+    },
+    {
+      "lat": 20.961817,
+      "lon": 105.852871
+    },
+    {
+      "lat": 20.961976,
+      "lon": 105.852806
+    },
+    {
+      "lat": 20.962194,
+      "lon": 105.852768
+    },
+    {
+      "lat": 20.962645,
+      "lon": 105.852857
+    },
+    {
+      "lat": 20.962683,
+      "lon": 105.85288
+    },
+    {
+      "lat": 20.962841,
+      "lon": 105.852962
+    },
+    {
+      "lat": 20.962952,
+      "lon": 105.853052
+    },
+    {
+      "lat": 20.963002,
+      "lon": 105.853132
+    }
+  ],
+  "lengthM": 362,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 20.963002,
+    "lon": 105.853132
+  },
+  "finish": {
+    "lat": 20.963002,
+    "lon": 105.853132
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2026-05-30"
+}

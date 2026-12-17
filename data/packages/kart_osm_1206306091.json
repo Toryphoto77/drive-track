@@ -1,0 +1,83 @@
+{
+  "id": "kart_osm_1206306091",
+  "nameCn": "凉都国际卡丁车赛车场",
+  "nameEn": "",
+  "region": "贵州",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 1206306091（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 627 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2024-01-17）",
+  "centerline": [
+    {
+      "lat": 26.601083,
+      "lon": 104.748679
+    },
+    {
+      "lat": 26.600498,
+      "lon": 104.748904
+    },
+    {
+      "lat": 26.600356,
+      "lon": 104.749355
+    },
+    {
+      "lat": 26.600759,
+      "lon": 104.749529
+    },
+    {
+      "lat": 26.602474,
+      "lon": 104.748705
+    },
+    {
+      "lat": 26.60244,
+      "lon": 104.748295
+    },
+    {
+      "lat": 26.60244,
+      "lon": 104.748067
+    },
+    {
+      "lat": 26.602426,
+      "lon": 104.747995
+    },
+    {
+      "lat": 26.602294,
+      "lon": 104.747885
+    },
+    {
+      "lat": 26.602157,
+      "lon": 104.74785
+    },
+    {
+      "lat": 26.602049,
+      "lon": 104.747874
+    },
+    {
+      "lat": 26.601488,
+      "lon": 104.748526
+    },
+    {
+      "lat": 26.601083,
+      "lon": 104.748679
+    }
+  ],
+  "lengthM": 627,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 26.601083,
+    "lon": 104.748679
+  },
+  "finish": {
+    "lat": 26.601083,
+    "lon": 104.748679
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

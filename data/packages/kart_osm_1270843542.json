@@ -1,0 +1,63 @@
+{
+  "id": "kart_osm_1270843542",
+  "nameCn": "卡丁车赛道（OSM 1270843542）",
+  "nameEn": "",
+  "region": "日本",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 1270843542（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 151 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2024-04-08）；境外赛道（日本），位置据OSM",
+  "centerline": [
+    {
+      "lat": 34.572104,
+      "lon": 133.230219
+    },
+    {
+      "lat": 34.572039,
+      "lon": 133.230405
+    },
+    {
+      "lat": 34.571927,
+      "lon": 133.230729
+    },
+    {
+      "lat": 34.57185,
+      "lon": 133.230765
+    },
+    {
+      "lat": 34.571687,
+      "lon": 133.230614
+    },
+    {
+      "lat": 34.571805,
+      "lon": 133.230286
+    },
+    {
+      "lat": 34.57197,
+      "lon": 133.230194
+    },
+    {
+      "lat": 34.572104,
+      "lon": 133.230219
+    }
+  ],
+  "lengthM": 151,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 34.572104,
+    "lon": 133.230219
+  },
+  "finish": {
+    "lat": 34.572104,
+    "lon": 133.230219
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

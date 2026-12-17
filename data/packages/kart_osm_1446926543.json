@@ -1,0 +1,64 @@
+{
+  "id": "kart_osm_1446926543",
+  "nameCn": "摩托车路考考场（科目二、科目三）",
+  "nameEn": "",
+  "region": "上海",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1446926543（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 401 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-11-02）；近期更新；OSM 最近修改 2025-11-02",
+  "centerline": [
+    {
+      "lat": 31.200957,
+      "lon": 121.237762
+    },
+    {
+      "lat": 31.200358,
+      "lon": 121.237927
+    },
+    {
+      "lat": 31.20049,
+      "lon": 121.239325
+    },
+    {
+      "lat": 31.200605,
+      "lon": 121.239303
+    },
+    {
+      "lat": 31.200579,
+      "lon": 121.239022
+    },
+    {
+      "lat": 31.201111,
+      "lon": 121.23873
+    },
+    {
+      "lat": 31.201079,
+      "lon": 121.238595
+    },
+    {
+      "lat": 31.200957,
+      "lon": 121.237762
+    }
+  ],
+  "lengthM": 401,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 31.200957,
+    "lon": 121.237762
+  },
+  "finish": {
+    "lat": 31.200957,
+    "lon": 121.237762
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2025-11-02"
+}

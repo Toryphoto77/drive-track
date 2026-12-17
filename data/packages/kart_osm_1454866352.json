@@ -1,0 +1,88 @@
+{
+  "id": "kart_osm_1454866352",
+  "nameCn": "Gokart Pokhara",
+  "nameEn": "",
+  "region": "中国",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1454866352（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 285 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-12-04）；近期更新；境外赛道（境外），位置据OSM；OSM 最近修改 2025-12-04",
+  "centerline": [
+    {
+      "lat": 28.226793,
+      "lon": 83.9456
+    },
+    {
+      "lat": 28.226495,
+      "lon": 83.945525
+    },
+    {
+      "lat": 28.226497,
+      "lon": 83.94542
+    },
+    {
+      "lat": 28.226547,
+      "lon": 83.945297
+    },
+    {
+      "lat": 28.226661,
+      "lon": 83.945224
+    },
+    {
+      "lat": 28.226763,
+      "lon": 83.945181
+    },
+    {
+      "lat": 28.226851,
+      "lon": 83.945262
+    },
+    {
+      "lat": 28.22697,
+      "lon": 83.945298
+    },
+    {
+      "lat": 28.227095,
+      "lon": 83.945299
+    },
+    {
+      "lat": 28.227241,
+      "lon": 83.945401
+    },
+    {
+      "lat": 28.227065,
+      "lon": 83.945806
+    },
+    {
+      "lat": 28.226931,
+      "lon": 83.946065
+    },
+    {
+      "lat": 28.226644,
+      "lon": 83.945859
+    },
+    {
+      "lat": 28.226793,
+      "lon": 83.9456
+    }
+  ],
+  "lengthM": 285,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 28.226793,
+    "lon": 83.9456
+  },
+  "finish": {
+    "lat": 28.226793,
+    "lon": 83.9456
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2025-12-04"
+}

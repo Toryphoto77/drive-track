@@ -1,0 +1,64 @@
+{
+  "id": "kart_osm_1594818982",
+  "nameCn": "卡丁车赛道（OSM 1594818982）",
+  "nameEn": "",
+  "region": "广东",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1594818982（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 302 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-12-16）；近期更新；OSM 最近修改 2026-12-16",
+  "centerline": [
+    {
+      "lat": 22.588363,
+      "lon": 113.859365
+    },
+    {
+      "lat": 22.5886,
+      "lon": 113.85957
+    },
+    {
+      "lat": 22.588662,
+      "lon": 113.859784
+    },
+    {
+      "lat": 22.588273,
+      "lon": 113.860211
+    },
+    {
+      "lat": 22.588184,
+      "lon": 113.860131
+    },
+    {
+      "lat": 22.587919,
+      "lon": 113.860321
+    },
+    {
+      "lat": 22.587733,
+      "lon": 113.860226
+    },
+    {
+      "lat": 22.588363,
+      "lon": 113.859365
+    }
+  ],
+  "lengthM": 302,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 22.588363,
+    "lon": 113.859365
+  },
+  "finish": {
+    "lat": 22.588363,
+    "lon": 113.859365
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2026-12-16"
+}

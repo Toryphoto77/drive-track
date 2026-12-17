@@ -1,0 +1,107 @@
+{
+  "id": "kart_osm_508252123",
+  "nameCn": "卡丁车赛道（OSM 508252123）",
+  "nameEn": "",
+  "region": "湖北",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 508252123（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 745 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2017-07-17）",
+  "centerline": [
+    {
+      "lat": 30.681651,
+      "lon": 114.265845
+    },
+    {
+      "lat": 30.681758,
+      "lon": 114.265709
+    },
+    {
+      "lat": 30.681781,
+      "lon": 114.265607
+    },
+    {
+      "lat": 30.681758,
+      "lon": 114.265417
+    },
+    {
+      "lat": 30.681642,
+      "lon": 114.265358
+    },
+    {
+      "lat": 30.681511,
+      "lon": 114.265331
+    },
+    {
+      "lat": 30.681414,
+      "lon": 114.265417
+    },
+    {
+      "lat": 30.681325,
+      "lon": 114.265715
+    },
+    {
+      "lat": 30.681255,
+      "lon": 114.265958
+    },
+    {
+      "lat": 30.68112,
+      "lon": 114.266224
+    },
+    {
+      "lat": 30.679789,
+      "lon": 114.267463
+    },
+    {
+      "lat": 30.679589,
+      "lon": 114.267447
+    },
+    {
+      "lat": 30.679477,
+      "lon": 114.267452
+    },
+    {
+      "lat": 30.679384,
+      "lon": 114.26756
+    },
+    {
+      "lat": 30.679398,
+      "lon": 114.267701
+    },
+    {
+      "lat": 30.679557,
+      "lon": 114.267804
+    },
+    {
+      "lat": 30.679654,
+      "lon": 114.267777
+    },
+    {
+      "lat": 30.679859,
+      "lon": 114.267566
+    },
+    {
+      "lat": 30.681651,
+      "lon": 114.265845
+    }
+  ],
+  "lengthM": 745,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 30.681651,
+    "lon": 114.265845
+  },
+  "finish": {
+    "lat": 30.681651,
+    "lon": 114.265845
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

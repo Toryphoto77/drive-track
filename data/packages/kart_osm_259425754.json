@@ -1,0 +1,67 @@
+{
+  "id": "kart_osm_259425754",
+  "nameCn": "Чёрное кольцо",
+  "nameEn": "",
+  "region": "俄罗斯",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 259425754（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 2510 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2020-05-30）；境外赛道（俄罗斯），位置据OSM",
+  "centerline": [
+    {
+      "lat": 53.849395,
+      "lon": 91.31133
+    },
+    {
+      "lat": 53.846632,
+      "lon": 91.319124
+    },
+    {
+      "lat": 53.846716,
+      "lon": 91.324284
+    },
+    {
+      "lat": 53.852618,
+      "lon": 91.322563
+    },
+    {
+      "lat": 53.852995,
+      "lon": 91.321396
+    },
+    {
+      "lat": 53.852571,
+      "lon": 91.31999
+    },
+    {
+      "lat": 53.852544,
+      "lon": 91.317524
+    },
+    {
+      "lat": 53.851088,
+      "lon": 91.312972
+    },
+    {
+      "lat": 53.849395,
+      "lon": 91.31133
+    }
+  ],
+  "lengthM": 2510,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 53.849395,
+    "lon": 91.31133
+  },
+  "finish": {
+    "lat": 53.849395,
+    "lon": 91.31133
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

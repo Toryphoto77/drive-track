@@ -1,0 +1,91 @@
+{
+  "id": "motor_osm_654452657",
+  "nameCn": "汽车赛道（OSM 654452657）",
+  "nameEn": "",
+  "region": "俄罗斯",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 654452657（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 1433 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2018-12-12）；境外赛道（俄罗斯），位置据OSM",
+  "centerline": [
+    {
+      "lat": 50.02413,
+      "lon": 88.676598
+    },
+    {
+      "lat": 50.024643,
+      "lon": 88.675869
+    },
+    {
+      "lat": 50.025243,
+      "lon": 88.67582
+    },
+    {
+      "lat": 50.025725,
+      "lon": 88.67618
+    },
+    {
+      "lat": 50.028634,
+      "lon": 88.67906
+    },
+    {
+      "lat": 50.028889,
+      "lon": 88.679591
+    },
+    {
+      "lat": 50.028948,
+      "lon": 88.680122
+    },
+    {
+      "lat": 50.028727,
+      "lon": 88.681029
+    },
+    {
+      "lat": 50.028451,
+      "lon": 88.68141
+    },
+    {
+      "lat": 50.02789,
+      "lon": 88.681608
+    },
+    {
+      "lat": 50.027607,
+      "lon": 88.681442
+    },
+    {
+      "lat": 50.024398,
+      "lon": 88.678288
+    },
+    {
+      "lat": 50.024188,
+      "lon": 88.677837
+    },
+    {
+      "lat": 50.024087,
+      "lon": 88.677247
+    },
+    {
+      "lat": 50.02413,
+      "lon": 88.676598
+    }
+  ],
+  "lengthM": 1433,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 50.02413,
+    "lon": 88.676598
+  },
+  "finish": {
+    "lat": 50.02413,
+    "lon": 88.676598
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

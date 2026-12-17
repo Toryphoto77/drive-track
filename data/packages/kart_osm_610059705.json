@@ -1,0 +1,84 @@
+{
+  "id": "kart_osm_610059705",
+  "nameCn": "三水森林赛车会",
+  "nameEn": "",
+  "region": "广东",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 610059705（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 770 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-11-05）；近期更新；OSM 最近修改 2026-11-05",
+  "centerline": [
+    {
+      "lat": 23.190783,
+      "lon": 112.870361
+    },
+    {
+      "lat": 23.190842,
+      "lon": 112.870613
+    },
+    {
+      "lat": 23.19073,
+      "lon": 112.871198
+    },
+    {
+      "lat": 23.190424,
+      "lon": 112.871711
+    },
+    {
+      "lat": 23.190222,
+      "lon": 112.872255
+    },
+    {
+      "lat": 23.190207,
+      "lon": 112.872418
+    },
+    {
+      "lat": 23.189826,
+      "lon": 112.872353
+    },
+    {
+      "lat": 23.189426,
+      "lon": 112.87216
+    },
+    {
+      "lat": 23.189351,
+      "lon": 112.872125
+    },
+    {
+      "lat": 23.189211,
+      "lon": 112.87206
+    },
+    {
+      "lat": 23.18869,
+      "lon": 112.871825
+    },
+    {
+      "lat": 23.19014,
+      "lon": 112.869743
+    },
+    {
+      "lat": 23.190783,
+      "lon": 112.870361
+    }
+  ],
+  "lengthM": 770,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 23.190783,
+    "lon": 112.870361
+  },
+  "finish": {
+    "lat": 23.190783,
+    "lon": 112.870361
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2026-11-05"
+}

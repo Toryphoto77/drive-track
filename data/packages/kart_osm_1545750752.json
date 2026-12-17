@@ -1,0 +1,104 @@
+{
+  "id": "kart_osm_1545750752",
+  "nameCn": "卡丁车赛道（OSM 1545750752）",
+  "nameEn": "",
+  "region": "俄罗斯",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1545750752（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 308 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-07-29）；近期更新；境外赛道（俄罗斯），位置据OSM；OSM 最近修改 2026-07-29",
+  "centerline": [
+    {
+      "lat": 53.092479,
+      "lon": 91.417582
+    },
+    {
+      "lat": 53.092467,
+      "lon": 91.417682
+    },
+    {
+      "lat": 53.092483,
+      "lon": 91.417821
+    },
+    {
+      "lat": 53.092616,
+      "lon": 91.417818
+    },
+    {
+      "lat": 53.092787,
+      "lon": 91.417805
+    },
+    {
+      "lat": 53.092937,
+      "lon": 91.4178
+    },
+    {
+      "lat": 53.092935,
+      "lon": 91.418151
+    },
+    {
+      "lat": 53.093167,
+      "lon": 91.418178
+    },
+    {
+      "lat": 53.093368,
+      "lon": 91.418154
+    },
+    {
+      "lat": 53.093497,
+      "lon": 91.418103
+    },
+    {
+      "lat": 53.093572,
+      "lon": 91.417845
+    },
+    {
+      "lat": 53.093591,
+      "lon": 91.41769
+    },
+    {
+      "lat": 53.093549,
+      "lon": 91.417641
+    },
+    {
+      "lat": 53.093343,
+      "lon": 91.417598
+    },
+    {
+      "lat": 53.093109,
+      "lon": 91.417553
+    },
+    {
+      "lat": 53.092943,
+      "lon": 91.417537
+    },
+    {
+      "lat": 53.092658,
+      "lon": 91.417542
+    },
+    {
+      "lat": 53.092479,
+      "lon": 91.417582
+    }
+  ],
+  "lengthM": 308,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 53.092479,
+    "lon": 91.417582
+  },
+  "finish": {
+    "lat": 53.092479,
+    "lon": 91.417582
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2026-07-29"
+}

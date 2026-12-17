@@ -1,0 +1,91 @@
+{
+  "id": "kart_osm_704865143",
+  "nameCn": "詮速賽車場",
+  "nameEn": "",
+  "region": "中国台湾",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 704865143（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 586 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2020-09-08）；境外赛道（中国台湾），位置据OSM",
+  "centerline": [
+    {
+      "lat": 23.880332,
+      "lon": 121.520158
+    },
+    {
+      "lat": 23.880221,
+      "lon": 121.520062
+    },
+    {
+      "lat": 23.879054,
+      "lon": 121.519287
+    },
+    {
+      "lat": 23.878956,
+      "lon": 121.519298
+    },
+    {
+      "lat": 23.878828,
+      "lon": 121.519322
+    },
+    {
+      "lat": 23.878684,
+      "lon": 121.519408
+    },
+    {
+      "lat": 23.878416,
+      "lon": 121.519577
+    },
+    {
+      "lat": 23.878382,
+      "lon": 121.519682
+    },
+    {
+      "lat": 23.878794,
+      "lon": 121.520253
+    },
+    {
+      "lat": 23.879012,
+      "lon": 121.520618
+    },
+    {
+      "lat": 23.879253,
+      "lon": 121.521031
+    },
+    {
+      "lat": 23.880058,
+      "lon": 121.520607
+    },
+    {
+      "lat": 23.880161,
+      "lon": 121.520526
+    },
+    {
+      "lat": 23.880375,
+      "lon": 121.52027
+    },
+    {
+      "lat": 23.880332,
+      "lon": 121.520158
+    }
+  ],
+  "lengthM": 586,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 23.880332,
+    "lon": 121.520158
+  },
+  "finish": {
+    "lat": 23.880332,
+    "lon": 121.520158
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

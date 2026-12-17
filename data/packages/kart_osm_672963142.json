@@ -1,0 +1,107 @@
+{
+  "id": "kart_osm_672963142",
+  "nameCn": "卡丁车赛道（OSM 672963142）",
+  "nameEn": "",
+  "region": "日本",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 672963142（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 270 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2019-02-25）；境外赛道（日本），位置据OSM",
+  "centerline": [
+    {
+      "lat": 35.183156,
+      "lon": 129.116745
+    },
+    {
+      "lat": 35.183174,
+      "lon": 129.116737
+    },
+    {
+      "lat": 35.183422,
+      "lon": 129.116629
+    },
+    {
+      "lat": 35.183478,
+      "lon": 129.11658
+    },
+    {
+      "lat": 35.183504,
+      "lon": 129.116558
+    },
+    {
+      "lat": 35.183623,
+      "lon": 129.116312
+    },
+    {
+      "lat": 35.183623,
+      "lon": 129.11627
+    },
+    {
+      "lat": 35.183589,
+      "lon": 129.116194
+    },
+    {
+      "lat": 35.183529,
+      "lon": 129.116062
+    },
+    {
+      "lat": 35.183273,
+      "lon": 129.116182
+    },
+    {
+      "lat": 35.182944,
+      "lon": 129.116312
+    },
+    {
+      "lat": 35.182886,
+      "lon": 129.116345
+    },
+    {
+      "lat": 35.18295,
+      "lon": 129.116589
+    },
+    {
+      "lat": 35.182783,
+      "lon": 129.116686
+    },
+    {
+      "lat": 35.182764,
+      "lon": 129.116725
+    },
+    {
+      "lat": 35.182771,
+      "lon": 129.116792
+    },
+    {
+      "lat": 35.182822,
+      "lon": 129.116845
+    },
+    {
+      "lat": 35.182882,
+      "lon": 129.116853
+    },
+    {
+      "lat": 35.183156,
+      "lon": 129.116745
+    }
+  ],
+  "lengthM": 270,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 35.183156,
+    "lon": 129.116745
+  },
+  "finish": {
+    "lat": 35.183156,
+    "lon": 129.116745
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

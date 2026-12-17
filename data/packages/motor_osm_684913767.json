@@ -1,0 +1,100 @@
+{
+  "id": "motor_osm_684913767",
+  "nameCn": "ハイスターランド有漢",
+  "nameEn": "",
+  "region": "日本",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 684913767（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 967 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-04-20）；近期更新；境外赛道（日本），位置据OSM；OSM 最近修改 2025-04-20",
+  "centerline": [
+    {
+      "lat": 34.89266,
+      "lon": 133.662186
+    },
+    {
+      "lat": 34.892598,
+      "lon": 133.662334
+    },
+    {
+      "lat": 34.892508,
+      "lon": 133.66255
+    },
+    {
+      "lat": 34.892351,
+      "lon": 133.662926
+    },
+    {
+      "lat": 34.892236,
+      "lon": 133.662996
+    },
+    {
+      "lat": 34.892111,
+      "lon": 133.662728
+    },
+    {
+      "lat": 34.89165,
+      "lon": 133.66292
+    },
+    {
+      "lat": 34.891608,
+      "lon": 133.662856
+    },
+    {
+      "lat": 34.891326,
+      "lon": 133.664246
+    },
+    {
+      "lat": 34.890918,
+      "lon": 133.663991
+    },
+    {
+      "lat": 34.890426,
+      "lon": 133.663398
+    },
+    {
+      "lat": 34.890337,
+      "lon": 133.663124
+    },
+    {
+      "lat": 34.890096,
+      "lon": 133.663468
+    },
+    {
+      "lat": 34.889902,
+      "lon": 133.66327
+    },
+    {
+      "lat": 34.891143,
+      "lon": 133.661133
+    },
+    {
+      "lat": 34.892564,
+      "lon": 133.66212
+    },
+    {
+      "lat": 34.89266,
+      "lon": 133.662186
+    }
+  ],
+  "lengthM": 967,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 34.89266,
+    "lon": 133.662186
+  },
+  "finish": {
+    "lat": 34.89266,
+    "lon": 133.662186
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2025-04-20"
+}

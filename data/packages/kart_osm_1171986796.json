@@ -1,0 +1,107 @@
+{
+  "id": "kart_osm_1171986796",
+  "nameCn": "卡丁车赛道（OSM 1171986796）",
+  "nameEn": "",
+  "region": "韩国",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 1171986796（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 483 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2023-05-12）；境外赛道（韩国），位置据OSM",
+  "centerline": [
+    {
+      "lat": 36.989717,
+      "lon": 127.193645
+    },
+    {
+      "lat": 36.989224,
+      "lon": 127.193747
+    },
+    {
+      "lat": 36.989127,
+      "lon": 127.193804
+    },
+    {
+      "lat": 36.989108,
+      "lon": 127.193879
+    },
+    {
+      "lat": 36.989222,
+      "lon": 127.194447
+    },
+    {
+      "lat": 36.989489,
+      "lon": 127.195214
+    },
+    {
+      "lat": 36.989537,
+      "lon": 127.195284
+    },
+    {
+      "lat": 36.989753,
+      "lon": 127.195456
+    },
+    {
+      "lat": 36.990115,
+      "lon": 127.19545
+    },
+    {
+      "lat": 36.990119,
+      "lon": 127.19426
+    },
+    {
+      "lat": 36.990136,
+      "lon": 127.194018
+    },
+    {
+      "lat": 36.990169,
+      "lon": 127.193849
+    },
+    {
+      "lat": 36.990139,
+      "lon": 127.193739
+    },
+    {
+      "lat": 36.990076,
+      "lon": 127.193699
+    },
+    {
+      "lat": 36.989987,
+      "lon": 127.193702
+    },
+    {
+      "lat": 36.989837,
+      "lon": 127.193723
+    },
+    {
+      "lat": 36.989774,
+      "lon": 127.19372
+    },
+    {
+      "lat": 36.989725,
+      "lon": 127.193691
+    },
+    {
+      "lat": 36.989717,
+      "lon": 127.193645
+    }
+  ],
+  "lengthM": 483,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 36.989717,
+    "lon": 127.193645
+  },
+  "finish": {
+    "lat": 36.989717,
+    "lon": 127.193645
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

@@ -1,0 +1,108 @@
+{
+  "id": "kart_osm_1450104756",
+  "nameCn": "卡丁车赛道（OSM 1450104756）",
+  "nameEn": "",
+  "region": "河南",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1450104756（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 790 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-11-16）；近期更新；OSM 最近修改 2026-11-16",
+  "centerline": [
+    {
+      "lat": 34.415771,
+      "lon": 113.922954
+    },
+    {
+      "lat": 34.415789,
+      "lon": 113.92563
+    },
+    {
+      "lat": 34.415547,
+      "lon": 113.925638
+    },
+    {
+      "lat": 34.415218,
+      "lon": 113.925648
+    },
+    {
+      "lat": 34.415043,
+      "lon": 113.92539
+    },
+    {
+      "lat": 34.414449,
+      "lon": 113.924691
+    },
+    {
+      "lat": 34.414175,
+      "lon": 113.92444
+    },
+    {
+      "lat": 34.414152,
+      "lon": 113.924384
+    },
+    {
+      "lat": 34.41419,
+      "lon": 113.923907
+    },
+    {
+      "lat": 34.414181,
+      "lon": 113.92373
+    },
+    {
+      "lat": 34.41412,
+      "lon": 113.923254
+    },
+    {
+      "lat": 34.414102,
+      "lon": 113.92313
+    },
+    {
+      "lat": 34.414117,
+      "lon": 113.923063
+    },
+    {
+      "lat": 34.414161,
+      "lon": 113.922961
+    },
+    {
+      "lat": 34.414201,
+      "lon": 113.922922
+    },
+    {
+      "lat": 34.414254,
+      "lon": 113.922901
+    },
+    {
+      "lat": 34.415535,
+      "lon": 113.92291
+    },
+    {
+      "lat": 34.415713,
+      "lon": 113.922911
+    },
+    {
+      "lat": 34.415771,
+      "lon": 113.922954
+    }
+  ],
+  "lengthM": 790,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 34.415771,
+    "lon": 113.922954
+  },
+  "finish": {
+    "lat": 34.415771,
+    "lon": 113.922954
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2026-11-16"
+}

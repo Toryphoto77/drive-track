@@ -1,0 +1,96 @@
+{
+  "id": "kart_osm_1443440277",
+  "nameCn": "集美汽车小镇赛车场",
+  "nameEn": "",
+  "region": "福建",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1443440277（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收；高德POI补名",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 280 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-10-20）；近期更新；名称来自高德POI/逆地理；OSM 最近修改 2025-10-20",
+  "centerline": [
+    {
+      "lat": 24.612761,
+      "lon": 117.950315
+    },
+    {
+      "lat": 24.612828,
+      "lon": 117.950149
+    },
+    {
+      "lat": 24.612866,
+      "lon": 117.949929
+    },
+    {
+      "lat": 24.61289,
+      "lon": 117.949762
+    },
+    {
+      "lat": 24.612917,
+      "lon": 117.94965
+    },
+    {
+      "lat": 24.6129,
+      "lon": 117.949582
+    },
+    {
+      "lat": 24.612828,
+      "lon": 117.949513
+    },
+    {
+      "lat": 24.612547,
+      "lon": 117.949358
+    },
+    {
+      "lat": 24.612477,
+      "lon": 117.949359
+    },
+    {
+      "lat": 24.612372,
+      "lon": 117.949388
+    },
+    {
+      "lat": 24.612326,
+      "lon": 117.949448
+    },
+    {
+      "lat": 24.612311,
+      "lon": 117.949577
+    },
+    {
+      "lat": 24.612373,
+      "lon": 117.94987
+    },
+    {
+      "lat": 24.612379,
+      "lon": 117.950113
+    },
+    {
+      "lat": 24.612426,
+      "lon": 117.950345
+    },
+    {
+      "lat": 24.612761,
+      "lon": 117.950315
+    }
+  ],
+  "lengthM": 280,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 24.612761,
+    "lon": 117.950315
+  },
+  "finish": {
+    "lat": 24.612761,
+    "lon": 117.950315
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2025-10-20"
+}

@@ -1,0 +1,103 @@
+{
+  "id": "kart_osm_672048424",
+  "nameCn": "卡丁车赛道（OSM 672048424）",
+  "nameEn": "",
+  "region": "日本",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 672048424（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 233 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2019-02-21）；境外赛道（日本），位置据OSM",
+  "centerline": [
+    {
+      "lat": 33.399471,
+      "lon": 130.27267
+    },
+    {
+      "lat": 33.39942,
+      "lon": 130.272532
+    },
+    {
+      "lat": 33.399363,
+      "lon": 130.27238
+    },
+    {
+      "lat": 33.399303,
+      "lon": 130.272147
+    },
+    {
+      "lat": 33.399301,
+      "lon": 130.27209
+    },
+    {
+      "lat": 33.399341,
+      "lon": 130.272069
+    },
+    {
+      "lat": 33.399462,
+      "lon": 130.272129
+    },
+    {
+      "lat": 33.399542,
+      "lon": 130.272168
+    },
+    {
+      "lat": 33.399574,
+      "lon": 130.272208
+    },
+    {
+      "lat": 33.399668,
+      "lon": 130.272443
+    },
+    {
+      "lat": 33.399863,
+      "lon": 130.272927
+    },
+    {
+      "lat": 33.399867,
+      "lon": 130.272991
+    },
+    {
+      "lat": 33.399842,
+      "lon": 130.273034
+    },
+    {
+      "lat": 33.399766,
+      "lon": 130.27304
+    },
+    {
+      "lat": 33.399661,
+      "lon": 130.272931
+    },
+    {
+      "lat": 33.39956,
+      "lon": 130.272839
+    },
+    {
+      "lat": 33.399484,
+      "lon": 130.272715
+    },
+    {
+      "lat": 33.399471,
+      "lon": 130.27267
+    }
+  ],
+  "lengthM": 233,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 33.399471,
+    "lon": 130.27267
+  },
+  "finish": {
+    "lat": 33.399471,
+    "lon": 130.27267
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

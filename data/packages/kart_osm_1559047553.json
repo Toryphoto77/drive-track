@@ -1,0 +1,92 @@
+{
+  "id": "kart_osm_1559047553",
+  "nameCn": "연천재인폭포카트레이싱장",
+  "nameEn": "",
+  "region": "韩国",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1559047553（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 421 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-09-15）；近期更新；境外赛道（韩国），位置据OSM；OSM 最近修改 2026-09-15",
+  "centerline": [
+    {
+      "lat": 38.064451,
+      "lon": 127.123605
+    },
+    {
+      "lat": 38.064147,
+      "lon": 127.123853
+    },
+    {
+      "lat": 38.063923,
+      "lon": 127.124027
+    },
+    {
+      "lat": 38.063705,
+      "lon": 127.124112
+    },
+    {
+      "lat": 38.063331,
+      "lon": 127.124074
+    },
+    {
+      "lat": 38.063122,
+      "lon": 127.123924
+    },
+    {
+      "lat": 38.063069,
+      "lon": 127.123693
+    },
+    {
+      "lat": 38.063171,
+      "lon": 127.123243
+    },
+    {
+      "lat": 38.063431,
+      "lon": 127.122934
+    },
+    {
+      "lat": 38.063743,
+      "lon": 127.122808
+    },
+    {
+      "lat": 38.064104,
+      "lon": 127.122819
+    },
+    {
+      "lat": 38.064179,
+      "lon": 127.122903
+    },
+    {
+      "lat": 38.064236,
+      "lon": 127.123034
+    },
+    {
+      "lat": 38.064426,
+      "lon": 127.123543
+    },
+    {
+      "lat": 38.064451,
+      "lon": 127.123605
+    }
+  ],
+  "lengthM": 421,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 38.064451,
+    "lon": 127.123605
+  },
+  "finish": {
+    "lat": 38.064451,
+    "lon": 127.123605
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2026-09-15"
+}

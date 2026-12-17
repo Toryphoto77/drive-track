@@ -1,0 +1,104 @@
+{
+  "id": "kart_osm_1425940714",
+  "nameCn": "卡丁车赛道（OSM 1425940714）",
+  "nameEn": "",
+  "region": "江西",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1425940714（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 114 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-08-29）；近期更新；OSM 最近修改 2025-08-29",
+  "centerline": [
+    {
+      "lat": 28.576697,
+      "lon": 115.862403
+    },
+    {
+      "lat": 28.576646,
+      "lon": 115.862409
+    },
+    {
+      "lat": 28.57661,
+      "lon": 115.862372
+    },
+    {
+      "lat": 28.576573,
+      "lon": 115.862348
+    },
+    {
+      "lat": 28.576501,
+      "lon": 115.862328
+    },
+    {
+      "lat": 28.576401,
+      "lon": 115.862321
+    },
+    {
+      "lat": 28.576341,
+      "lon": 115.862332
+    },
+    {
+      "lat": 28.576283,
+      "lon": 115.862354
+    },
+    {
+      "lat": 28.576244,
+      "lon": 115.862394
+    },
+    {
+      "lat": 28.576244,
+      "lon": 115.86244
+    },
+    {
+      "lat": 28.576291,
+      "lon": 115.862471
+    },
+    {
+      "lat": 28.576349,
+      "lon": 115.86246
+    },
+    {
+      "lat": 28.576405,
+      "lon": 115.862431
+    },
+    {
+      "lat": 28.576463,
+      "lon": 115.862422
+    },
+    {
+      "lat": 28.576513,
+      "lon": 115.862431
+    },
+    {
+      "lat": 28.576569,
+      "lon": 115.862458
+    },
+    {
+      "lat": 28.576637,
+      "lon": 115.862471
+    },
+    {
+      "lat": 28.576697,
+      "lon": 115.862403
+    }
+  ],
+  "lengthM": 114,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 28.576697,
+    "lon": 115.862403
+  },
+  "finish": {
+    "lat": 28.576697,
+    "lon": 115.862403
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2025-08-29"
+}

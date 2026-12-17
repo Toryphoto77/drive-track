@@ -1,0 +1,87 @@
+{
+  "id": "kart_osm_1052114709",
+  "nameCn": "モータースポーツマルチフィールド沖縄",
+  "nameEn": "",
+  "region": "日本",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 1052114709（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 505 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2022-04-15）；境外赛道（境外），位置据OSM",
+  "centerline": [
+    {
+      "lat": 26.385377,
+      "lon": 127.805068
+    },
+    {
+      "lat": 26.385203,
+      "lon": 127.805601
+    },
+    {
+      "lat": 26.384959,
+      "lon": 127.805846
+    },
+    {
+      "lat": 26.38485,
+      "lon": 127.806173
+    },
+    {
+      "lat": 26.384785,
+      "lon": 127.806501
+    },
+    {
+      "lat": 26.384591,
+      "lon": 127.80669
+    },
+    {
+      "lat": 26.384352,
+      "lon": 127.806618
+    },
+    {
+      "lat": 26.384124,
+      "lon": 127.805424
+    },
+    {
+      "lat": 26.384323,
+      "lon": 127.805235
+    },
+    {
+      "lat": 26.384422,
+      "lon": 127.805057
+    },
+    {
+      "lat": 26.384681,
+      "lon": 127.804902
+    },
+    {
+      "lat": 26.385109,
+      "lon": 127.804902
+    },
+    {
+      "lat": 26.385278,
+      "lon": 127.80494
+    },
+    {
+      "lat": 26.385377,
+      "lon": 127.805068
+    }
+  ],
+  "lengthM": 505,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 26.385377,
+    "lon": 127.805068
+  },
+  "finish": {
+    "lat": 26.385377,
+    "lon": 127.805068
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

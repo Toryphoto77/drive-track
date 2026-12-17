@@ -1,0 +1,84 @@
+{
+  "id": "kart_osm_583124526",
+  "nameCn": "迷你鈴鹿賽道",
+  "nameEn": "Mini Suzuka Circuit",
+  "region": "中国台湾",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 583124526（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 198 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-11-24）；近期更新；境外赛道（中国台湾），位置据OSM；OSM 最近修改 2026-11-24",
+  "centerline": [
+    {
+      "lat": 22.583156,
+      "lon": 120.328337
+    },
+    {
+      "lat": 22.583355,
+      "lon": 120.328642
+    },
+    {
+      "lat": 22.583415,
+      "lon": 120.328597
+    },
+    {
+      "lat": 22.583604,
+      "lon": 120.328885
+    },
+    {
+      "lat": 22.583525,
+      "lon": 120.328945
+    },
+    {
+      "lat": 22.583469,
+      "lon": 120.328859
+    },
+    {
+      "lat": 22.583397,
+      "lon": 120.328915
+    },
+    {
+      "lat": 22.583372,
+      "lon": 120.328934
+    },
+    {
+      "lat": 22.583231,
+      "lon": 120.32872
+    },
+    {
+      "lat": 22.583063,
+      "lon": 120.328464
+    },
+    {
+      "lat": 22.583123,
+      "lon": 120.328418
+    },
+    {
+      "lat": 22.583098,
+      "lon": 120.328381
+    },
+    {
+      "lat": 22.583156,
+      "lon": 120.328337
+    }
+  ],
+  "lengthM": 198,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 22.583156,
+    "lon": 120.328337
+  },
+  "finish": {
+    "lat": 22.583156,
+    "lon": 120.328337
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2026-11-24"
+}

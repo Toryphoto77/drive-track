@@ -1,0 +1,112 @@
+{
+  "id": "kart_osm_1581166425",
+  "nameCn": "オートドリーム可愛",
+  "nameEn": "",
+  "region": "日本",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1581166425（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 505 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-11-18）；近期更新；境外赛道（日本），位置据OSM；OSM 最近修改 2026-11-18",
+  "centerline": [
+    {
+      "lat": 32.63616,
+      "lon": 131.663156
+    },
+    {
+      "lat": 32.636099,
+      "lon": 131.663049
+    },
+    {
+      "lat": 32.636008,
+      "lon": 131.662961
+    },
+    {
+      "lat": 32.63564,
+      "lon": 131.662832
+    },
+    {
+      "lat": 32.635518,
+      "lon": 131.662797
+    },
+    {
+      "lat": 32.635421,
+      "lon": 131.66281
+    },
+    {
+      "lat": 32.634931,
+      "lon": 131.663079
+    },
+    {
+      "lat": 32.634877,
+      "lon": 131.663191
+    },
+    {
+      "lat": 32.634789,
+      "lon": 131.663559
+    },
+    {
+      "lat": 32.634739,
+      "lon": 131.663894
+    },
+    {
+      "lat": 32.634764,
+      "lon": 131.664058
+    },
+    {
+      "lat": 32.634829,
+      "lon": 131.664192
+    },
+    {
+      "lat": 32.634881,
+      "lon": 131.664243
+    },
+    {
+      "lat": 32.635216,
+      "lon": 131.663889
+    },
+    {
+      "lat": 32.635627,
+      "lon": 131.663618
+    },
+    {
+      "lat": 32.635868,
+      "lon": 131.663535
+    },
+    {
+      "lat": 32.636069,
+      "lon": 131.663457
+    },
+    {
+      "lat": 32.636399,
+      "lon": 131.66328
+    },
+    {
+      "lat": 32.63634,
+      "lon": 131.663076
+    },
+    {
+      "lat": 32.63616,
+      "lon": 131.663156
+    }
+  ],
+  "lengthM": 505,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 32.63616,
+    "lon": 131.663156
+  },
+  "finish": {
+    "lat": 32.63616,
+    "lon": 131.663156
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2026-11-18"
+}

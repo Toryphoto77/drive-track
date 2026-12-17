@@ -1,0 +1,108 @@
+{
+  "id": "kart_osm_536943081",
+  "nameCn": "卡丁车赛道（OSM 536943081）",
+  "nameEn": "",
+  "region": "中国台湾",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 536943081（highway=raceway，sport=motocross）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 187 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-12-10）；近期更新；境外赛道（中国台湾），位置据OSM；OSM 最近修改 2025-12-10",
+  "centerline": [
+    {
+      "lat": 24.124006,
+      "lon": 121.649864
+    },
+    {
+      "lat": 24.124084,
+      "lon": 121.649984
+    },
+    {
+      "lat": 24.124235,
+      "lon": 121.650214
+    },
+    {
+      "lat": 24.124293,
+      "lon": 121.650241
+    },
+    {
+      "lat": 24.124369,
+      "lon": 121.650199
+    },
+    {
+      "lat": 24.12447,
+      "lon": 121.650136
+    },
+    {
+      "lat": 24.124528,
+      "lon": 121.650068
+    },
+    {
+      "lat": 24.124509,
+      "lon": 121.650022
+    },
+    {
+      "lat": 24.124449,
+      "lon": 121.650054
+    },
+    {
+      "lat": 24.124392,
+      "lon": 121.650113
+    },
+    {
+      "lat": 24.124327,
+      "lon": 121.650174
+    },
+    {
+      "lat": 24.124281,
+      "lon": 121.650167
+    },
+    {
+      "lat": 24.124247,
+      "lon": 121.650082
+    },
+    {
+      "lat": 24.124255,
+      "lon": 121.64998
+    },
+    {
+      "lat": 24.124247,
+      "lon": 121.649865
+    },
+    {
+      "lat": 24.124204,
+      "lon": 121.649773
+    },
+    {
+      "lat": 24.124132,
+      "lon": 121.64977
+    },
+    {
+      "lat": 24.124051,
+      "lon": 121.64979
+    },
+    {
+      "lat": 24.124006,
+      "lon": 121.649864
+    }
+  ],
+  "lengthM": 187,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 24.124006,
+    "lon": 121.649864
+  },
+  "finish": {
+    "lat": 24.124006,
+    "lon": 121.649864
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2025-12-10"
+}

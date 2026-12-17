@@ -1,0 +1,87 @@
+{
+  "id": "kart_osm_407488742",
+  "nameCn": "卡丁车赛道（OSM 407488742）",
+  "nameEn": "",
+  "region": "甘肃",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 407488742（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 350 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2024-04-13）",
+  "centerline": [
+    {
+      "lat": 36.087098,
+      "lon": 103.869263
+    },
+    {
+      "lat": 36.087001,
+      "lon": 103.869633
+    },
+    {
+      "lat": 36.086979,
+      "lon": 103.870274
+    },
+    {
+      "lat": 36.086999,
+      "lon": 103.870333
+    },
+    {
+      "lat": 36.087103,
+      "lon": 103.870357
+    },
+    {
+      "lat": 36.087437,
+      "lon": 103.870408
+    },
+    {
+      "lat": 36.087593,
+      "lon": 103.87036
+    },
+    {
+      "lat": 36.087857,
+      "lon": 103.870212
+    },
+    {
+      "lat": 36.087933,
+      "lon": 103.870078
+    },
+    {
+      "lat": 36.087953,
+      "lon": 103.869746
+    },
+    {
+      "lat": 36.08792,
+      "lon": 103.869665
+    },
+    {
+      "lat": 36.087445,
+      "lon": 103.869421
+    },
+    {
+      "lat": 36.087153,
+      "lon": 103.869244
+    },
+    {
+      "lat": 36.087098,
+      "lon": 103.869263
+    }
+  ],
+  "lengthM": 350,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 36.087098,
+    "lon": 103.869263
+  },
+  "finish": {
+    "lat": 36.087098,
+    "lon": 103.869263
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

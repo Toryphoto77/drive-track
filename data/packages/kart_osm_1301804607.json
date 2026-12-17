@@ -1,0 +1,63 @@
+{
+  "id": "kart_osm_1301804607",
+  "nameCn": "モーターランド木城",
+  "nameEn": "",
+  "region": "日本",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 1301804607（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 356 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2024-07-16）；境外赛道（日本），位置据OSM",
+  "centerline": [
+    {
+      "lat": 32.136284,
+      "lon": 131.451477
+    },
+    {
+      "lat": 32.136597,
+      "lon": 131.452446
+    },
+    {
+      "lat": 32.136479,
+      "lon": 131.452596
+    },
+    {
+      "lat": 32.136307,
+      "lon": 131.452651
+    },
+    {
+      "lat": 32.136091,
+      "lon": 131.452045
+    },
+    {
+      "lat": 32.135745,
+      "lon": 131.452143
+    },
+    {
+      "lat": 32.135652,
+      "lon": 131.45168
+    },
+    {
+      "lat": 32.136284,
+      "lon": 131.451477
+    }
+  ],
+  "lengthM": 356,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 32.136284,
+    "lon": 131.451477
+  },
+  "finish": {
+    "lat": 32.136284,
+    "lon": 131.451477
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

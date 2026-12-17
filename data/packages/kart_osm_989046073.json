@@ -1,0 +1,63 @@
+{
+  "id": "kart_osm_989046073",
+  "nameCn": "北京亚袖汽车运动基地",
+  "nameEn": "",
+  "region": "北京",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 989046073（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 977 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2021-10-03）",
+  "centerline": [
+    {
+      "lat": 40.098242,
+      "lon": 116.640602
+    },
+    {
+      "lat": 40.098377,
+      "lon": 116.640768
+    },
+    {
+      "lat": 40.098316,
+      "lon": 116.643052
+    },
+    {
+      "lat": 40.09612,
+      "lon": 116.643683
+    },
+    {
+      "lat": 40.096118,
+      "lon": 116.643302
+    },
+    {
+      "lat": 40.095949,
+      "lon": 116.642937
+    },
+    {
+      "lat": 40.096007,
+      "lon": 116.640651
+    },
+    {
+      "lat": 40.098242,
+      "lon": 116.640602
+    }
+  ],
+  "lengthM": 977,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 40.098242,
+    "lon": 116.640602
+  },
+  "finish": {
+    "lat": 40.098242,
+    "lon": 116.640602
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

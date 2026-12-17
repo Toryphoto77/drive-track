@@ -1,0 +1,75 @@
+{
+  "id": "motor_osm_140379880",
+  "nameCn": "汽车赛道（OSM 140379880）",
+  "nameEn": "",
+  "region": "俄罗斯",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 140379880（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 1212 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2020-12-11）；境外赛道（俄罗斯），位置据OSM",
+  "centerline": [
+    {
+      "lat": 53.33905,
+      "lon": 91.93229
+    },
+    {
+      "lat": 53.34061,
+      "lon": 91.935457
+    },
+    {
+      "lat": 53.341169,
+      "lon": 91.938106
+    },
+    {
+      "lat": 53.341794,
+      "lon": 91.937887
+    },
+    {
+      "lat": 53.342518,
+      "lon": 91.937263
+    },
+    {
+      "lat": 53.342636,
+      "lon": 91.936116
+    },
+    {
+      "lat": 53.341917,
+      "lon": 91.935351
+    },
+    {
+      "lat": 53.341503,
+      "lon": 91.934635
+    },
+    {
+      "lat": 53.340631,
+      "lon": 91.932503
+    },
+    {
+      "lat": 53.340335,
+      "lon": 91.932722
+    },
+    {
+      "lat": 53.33905,
+      "lon": 91.93229
+    }
+  ],
+  "lengthM": 1212,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 53.33905,
+    "lon": 91.93229
+  },
+  "finish": {
+    "lat": 53.33905,
+    "lon": 91.93229
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

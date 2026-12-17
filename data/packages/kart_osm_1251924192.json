@@ -1,0 +1,67 @@
+{
+  "id": "kart_osm_1251924192",
+  "nameCn": "Đua xe trẻ em",
+  "nameEn": "",
+  "region": "东南亚",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 1251924192（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 106 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2024-02-18）；境外赛道（东南亚），位置据OSM",
+  "centerline": [
+    {
+      "lat": 21.040527,
+      "lon": 105.797272
+    },
+    {
+      "lat": 21.040528,
+      "lon": 105.797308
+    },
+    {
+      "lat": 21.040528,
+      "lon": 105.797337
+    },
+    {
+      "lat": 21.040613,
+      "lon": 105.797335
+    },
+    {
+      "lat": 21.040668,
+      "lon": 105.797397
+    },
+    {
+      "lat": 21.040905,
+      "lon": 105.797396
+    },
+    {
+      "lat": 21.040905,
+      "lon": 105.797336
+    },
+    {
+      "lat": 21.040906,
+      "lon": 105.797273
+    },
+    {
+      "lat": 21.040527,
+      "lon": 105.797272
+    }
+  ],
+  "lengthM": 106,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 21.040527,
+    "lon": 105.797272
+  },
+  "finish": {
+    "lat": 21.040527,
+    "lon": 105.797272
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

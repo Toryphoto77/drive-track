@@ -1,0 +1,95 @@
+{
+  "id": "kart_osm_1340427563",
+  "nameCn": "卡丁车赛道（OSM 1340427563）",
+  "nameEn": "",
+  "region": "新疆维吾尔",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 1340427563（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 647 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2024-12-06）",
+  "centerline": [
+    {
+      "lat": 41.532987,
+      "lon": 86.617808
+    },
+    {
+      "lat": 41.531641,
+      "lon": 86.617064
+    },
+    {
+      "lat": 41.531454,
+      "lon": 86.617053
+    },
+    {
+      "lat": 41.531303,
+      "lon": 86.617133
+    },
+    {
+      "lat": 41.531244,
+      "lon": 86.617258
+    },
+    {
+      "lat": 41.53114,
+      "lon": 86.617582
+    },
+    {
+      "lat": 41.531143,
+      "lon": 86.617895
+    },
+    {
+      "lat": 41.531281,
+      "lon": 86.618133
+    },
+    {
+      "lat": 41.532783,
+      "lon": 86.618987
+    },
+    {
+      "lat": 41.532961,
+      "lon": 86.619067
+    },
+    {
+      "lat": 41.533099,
+      "lon": 86.619046
+    },
+    {
+      "lat": 41.533225,
+      "lon": 86.618876
+    },
+    {
+      "lat": 41.533365,
+      "lon": 86.618437
+    },
+    {
+      "lat": 41.533361,
+      "lon": 86.618203
+    },
+    {
+      "lat": 41.533288,
+      "lon": 86.617988
+    },
+    {
+      "lat": 41.532987,
+      "lon": 86.617808
+    }
+  ],
+  "lengthM": 647,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 41.532987,
+    "lon": 86.617808
+  },
+  "finish": {
+    "lat": 41.532987,
+    "lon": 86.617808
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

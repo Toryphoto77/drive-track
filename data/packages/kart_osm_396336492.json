@@ -1,0 +1,83 @@
+{
+  "id": "kart_osm_396336492",
+  "nameCn": "Chiang Mai Speedkart",
+  "nameEn": "Chiang Mai Speedkart",
+  "region": "东南亚",
+  "version": 1,
+  "source": "osm",
+  "sourceDetail": "OSM way 396336492（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 492 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2023-01-23）；境外赛道（东南亚），位置据OSM",
+  "centerline": [
+    {
+      "lat": 18.738418,
+      "lon": 98.934197
+    },
+    {
+      "lat": 18.738788,
+      "lon": 98.934726
+    },
+    {
+      "lat": 18.738656,
+      "lon": 98.934852
+    },
+    {
+      "lat": 18.738387,
+      "lon": 98.935345
+    },
+    {
+      "lat": 18.738185,
+      "lon": 98.935557
+    },
+    {
+      "lat": 18.737851,
+      "lon": 98.935662
+    },
+    {
+      "lat": 18.737777,
+      "lon": 98.935712
+    },
+    {
+      "lat": 18.737606,
+      "lon": 98.935826
+    },
+    {
+      "lat": 18.737429,
+      "lon": 98.93563
+    },
+    {
+      "lat": 18.737272,
+      "lon": 98.935281
+    },
+    {
+      "lat": 18.737464,
+      "lon": 98.935099
+    },
+    {
+      "lat": 18.738088,
+      "lon": 98.934476
+    },
+    {
+      "lat": 18.738418,
+      "lon": 98.934197
+    }
+  ],
+  "lengthM": 492,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 18.738418,
+    "lon": 98.934197
+  },
+  "finish": {
+    "lat": 18.738418,
+    "lon": 98.934197
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

@@ -1,0 +1,68 @@
+{
+  "id": "kart_osm_1425231409",
+  "nameCn": "滑輪公路賽道",
+  "nameEn": "",
+  "region": "中国台湾",
+  "version": 2,
+  "source": "osm",
+  "sourceDetail": "OSM way 1425231409（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "verification": "pending",
+  "verificationNote": "闭合中心线；计算长度 612 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-09-01）；近期更新；境外赛道（中国台湾），位置据OSM；OSM 最近修改 2025-09-01",
+  "centerline": [
+    {
+      "lat": 22.551573,
+      "lon": 120.550465
+    },
+    {
+      "lat": 22.551255,
+      "lon": 120.552482
+    },
+    {
+      "lat": 22.550784,
+      "lon": 120.552131
+    },
+    {
+      "lat": 22.549974,
+      "lon": 120.552019
+    },
+    {
+      "lat": 22.550177,
+      "lon": 120.551596
+    },
+    {
+      "lat": 22.550327,
+      "lon": 120.551349
+    },
+    {
+      "lat": 22.550506,
+      "lon": 120.551111
+    },
+    {
+      "lat": 22.550789,
+      "lon": 120.550866
+    },
+    {
+      "lat": 22.551573,
+      "lon": 120.550465
+    }
+  ],
+  "lengthM": 612,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：OSM 几何无法推导官方分段线",
+  "gantry": null,
+  "start": {
+    "lat": 22.551573,
+    "lon": 120.550465
+  },
+  "finish": {
+    "lat": 22.551573,
+    "lon": 120.550465
+  },
+  "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2025-09-01"
+}
