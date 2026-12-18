@@ -19,6 +19,7 @@
 #include "dt_config.h"
 #include "dt_gnss.h"
 #include "dt_power.h"
+#include "dt_racechrono.h"
 #include "dt_store.h"
 #include "dt_types.h"
 
@@ -623,6 +624,8 @@ void dt_session_on_obd(const dt_obd_sample_t *sample)
              sample->has_throttle ? sample->throttle_pct : -1.0f,
              sample->has_coolant ? sample->coolant_c : -999.0f);
     emit(line);
+    // RaceChrono DIY CAN：无订阅时立即返回；V4.6 无 CAN 收发器故当前不触发。
+    dt_racechrono_on_obd(sample);
 }
 
 bool dt_session_active(void)

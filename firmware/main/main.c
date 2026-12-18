@@ -22,6 +22,7 @@
 #include "dt_imu.h"
 #include "dt_ota.h"
 #include "dt_power.h"
+#include "dt_racechrono.h"
 #include "dt_sd.h"
 #include "dt_session.h"
 #include "dt_store.h"
@@ -57,6 +58,7 @@ void app_main(void)
         ESP_LOGW(TAG, "本地缓存不可用，掉线数据不会补传");
     }
     dt_session_init();
+    dt_racechrono_init();
     if (!dt_power_start()) {
         ESP_LOGW(TAG, "电源监控不可用，电量与指示灯失效");
     }

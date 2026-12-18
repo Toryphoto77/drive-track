@@ -3,6 +3,7 @@
 // 128 位标准 UUID。
 #include "dt_ble.h"
 
+#include <stdint.h>
 #include <string.h>
 
 #include "esp_log.h"
@@ -33,6 +34,21 @@ static const ble_uuid128_t s_tx_uuid =
     BLE_UUID128_INIT(0x9e, 0xca, 0xdc, 0x24, 0x0e, 0xe5, 0xa9, 0xe0,
                      0x93, 0xf3, 0xa3, 0xb5, 0x03, 0x00, 0x40, 0x6e);
 
+// ---- RaceChrono DIY 0x1FF8 ----
+// 16 位 UUID：服务 0x1FF8，特征 0x0001/0x0002/0x0003/0x0004。
+static const ble_uuid16_t s_rc_svc_uuid = BLE_UUID16_INIT(0x1FF8);
+static const ble_uuid16_t s_rc_can_main_uuid = BLE_UUID16_INIT(0x0001);
+static const ble_uuid16_t s_rc_can_filter_uuid = BLE_UUID16_INIT(0x0002);
+static const ble_uuid16_t s_rc_gps_main_uuid = BLE_UUID16_INIT(0x0003);
+static const ble_uuid16_t s_rc_gps_time_uuid = BLE_UUID16_INIT(0x0004);
+
+enum {
+    RC_CHR_CAN_MAIN = 1,
+    RC_CHR_CAN_FILTER,
+    RC_CHR_GPS_MAIN,
+    RC_CHR_GPS_TIME,
+};
+
 static uint8_t s_own_addr_type;
 static uint16_t s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 static uint16_t s_tx_val_handle;
@@ -42,8 +58,23 @@ static SemaphoreHandle_t s_tx_lock;
 static dt_ble_cmd_cb_t s_cmd_cb;
 static dt_ble_bin_cb_t s_bin_cb;
 
+// RC 服务的只读缓存 + 各特征的 value handle / 订阅状态。
+// 值本身由 dt_racechrono.c 在 notify 前写入，READ 时能把最新一帧交出去。
+static uint8_t s_rc_gps_main_val[20];
+static uint8_t s_rc_gps_time_val[3];
+static uint8_t s_rc_can_val[20];  // 4 字节 PID(LE) + 最多 16 字节载荷
+static size_t s_rc_can_val_len = 0;
+static uint16_t s_rc_gps_main_handle;
+static uint16_t s_rc_gps_time_handle;
+static uint16_t s_rc_can_main_handle;
+static bool s_rc_gps_main_sub;
+static bool s_rc_gps_time_sub;
+static bool s_rc_can_main_sub;
+
 static int dt_ble_access(uint16_t conn_handle, uint16_t attr_handle,
                          struct ble_gatt_access_ctxt *ctxt, void *arg);
+static int dt_ble_rc_access(uint16_t conn_handle, uint16_t attr_handle,
+                            struct ble_gatt_access_ctxt *ctxt, void *arg);
 
 static const struct ble_gatt_svc_def s_gatt_svcs[] = {
     {
@@ -64,6 +95,40 @@ static const struct ble_gatt_svc_def s_gatt_svcs[] = {
                 {0},
             },
     },
+    {
+        // RaceChrono DIY：GPS 与 CAN 两类特征。0x0002 只接收 App 下发的
+        // 过滤命令（这里接受但不限制自建帧），0x0001/0x0003/0x0004 上报。
+        .type = BLE_GATT_SVC_TYPE_PRIMARY,
+        .uuid = &s_rc_svc_uuid.u,
+        .characteristics =
+            (struct ble_gatt_chr_def[]){
+                {
+                    .uuid = &s_rc_can_main_uuid.u,
+                    .access_cb = dt_ble_rc_access,
+                    .arg = (void *)RC_CHR_CAN_MAIN,
+                    .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY,
+                },
+                {
+                    .uuid = &s_rc_can_filter_uuid.u,
+                    .access_cb = dt_ble_rc_access,
+                    .arg = (void *)RC_CHR_CAN_FILTER,
+                    .flags = BLE_GATT_CHR_F_WRITE,
+                },
+                {
+                    .uuid = &s_rc_gps_main_uuid.u,
+                    .access_cb = dt_ble_rc_access,
+                    .arg = (void *)RC_CHR_GPS_MAIN,
+                    .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY,
+                },
+                {
+                    .uuid = &s_rc_gps_time_uuid.u,
+                    .access_cb = dt_ble_rc_access,
+                    .arg = (void *)RC_CHR_GPS_TIME,
+                    .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY,
+                },
+                {0},
+            },
+    },
     {0},
 };
 
@@ -73,6 +138,12 @@ static void dt_ble_advertise(void)
 {
     struct ble_hs_adv_fields fields = {0};
     fields.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
+    // 同时声明 NUS 与 RaceChrono 0x1FF8，让两个 App 都能扫到。
+    // 31 字节预算：flags 3 + 128 位 UUID 18 + 16 位 UUID 4 = 25，名称仍在扫描响应。
+    static const ble_uuid16_t adv_uuids16[] = {BLE_UUID16_INIT(0x1FF8)};
+    fields.uuids16 = adv_uuids16;
+    fields.num_uuids16 = 1;
+    fields.uuids16_is_complete = 1;
     fields.uuids128 = &s_svc_uuid;
     fields.num_uuids128 = 1;
     fields.uuids128_is_complete = 1;
@@ -112,6 +183,9 @@ static int dt_ble_gap_event(struct ble_gap_event *event, void *arg)
         if (event->connect.status == 0) {
             s_conn_handle = event->connect.conn_handle;
             s_subscribed = false;
+            s_rc_gps_main_sub = false;
+            s_rc_gps_time_sub = false;
+            s_rc_can_main_sub = false;
             ESP_LOGI(TAG, "手机已连接 handle=%d", s_conn_handle);
         } else {
             s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
@@ -123,13 +197,25 @@ static int dt_ble_gap_event(struct ble_gap_event *event, void *arg)
         ESP_LOGI(TAG, "连接断开 reason=%d", event->disconnect.reason);
         s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
         s_subscribed = false;
+        s_rc_gps_main_sub = false;
+        s_rc_gps_time_sub = false;
+        s_rc_can_main_sub = false;
         dt_ble_advertise();
         return 0;
 
     case BLE_GAP_EVENT_SUBSCRIBE:
         if (event->subscribe.attr_handle == s_tx_val_handle) {
             s_subscribed = event->subscribe.cur_notify;
-            ESP_LOGI(TAG, "通知订阅=%d", s_subscribed);
+            ESP_LOGI(TAG, "NUS 通知订阅=%d", s_subscribed);
+        } else if (event->subscribe.attr_handle == s_rc_gps_main_handle) {
+            s_rc_gps_main_sub = event->subscribe.cur_notify;
+            ESP_LOGI(TAG, "RC GPS main 订阅=%d", s_rc_gps_main_sub);
+        } else if (event->subscribe.attr_handle == s_rc_gps_time_handle) {
+            s_rc_gps_time_sub = event->subscribe.cur_notify;
+            ESP_LOGI(TAG, "RC GPS time 订阅=%d", s_rc_gps_time_sub);
+        } else if (event->subscribe.attr_handle == s_rc_can_main_handle) {
+            s_rc_can_main_sub = event->subscribe.cur_notify;
+            ESP_LOGI(TAG, "RC CAN main 订阅=%d", s_rc_can_main_sub);
         }
         return 0;
 
@@ -186,6 +272,52 @@ static int dt_ble_access(uint16_t conn_handle, uint16_t attr_handle,
     return BLE_ATT_ERR_UNLIKELY;
 }
 
+static int dt_ble_rc_access(uint16_t conn_handle, uint16_t attr_handle,
+                            struct ble_gatt_access_ctxt *ctxt, void *arg)
+{
+    (void)conn_handle;
+    (void)attr_handle;
+    int which = (int)(intptr_t)arg;
+
+    if (ctxt->op == BLE_GATT_ACCESS_OP_READ_CHR) {
+        const uint8_t *val = NULL;
+        size_t len = 0;
+        if (which == RC_CHR_CAN_MAIN) {
+            val = s_rc_can_val;
+            len = s_rc_can_val_len;
+        } else if (which == RC_CHR_GPS_MAIN) {
+            val = s_rc_gps_main_val;
+            len = sizeof(s_rc_gps_main_val);
+        } else if (which == RC_CHR_GPS_TIME) {
+            val = s_rc_gps_time_val;
+            len = sizeof(s_rc_gps_time_val);
+        }
+        if (val == NULL || len == 0) {
+            // 还没收到第一帧：回一个全 0 的合法长度，避免 App 解析失败。
+            uint8_t zero[20] = {0};
+            len = (which == RC_CHR_GPS_TIME) ? 3 : 20;
+            if (os_mbuf_append(ctxt->om, zero, len) != 0) {
+                return BLE_ATT_ERR_INSUFFICIENT_RES;
+            }
+            return 0;
+        }
+        if (os_mbuf_append(ctxt->om, val, len) != 0) {
+            return BLE_ATT_ERR_INSUFFICIENT_RES;
+        }
+        return 0;
+    }
+
+    if (ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR &&
+        which == RC_CHR_CAN_FILTER) {
+        // App 下发的是 0=拒绝全部 / 1=允许全部 / 2=允许单个 PID。
+        // 本固件发的 CAN 帧都是自己构造的，不依赖 App 过滤，收下即可，
+        // 不限制也不应答额外数据，保持协议握手正确。
+        return 0;
+    }
+
+    return BLE_ATT_ERR_UNLIKELY;
+}
+
 static void dt_ble_on_sync(void)
 {
     int rc = ble_hs_util_ensure_addr(0);
@@ -203,6 +335,15 @@ static void dt_ble_on_sync(void)
                             &s_tx_val_handle);
     if (rc != 0) {
         ESP_LOGE(TAG, "未找到 TX 特征 rc=%d", rc);
+    }
+    // RaceChrono 三个 notify 特征的 handle，订阅事件据此路由。
+    if (ble_gatts_find_chr(&s_rc_svc_uuid.u, &s_rc_gps_main_uuid.u,
+                           &def_handle, &s_rc_gps_main_handle) != 0 ||
+        ble_gatts_find_chr(&s_rc_svc_uuid.u, &s_rc_gps_time_uuid.u,
+                           &def_handle, &s_rc_gps_time_handle) != 0 ||
+        ble_gatts_find_chr(&s_rc_svc_uuid.u, &s_rc_can_main_uuid.u,
+                           &def_handle, &s_rc_can_main_handle) != 0) {
+        ESP_LOGE(TAG, "未找到 RaceChrono 特征 handle");
     }
     dt_ble_advertise();
 }
@@ -328,4 +469,76 @@ bool dt_ble_send_line(const char *line)
 void dt_ble_set_bin_callback(dt_ble_bin_cb_t cb)
 {
     s_bin_cb = cb;
+}
+
+bool dt_ble_rc_gps_subscribed(void)
+{
+    return s_conn_handle != BLE_HS_CONN_HANDLE_NONE &&
+           (s_rc_gps_main_sub || s_rc_gps_time_sub);
+}
+
+bool dt_ble_rc_can_subscribed(void)
+{
+    return s_conn_handle != BLE_HS_CONN_HANDLE_NONE && s_rc_can_main_sub;
+}
+
+// RaceChrono 要求 0x0003 与 0x0004 成对更新且 sync bits 一致；两个 notify
+// 在同一次调用里连续发出，避免 App 读到新旧混搭的一对。
+void dt_ble_rc_notify_gps(const uint8_t *main20, const uint8_t *time3)
+{
+    if (main20 == NULL || time3 == NULL ||
+        s_conn_handle == BLE_HS_CONN_HANDLE_NONE) {
+        return;
+    }
+    memcpy(s_rc_gps_main_val, main20, sizeof(s_rc_gps_main_val));
+    memcpy(s_rc_gps_time_val, time3, sizeof(s_rc_gps_time_val));
+
+    // 先更新 READ 缓存，再按订阅情况 notify；没订阅就是纯内存写入，开销可忽略。
+    if (s_rc_gps_main_sub) {
+        struct os_mbuf *om = ble_hs_mbuf_from_flat(
+            s_rc_gps_main_val, sizeof(s_rc_gps_main_val));
+        if (om != NULL) {
+            if (ble_gatts_notify_custom(s_conn_handle, s_rc_gps_main_handle,
+                                        om) != 0) {
+                os_mbuf_free_chain(om);
+            }
+        }
+    }
+    if (s_rc_gps_time_sub) {
+        struct os_mbuf *om = ble_hs_mbuf_from_flat(
+            s_rc_gps_time_val, sizeof(s_rc_gps_time_val));
+        if (om != NULL) {
+            if (ble_gatts_notify_custom(s_conn_handle, s_rc_gps_time_handle,
+                                        om) != 0) {
+                os_mbuf_free_chain(om);
+            }
+        }
+    }
+}
+
+void dt_ble_rc_notify_can(uint32_t packet_id, const uint8_t *payload,
+                          size_t len)
+{
+    if (payload == NULL || len == 0 || len > 16 ||
+        s_conn_handle == BLE_HS_CONN_HANDLE_NONE) {
+        return;
+    }
+    // 缓存格式：前 4 字节小端 PID，后跟载荷。
+    s_rc_can_val_len = 4 + len;
+    s_rc_can_val[0] = (uint8_t)(packet_id & 0xFF);
+    s_rc_can_val[1] = (uint8_t)((packet_id >> 8) & 0xFF);
+    s_rc_can_val[2] = (uint8_t)((packet_id >> 16) & 0xFF);
+    s_rc_can_val[3] = (uint8_t)((packet_id >> 24) & 0xFF);
+    memcpy(s_rc_can_val + 4, payload, len);
+
+    if (!s_rc_can_main_sub) {
+        return;
+    }
+    struct os_mbuf *om = ble_hs_mbuf_from_flat(s_rc_can_val, s_rc_can_val_len);
+    if (om != NULL) {
+        if (ble_gatts_notify_custom(s_conn_handle, s_rc_can_main_handle,
+                                    om) != 0) {
+            os_mbuf_free_chain(om);
+        }
+    }
 }

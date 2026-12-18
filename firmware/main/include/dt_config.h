@@ -108,8 +108,13 @@
 // 0.7.21 / build 101：新增每秒 GPS 频率串口日志（GPS_HZ nmea/emit/target），
 //   用于区分「模块输出不足 / 固件节流 / BLE 丢帧」三种瓶颈。仅诊断日志，
 //   不改采样、SD 记录与 BLE 传输；出货可用 DT_GNSS_RATE_LOG=0 关掉。
-#define DT_FW_VERSION "0.7.21"
-#define DT_FW_BUILD 101
+// 0.7.22 / build 102：修复 GNSS 固件节流门限——旧代码用严格 50ms 周期，
+//   模块帧抖动到 49.x ms 就被丢弃，20 Hz 档实测 emit 只有 13-14 Hz；
+//   改为 20% 抖动容差后 emit≈nmea≈20 Hz。新增 RaceChrono DIY BLE 兼容
+//   （0x1FF8 服务，GPS 0x0003/0x0004 + CAN 0x0001/0x0002），与 NUS 并存，
+//   无订阅时零开销；GPS 数据复用同一帧，OBD 走标准 Mode01 应答帧。
+#define DT_FW_VERSION "0.7.22"
+#define DT_FW_BUILD 102
 #define DT_DEVICE_MODEL "DT-BOX-1"
 #define DT_BOARD_NAME "DriveTrack V4.6"
 

@@ -8,6 +8,7 @@ idf_component_register(
         "dt_imu.c"
         "dt_baro.c"
         "dt_can.c"
+        "dt_racechrono.c"
         "dt_store.c"
         "dt_session.c"
         "dt_power.c"

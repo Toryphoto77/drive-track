@@ -22,6 +22,7 @@
 
 #include "dt_ble.h"
 #include "dt_config.h"
+#include "dt_racechrono.h"
 #include "dt_session.h"
 #include "dt_types.h"
 
@@ -312,7 +313,14 @@ static int64_t sample_utc_ms(void)
 static void maybe_emit(void)
 {
     int64_t now = esp_timer_get_time();
-    if (now - s_last_emit_us < 1000000 / s_rate_hz) {
+    // v0.7.22：模块已由 UBX CFG-RATE 锁在 App 选定的目标频率，固件这一层
+    // 只做"模块异常快于目标"的兜底限速，不再是精确整形。给 20% 抖动容差：
+    // 旧代码用严格 period（20 Hz = 50 ms），模块帧到达抖动到 49.x ms 就被
+    // 丢弃，丢一帧后又要等下一个 50 ms 倍数才放行，实测 nmea 19-20 Hz 时
+    // emit 只剩 13-14 Hz。放宽到 40 ms 后，正常帧全部通过，emit≈nmea。
+    // 因为 emit 只在 GGA 到达时触发，放行上限仍等于模块输出频率，不会超频。
+    int64_t period_us = 1000000 / s_rate_hz;
+    if (now - s_last_emit_us < period_us - period_us / 5) {
         return;
     }
     s_last_emit_us = now;
@@ -359,6 +367,8 @@ static void maybe_emit(void)
     }
 #endif
     dt_session_on_gps(&s_sample);
+    // RaceChrono DIY：同一帧复用，内部无订阅时立即返回，不改采样与 SD。
+    dt_racechrono_on_gps(&s_sample);
 }
 
 static void handle_sentence(char *line)

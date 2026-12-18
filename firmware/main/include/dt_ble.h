@@ -21,3 +21,12 @@ void dt_ble_set_cmd_callback(dt_ble_cmd_cb_t cb);
 // 交给下面的回调，避免 base64 膨胀；其余情况按 JSON 文本命令处理。
 typedef void (*dt_ble_bin_cb_t)(const uint8_t *data, size_t len);
 void dt_ble_set_bin_callback(dt_ble_bin_cb_t cb);
+
+// ---- RaceChrono DIY 兼容（0x1FF8 独立 GATT 服务）----
+// 与 NUS 并存于同一个 BLE 连接，不占用/不改动 NUS 文本通道。
+// 只有对方订阅了对应特征时才真正 notify，未订阅时仅做一次布尔判断。
+void dt_ble_rc_notify_gps(const uint8_t *main20, const uint8_t *time3);
+void dt_ble_rc_notify_can(uint32_t packet_id, const uint8_t *payload,
+                          size_t len);
+bool dt_ble_rc_gps_subscribed(void);
+bool dt_ble_rc_can_subscribed(void);

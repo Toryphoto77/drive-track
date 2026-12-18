@@ -1,7 +1,16 @@
 {
   "channel": "stable",
-  "updatedAt": "2026-12-18T13:26:00Z",
+  "updatedAt": "2026-12-18T13:58:00Z",
   "releases": [
+    {
+      "version": "0.7.22",
+      "build": 102,
+      "model": "DT-BOX-1",
+      "url": "https://cdn.jsdelivr.net/gh/Toryphoto77/drive-track@main/firmware/bin/drivetrack-box-0.7.22.bin",
+      "sha256": "5439752a26936eba80d1ae530151c1a5f0f187c65e8277b07f8abeef2921b3e0",
+      "size": 769872,
+      "notes": "修复 GNSS 固件节流：20Hz 档旧门限 50ms 因帧抖动误丢约 30%（emit 仅 13-14Hz），改 20% 容差后 emit≈nmea≈20Hz，App 顶栏显示满血。新增 RaceChrono DIY BLE 兼容（0x1FF8：GPS 0x0003/0004 + CAN 0x0001/0002），与 NUS 并存、二选一使用，无订阅零开销；GPS 复用同一帧，OBD 走标准 Mode01 应答帧（V4.6 无 CAN 收发器，需换板启用）。保留 GPS_HZ 串口诊断日志。"
+    },
     {
       "version": "0.7.21",
       "build": 101,
