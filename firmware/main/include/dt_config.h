@@ -105,8 +105,11 @@
 // 0.7.20 / build 100：恢复 0.7.19 漏掉的 IMU 安装标定（imu-cal caps /
 //   命令 / NVS 矩阵存取），同时保留 0.7.19 的 BMI088 5 Hz 源头低通与
 //   颠簸自适应 gz 抑制；BLE OTA 空闲超时与 abort 一并保留。
-#define DT_FW_VERSION "0.7.20"
-#define DT_FW_BUILD 100
+// 0.7.21 / build 101：新增每秒 GPS 频率串口日志（GPS_HZ nmea/emit/target），
+//   用于区分「模块输出不足 / 固件节流 / BLE 丢帧」三种瓶颈。仅诊断日志，
+//   不改采样、SD 记录与 BLE 传输；出货可用 DT_GNSS_RATE_LOG=0 关掉。
+#define DT_FW_VERSION "0.7.21"
+#define DT_FW_BUILD 101
 #define DT_DEVICE_MODEL "DT-BOX-1"
 #define DT_BOARD_NAME "DriveTrack V4.6"
 
@@ -228,6 +231,13 @@
 // 传感器是否真的在出数。出货固件可以置 0 关掉。
 #define DT_SERIAL_TELEMETRY 1
 #define DT_SERIAL_TELEMETRY_MS 5000
+
+// 每秒打印一次真实 GPS 频率到串口，用于区分三种瓶颈：
+//   nmea = 模块吐给 ESP32 的 GGA 帧数/秒（判断 NEO-M9N 是否跑满）
+//   emit = 固件节流后真正上报会话的帧数/秒（判断固件是否丢帧）
+//   App 侧 hz 若明显低于 emit，则是 BLE 链路丢帧。
+// 只在插 USB 看串口排查时用；出货固件可置 0 关掉，不影响记录与传输。
+#define DT_GNSS_RATE_LOG 1
 
 // ---------------- 本地缓存 ----------------
 #define DT_STORE_MOUNT_POINT "/store"

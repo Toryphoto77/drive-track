@@ -35,6 +35,15 @@ static volatile int s_rate_hz = DT_GNSS_TARGET_HZ;
 static volatile int64_t s_last_nmea_us = 0;
 static int64_t s_watchdog_next_us = 0;
 
+// 频率诊断计数（只在 gnss_task 单任务内读写，无需加锁）：
+//   s_nmea_frames：模块实际吐出的 GGA 帧；s_emit_frames：节流后真正上报的帧。
+// 每秒由 gnss_task 打印并清零，插 USB 看串口即可定位瓶颈在模块/固件/BLE 哪一段。
+#if DT_GNSS_RATE_LOG
+static uint32_t s_nmea_frames;
+static uint32_t s_emit_frames;
+static int64_t s_rate_log_next_us;
+#endif
+
 // v1.8.5 test25：UBX-NAV-PVT 解析结果（gnss_task 写，handle_sentence 读）。
 // 只保留最近一帧；NMEA GGA 触发上报时把这些真值一并塞进 sample。
 static volatile bool s_ubx_has_acc;
@@ -307,6 +316,9 @@ static void maybe_emit(void)
         return;
     }
     s_last_emit_us = now;
+#if DT_GNSS_RATE_LOG
+    s_emit_frames++;
+#endif
     // v0.7.11：输出频率完全由用户在 App 里选择（10/20/25 Hz），固件不再
     // 自动降频。高频率下可见星数会少一些，这是模块处理余量的取舍，属于
     // 预期行为；赛道上用 25 Hz、日常想多看星可手动切 10 Hz。
@@ -394,6 +406,10 @@ static void handle_sentence(char *line)
 #endif
 
     if (field_ends_with(fields[0], "GGA") && count >= 10) {
+#if DT_GNSS_RATE_LOG
+        // 每个定位周期模块吐一条 GGA，这里计的就是模块真实输出帧数。
+        s_nmea_frames++;
+#endif
         int fix_quality = atoi(fields[6]);
         s_sample.fix = fix_quality > 0;
         // 卫星数优先用 UBX 的 numSV：GGA 的 sats 字段会被模块按输出
@@ -1045,6 +1061,30 @@ static void gnss_task(void *arg)
         diag_tick();
 #endif
         nmea_watchdog();
+#if DT_GNSS_RATE_LOG
+        // 每秒打印一次真实频率。放在读串口之前，模块完全无输出时也会打印 0，
+        // 便于区分「模块没吐」与「吐了但 BLE/App 没收到」。
+        {
+            int64_t now_us = esp_timer_get_time();
+            if (s_rate_log_next_us == 0) {
+                s_rate_log_next_us = now_us + 1000000;
+            } else if (now_us >= s_rate_log_next_us) {
+                // 用实际经过时长归一，防止任务偶发阻塞导致 Hz 虚高。
+                int64_t span_us = now_us - s_rate_log_next_us + 1000000;
+                uint32_t nmea_hz =
+                    (uint32_t)((uint64_t)s_nmea_frames * 1000000 / span_us);
+                uint32_t emit_hz =
+                    (uint32_t)((uint64_t)s_emit_frames * 1000000 / span_us);
+                ESP_LOGI(TAG,
+                         "GPS_HZ nmea=%u emit=%u target=%d fix=%d sats=%u",
+                         (unsigned)nmea_hz, (unsigned)emit_hz, s_rate_hz,
+                         s_sample.fix ? 1 : 0, (unsigned)s_sample.sats);
+                s_nmea_frames = 0;
+                s_emit_frames = 0;
+                s_rate_log_next_us = now_us + 1000000;
+            }
+        }
+#endif
         int got = uart_read_bytes(DT_GNSS_UART_PORT, chunk, sizeof(chunk),
                                  pdMS_TO_TICKS(200));
         for (int i = 0; i < got; i++) {

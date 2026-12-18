@@ -1,7 +1,16 @@
 {
   "channel": "stable",
-  "updatedAt": "2026-12-05T11:50:00Z",
+  "updatedAt": "2026-12-18T13:26:00Z",
   "releases": [
+    {
+      "version": "0.7.21",
+      "build": 101,
+      "model": "DT-BOX-1",
+      "url": "https://cdn.jsdelivr.net/gh/Toryphoto77/drive-track@main/firmware/bin/drivetrack-box-0.7.21.bin",
+      "sha256": "763dce58105f852d81b90b1c9be95bff65c3d79e253cb6db24a02fab7d719325",
+      "size": 767296,
+      "notes": "新增每秒 GPS 真实频率串口日志（GPS_HZ nmea/emit/target/fix/sats），插 USB 看串口即可区分模块输出不足 / 固件节流 / BLE 丢帧三种瓶颈。仅诊断日志，不改采样、SD 记录与 BLE 传输。"
+    },
     {
       "version": "0.7.20",
       "build": 100,
