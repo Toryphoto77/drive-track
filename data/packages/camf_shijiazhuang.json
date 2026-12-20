@@ -1,1 +1,24 @@
-ew0KICAiaWQiOiAiY2FtZl9zaGlqaWF6aHVhbmciLA0KICAibmFtZUNuIjogIuefs+WutuW6hOWbvemZheWNoeS4gei9pui1m+i9puWcuiIsDQogICJuYW1lRW4iOiAiIiwNCiAgInJlZ2lvbiI6ICLmsrPljJfnn7PlrrbluoQiLA0KICAidmVyc2lvbiI6IDIsDQogICJzb3VyY2UiOiAicGVuZGluZyIsDQogICJzb3VyY2VEZXRhaWwiOiAi5Lit5rG95pGp6IGU44CK5Zu96ZmF5rG96IGU5Y2h5LiB6L2m5aeU5ZGY5Lya5ZKM5Lit5rG95pGp6IGU6K6k6K+B55qE5Zu96ZmF44CB5Zu95YaF5Y2h5LiB6L2m6LWb6L2m5Zy65ZCN5Y2V44CL77yIMjAyNi0xMi0xOO+8iSDnrKwgOCDpobnvvIjlm73lhoXvvIwxNDM5IG3vvInvvJtodHRwczovL3d3dy5hdXRvc3BvcnRzLm9yZy5jbi9idWxsZXRpbi8yMDI2LzEyMTgvNzE5ODc5Lmh0bWzvvJvooaXlhYXlj4LmlbDmnaXoh6rlhazlvIDotYTmlpnvvIjmlrDpl7sgLyDnmb7np5EgLyDotZvkuovmiqXpgZPvvInvvIzpnZ7lrpjmlrnmtYvnu5jmlofku7bvvIzlvoXmoLgiLA0KICAidmVyaWZpY2F0aW9uIjogInBlbmRpbmciLA0KICAidmVyaWZpY2F0aW9uTm90ZSI6ICLlt7LlvZXlhaXkuK3msb3mkanogZTjgIrlm73pmYXmsb3ogZTljaHkuIHovablp5TlkZjkvJrlkozkuK3msb3mkanogZTorqTor4HnmoTlm73pmYXjgIHlm73lhoXljaHkuIHovabotZvovablnLrlkI3ljZXjgIvvvIgyMDI2LTEyLTE477yJ56ysIDgg6aG577ya5Zu95YaF6K6k6K+B77yM5a6Y5pa56LWb6YGT6ZW/5bqmIDE0MzkgbeOAguWumOaWueacquWFrOW8gOe7j+e6rOW6puS4reW/g+e6v++8m+i9ruW7k+W+heWunua1i++8iEFwcCDlu7rotZvlvZXliLbvvInmiJbljavmmJ/lvbHlg4/mj4/mkbnlkI7ooaXlhYXvvIzlvK/op5IgLyDliIbmrrUgLyDpvpnpl6jmnrblvoXmoLjjgILlhazlvIDotYTmlpnooaXlhYXvvJrlhajplb8gMTQzOSBt44CBMTYg5Liq5byv6YGT77yIOSDlj7MgNyDlt6bvvInjgIHpobrml7bpkojvvJtBaU0g5a6Y5pa55bqTIC8gaVJhcFBybyAvIFJhY2VDaHJvbm8g5Z2H5pyq5p+l5Yiw6K+l5Zy65Zyw6L2o6L+577yM5byv5pWw5LiO5pa55ZCR5b6F546w5Zy65qC45a+544CC5Lul5LiK5paH5a2X5Y+C5pWw5pyq5a6e5Zyw5aSN5qC477yb6L2u5buT5b6F5a6e6L2m5b2V5Yi277yM6LW357uI54K5IC8g5byv6KeSIC8g5YiG5q61IC8g6b6Z6Zeo5p625b6F5qC444CCIiwNCiAgImNlbnRlcmxpbmUiOiBbXSwNCiAgImxlbmd0aE0iOiAwLA0KICAicHVibGlzaGVkTGVuZ3RoTSI6IDE0MzksDQogICJjb3JuZXJzIjogW10sDQogICJjb3JuZXJTb3VyY2UiOiBudWxsLA0KICAic2VjdG9yUG9pbnRzIjogW10sDQogICJzZWN0b3JOb3RlIjogIuWIhuauteeCueW+heaguO+8muaaguaXoOS4reW/g+e6v+WHoOS9lSIsDQogICJnYW50cnkiOiBudWxsLA0KICAic3RhcnQiOiBudWxsLA0KICAiZmluaXNoIjogbnVsbCwNCiAgInN0YXJ0Tm90ZSI6ICIiLA0KICAidXNlck1vZGlmaWVkIjogZmFsc2UsDQogICJpc1VzZXJUcmFjayI6IGZhbHNlDQp9DQo=
+{
+  "id": "camf_shijiazhuang",
+  "nameCn": "石家庄国际卡丁车赛车场",
+  "nameEn": "",
+  "region": "河北石家庄",
+  "version": 2,
+  "source": "pending",
+  "sourceDetail": "中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18） 第 8 项（国内，1439 m）；https://www.autosports.org.cn/bulletin/2026/1218/719879.html；补充参数来自公开资料（新闻 / 百科 / 赛事报道），非官方测绘文件，待核",
+  "verification": "pending",
+  "verificationNote": "已录入中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18）第 8 项：国内认证，官方赛道长度 1439 m。官方未公开经纬度中心线；轮廓待实测（App 建赛录制）或卫星影像描摹后补充，弯角 / 分段 / 龙门架待核。公开资料补充：全长 1439 m、16 个弯道（9 右 7 左）、顺时针；AiM 官方库 / iRapPro / RaceChrono 均未查到该场地轨迹，弯数与方向待现场核对。以上文字参数未实地复核；轮廓待实车录制，起终点 / 弯角 / 分段 / 龙门架待核。",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": 1439,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": null,
+  "finish": null,
+  "startNote": "",
+  "userModified": false,
+  "isUserTrack": false
+}

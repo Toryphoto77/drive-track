@@ -1,1 +1,112 @@
-IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMwoiIiLnu5nku43ml6Dlh6DkvZXnmoTkuK3msb3mkanogZTorqTor4HljaHkuIHovablnLrlkI3lvZXlo7PljIXooaXlhYXlhazlvIDmloflrZflj4LmlbDjgIIKCuWPquihpeaWh+Wtl++8jOS4jee8lumAoOe7j+e6rOW6pu+8mmNlbnRlcmxpbmUg5LuN5Li656m644CBbGVuZ3RoTSDku43kuLogMOOAgQpzb3VyY2U9cGVuZGluZ+OAgXZlcmlmaWNhdGlvbj1wZW5kaW5n77yb5a6Y5pa56ZW/5bqm5LuN5pS+IHB1Ymxpc2hlZExlbmd0aE3jgIIK5YWs5byA6LWE5paZ77yI5paw6Ze7IC8g55m+56eRIC8g6LWb5LqL5oql6YGT77yJ5LiO5Lit5rG95pGp6IGU5ZCN5Y2V5YiG5Yir5qCH5rOo77yMCuacque7j+WunuWcsOaguOWunueahOS4gOW+i+WGmeOAjOW+heaguOOAjeOAggoK55So5rOV77yacHl0aG9uMyB0b29scy9lbnJpY2hfY2FtZl9zaGVsbF9kZXRhaWxzLnB5CiIiIgpmcm9tIF9fZnV0dXJlX18gaW1wb3J0IGFubm90YXRpb25zCgppbXBvcnQgZGF0ZXRpbWUKaW1wb3J0IGpzb24KZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCgpST09UID0gUGF0aChfX2ZpbGVfXykucmVzb2x2ZSgpLnBhcmVudHNbMV0KUEtHX0RJUiA9IFJPT1QgLyAiZGF0YSIgLyAicGFja2FnZXMiCk1BTklGRVNUID0gUk9PVCAvICJkYXRhIiAvICJ0cmFja3MtbWFuaWZlc3QuanNvbiIKCkRFVEFJTFMgPSB7CiAgICAiY2FtZl9iZWlqaW5nX3dlbnl1aGUiOiAoCiAgICAgICAgIuWFrOW8gOi1hOaWmeihpeWFhe+8muWFqOmVvyAxMTY2IG3jgIExOCDkuKrlvK/pgZPvvIg3IOW3piAxMSDlj7PvvInvvJsyMDI1IOW5tCBGSUEg6KeE5YiZ5pS56Z2p5ZCO5Lqa5rSy6aaW5LiqICIKICAgICAgICAiRklBIEthcnRpbmcgMUEg57qn6K6k6K+B5Y2h5LiB6L2m5Zy677yb5YWs5LyX5Zyw5Z2A5YyX5Lqs5biC5pyd6Ziz5Yy65a2Z5rKz5Lmh5p2l5bm/6JCl5YyX6LevIDkg5Y+36Zmi44CCIgogICAgICAgICIyMDI2LTEyIOWNq+aYn+W9seWDj+aYvuekuuaWsOWcuuWcsOW3suW7uuaIkO+8jOWwmuacquWunuWcsOmHh+mbhuWdkOagh++8jOacrOWMheS4jeWhq+i1t+e7iOeCueOAgiIKICAgICksCiAgICAiY2FtZl90aWFuamluX2ppc3V4aW5nY2hlbmciOiAoCiAgICAgICAgIuWFrOW8gOi1hOaWmeihpeWFhe+8iENLQyDkuK3lm73ljaHkuIHovabplKbmoIfotZvmiqXpgZPvvInvvJrlhajplb/nuqYgMTEwMeKAkzExMDIgbeOAgTE4IOS4quW8r+mBk+OAgemhuuaXtumSiO+8jCIKICAgICAgICAi5pyA5aSn6auY5beu57qmIDEuMSBt77ybUmFjZUNocm9ubyDotZvpgZPlupPlj6bmnInjgIzlpKnmtKXmnoHpgJ/mmJ/ovrDjgI3mnaHnm67vvIgyMDI2LTExIOWunua1iyBHUFPvvInvvIwiCiAgICAgICAgIuWQjeensOS4juacrOWQjeWNleOAjOaegemAn+aYn+WfjuOAjeeUqOWtl+S4jeWQjO+8jOS4lOaXoOWFrOW8gOWHoOS9leWvvOWHuu+8jOW+heaguOOAgiIKICAgICksCiAgICAiY2FtZl9ndWFuZ3pob3VfY29uZ2h1YSI6ICgKICAgICAgICAi5YWs5byA6LWE5paZ6KGl5YWF77yI55m+5bqm55m+56eR6K+N5p2hIDY0MjQyMDQy77yJ77ya5YWo6ZW/IDExNTYuMDQxIG3jgIExNSDkuKrlvK/pgZPvvIgxMCDlj7MgNSDlt6bvvInjgIEiCiAgICAgICAgIui3r+mdouWuvSA44oCTMTAuODUgbeOAgeacgOWkp+ebtOmBk+e6piAxNTDigJMxNzAgbe+8m1JhY2VDaHJvbm8g6LWb6YGT5bqT5pyJ44CM5bm/5bee5LuO5YyW5Zu96ZmF6LWb6L2m5Zy644CN5p2h55uuIgogICAgICAgICLvvIgyMDI2LTExIOWunua1iyBHUFPvvInvvIzml6DlhazlvIDlh6DkvZXlr7zlh7rjgIIiCiAgICApLAogICAgImNhbWZfdGFpY2FuZ19qaXN1eGluZ2NoZW4iOiAoCiAgICAgICAgIuWFrOW8gOi1hOaWmeihpeWFhe+8mumZpOS4reaxveaRqeiBlOWQjeWNlSAxMjAwIG0g5aSW77yM5pyq5p+l5Yiw5byv5pWwIC8g5pa55ZCRIC8g5a695bqm55qE5p2D5aiB5paH5a2X6K6w5b2V77ybIgogICAgICAgICJSYWNlQ2hyb25vIOacieOAjOWkquS7k+aegemAn+aYn+i+sOOAjeadoeebru+8iDIwMjYtMTEg5a6e5rWLIEdQU++8ie+8jEFpTSDlrpjmlrnlupPkuI4gaVJhcFBybyDlnYfml6Dor6XlnLrlnLDvvIwiCiAgICAgICAgIuS4lOaXoOWFrOW8gOWHoOS9leWvvOWHuuOAgiIKICAgICksCiAgICAiY2FtZl9zaGlqaWF6aHVhbmciOiAoCiAgICAgICAgIuWFrOW8gOi1hOaWmeihpeWFhe+8muWFqOmVvyAxNDM5IG3jgIExNiDkuKrlvK/pgZPvvIg5IOWPsyA3IOW3pu+8ieOAgemhuuaXtumSiO+8myIKICAgICAgICAiQWlNIOWumOaWueW6kyAvIGlSYXBQcm8gLyBSYWNlQ2hyb25vIOWdh+acquafpeWIsOivpeWcuuWcsOi9qOi/ue+8jOW8r+aVsOS4juaWueWQkeW+heeOsOWcuuaguOWvueOAgiIKICAgICksCiAgICAiY2FtZl9odWJlaV9qaW5nemhvdSI6ICgKICAgICAgICAi5YWs5byA6LWE5paZ6KGl5YWF77ya5YWo6ZW/IDk2NiBt77ybUmFjZUNocm9ubyDotZvpgZPlupPmnInjgIzojYblt57lm73pmYXotZvovablnLrjgI3mnaHnm67vvIgyMDI2LTExIOWunua1iyBHUFPvvInvvIwiCiAgICAgICAgIuaXoOWFrOW8gOWHoOS9leWvvOWHuu+8m+W8r+aVsCAvIOaWueWQkeW+heeOsOWcuuaguOWvueOAgiIKICAgICksCiAgICAiY2FtZl9odWJlaV94aWFvZ2FuIjogKAogICAgICAgICLlhazlvIDotYTmlpnooaXlhYXvvJrlhajplb8gMTIyNCBt44CBMTcg5Liq5byv6YGT77yb6K+l5Zy65L2/55SoIE1ZTEFQUyBYMiDorqHml7bns7vnu5/vvIzkvYblhbbotZvpgZPmlofku7bkuI3lhazlvIDvvJsiCiAgICAgICAgIkFpTSAvIGlSYXBQcm8gLyBSYWNlQ2hyb25vIOWdh+aXoOivpeWcuuWcsOi9qOi/ue+8jOW8r+aVsCAvIOaWueWQkeW+heeOsOWcuuaguOWvueOAgiIKICAgICksCiAgICAiY2FtZl9jaG9uZ3FpbmdfY2hhbmdqaWEiOiAoCiAgICAgICAgIuWFrOW8gOi1hOaWmeihpeWFhe+8muWFqOmVvyAxMTE4IG3vvJtBaU0g5a6Y5pa55bqTIC8gaVJhcFBybyAvIFJhY2VDaHJvbm8g5Z2H5pyq5p+l5Yiw6K+l5Zy65Zyw6L2o6L+577yMIgogICAgICAgICLlvK/mlbAgLyDmlrnlkJEgLyDor6bnu4blnLDlnYDlvoXnjrDlnLrmoLjlr7njgIIiCiAgICApLAp9CgoKZGVmIG1haW4oKSAtPiBpbnQ6CiAgICBtYW5pZmVzdCA9IGpzb24ubG9hZHMoTUFOSUZFU1QucmVhZF90ZXh0KGVuY29kaW5nPSJ1dGYtOCIpKQogICAgYnlfaWQgPSB7cFsiaWQiXTogcCBmb3IgcCBpbiBtYW5pZmVzdFsicGFja2FnZXMiXX0KICAgIGNoYW5nZWQgPSAwCiAgICBmb3IgcGlkLCBkZXRhaWwgaW4gREVUQUlMUy5pdGVtcygpOgogICAgICAgIHBhdGggPSBQS0dfRElSIC8gZiJ7cGlkfS5qc29uIgogICAgICAgIGlmIG5vdCBwYXRoLmV4aXN0cygpOgogICAgICAgICAgICBwcmludChmIm1pc3Npbmcge3BpZH0sIHNraXAiKQogICAgICAgICAgICBjb250aW51ZQogICAgICAgIHBrZyA9IGpzb24ubG9hZHMocGF0aC5yZWFkX3RleHQoZW5jb2Rpbmc9InV0Zi04IikpCiAgICAgICAgaWYgIuWFrOW8gOi1hOaWmeihpeWFhSIgaW4gKHBrZy5nZXQoInZlcmlmaWNhdGlvbk5vdGUiKSBvciAiIik6CiAgICAgICAgICAgIGNvbnRpbnVlCiAgICAgICAgIyDlj6rooaXmloflrZfvvIzlh6DkvZUgLyDplb/luqYgLyDmnaXmupDmoIflv5fkuIDlvovkuI3liqgKICAgICAgICBhc3NlcnQgbm90IHBrZy5nZXQoImNlbnRlcmxpbmUiKSwgZiJ7cGlkfSBoYXMgY2VudGVybGluZSwgcmVmdXNlIHRvIHRvdWNoIgogICAgICAgIGFzc2VydCBpbnQocGtnLmdldCgibGVuZ3RoTSIpIG9yIDApID09IDAsIGYie3BpZH0gaGFzIGxlbmd0aE0sIHJlZnVzZSB0byB0b3VjaCIKICAgICAgICBwa2dbInZlcnNpb24iXSA9IGludChwa2cuZ2V0KCJ2ZXJzaW9uIikgb3IgMSkgKyAxCiAgICAgICAgcGtnWyJzb3VyY2VEZXRhaWwiXSA9ICgKICAgICAgICAgICAgKHBrZy5nZXQoInNvdXJjZURldGFpbCIpIG9yICIiKQogICAgICAgICAgICArICLvvJvooaXlhYXlj4LmlbDmnaXoh6rlhazlvIDotYTmlpnvvIjmlrDpl7sgLyDnmb7np5EgLyDotZvkuovmiqXpgZPvvInvvIzpnZ7lrpjmlrnmtYvnu5jmlofku7bvvIzlvoXmoLgiCiAgICAgICAgKQogICAgICAgIHBrZ1sidmVyaWZpY2F0aW9uTm90ZSJdID0gKAogICAgICAgICAgICAocGtnLmdldCgidmVyaWZpY2F0aW9uTm90ZSIpIG9yICIiKS5yc3RyaXAoIuOAgiIpCiAgICAgICAgICAgICsgIuOAgiIKICAgICAgICAgICAgKyBkZXRhaWwKICAgICAgICAgICAgKyAi5Lul5LiK5paH5a2X5Y+C5pWw5pyq5a6e5Zyw5aSN5qC477yb6L2u5buT5b6F5a6e6L2m5b2V5Yi277yM6LW357uI54K5IC8g5byv6KeSIC8g5YiG5q61IC8g6b6Z6Zeo5p625b6F5qC444CCIgogICAgICAgICkKICAgICAgICBwYXRoLndyaXRlX3RleHQoanNvbi5kdW1wcyhwa2csIGVuc3VyZV9hc2NpaT1GYWxzZSwgaW5kZW50PTIpICsgIlxuIiwgZW5jb2Rpbmc9InV0Zi04IikKICAgICAgICBlbnRyeSA9IGJ5X2lkLmdldChwaWQpCiAgICAgICAgaWYgZW50cnkgaXMgbm90IE5vbmU6CiAgICAgICAgICAgIGVudHJ5WyJ2ZXJzaW9uIl0gPSBwa2dbInZlcnNpb24iXQogICAgICAgIGNoYW5nZWQgKz0gMQogICAgICAgIHByaW50KGYiZW5yaWNoZWQge3BpZH0gLT4ge3BrZ1snbmFtZUNuJ119ICh2e3BrZ1sndmVyc2lvbiddfSkiKQoKICAgIGlmIGNoYW5nZWQ6CiAgICAgICAgdmVyID0gbWFuaWZlc3QuZ2V0KCJkYXRhVmVyc2lvbiIsICJWMS41LjEyIikKICAgICAgICB0cnk6CiAgICAgICAgICAgIG1ham9yLCBtaW5vciwgcGF0Y2ggPSB2ZXIubHN0cmlwKCJWIikuc3BsaXQoIi4iKQogICAgICAgICAgICBtYW5pZmVzdFsiZGF0YVZlcnNpb24iXSA9IGYiVnttYWpvcn0ue21pbm9yfS57aW50KHBhdGNoKSArIDF9IgogICAgICAgIGV4Y2VwdCBFeGNlcHRpb246CiAgICAgICAgICAgIG1hbmlmZXN0WyJkYXRhVmVyc2lvbiJdID0gIlYxLjUuMTMiCiAgICAgICAgbm93ID0gZGF0ZXRpbWUuZGF0ZXRpbWUubm93KGRhdGV0aW1lLnRpbWV6b25lKGRhdGV0aW1lLnRpbWVkZWx0YShob3Vycz04KSkpCiAgICAgICAgbWFuaWZlc3RbInVwZGF0ZWRBdCJdID0gbm93LnJlcGxhY2UobWljcm9zZWNvbmQ9MCkuaXNvZm9ybWF0KCkKICAgICAgICBNQU5JRkVTVC53cml0ZV90ZXh0KAogICAgICAgICAgICBqc29uLmR1bXBzKG1hbmlmZXN0LCBlbnN1cmVfYXNjaWk9RmFsc2UsIGluZGVudD0yKSArICJcbiIsIGVuY29kaW5nPSJ1dGYtOCIKICAgICAgICApCiAgICAgICAgcHJpbnQoZiJtYW5pZmVzdCAtPiB7bWFuaWZlc3RbJ2RhdGFWZXJzaW9uJ119IEAge21hbmlmZXN0Wyd1cGRhdGVkQXQnXX0gKHtsZW4obWFuaWZlc3RbJ3BhY2thZ2VzJ10pfSBwYWNrYWdlcykiKQogICAgcHJpbnQoZiJkb25lLCBjaGFuZ2VkPXtjaGFuZ2VkfSIpCiAgICByZXR1cm4gMAoKCmlmIF9fbmFtZV9fID09ICJfX21haW5fXyI6CiAgICByYWlzZSBTeXN0ZW1FeGl0KG1haW4oKSkK
+#!/usr/bin/env python3
+"""给仍无几何的中汽摩联认证卡丁车场名录壳包补充公开文字参数。
+
+只补文字，不编造经纬度：centerline 仍为空、lengthM 仍为 0、
+source=pending、verification=pending；官方长度仍放 publishedLengthM。
+公开资料（新闻 / 百科 / 赛事报道）与中汽摩联名单分别标注，
+未经实地核实的一律写「待核」。
+
+用法：python3 tools/enrich_camf_shell_details.py
+"""
+from __future__ import annotations
+
+import datetime
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PKG_DIR = ROOT / "data" / "packages"
+MANIFEST = ROOT / "data" / "tracks-manifest.json"
+
+DETAILS = {
+    "camf_beijing_wenyuhe": (
+        "公开资料补充：全长 1166 m、18 个弯道（7 左 11 右）；2025 年 FIA 规则改革后亚洲首个 "
+        "FIA Karting 1A 级认证卡丁车场；公众地址北京市朝阳区孙河乡来广营北路 9 号院。"
+        "2026-12 卫星影像显示新场地已建成，尚未实地采集坐标，本包不填起终点。"
+    ),
+    "camf_tianjin_jisuxingcheng": (
+        "公开资料补充（CKC 中国卡丁车锦标赛报道）：全长约 1101–1102 m、18 个弯道、顺时针，"
+        "最大高差约 1.1 m；RaceChrono 赛道库另有「天津极速星辰」条目（2026-11 实测 GPS），"
+        "名称与本名单「极速星城」用字不同，且无公开几何导出，待核。"
+    ),
+    "camf_guangzhou_conghua": (
+        "公开资料补充（百度百科词条 64242042）：全长 1156.041 m、15 个弯道（10 右 5 左）、"
+        "路面宽 8–10.85 m、最大直道约 150–170 m；RaceChrono 赛道库有「广州从化国际赛车场」条目"
+        "（2026-11 实测 GPS），无公开几何导出。"
+    ),
+    "camf_taicang_jisuxingchen": (
+        "公开资料补充：除中汽摩联名单 1200 m 外，未查到弯数 / 方向 / 宽度的权威文字记录；"
+        "RaceChrono 有「太仓极速星辰」条目（2026-11 实测 GPS），AiM 官方库与 iRapPro 均无该场地，"
+        "且无公开几何导出。"
+    ),
+    "camf_shijiazhuang": (
+        "公开资料补充：全长 1439 m、16 个弯道（9 右 7 左）、顺时针；"
+        "AiM 官方库 / iRapPro / RaceChrono 均未查到该场地轨迹，弯数与方向待现场核对。"
+    ),
+    "camf_hubei_jingzhou": (
+        "公开资料补充：全长 966 m；RaceChrono 赛道库有「荆州国际赛车场」条目（2026-11 实测 GPS），"
+        "无公开几何导出；弯数 / 方向待现场核对。"
+    ),
+    "camf_hubei_xiaogan": (
+        "公开资料补充：全长 1224 m、17 个弯道；该场使用 MYLAPS X2 计时系统，但其赛道文件不公开；"
+        "AiM / iRapPro / RaceChrono 均无该场地轨迹，弯数 / 方向待现场核对。"
+    ),
+    "camf_chongqing_changjia": (
+        "公开资料补充：全长 1118 m；AiM 官方库 / iRapPro / RaceChrono 均未查到该场地轨迹，"
+        "弯数 / 方向 / 详细地址待现场核对。"
+    ),
+}
+
+
+def main() -> int:
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    by_id = {p["id"]: p for p in manifest["packages"]}
+    changed = 0
+    for pid, detail in DETAILS.items():
+        path = PKG_DIR / f"{pid}.json"
+        if not path.exists():
+            print(f"missing {pid}, skip")
+            continue
+        pkg = json.loads(path.read_text(encoding="utf-8"))
+        if "公开资料补充" in (pkg.get("verificationNote") or ""):
+            continue
+        # 只补文字，几何 / 长度 / 来源标志一律不动
+        assert not pkg.get("centerline"), f"{pid} has centerline, refuse to touch"
+        assert int(pkg.get("lengthM") or 0) == 0, f"{pid} has lengthM, refuse to touch"
+        pkg["version"] = int(pkg.get("version") or 1) + 1
+        pkg["sourceDetail"] = (
+            (pkg.get("sourceDetail") or "")
+            + "；补充参数来自公开资料（新闻 / 百科 / 赛事报道），非官方测绘文件，待核"
+        )
+        pkg["verificationNote"] = (
+            (pkg.get("verificationNote") or "").rstrip("。")
+            + "。"
+            + detail
+            + "以上文字参数未实地复核；轮廓待实车录制，起终点 / 弯角 / 分段 / 龙门架待核。"
+        )
+        path.write_text(json.dumps(pkg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        entry = by_id.get(pid)
+        if entry is not None:
+            entry["version"] = pkg["version"]
+        changed += 1
+        print(f"enriched {pid} -> {pkg['nameCn']} (v{pkg['version']})")
+
+    if changed:
+        ver = manifest.get("dataVersion", "V1.5.12")
+        try:
+            major, minor, patch = ver.lstrip("V").split(".")
+            manifest["dataVersion"] = f"V{major}.{minor}.{int(patch) + 1}"
+        except Exception:
+            manifest["dataVersion"] = "V1.5.13"
+        now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
+        manifest["updatedAt"] = now.replace(microsecond=0).isoformat()
+        MANIFEST.write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        print(f"manifest -> {manifest['dataVersion']} @ {manifest['updatedAt']} ({len(manifest['packages'])} packages)")
+    print(f"done, changed={changed}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,1 +1,24 @@
-ew0KICAiaWQiOiAiY2FtZl9jaG9uZ3FpbmdfY2hhbmdqaWEiLA0KICAibmFtZUNuIjogIumHjeW6humVv+WYieWbvemZheWNoeS4gei9puWcuiIsDQogICJuYW1lRW4iOiAiIiwNCiAgInJlZ2lvbiI6ICLph43luoYiLA0KICAidmVyc2lvbiI6IDIsDQogICJzb3VyY2UiOiAicGVuZGluZyIsDQogICJzb3VyY2VEZXRhaWwiOiAi5Lit5rG95pGp6IGU44CK5Zu96ZmF5rG96IGU5Y2h5LiB6L2m5aeU5ZGY5Lya5ZKM5Lit5rG95pGp6IGU6K6k6K+B55qE5Zu96ZmF44CB5Zu95YaF5Y2h5LiB6L2m6LWb6L2m5Zy65ZCN5Y2V44CL77yIMjAyNi0xMi0xOO+8iSDnrKwgMTMg6aG577yI5Zu95YaF77yMMTExOCBt77yJ77ybaHR0cHM6Ly93d3cuYXV0b3Nwb3J0cy5vcmcuY24vYnVsbGV0aW4vMjAyNi8xMjE4LzcxOTg3OS5odG1s77yb6KGl5YWF5Y+C5pWw5p2l6Ieq5YWs5byA6LWE5paZ77yI5paw6Ze7IC8g55m+56eRIC8g6LWb5LqL5oql6YGT77yJ77yM6Z2e5a6Y5pa55rWL57uY5paH5Lu277yM5b6F5qC4IiwNCiAgInZlcmlmaWNhdGlvbiI6ICJwZW5kaW5nIiwNCiAgInZlcmlmaWNhdGlvbk5vdGUiOiAi5bey5b2V5YWl5Lit5rG95pGp6IGU44CK5Zu96ZmF5rG96IGU5Y2h5LiB6L2m5aeU5ZGY5Lya5ZKM5Lit5rG95pGp6IGU6K6k6K+B55qE5Zu96ZmF44CB5Zu95YaF5Y2h5LiB6L2m6LWb6L2m5Zy65ZCN5Y2V44CL77yIMjAyNi0xMi0xOO+8ieesrCAxMyDpobnvvJrlm73lhoXorqTor4HvvIzlrpjmlrnotZvpgZPplb/luqYgMTExOCBt44CC5a6Y5pa55pyq5YWs5byA57uP57qs5bqm5Lit5b+D57q/77yb6L2u5buT5b6F5a6e5rWL77yIQXBwIOW7uui1m+W9leWItu+8ieaIluWNq+aYn+W9seWDj+aPj+aRueWQjuihpeWFhe+8jOW8r+inkiAvIOWIhuautSAvIOm+memXqOaetuW+heaguOOAguWFrOW8gOi1hOaWmeihpeWFhe+8muWFqOmVvyAxMTE4IG3vvJtBaU0g5a6Y5pa55bqTIC8gaVJhcFBybyAvIFJhY2VDaHJvbm8g5Z2H5pyq5p+l5Yiw6K+l5Zy65Zyw6L2o6L+577yM5byv5pWwIC8g5pa55ZCRIC8g6K+m57uG5Zyw5Z2A5b6F546w5Zy65qC45a+544CC5Lul5LiK5paH5a2X5Y+C5pWw5pyq5a6e5Zyw5aSN5qC477yb6L2u5buT5b6F5a6e6L2m5b2V5Yi277yM6LW357uI54K5IC8g5byv6KeSIC8g5YiG5q61IC8g6b6Z6Zeo5p625b6F5qC444CCIiwNCiAgImNlbnRlcmxpbmUiOiBbXSwNCiAgImxlbmd0aE0iOiAwLA0KICAicHVibGlzaGVkTGVuZ3RoTSI6IDExMTgsDQogICJjb3JuZXJzIjogW10sDQogICJjb3JuZXJTb3VyY2UiOiBudWxsLA0KICAic2VjdG9yUG9pbnRzIjogW10sDQogICJzZWN0b3JOb3RlIjogIuWIhuauteeCueW+heaguO+8muaaguaXoOS4reW/g+e6v+WHoOS9lSIsDQogICJnYW50cnkiOiBudWxsLA0KICAic3RhcnQiOiBudWxsLA0KICAiZmluaXNoIjogbnVsbCwNCiAgInN0YXJ0Tm90ZSI6ICIiLA0KICAidXNlck1vZGlmaWVkIjogZmFsc2UsDQogICJpc1VzZXJUcmFjayI6IGZhbHNlDQp9DQo=
+{
+  "id": "camf_chongqing_changjia",
+  "nameCn": "重庆长嘉国际卡丁车场",
+  "nameEn": "",
+  "region": "重庆",
+  "version": 2,
+  "source": "pending",
+  "sourceDetail": "中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18） 第 13 项（国内，1118 m）；https://www.autosports.org.cn/bulletin/2026/1218/719879.html；补充参数来自公开资料（新闻 / 百科 / 赛事报道），非官方测绘文件，待核",
+  "verification": "pending",
+  "verificationNote": "已录入中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18）第 13 项：国内认证，官方赛道长度 1118 m。官方未公开经纬度中心线；轮廓待实测（App 建赛录制）或卫星影像描摹后补充，弯角 / 分段 / 龙门架待核。公开资料补充：全长 1118 m；AiM 官方库 / iRapPro / RaceChrono 均未查到该场地轨迹，弯数 / 方向 / 详细地址待现场核对。以上文字参数未实地复核；轮廓待实车录制，起终点 / 弯角 / 分段 / 龙门架待核。",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": 1118,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": null,
+  "finish": null,
+  "startNote": "",
+  "userModified": false,
+  "isUserTrack": false
+}

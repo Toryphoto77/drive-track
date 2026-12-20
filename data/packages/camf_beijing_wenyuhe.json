@@ -1,1 +1,24 @@
-ew0KICAiaWQiOiAiY2FtZl9iZWlqaW5nX3dlbnl1aGUiLA0KICAibmFtZUNuIjogIuWMl+S6rOa4qeamhuays+WbvemZheWNoeS4gei9puWcuiIsDQogICJuYW1lRW4iOiAiIiwNCiAgInJlZ2lvbiI6ICLljJfkuqwiLA0KICAidmVyc2lvbiI6IDIsDQogICJzb3VyY2UiOiAicGVuZGluZyIsDQogICJzb3VyY2VEZXRhaWwiOiAi5Lit5rG95pGp6IGU44CK5Zu96ZmF5rG96IGU5Y2h5LiB6L2m5aeU5ZGY5Lya5ZKM5Lit5rG95pGp6IGU6K6k6K+B55qE5Zu96ZmF44CB5Zu95YaF5Y2h5LiB6L2m6LWb6L2m5Zy65ZCN5Y2V44CL77yIMjAyNi0xMi0xOO+8iSDnrKwgMyDpobnvvIjlm73pmYXvvIwxMTY2IG3vvInvvJtodHRwczovL3d3dy5hdXRvc3BvcnRzLm9yZy5jbi9idWxsZXRpbi8yMDI2LzEyMTgvNzE5ODc5Lmh0bWzvvJvooaXlhYXlj4LmlbDmnaXoh6rlhazlvIDotYTmlpnvvIjmlrDpl7sgLyDnmb7np5EgLyDotZvkuovmiqXpgZPvvInvvIzpnZ7lrpjmlrnmtYvnu5jmlofku7bvvIzlvoXmoLgiLA0KICAidmVyaWZpY2F0aW9uIjogInBlbmRpbmciLA0KICAidmVyaWZpY2F0aW9uTm90ZSI6ICLlt7LlvZXlhaXkuK3msb3mkanogZTjgIrlm73pmYXmsb3ogZTljaHkuIHovablp5TlkZjkvJrlkozkuK3msb3mkanogZTorqTor4HnmoTlm73pmYXjgIHlm73lhoXljaHkuIHovabotZvovablnLrlkI3ljZXjgIvvvIgyMDI2LTEyLTE477yJ56ysIDMg6aG577ya5Zu96ZmF6K6k6K+B77yM5a6Y5pa56LWb6YGT6ZW/5bqmIDExNjYgbeOAguWumOaWueacquWFrOW8gOe7j+e6rOW6puS4reW/g+e6v++8m+i9ruW7k+W+heWunua1i++8iEFwcCDlu7rotZvlvZXliLbvvInmiJbljavmmJ/lvbHlg4/mj4/mkbnlkI7ooaXlhYXvvIzlvK/op5IgLyDliIbmrrUgLyDpvpnpl6jmnrblvoXmoLjjgILlhazlvIDotYTmlpnooaXlhYXvvJrlhajplb8gMTE2NiBt44CBMTgg5Liq5byv6YGT77yINyDlt6YgMTEg5Y+z77yJ77ybMjAyNSDlubQgRklBIOinhOWImeaUuemdqeWQjuS6mua0summluS4qiBGSUEgS2FydGluZyAxQSDnuqforqTor4HljaHkuIHovablnLrvvJvlhazkvJflnLDlnYDljJfkuqzluILmnJ3pmLPljLrlrZnmsrPkuaHmnaXlub/okKXljJfot68gOSDlj7fpmaLjgIIyMDI2LTEyIOWNq+aYn+W9seWDj+aYvuekuuaWsOWcuuWcsOW3suW7uuaIkO+8jOWwmuacquWunuWcsOmHh+mbhuWdkOagh++8jOacrOWMheS4jeWhq+i1t+e7iOeCueOAguS7peS4iuaWh+Wtl+WPguaVsOacquWunuWcsOWkjeaguO+8m+i9ruW7k+W+heWunui9puW9leWItu+8jOi1t+e7iOeCuSAvIOW8r+inkiAvIOWIhuautSAvIOm+memXqOaetuW+heaguOOAgiIsDQogICJjZW50ZXJsaW5lIjogW10sDQogICJsZW5ndGhNIjogMCwNCiAgInB1Ymxpc2hlZExlbmd0aE0iOiAxMTY2LA0KICAiY29ybmVycyI6IFtdLA0KICAiY29ybmVyU291cmNlIjogbnVsbCwNCiAgInNlY3RvclBvaW50cyI6IFtdLA0KICAic2VjdG9yTm90ZSI6ICLliIbmrrXngrnlvoXmoLjvvJrmmoLml6DkuK3lv4Pnur/lh6DkvZUiLA0KICAiZ2FudHJ5IjogbnVsbCwNCiAgInN0YXJ0IjogbnVsbCwNCiAgImZpbmlzaCI6IG51bGwsDQogICJzdGFydE5vdGUiOiAiIiwNCiAgInVzZXJNb2RpZmllZCI6IGZhbHNlLA0KICAiaXNVc2VyVHJhY2siOiBmYWxzZQ0KfQ0K
+{
+  "id": "camf_beijing_wenyuhe",
+  "nameCn": "北京温榆河国际卡丁车场",
+  "nameEn": "",
+  "region": "北京",
+  "version": 2,
+  "source": "pending",
+  "sourceDetail": "中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18） 第 3 项（国际，1166 m）；https://www.autosports.org.cn/bulletin/2026/1218/719879.html；补充参数来自公开资料（新闻 / 百科 / 赛事报道），非官方测绘文件，待核",
+  "verification": "pending",
+  "verificationNote": "已录入中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18）第 3 项：国际认证，官方赛道长度 1166 m。官方未公开经纬度中心线；轮廓待实测（App 建赛录制）或卫星影像描摹后补充，弯角 / 分段 / 龙门架待核。公开资料补充：全长 1166 m、18 个弯道（7 左 11 右）；2025 年 FIA 规则改革后亚洲首个 FIA Karting 1A 级认证卡丁车场；公众地址北京市朝阳区孙河乡来广营北路 9 号院。2026-12 卫星影像显示新场地已建成，尚未实地采集坐标，本包不填起终点。以上文字参数未实地复核；轮廓待实车录制，起终点 / 弯角 / 分段 / 龙门架待核。",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": 1166,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": null,
+  "finish": null,
+  "startNote": "",
+  "userModified": false,
+  "isUserTrack": false
+}

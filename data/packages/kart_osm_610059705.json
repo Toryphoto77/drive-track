@@ -1,1 +1,752 @@
-ew0KICAiaWQiOiAia2FydF9vc21fNjEwMDU5NzA1IiwNCiAgIm5hbWVDbiI6ICLkuInmsLTmo67mnpfotZvovablnLoiLA0KICAibmFtZUVuIjogIlNhbnNodWkgRm9yZXN0IEthcnRpbmcgQ2lyY3VpdCIsDQogICJyZWdpb24iOiAi5bm/5Lic5L2b5bGxIiwNCiAgInZlcnNpb24iOiAzLA0KICAic291cmNlIjogImNvbW11bml0eSIsDQogICJzb3VyY2VEZXRhaWwiOiAiR1BTIOWunua1i+S4reW/g+e6v++8mkFpTSBSYWNlIFN0dWRpbyAzIOWumOaWuSBHUFMg6LWb6YGT5bqT44CMU2Fuc2h1aS5rbWLjgI3vvIhodHRwczovL3d3dy5haW0tc3BvcnRsaW5lLmNvbS9haW0tc29mdHdhcmUtYmV0YXMvU29mdHdhcmUvQXBwbGljYXRpb25zL0dQU01hbmFnZXIvcmVsZWFzZS9leHBvcnRfcnMzX3RyYWNrcy56d2TvvInvvJvljp8gT1NNIOi9ruW7k++8iDEzIOeCue+8jOiuoeeulyA3NzAgbe+8ieW3suabv+aNou+8m+WumOaWueWQjeensOS4juWumOaWuemVv+W6puadpeiHquS4reaxveaRqeiBlOOAiuWbvemZheaxveiBlOWNoeS4gei9puWnlOWRmOS8muWSjOS4reaxveaRqeiBlOiupOivgeeahOWbvemZheOAgeWbveWGheWNoeS4gei9pui1m+i9puWcuuWQjeWNleOAi++8iDIwMjYtMTItMTjvvIkg56ysIDE0IOmhue+8iOWbveWGhe+8jDExMDggbe+8ie+8m0FpTSDorqHml7borr7lpIfljoLllYbnu7TmiqTnmoTotZvpgZPlupPvvIzovajov7nkuLrnlKjmiLflnKjotZvpgZPliLflnIjml7borrDlvZXnmoQgR1BTIOi3r+W+hO+8m+W3suWPoOWKoOWNq+aYn+W9seWDj+aguOWvuei0tOWQiO+8iOWujOaVtOWkp+WciO+8ieOAgiIsDQogICJ2ZXJpZmljYXRpb24iOiAicGVuZGluZyIsDQogICJ2ZXJpZmljYXRpb25Ob3RlIjogIuesrOS4ieaWuSBHUFMg6L2o6L+56Zet5ZCI5Lit5b+D57q/77yIQWlNIFJhY2UgU3R1ZGlvIDMg5a6Y5pa5IEdQUyDotZvpgZPlupPjgIxTYW5zaHVpLmttYuOAje+8jDE3OSDngrnvvInvvIzorqHnrpfplb/luqYgMTA2NyBt77yb5Lit5rG95pGp6IGU5ZCN5Y2VIDExMDggbe+8iOWBj+W3riAtNDEgbe+8jC0zLjcl77yJ77yb6L2o6L+55Li65a6e6L2m6KGM6L2m57q/77yM6YCa5bi455Wl55+t5LqO5oyJ5Lit5b+D57q/IC8g6Lev57yY6YeP5Y+W55qE5a6Y5pa56ZW/5bqm77yb5ZCM5Zy65Zyw5Y6fIE9TTSDova7lu5Pku4UgMTMg54K5IC8gNzcwIG3vvIjmmI7mmL7nvLrmrrXvvInvvIzlt7LnlLHmnKzovajov7nmm7/mjaLvvJtpUmFwUHJvIOWPpuacieS4pOWciCAxMDI3IG0gLyA5MTcgbe+8iOS4jeWQjOW4g+WxgOaIluWwj+WciO+8ie+8jOW+heaguO+8m+i1t+e7iOeCueWPlui9qOi/uemmlueCue+8iOiuoeaXtui1t+eCue+8ieS9nOS4uuS4tOaXtuiuoeaXtue6v++8jOW+heeOsOWcuuaguOWvue+8m+W8r+inkiAvIOWIhuautSAvIOm+memXqOaetuW+heaguO+8m+acquWunuWcsOWkjeaguO+8jOagh+S4uuekvuWMuuadpea6kO+8iOW+heaguOWvue+8ie+8jOS4jeW+l+W9k+S9nOWumOaWuea1i+e7mOaVsOaNru+8m+WQjeWNleWHuuWkhO+8mmh0dHBzOi8vd3d3LmF1dG9zcG9ydHMub3JnLmNuL2J1bGxldGluLzIwMjYvMTIxOC83MTk4NzkuaHRtbCIsDQogICJjZW50ZXJsaW5lIjogWw0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xODk2NTYsDQogICAgICAibG9uIjogMTEyLjg3MDg4OQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE4OTgzMSwNCiAgICAgICJsb24iOiAxMTIuODcwNjA0DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTg5OTk4LA0KICAgICAgImxvbiI6IDExMi44NzAzMDINCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAwODUsDQogICAgICAibG9uIjogMTEyLjg3MDA3Ng0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDExMiwNCiAgICAgICJsb24iOiAxMTIuODcwMDI3DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMTQsDQogICAgICAibG9uIjogMTEyLjg2OTk4OA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDE2NSwNCiAgICAgICJsb24iOiAxMTIuODY5OTYyDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMTkyLA0KICAgICAgImxvbiI6IDExMi44Njk5NA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDIyMywNCiAgICAgICJsb24iOiAxMTIuODY5OTIzDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMjUzLA0KICAgICAgImxvbiI6IDExMi44Njk5MDkNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAyNzMsDQogICAgICAibG9uIjogMTEyLjg2OTkwMw0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDI5NCwNCiAgICAgICJsb24iOiAxMTIuODY5OQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDMzMywNCiAgICAgICJsb24iOiAxMTIuODY5OTAyDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMzc0LA0KICAgICAgImxvbiI6IDExMi44Njk5MDkNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA0MTIsDQogICAgICAibG9uIjogMTEyLjg2OTkyMg0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDQ0OCwNCiAgICAgICJsb24iOiAxMTIuODY5OTQNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA0ODYsDQogICAgICAibG9uIjogMTEyLjg2OTk2NA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDUyMiwNCiAgICAgICJsb24iOiAxMTIuODY5OTk0DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNTYxLA0KICAgICAgImxvbiI6IDExMi44NzAwMjgNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA2MDIsDQogICAgICAibG9uIjogMTEyLjg3MDA2OA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDY1NSwNCiAgICAgICJsb24iOiAxMTIuODcwMTINCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA3MSwNCiAgICAgICJsb24iOiAxMTIuODcwMTg5DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNzQ1LA0KICAgICAgImxvbiI6IDExMi44NzAyNDMNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA3NzMsDQogICAgICAibG9uIjogMTEyLjg3MDMwMQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDgwMSwNCiAgICAgICJsb24iOiAxMTIuODcwMzc0DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwODIyLA0KICAgICAgImxvbiI6IDExMi44NzA0NQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDgzNSwNCiAgICAgICJsb24iOiAxMTIuODcwNTEzDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwODQzLA0KICAgICAgImxvbiI6IDExMi44NzA1NzcNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA4MzYsDQogICAgICAibG9uIjogMTEyLjg3MDc2MQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDc5NSwNCiAgICAgICJsb24iOiAxMTIuODcxMDQ3DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNzU2LA0KICAgICAgImxvbiI6IDExMi44NzEyMzINCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA3MzcsDQogICAgICAibG9uIjogMTEyLjg3MTI4Ng0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDcxNSwNCiAgICAgICJsb24iOiAxMTIuODcxMzMzDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNjk0LA0KICAgICAgImxvbiI6IDExMi44NzEzNjcNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA2NywNCiAgICAgICJsb24iOiAxMTIuODcxMzk4DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNjQ0LA0KICAgICAgImxvbiI6IDExMi44NzE0MjUNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA2MTQsDQogICAgICAibG9uIjogMTEyLjg3MTQ0OA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDU3MSwNCiAgICAgICJsb24iOiAxMTIuODcxNDcxDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNTI1LA0KICAgICAgImxvbiI6IDExMi44NzE0ODgNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA0OSwNCiAgICAgICJsb24iOiAxMTIuODcxNDk2DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNDU1LA0KICAgICAgImxvbiI6IDExMi44NzE0OTkNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA0MiwNCiAgICAgICJsb24iOiAxMTIuODcxNDk4DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMzg0LA0KICAgICAgImxvbiI6IDExMi44NzE0OTINCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAzNCwNCiAgICAgICJsb24iOiAxMTIuODcxNDc4DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMjk0LA0KICAgICAgImxvbiI6IDExMi44NzE0NTYNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAyNDIsDQogICAgICAibG9uIjogMTEyLjg3MTQyMw0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDE5MywNCiAgICAgICJsb24iOiAxMTIuODcxMzgzDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMTU4LA0KICAgICAgImxvbiI6IDExMi44NzEzNDUNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAxMjksDQogICAgICAibG9uIjogMTEyLjg3MTMwNQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDExLA0KICAgICAgImxvbiI6IDExMi44NzEyNzINCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAwOTYsDQogICAgICAibG9uIjogMTEyLjg3MTIzNg0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDA4NSwNCiAgICAgICJsb24iOiAxMTIuODcxMTg2DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMDc4LA0KICAgICAgImxvbiI6IDExMi44NzExMzQNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAwNzgsDQogICAgICAibG9uIjogMTEyLjg3MTA4Mw0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDA4NCwNCiAgICAgICJsb24iOiAxMTIuODcxMDMNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAwOTgsDQogICAgICAibG9uIjogMTEyLjg3MDk2Nw0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDExOCwNCiAgICAgICJsb24iOiAxMTIuODcwOTAzDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMTg3LA0KICAgICAgImxvbiI6IDExMi44NzA3Ng0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDI2MSwNCiAgICAgICJsb24iOiAxMTIuODcwNjQyDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMjkyLA0KICAgICAgImxvbiI6IDExMi44NzA2MDUNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAzMjIsDQogICAgICAibG9uIjogMTEyLjg3MDU3NQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDM0OSwNCiAgICAgICJsb24iOiAxMTIuODcwNTU3DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMzc0LA0KICAgICAgImxvbiI6IDExMi44NzA1NDUNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAzODQsDQogICAgICAibG9uIjogMTEyLjg3MDU0Mw0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDM5MywNCiAgICAgICJsb24iOiAxMTIuODcwNTQzDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNDAzLA0KICAgICAgImxvbiI6IDExMi44NzA1NDQNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA0MTIsDQogICAgICAibG9uIjogMTEyLjg3MDU0Ng0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDQyMywNCiAgICAgICJsb24iOiAxMTIuODcwNTUNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA0MzMsDQogICAgICAibG9uIjogMTEyLjg3MDU1NQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDQ0MywNCiAgICAgICJsb24iOiAxMTIuODcwNTYxDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNDUzLA0KICAgICAgImxvbiI6IDExMi44NzA1Nw0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDQ2NiwNCiAgICAgICJsb24iOiAxMTIuODcwNTg0DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNDc4LA0KICAgICAgImxvbiI6IDExMi44NzA2MDENCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA0ODYsDQogICAgICAibG9uIjogMTEyLjg3MDYxOQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDQ5MiwNCiAgICAgICJsb24iOiAxMTIuODcwNjM3DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNDk0LA0KICAgICAgImxvbiI6IDExMi44NzA2NTgNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA0OTQsDQogICAgICAibG9uIjogMTEyLjg3MDY3OQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDQ5MiwNCiAgICAgICJsb24iOiAxMTIuODcwNw0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDQ4NiwNCiAgICAgICJsb24iOiAxMTIuODcwNzIxDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNDc5LA0KICAgICAgImxvbiI6IDExMi44NzA3MzkNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA0NjgsDQogICAgICAibG9uIjogMTEyLjg3MDc2DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNDExLA0KICAgICAgImxvbiI6IDExMi44NzA4MjkNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAzNTEsDQogICAgICAibG9uIjogMTEyLjg3MDkwNA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDMzMSwNCiAgICAgICJsb24iOiAxMTIuODcwOTM5DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMzE4LA0KICAgICAgImxvbiI6IDExMi44NzA5NzMNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAzMSwNCiAgICAgICJsb24iOiAxMTIuODcxMDEzDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMzA3LA0KICAgICAgImxvbiI6IDExMi44NzEwNDkNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAzMDcsDQogICAgICAibG9uIjogMTEyLjg3MTA2Mg0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDMwOSwNCiAgICAgICJsb24iOiAxMTIuODcxMDc1DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMzE2LA0KICAgICAgImxvbiI6IDExMi44NzEwOTgNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAzMjUsDQogICAgICAibG9uIjogMTEyLjg3MTEyMQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDMzLA0KICAgICAgImxvbiI6IDExMi44NzExMzENCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAzMzcsDQogICAgICAibG9uIjogMTEyLjg3MTE0DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMzUxLA0KICAgICAgImxvbiI6IDExMi44NzExNTcNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAzNywNCiAgICAgICJsb24iOiAxMTIuODcxMTczDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMzg4LA0KICAgICAgImxvbiI6IDExMi44NzExODMNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA0MSwNCiAgICAgICJsb24iOiAxMTIuODcxMTkyDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNDMsDQogICAgICAibG9uIjogMTEyLjg3MTE5OA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDQ1MywNCiAgICAgICJsb24iOiAxMTIuODcxMg0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDQ3NSwNCiAgICAgICJsb24iOiAxMTIuODcxMTk5DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNDk3LA0KICAgICAgImxvbiI6IDExMi44NzExOTMNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA1MTgsDQogICAgICAibG9uIjogMTEyLjg3MTE4Mw0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDUzNywNCiAgICAgICJsb24iOiAxMTIuODcxMTcxDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNTU1LA0KICAgICAgImxvbiI6IDExMi44NzExNTUNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA1NzMsDQogICAgICAibG9uIjogMTEyLjg3MTEzMw0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDU5MSwNCiAgICAgICJsb24iOiAxMTIuODcxMTA1DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNjA4LA0KICAgICAgImxvbiI6IDExMi44NzEwNzENCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA2NDksDQogICAgICAibG9uIjogMTEyLjg3MDkzNA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDY3NiwNCiAgICAgICJsb24iOiAxMTIuODcwNzg4DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNjg0LA0KICAgICAgImxvbiI6IDExMi44NzA3MTQNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA2ODQsDQogICAgICAibG9uIjogMTEyLjg3MDY0OA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDY3NiwNCiAgICAgICJsb24iOiAxMTIuODcwNTg4DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNjYyLA0KICAgICAgImxvbiI6IDExMi44NzA1MzENCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA2NDMsDQogICAgICAibG9uIjogMTEyLjg3MDQ4MQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDYxOSwNCiAgICAgICJsb24iOiAxMTIuODcwNDM1DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNTk2LA0KICAgICAgImxvbiI6IDExMi44NzAzOTkNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA1NjksDQogICAgICAibG9uIjogMTEyLjg3MDM2OA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDU0NCwNCiAgICAgICJsb24iOiAxMTIuODcwMzQ1DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNTE0LA0KICAgICAgImxvbiI6IDExMi44NzAzMjcNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTA0NzQsDQogICAgICAibG9uIjogMTEyLjg3MDMxDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwNDI5LA0KICAgICAgImxvbiI6IDExMi44NzAyOTkNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAzODUsDQogICAgICAibG9uIjogMTEyLjg3MDI5Nw0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDM0MSwNCiAgICAgICJsb24iOiAxMTIuODcwMzAzDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMjk5LA0KICAgICAgImxvbiI6IDExMi44NzAzMTcNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAyNTksDQogICAgICAibG9uIjogMTEyLjg3MDM0DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMjE5LA0KICAgICAgImxvbiI6IDExMi44NzAzNzENCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAxNzUsDQogICAgICAibG9uIjogMTEyLjg3MDQxOQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE4OTk5NSwNCiAgICAgICJsb24iOiAxMTIuODcwNjc3DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTg5ODMzLA0KICAgICAgImxvbiI6IDExMi44NzA5NDQNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xODk4MSwNCiAgICAgICJsb24iOiAxMTIuODcwOTk4DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTg5Nzk4LA0KICAgICAgImxvbiI6IDExMi44NzEwNDQNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xODk3OTIsDQogICAgICAibG9uIjogMTEyLjg3MTA5Nw0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE4OTc5NCwNCiAgICAgICJsb24iOiAxMTIuODcxMTUNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xODk4MDQsDQogICAgICAibG9uIjogMTEyLjg3MTIwMQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE4OTgyMSwNCiAgICAgICJsb24iOiAxMTIuODcxMjUNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xODk4NDUsDQogICAgICAibG9uIjogMTEyLjg3MTI5Ng0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE4OTg3NCwNCiAgICAgICJsb24iOiAxMTIuODcxMzM3DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTg5OTA3LA0KICAgICAgImxvbiI6IDExMi44NzEzNzINCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xODk5NDcsDQogICAgICAibG9uIjogMTEyLjg3MTQwNg0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDAyOCwNCiAgICAgICJsb24iOiAxMTIuODcxNDU2DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMTE4LA0KICAgICAgImxvbiI6IDExMi44NzE1MTINCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAyMTIsDQogICAgICAibG9uIjogMTEyLjg3MTU4OA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDI5MSwNCiAgICAgICJsb24iOiAxMTIuODcxNjYzDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMzIyLA0KICAgICAgImxvbiI6IDExMi44NzE3MDENCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAzNDMsDQogICAgICAibG9uIjogMTEyLjg3MTczNA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDM1MywNCiAgICAgICJsb24iOiAxMTIuODcxNzUzDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMzU5LA0KICAgICAgImxvbiI6IDExMi44NzE3NzINCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAzNjIsDQogICAgICAibG9uIjogMTEyLjg3MTc5Ng0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDM2MywNCiAgICAgICJsb24iOiAxMTIuODcxODE5DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMzYzLA0KICAgICAgImxvbiI6IDExMi44NzE4MzMNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAzNjEsDQogICAgICAibG9uIjogMTEyLjg3MTg0Ng0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDM1OCwNCiAgICAgICJsb24iOiAxMTIuODcxODU5DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMzU0LA0KICAgICAgImxvbiI6IDExMi44NzE4Nw0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDM0NCwNCiAgICAgICJsb24iOiAxMTIuODcxODkyDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMzMsDQogICAgICAibG9uIjogMTEyLjg3MTkxMQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDMyMywNCiAgICAgICJsb24iOiAxMTIuODcxOTINCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAzMTQsDQogICAgICAibG9uIjogMTEyLjg3MTkyOA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDI5NCwNCiAgICAgICJsb24iOiAxMTIuODcxOTQxDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMjczLA0KICAgICAgImxvbiI6IDExMi44NzE5NTINCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAyNjIsDQogICAgICAibG9uIjogMTEyLjg3MTk1Ng0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDI1MSwNCiAgICAgICJsb24iOiAxMTIuODcxOTU5DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMjI4LA0KICAgICAgImxvbiI6IDExMi44NzE5NjENCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAyMDYsDQogICAgICAibG9uIjogMTEyLjg3MTk2DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMTk0LA0KICAgICAgImxvbiI6IDExMi44NzE5NTkNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xOTAxODMsDQogICAgICAibG9uIjogMTEyLjg3MTk1NQ0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE5MDE0NiwNCiAgICAgICJsb24iOiAxMTIuODcxOTM5DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTkwMTA0LA0KICAgICAgImxvbiI6IDExMi44NzE5MTINCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xODk5ODEsDQogICAgICAibG9uIjogMTEyLjg3MTc4NA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE4OTY2NCwNCiAgICAgICJsb24iOiAxMTIuODcxNDY2DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTg5NjMxLA0KICAgICAgImxvbiI6IDExMi44NzE0MjMNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xODk2MDksDQogICAgICAibG9uIjogMTEyLjg3MTM4NA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE4OTU5LA0KICAgICAgImxvbiI6IDExMi44NzEzMzgNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xODk1NzcsDQogICAgICAibG9uIjogMTEyLjg3MTI5DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTg5NTY5LA0KICAgICAgImxvbiI6IDExMi44NzEyMzkNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xODk1NjYsDQogICAgICAibG9uIjogMTEyLjg3MTE4OA0KICAgIH0sDQogICAgew0KICAgICAgImxhdCI6IDIzLjE4OTU2OSwNCiAgICAgICJsb24iOiAxMTIuODcxMTM3DQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTg5NTc3LA0KICAgICAgImxvbiI6IDExMi44NzEwODQNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xODk1OTYsDQogICAgICAibG9uIjogMTEyLjg3MTAyDQogICAgfSwNCiAgICB7DQogICAgICAibGF0IjogMjMuMTg5NjE5LA0KICAgICAgImxvbiI6IDExMi44NzA5NTkNCiAgICB9LA0KICAgIHsNCiAgICAgICJsYXQiOiAyMy4xODk2NTYsDQogICAgICAibG9uIjogMTEyLjg3MDg4OQ0KICAgIH0NCiAgXSwNCiAgImxlbmd0aE0iOiAxMDY3LA0KICAicHVibGlzaGVkTGVuZ3RoTSI6IDExMDgsDQogICJjb3JuZXJzIjogW10sDQogICJjb3JuZXJTb3VyY2UiOiBudWxsLA0KICAic2VjdG9yUG9pbnRzIjogW10sDQogICJzZWN0b3JOb3RlIjogIuWIhuauteeCueW+heaguO+8muesrOS4ieaWuSBHUFMg6L2o6L+55LiN5ZCr5a6Y5pa55YiG5q615L+h5oGvIiwNCiAgImdhbnRyeSI6IG51bGwsDQogICJzdGFydCI6IHsNCiAgICAibGF0IjogMjMuMTg5NjU2LA0KICAgICJsb24iOiAxMTIuODcwODg5DQogIH0sDQogICJmaW5pc2giOiB7DQogICAgImxhdCI6IDIzLjE4OTY1NiwNCiAgICAibG9uIjogMTEyLjg3MDg4OQ0KICB9LA0KICAic3RhcnROb3RlIjogIui1t+e7iOeCueWPliBHUFMg6L2o6L+56aaW54K577yI6K6h5pe26LW354K577yJ5L2c5Li65Li05pe26K6h5pe257q/77yM5b6F546w5Zy65qC45a+577yb6Z2e5a6Y5pa56K6h5pe257q/IiwNCiAgInVzZXJNb2RpZmllZCI6IGZhbHNlLA0KICAiaXNVc2VyVHJhY2siOiBmYWxzZSwNCiAgIm9zbVRpbWVzdGFtcCI6ICIyMDI2LTExLTA1Ig0KfQ0K
+{
+  "id": "kart_osm_610059705",
+  "nameCn": "三水森林赛车场",
+  "nameEn": "Sanshui Forest Karting Circuit",
+  "region": "广东佛山",
+  "version": 3,
+  "source": "community",
+  "sourceDetail": "GPS 实测中心线：AiM Race Studio 3 官方 GPS 赛道库「Sanshui.kmb」（https://www.aim-sportline.com/aim-software-betas/Software/Applications/GPSManager/release/export_rs3_tracks.zwd）；原 OSM 轮廓（13 点，计算 770 m）已替换；官方名称与官方长度来自中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18） 第 14 项（国内，1108 m）；AiM 计时设备厂商维护的赛道库，轨迹为用户在赛道刷圈时记录的 GPS 路径；已叠加卫星影像核对贴合（完整大圈）。",
+  "verification": "pending",
+  "verificationNote": "第三方 GPS 轨迹闭合中心线（AiM Race Studio 3 官方 GPS 赛道库「Sanshui.kmb」，179 点），计算长度 1067 m；中汽摩联名单 1108 m（偏差 -41 m，-3.7%）；轨迹为实车行车线，通常略短于按中心线 / 路缘量取的官方长度；同场地原 OSM 轮廓仅 13 点 / 770 m（明显缺段），已由本轨迹替换；iRapPro 另有两圈 1027 m / 917 m（不同布局或小圈），待核；起终点取轨迹首点（计时起点）作为临时计时线，待现场核对；弯角 / 分段 / 龙门架待核；未实地复核，标为社区来源（待核对），不得当作官方测绘数据；名单出处：https://www.autosports.org.cn/bulletin/2026/1218/719879.html",
+  "centerline": [
+    {
+      "lat": 23.189656,
+      "lon": 112.870889
+    },
+    {
+      "lat": 23.189831,
+      "lon": 112.870604
+    },
+    {
+      "lat": 23.189998,
+      "lon": 112.870302
+    },
+    {
+      "lat": 23.190085,
+      "lon": 112.870076
+    },
+    {
+      "lat": 23.190112,
+      "lon": 112.870027
+    },
+    {
+      "lat": 23.19014,
+      "lon": 112.869988
+    },
+    {
+      "lat": 23.190165,
+      "lon": 112.869962
+    },
+    {
+      "lat": 23.190192,
+      "lon": 112.86994
+    },
+    {
+      "lat": 23.190223,
+      "lon": 112.869923
+    },
+    {
+      "lat": 23.190253,
+      "lon": 112.869909
+    },
+    {
+      "lat": 23.190273,
+      "lon": 112.869903
+    },
+    {
+      "lat": 23.190294,
+      "lon": 112.8699
+    },
+    {
+      "lat": 23.190333,
+      "lon": 112.869902
+    },
+    {
+      "lat": 23.190374,
+      "lon": 112.869909
+    },
+    {
+      "lat": 23.190412,
+      "lon": 112.869922
+    },
+    {
+      "lat": 23.190448,
+      "lon": 112.86994
+    },
+    {
+      "lat": 23.190486,
+      "lon": 112.869964
+    },
+    {
+      "lat": 23.190522,
+      "lon": 112.869994
+    },
+    {
+      "lat": 23.190561,
+      "lon": 112.870028
+    },
+    {
+      "lat": 23.190602,
+      "lon": 112.870068
+    },
+    {
+      "lat": 23.190655,
+      "lon": 112.87012
+    },
+    {
+      "lat": 23.19071,
+      "lon": 112.870189
+    },
+    {
+      "lat": 23.190745,
+      "lon": 112.870243
+    },
+    {
+      "lat": 23.190773,
+      "lon": 112.870301
+    },
+    {
+      "lat": 23.190801,
+      "lon": 112.870374
+    },
+    {
+      "lat": 23.190822,
+      "lon": 112.87045
+    },
+    {
+      "lat": 23.190835,
+      "lon": 112.870513
+    },
+    {
+      "lat": 23.190843,
+      "lon": 112.870577
+    },
+    {
+      "lat": 23.190836,
+      "lon": 112.870761
+    },
+    {
+      "lat": 23.190795,
+      "lon": 112.871047
+    },
+    {
+      "lat": 23.190756,
+      "lon": 112.871232
+    },
+    {
+      "lat": 23.190737,
+      "lon": 112.871286
+    },
+    {
+      "lat": 23.190715,
+      "lon": 112.871333
+    },
+    {
+      "lat": 23.190694,
+      "lon": 112.871367
+    },
+    {
+      "lat": 23.19067,
+      "lon": 112.871398
+    },
+    {
+      "lat": 23.190644,
+      "lon": 112.871425
+    },
+    {
+      "lat": 23.190614,
+      "lon": 112.871448
+    },
+    {
+      "lat": 23.190571,
+      "lon": 112.871471
+    },
+    {
+      "lat": 23.190525,
+      "lon": 112.871488
+    },
+    {
+      "lat": 23.19049,
+      "lon": 112.871496
+    },
+    {
+      "lat": 23.190455,
+      "lon": 112.871499
+    },
+    {
+      "lat": 23.19042,
+      "lon": 112.871498
+    },
+    {
+      "lat": 23.190384,
+      "lon": 112.871492
+    },
+    {
+      "lat": 23.19034,
+      "lon": 112.871478
+    },
+    {
+      "lat": 23.190294,
+      "lon": 112.871456
+    },
+    {
+      "lat": 23.190242,
+      "lon": 112.871423
+    },
+    {
+      "lat": 23.190193,
+      "lon": 112.871383
+    },
+    {
+      "lat": 23.190158,
+      "lon": 112.871345
+    },
+    {
+      "lat": 23.190129,
+      "lon": 112.871305
+    },
+    {
+      "lat": 23.19011,
+      "lon": 112.871272
+    },
+    {
+      "lat": 23.190096,
+      "lon": 112.871236
+    },
+    {
+      "lat": 23.190085,
+      "lon": 112.871186
+    },
+    {
+      "lat": 23.190078,
+      "lon": 112.871134
+    },
+    {
+      "lat": 23.190078,
+      "lon": 112.871083
+    },
+    {
+      "lat": 23.190084,
+      "lon": 112.87103
+    },
+    {
+      "lat": 23.190098,
+      "lon": 112.870967
+    },
+    {
+      "lat": 23.190118,
+      "lon": 112.870903
+    },
+    {
+      "lat": 23.190187,
+      "lon": 112.87076
+    },
+    {
+      "lat": 23.190261,
+      "lon": 112.870642
+    },
+    {
+      "lat": 23.190292,
+      "lon": 112.870605
+    },
+    {
+      "lat": 23.190322,
+      "lon": 112.870575
+    },
+    {
+      "lat": 23.190349,
+      "lon": 112.870557
+    },
+    {
+      "lat": 23.190374,
+      "lon": 112.870545
+    },
+    {
+      "lat": 23.190384,
+      "lon": 112.870543
+    },
+    {
+      "lat": 23.190393,
+      "lon": 112.870543
+    },
+    {
+      "lat": 23.190403,
+      "lon": 112.870544
+    },
+    {
+      "lat": 23.190412,
+      "lon": 112.870546
+    },
+    {
+      "lat": 23.190423,
+      "lon": 112.87055
+    },
+    {
+      "lat": 23.190433,
+      "lon": 112.870555
+    },
+    {
+      "lat": 23.190443,
+      "lon": 112.870561
+    },
+    {
+      "lat": 23.190453,
+      "lon": 112.87057
+    },
+    {
+      "lat": 23.190466,
+      "lon": 112.870584
+    },
+    {
+      "lat": 23.190478,
+      "lon": 112.870601
+    },
+    {
+      "lat": 23.190486,
+      "lon": 112.870619
+    },
+    {
+      "lat": 23.190492,
+      "lon": 112.870637
+    },
+    {
+      "lat": 23.190494,
+      "lon": 112.870658
+    },
+    {
+      "lat": 23.190494,
+      "lon": 112.870679
+    },
+    {
+      "lat": 23.190492,
+      "lon": 112.8707
+    },
+    {
+      "lat": 23.190486,
+      "lon": 112.870721
+    },
+    {
+      "lat": 23.190479,
+      "lon": 112.870739
+    },
+    {
+      "lat": 23.190468,
+      "lon": 112.87076
+    },
+    {
+      "lat": 23.190411,
+      "lon": 112.870829
+    },
+    {
+      "lat": 23.190351,
+      "lon": 112.870904
+    },
+    {
+      "lat": 23.190331,
+      "lon": 112.870939
+    },
+    {
+      "lat": 23.190318,
+      "lon": 112.870973
+    },
+    {
+      "lat": 23.19031,
+      "lon": 112.871013
+    },
+    {
+      "lat": 23.190307,
+      "lon": 112.871049
+    },
+    {
+      "lat": 23.190307,
+      "lon": 112.871062
+    },
+    {
+      "lat": 23.190309,
+      "lon": 112.871075
+    },
+    {
+      "lat": 23.190316,
+      "lon": 112.871098
+    },
+    {
+      "lat": 23.190325,
+      "lon": 112.871121
+    },
+    {
+      "lat": 23.19033,
+      "lon": 112.871131
+    },
+    {
+      "lat": 23.190337,
+      "lon": 112.87114
+    },
+    {
+      "lat": 23.190351,
+      "lon": 112.871157
+    },
+    {
+      "lat": 23.19037,
+      "lon": 112.871173
+    },
+    {
+      "lat": 23.190388,
+      "lon": 112.871183
+    },
+    {
+      "lat": 23.19041,
+      "lon": 112.871192
+    },
+    {
+      "lat": 23.19043,
+      "lon": 112.871198
+    },
+    {
+      "lat": 23.190453,
+      "lon": 112.8712
+    },
+    {
+      "lat": 23.190475,
+      "lon": 112.871199
+    },
+    {
+      "lat": 23.190497,
+      "lon": 112.871193
+    },
+    {
+      "lat": 23.190518,
+      "lon": 112.871183
+    },
+    {
+      "lat": 23.190537,
+      "lon": 112.871171
+    },
+    {
+      "lat": 23.190555,
+      "lon": 112.871155
+    },
+    {
+      "lat": 23.190573,
+      "lon": 112.871133
+    },
+    {
+      "lat": 23.190591,
+      "lon": 112.871105
+    },
+    {
+      "lat": 23.190608,
+      "lon": 112.871071
+    },
+    {
+      "lat": 23.190649,
+      "lon": 112.870934
+    },
+    {
+      "lat": 23.190676,
+      "lon": 112.870788
+    },
+    {
+      "lat": 23.190684,
+      "lon": 112.870714
+    },
+    {
+      "lat": 23.190684,
+      "lon": 112.870648
+    },
+    {
+      "lat": 23.190676,
+      "lon": 112.870588
+    },
+    {
+      "lat": 23.190662,
+      "lon": 112.870531
+    },
+    {
+      "lat": 23.190643,
+      "lon": 112.870481
+    },
+    {
+      "lat": 23.190619,
+      "lon": 112.870435
+    },
+    {
+      "lat": 23.190596,
+      "lon": 112.870399
+    },
+    {
+      "lat": 23.190569,
+      "lon": 112.870368
+    },
+    {
+      "lat": 23.190544,
+      "lon": 112.870345
+    },
+    {
+      "lat": 23.190514,
+      "lon": 112.870327
+    },
+    {
+      "lat": 23.190474,
+      "lon": 112.87031
+    },
+    {
+      "lat": 23.190429,
+      "lon": 112.870299
+    },
+    {
+      "lat": 23.190385,
+      "lon": 112.870297
+    },
+    {
+      "lat": 23.190341,
+      "lon": 112.870303
+    },
+    {
+      "lat": 23.190299,
+      "lon": 112.870317
+    },
+    {
+      "lat": 23.190259,
+      "lon": 112.87034
+    },
+    {
+      "lat": 23.190219,
+      "lon": 112.870371
+    },
+    {
+      "lat": 23.190175,
+      "lon": 112.870419
+    },
+    {
+      "lat": 23.189995,
+      "lon": 112.870677
+    },
+    {
+      "lat": 23.189833,
+      "lon": 112.870944
+    },
+    {
+      "lat": 23.18981,
+      "lon": 112.870998
+    },
+    {
+      "lat": 23.189798,
+      "lon": 112.871044
+    },
+    {
+      "lat": 23.189792,
+      "lon": 112.871097
+    },
+    {
+      "lat": 23.189794,
+      "lon": 112.87115
+    },
+    {
+      "lat": 23.189804,
+      "lon": 112.871201
+    },
+    {
+      "lat": 23.189821,
+      "lon": 112.87125
+    },
+    {
+      "lat": 23.189845,
+      "lon": 112.871296
+    },
+    {
+      "lat": 23.189874,
+      "lon": 112.871337
+    },
+    {
+      "lat": 23.189907,
+      "lon": 112.871372
+    },
+    {
+      "lat": 23.189947,
+      "lon": 112.871406
+    },
+    {
+      "lat": 23.190028,
+      "lon": 112.871456
+    },
+    {
+      "lat": 23.190118,
+      "lon": 112.871512
+    },
+    {
+      "lat": 23.190212,
+      "lon": 112.871588
+    },
+    {
+      "lat": 23.190291,
+      "lon": 112.871663
+    },
+    {
+      "lat": 23.190322,
+      "lon": 112.871701
+    },
+    {
+      "lat": 23.190343,
+      "lon": 112.871734
+    },
+    {
+      "lat": 23.190353,
+      "lon": 112.871753
+    },
+    {
+      "lat": 23.190359,
+      "lon": 112.871772
+    },
+    {
+      "lat": 23.190362,
+      "lon": 112.871796
+    },
+    {
+      "lat": 23.190363,
+      "lon": 112.871819
+    },
+    {
+      "lat": 23.190363,
+      "lon": 112.871833
+    },
+    {
+      "lat": 23.190361,
+      "lon": 112.871846
+    },
+    {
+      "lat": 23.190358,
+      "lon": 112.871859
+    },
+    {
+      "lat": 23.190354,
+      "lon": 112.87187
+    },
+    {
+      "lat": 23.190344,
+      "lon": 112.871892
+    },
+    {
+      "lat": 23.19033,
+      "lon": 112.871911
+    },
+    {
+      "lat": 23.190323,
+      "lon": 112.87192
+    },
+    {
+      "lat": 23.190314,
+      "lon": 112.871928
+    },
+    {
+      "lat": 23.190294,
+      "lon": 112.871941
+    },
+    {
+      "lat": 23.190273,
+      "lon": 112.871952
+    },
+    {
+      "lat": 23.190262,
+      "lon": 112.871956
+    },
+    {
+      "lat": 23.190251,
+      "lon": 112.871959
+    },
+    {
+      "lat": 23.190228,
+      "lon": 112.871961
+    },
+    {
+      "lat": 23.190206,
+      "lon": 112.87196
+    },
+    {
+      "lat": 23.190194,
+      "lon": 112.871959
+    },
+    {
+      "lat": 23.190183,
+      "lon": 112.871955
+    },
+    {
+      "lat": 23.190146,
+      "lon": 112.871939
+    },
+    {
+      "lat": 23.190104,
+      "lon": 112.871912
+    },
+    {
+      "lat": 23.189981,
+      "lon": 112.871784
+    },
+    {
+      "lat": 23.189664,
+      "lon": 112.871466
+    },
+    {
+      "lat": 23.189631,
+      "lon": 112.871423
+    },
+    {
+      "lat": 23.189609,
+      "lon": 112.871384
+    },
+    {
+      "lat": 23.18959,
+      "lon": 112.871338
+    },
+    {
+      "lat": 23.189577,
+      "lon": 112.87129
+    },
+    {
+      "lat": 23.189569,
+      "lon": 112.871239
+    },
+    {
+      "lat": 23.189566,
+      "lon": 112.871188
+    },
+    {
+      "lat": 23.189569,
+      "lon": 112.871137
+    },
+    {
+      "lat": 23.189577,
+      "lon": 112.871084
+    },
+    {
+      "lat": 23.189596,
+      "lon": 112.87102
+    },
+    {
+      "lat": 23.189619,
+      "lon": 112.870959
+    },
+    {
+      "lat": 23.189656,
+      "lon": 112.870889
+    }
+  ],
+  "lengthM": 1067,
+  "publishedLengthM": 1108,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：第三方 GPS 轨迹不含官方分段信息",
+  "gantry": null,
+  "start": {
+    "lat": 23.189656,
+    "lon": 112.870889
+  },
+  "finish": {
+    "lat": 23.189656,
+    "lon": 112.870889
+  },
+  "startNote": "起终点取 GPS 轨迹首点（计时起点）作为临时计时线，待现场核对；非官方计时线",
+  "userModified": false,
+  "isUserTrack": false,
+  "osmTimestamp": "2026-11-05"
+}

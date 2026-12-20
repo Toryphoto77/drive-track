@@ -1,1 +1,220 @@
-IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMw0KIiIi55So56ys5LiJ5pa5IEdQUyDlrp7mtYvovajov7nooaXlhaggLyDmm7/mjaLljaHkuIHovabotZvpgZPkuK3lv4Pnur/jgIINCg0K6IOM5pmv77ya5Lit5rG95pGp6IGUIDIwMjYtMTItMTgg5ZCN5Y2V5Lit5aSa5pWw5Y2h5LiB6L2m5Zy65a6Y5pa55LiN5YWs5byA57uP57qs5bqm5Lit5b+D57q/77yMDQpPU00g5Lmf57y677yb5L2G6K6h5pe26K6+5aSH5Y6C5ZWG5LiO55So5oi356S+5Yy65omL6YeM5pyJ55yf5a6e5Yi35ZyI6L2o6L+544CC5pys6ISa5pys5oqK5beyDQrmoLjlr7nov4fvvIjlj6DliqDljavmmJ/lvbHlg4/otLTlkIjvvInnmoTovajov7nlhpnov5vlr7nlupTotZvpgZPljIXvvJoNCg0KLSDmlbDmja7nvJPlrZjlnKggdG9vbHMva2FydF9ncHNfdHJhY2VzLmpzb27vvIhXR1M4NO+8jFtsYXQsbG9uXSDluo/liJfvvIzlt7Lpl63lkIjvvInjgIINCiAg5p2l5rqQ5Y+q5pyJ5Lik57G777yaDQogIDEpIEFpTSBSYWNlIFN0dWRpbyAzIOWumOaWuSBHUFMg6LWb6YGT5bqTIGV4cG9ydF9yczNfdHJhY2tzLnp3ZCDlhoXnmoQgLmttYu+8mw0KICAyKSBpUmFwUHJv77yI55So5oi35LiK5Lyg55qE6K6h5pe26K6+5aSHIC50a2sg6L2o6L+577yJ44CCDQogIOS4pOiAhemDveaYr+Wunui9puiusOW9leeahCBHUFMg6KGM6L2m57q/77yM5LiN5piv5a6Y5pa55rWL57uY5Lit5b+D57q/44CCDQotIOWPo+W+hO+8mg0KICAqIHNvdXJjZT1jb21tdW5pdHnvvIjnpL7ljLrvvIznrKzkuInmlrkgR1BTIOi9qOi/ue+8ie+8jHZlcmlmaWNhdGlvbj1wZW5kaW5n77yI5pyq5a6e5Zyw5aSN5qC477yJ77yMDQogICAgc291cmNlRGV0YWlsIC8gdmVyaWZpY2F0aW9uTm90ZSDlhpnmmI7mnaXmupDmlofku7bjgIFVUkzjgIHngrnmlbDjgIHorqHnrpfplb/luqbkuI7lrpjmlrnplb/luqblgY/lt67vvJsNCiAgKiBsZW5ndGhNIOWPlumXreWQiOS4reW/g+e6vyBoYXZlcnNpbmUg6K6h566X5YC877yMcHVibGlzaGVkTGVuZ3RoTSDkv53nlZnlrpjmlrnlkI3ljZXplb/luqbvvJsNCiAgKiDotbfnu4jngrnlj5bovajov7npppbngrnvvIjorqHml7botbfngrnvvInkvZzkuLTml7borqHml7bnur/vvIxzdGFydE5vdGUg5rOo5piO5b6F546w5Zy65qC45a+577ybDQogICog57ud5LiN57yW6YCg5Z2Q5qCH77yM5pyq5om+5Yiw55yf5a6e6L2o6L+555qE5aOz5YyF5L+d5oyB56m66L2u5buT44CCDQotIOWQjOS4gOWcuummhuW3suaciSBPU00g5YyF77yI6L2u5buT5q6L57y65oiW5LiO5a6e5rWL5ZCM5Z2A77yJ5pe277yM5oqK6L2o6L+55bm25YWl5bey5pyJ5YyF77yI5L+d55WZ5YW2IGlk77yJ77yMDQogIOW5tuenu+mZpOmHjeWkjeeahOWQjeW9leWjs+WMhe+8jOmBv+WFjeW6k+mHjOWQjOS4gOWcuuWcsOWHuueOsOWkmuadoeadoeebruOAgg0KLSBtYW5pZmVzdCBkYXRhVmVyc2lvbiDpgJLlop7vvIx1cGRhdGVkQXQg5Y+W5b2T5YmNIFVUQys4IOaXtumXtOOAgg0KDQrnlKjms5XvvJpweXRob24zIHRvb2xzL2luZ2VzdF9rYXJ0X2dwc190cmFja3MucHkNCiIiIg0KZnJvbSBfX2Z1dHVyZV9fIGltcG9ydCBhbm5vdGF0aW9ucw0KDQppbXBvcnQgZGF0ZXRpbWUNCmltcG9ydCBqc29uDQppbXBvcnQgbWF0aA0KZnJvbSBwYXRobGliIGltcG9ydCBQYXRoDQoNCmZyb20gaW5nZXN0X2NhbWZfa2FydF90cmFja3MgaW1wb3J0IENBTUYsIENBTUZfVElUTEUsIENBTUZfVVJMDQoNClJPT1QgPSBQYXRoKF9fZmlsZV9fKS5yZXNvbHZlKCkucGFyZW50c1sxXQ0KUEtHX0RJUiA9IFJPT1QgLyAiZGF0YSIgLyAicGFja2FnZXMiDQpNQU5JRkVTVCA9IFJPT1QgLyAiZGF0YSIgLyAidHJhY2tzLW1hbmlmZXN0Lmpzb24iDQpUUkFDRVMgPSBQYXRoKF9fZmlsZV9fKS5yZXNvbHZlKCkucGFyZW50IC8gImthcnRfZ3BzX3RyYWNlcy5qc29uIg0KUkFXX0JBU0UgPSAiaHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL1RvcnlwaG90bzc3L2RyaXZlLXRyYWNrL21haW4vZGF0YS9wYWNrYWdlcyINCg0KIyB0cmFjZSBrZXkgLT4g55uu5qCH5YyF5LiO5Y+j5b6EDQpUQVJHRVRTID0gew0KICAgICJ6aHV6aG91X2FpbSI6IHsNCiAgICAgICAgInBhY2thZ2UiOiAiY2FtZl9odW5hbl96aHV6aG91IiwNCiAgICAgICAgImNhbWZTZXEiOiA3LA0KICAgICAgICAibW9kZSI6ICJmaWxsIiwNCiAgICAgICAgImV4dHJhTm90ZSI6ICgNCiAgICAgICAgICAgICLlrpjmlrnlj4LmlbDvvIjmuZbljZflm73pmYXotZvovablnLrlrpjnvZEgLyDmoKrmtLLpq5jmlrDlj5HluIPvvInvvJrlrr0gOC0xMSBt77yMMTQg5Liq5byv6YGT77yINiDlt6YgOCDlj7PvvInvvIzpobrml7bpkojvvIwiDQogICAgICAgICAgICAi5pyA6ZW/55u06YGTIDE4MiBt77ybaVJhcFBybyDlj6bmnInlkIzlnLrlnLDkuIrkvKDlnIjmrKEgemh1emhvdS0xNjhlMGVlZO+8iDI0NiDngrnvvInorqHnrpcgMTAwNSBt77yMIg0KICAgICAgICAgICAgIuS4juacrOi9qOi/ueebuOW3riA1IG3vvIzlj6/nm7jkupLljbDor4HvvJsiDQogICAgICAgICksDQogICAgfSwNCiAgICAiYmFvc2hhbl9pcmEiOiB7DQogICAgICAgICJwYWNrYWdlIjogImNhbWZfc2hhbmdoYWlfYmFvc2hhbiIsDQogICAgICAgICJjYW1mU2VxIjogMiwNCiAgICAgICAgIm1vZGUiOiAiZmlsbCIsDQogICAgICAgICJleHRyYU5vdGUiOiAoDQogICAgICAgICAgICAi5Lit5rG95pGp6IGUIC8gRklBIOWQjeWNleS4uiAxMDA1IG3vvJvlhazlvIDmiqXpgZPlj6bmnInjgIwxMjY0IG3jgIExNSDlvK/jgI3or7Tms5XvvIjlj6/og73kuLrlpJrluIPlsYDnu4TlkIjmiJbml6fmlbDmja7vvInvvIwiDQogICAgICAgICAgICAi5Lul5ZCN5Y2VIDEwMDUgbSDkuLrlh4blubblvoXmoLjvvJvovajov7nku4XkuIDmnaHvvIzml6DnrKzkuozmnaXmupDkupLor4HvvJsiDQogICAgICAgICksDQogICAgfSwNCiAgICAic2Fuc2h1aV9haW0iOiB7DQogICAgICAgICJwYWNrYWdlIjogImthcnRfb3NtXzYxMDA1OTcwNSIsDQogICAgICAgICJjYW1mU2VxIjogMTQsDQogICAgICAgICJtb2RlIjogIm1lcmdlIiwNCiAgICAgICAgInJlbW92ZSI6IFsiY2FtZl9mb3NoYW5fc2Fuc2h1aSJdLA0KICAgICAgICAibmFtZUNuIjogIuS4ieawtOajruael+i1m+i9puWcuiIsDQogICAgICAgICJuYW1lRW4iOiAiU2Fuc2h1aSBGb3Jlc3QgS2FydGluZyBDaXJjdWl0IiwNCiAgICAgICAgInJlZ2lvbiI6ICLlub/kuJzkvZvlsbEiLA0KICAgICAgICAiZXh0cmFOb3RlIjogKA0KICAgICAgICAgICAgIuWQjOWcuuWcsOWOnyBPU00g6L2u5buT5LuFIDEzIOeCuSAvIDc3MCBt77yI5piO5pi+57y65q6177yJ77yM5bey55Sx5pys6L2o6L+55pu/5o2i77ybIg0KICAgICAgICAgICAgImlSYXBQcm8g5Y+m5pyJ5Lik5ZyIIDEwMjcgbSAvIDkxNyBt77yI5LiN5ZCM5biD5bGA5oiW5bCP5ZyI77yJ77yM5b6F5qC477ybIg0KICAgICAgICApLA0KICAgIH0sDQogICAgInN6X2FpbSI6IHsNCiAgICAgICAgInBhY2thZ2UiOiAia2FydF9vc21fNzU2MTA2MzMyIiwNCiAgICAgICAgImNhbWZTZXEiOiAxNSwNCiAgICAgICAgIm1vZGUiOiAibWVyZ2UiLA0KICAgICAgICAicmVtb3ZlIjogWyJjYW1mX3NoZW56aGVuX3NoYWppbmciXSwNCiAgICAgICAgInJlZ2lvbiI6ICLlub/kuJzmt7HlnLMiLA0KICAgICAgICAiZXh0cmFOb3RlIjogKA0KICAgICAgICAgICAgIuWumOaWueWFrOW8gOWPguaVsOS4uiAxMjAwIG3jgIExNCDlvK/jgIHmnIDplb/nm7TpgZMgMTcwIG3vvIzlrp7mtYvooYzovabnur/lgY/nn63nuqYgMTkl77yMIg0KICAgICAgICAgICAgIueWkeS4uuihjOi9pue6v+WIh+W8r+aIluW4g+WxgOW3ruW8gu+8jOW+heaguO+8m+WQjOWcuuWcsOWPpuS4gOadoSBPU00g6L2u5buT77yIa2FydF9vc21fNDUyNDMwMjQ177yMNzIg54K5IC8gNzczIG3vvIkiDQogICAgICAgICAgICAi55aR5Li655+t5biD5bGA77yM5L+d55WZ5aSH5p+l77ybaVJhcFByb+OAjFhUcmVtZSBTcGVlZHdheeOAjeS4juacrOi9qOi/ueWQjOa6kO+8iOWQjOeCueaVsOOAgeWQjOmVv+W6pu+8ie+8myINCiAgICAgICAgKSwNCiAgICB9LA0KfQ0KDQoNCmRlZiBoYXZlcnNpbmUoYTogdHVwbGVbZmxvYXQsIGZsb2F0XSwgYjogdHVwbGVbZmxvYXQsIGZsb2F0XSkgLT4gZmxvYXQ6DQogICAgciA9IDYzNzEwMDguOA0KICAgIHAxLCBwMiA9IG1hdGgucmFkaWFucyhhWzBdKSwgbWF0aC5yYWRpYW5zKGJbMF0pDQogICAgZHBoaSA9IHAyIC0gcDENCiAgICBkbG1iID0gbWF0aC5yYWRpYW5zKGJbMV0gLSBhWzFdKQ0KICAgIGggPSBtYXRoLnNpbihkcGhpIC8gMikgKiogMiArIG1hdGguY29zKHAxKSAqIG1hdGguY29zKHAyKSAqIG1hdGguc2luKGRsbWIgLyAyKSAqKiAyDQogICAgcmV0dXJuIDIgKiByICogbWF0aC5hc2luKG1hdGguc3FydChoKSkNCg0KDQpkZWYgcmluZ19sZW5ndGgocHRzOiBsaXN0W3R1cGxlW2Zsb2F0LCBmbG9hdF1dKSAtPiBpbnQ6DQogICAgcmV0dXJuIGludChyb3VuZChzdW0oaGF2ZXJzaW5lKGEsIGIpIGZvciBhLCBiIGluIHppcChwdHMsIHB0c1sxOl0pKSkpDQoNCg0KZGVmIG1haW4oKSAtPiBpbnQ6DQogICAgbWFuaWZlc3QgPSBqc29uLmxvYWRzKE1BTklGRVNULnJlYWRfdGV4dChlbmNvZGluZz0idXRmLTgiKSkNCiAgICBieV9pZCA9IHtwWyJpZCJdOiBwIGZvciBwIGluIG1hbmlmZXN0WyJwYWNrYWdlcyJdfQ0KICAgIHRyYWNlcyA9IHtzWyJrZXkiXTogcyBmb3IgcyBpbiBqc29uLmxvYWRzKFRSQUNFUy5yZWFkX3RleHQoZW5jb2Rpbmc9InV0Zi04IikpWyJzb3VyY2VzIl19DQogICAgY2hhbmdlZCA9IDANCg0KICAgIGZvciBrZXksIGNmZyBpbiBUQVJHRVRTLml0ZW1zKCk6DQogICAgICAgIHRyID0gdHJhY2VzLmdldChrZXkpDQogICAgICAgIGlmIHRyIGlzIE5vbmU6DQogICAgICAgICAgICBwcmludChmIm1pc3NpbmcgdHJhY2Uge2tleX0sIHNraXAiKQ0KICAgICAgICAgICAgY29udGludWUNCiAgICAgICAgcGF0aCA9IFBLR19ESVIgLyBmIntjZmdbJ3BhY2thZ2UnXX0uanNvbiINCiAgICAgICAgaWYgbm90IHBhdGguZXhpc3RzKCk6DQogICAgICAgICAgICBwcmludChmIm1pc3NpbmcgcGFja2FnZSB7Y2ZnWydwYWNrYWdlJ119LCBza2lwIikNCiAgICAgICAgICAgIGNvbnRpbnVlDQogICAgICAgIHB0cyA9IFsocFswXSwgcFsxXSkgZm9yIHAgaW4gdHJbInBvaW50cyJdXQ0KICAgICAgICBpZiBwdHNbMF0gIT0gcHRzWy0xXToNCiAgICAgICAgICAgIHB0cy5hcHBlbmQocHRzWzBdKQ0KICAgICAgICByYXcgPSB0clsicG9pbnRzIl0NCiAgICAgICAgaWYgcmF3WzBdICE9IHJhd1stMV06DQogICAgICAgICAgICBwcmludChmInRyYWNlIHtrZXl9IG5vdCBjbG9zZWQsIHNraXAiKQ0KICAgICAgICAgICAgY29udGludWUNCg0KICAgICAgICBjYWxjID0gcmluZ19sZW5ndGgocHRzKQ0KICAgICAgICBzZXEgPSBjZmdbImNhbWZTZXEiXQ0KICAgICAgICBfLCBjYW1mX25hbWUsIGNpdHksIGxldmVsLCBvZmZpY2lhbCwgXywgXyA9IENBTUZbc2VxIC0gMV0NCiAgICAgICAgcGtnID0ganNvbi5sb2FkcyhwYXRoLnJlYWRfdGV4dChlbmNvZGluZz0idXRmLTgiKSkNCiAgICAgICAgb2xkX2xlbiA9IGludChwa2cuZ2V0KCJsZW5ndGhNIikgb3IgMCkNCiAgICAgICAgb2xkX24gPSBsZW4ocGtnLmdldCgiY2VudGVybGluZSIpIG9yIFtdKQ0KICAgICAgICBvbGRfc291cmNlID0gcGtnLmdldCgic291cmNlIikNCiAgICAgICAgb2xkX2RldGFpbCA9IHBrZy5nZXQoInNvdXJjZURldGFpbCIpIG9yICIiDQoNCiAgICAgICAgY2VudGVybGluZSA9IFt7ImxhdCI6IHBbMF0sICJsb24iOiBwWzFdfSBmb3IgcCBpbiBwdHNdDQogICAgICAgIHBrZ1sibmFtZUNuIl0gPSBjZmcuZ2V0KCJuYW1lQ24iLCBwa2cuZ2V0KCJuYW1lQ24iKSBvciBjYW1mX25hbWUpDQogICAgICAgIHBrZ1sibmFtZUVuIl0gPSBjZmcuZ2V0KCJuYW1lRW4iLCBwa2cuZ2V0KCJuYW1lRW4iKSBvciAiIikNCiAgICAgICAgcGtnWyJyZWdpb24iXSA9IGNmZy5nZXQoInJlZ2lvbiIsIHBrZy5nZXQoInJlZ2lvbiIpIG9yIGNpdHkpDQogICAgICAgIHBrZ1sidmVyc2lvbiJdID0gaW50KHBrZy5nZXQoInZlcnNpb24iKSBvciAxKSArIDENCiAgICAgICAgcGtnWyJzb3VyY2UiXSA9ICJjb21tdW5pdHkiDQogICAgICAgIHBrZ1sidmVyaWZpY2F0aW9uIl0gPSAicGVuZGluZyINCiAgICAgICAgaWYgY2ZnWyJtb2RlIl0gPT0gImZpbGwiOg0KICAgICAgICAgICAgcGtnWyJzb3VyY2VEZXRhaWwiXSA9ICgNCiAgICAgICAgICAgICAgICBmIkdQUyDlrp7mtYvkuK3lv4Pnur/vvJp7dHJbJ3Byb3ZpZGVyJ11944CMe3RyWydlbnRyeSddfeOAje+8iHt0clsnZGF0YXNldFVybCddfe+8ie+8myINCiAgICAgICAgICAgICAgICBmIuWumOaWueWQjeensOS4juWumOaWuemVv+W6puadpeiHqntDQU1GX1RJVExFfSDnrKwge3NlcX0g6aG577yIe2xldmVsfe+8jHtvZmZpY2lhbH0gbe+8ie+8m3t0clsnbm90ZSddfSINCiAgICAgICAgICAgICkNCiAgICAgICAgZWxzZToNCiAgICAgICAgICAgIG5vdGVfb2xkID0gZiLljp8gT1NNIOi9ruW7k++8iHtvbGRfbn0g54K577yM6K6h566XIHtvbGRfbGVufSBt77yJ5bey5pu/5o2iIiBpZiBvbGRfc291cmNlID09ICJvc20iIGVsc2UgIiINCiAgICAgICAgICAgIHBrZ1sic291cmNlRGV0YWlsIl0gPSAoDQogICAgICAgICAgICAgICAgZiJHUFMg5a6e5rWL5Lit5b+D57q/77yae3RyWydwcm92aWRlciddfeOAjHt0clsnZW50cnknXX3jgI3vvIh7dHJbJ2RhdGFzZXRVcmwnXX3vvInvvJsiDQogICAgICAgICAgICAgICAgKyAoZiJ7bm90ZV9vbGR977ybIiBpZiBub3RlX29sZCBlbHNlICIiKQ0KICAgICAgICAgICAgICAgICsgZiLlrpjmlrnlkI3np7DkuI7lrpjmlrnplb/luqbmnaXoh6p7Q0FNRl9USVRMRX0g56ysIHtzZXF9IOmhue+8iHtsZXZlbH3vvIx7b2ZmaWNpYWx9IG3vvInvvJt7dHJbJ25vdGUnXX0iDQogICAgICAgICAgICApDQogICAgICAgIHBjdCA9IChjYWxjIC0gb2ZmaWNpYWwpIC8gb2ZmaWNpYWwgKiAxMDAgaWYgb2ZmaWNpYWwgZWxzZSAwLjANCiAgICAgICAgcGtnWyJ2ZXJpZmljYXRpb25Ob3RlIl0gPSAoDQogICAgICAgICAgICBmIuesrOS4ieaWuSBHUFMg6L2o6L+56Zet5ZCI5Lit5b+D57q/77yIe3RyWydwcm92aWRlciddfeOAjHt0clsnZW50cnknXX3jgI3vvIx7bGVuKHB0cykgLSAxfSDngrnvvInvvIwiDQogICAgICAgICAgICBmIuiuoeeul+mVv+W6piB7Y2FsY30gbe+8m+S4reaxveaRqeiBlOWQjeWNlSB7b2ZmaWNpYWx9IG3vvIjlgY/lt64ge2NhbGMgLSBvZmZpY2lhbDorZH0gbe+8jHtwY3Q6Ky4xZn0l77yJ77ybIg0KICAgICAgICAgICAgIui9qOi/ueS4uuWunui9puihjOi9pue6v++8jOmAmuW4uOeVpeefreS6juaMieS4reW/g+e6vyAvIOi3r+e8mOmHj+WPlueahOWumOaWuemVv+W6pu+8myINCiAgICAgICAgICAgICsgY2ZnLmdldCgiZXh0cmFOb3RlIiwgIiIpDQogICAgICAgICAgICArICLotbfnu4jngrnlj5bovajov7npppbngrnvvIjorqHml7botbfngrnvvInkvZzkuLrkuLTml7borqHml7bnur/vvIzlvoXnjrDlnLrmoLjlr7nvvJvlvK/op5IgLyDliIbmrrUgLyDpvpnpl6jmnrblvoXmoLjvvJsiDQogICAgICAgICAgICAi5pyq5a6e5Zyw5aSN5qC477yM5qCH5Li656S+5Yy65p2l5rqQ77yI5b6F5qC45a+577yJ77yM5LiN5b6X5b2T5L2c5a6Y5pa55rWL57uY5pWw5o2u77ybIg0KICAgICAgICAgICAgZiLlkI3ljZXlh7rlpITvvJp7Q0FNRl9VUkx9Ig0KICAgICAgICApDQogICAgICAgIHBrZ1siY2VudGVybGluZSJdID0gY2VudGVybGluZQ0KICAgICAgICBwa2dbImxlbmd0aE0iXSA9IGNhbGMNCiAgICAgICAgcGtnWyJwdWJsaXNoZWRMZW5ndGhNIl0gPSBvZmZpY2lhbA0KICAgICAgICBwa2dbInNlY3RvclBvaW50cyJdID0gW10NCiAgICAgICAgcGtnWyJzZWN0b3JOb3RlIl0gPSAi5YiG5q6154K55b6F5qC477ya56ys5LiJ5pa5IEdQUyDovajov7nkuI3lkKvlrpjmlrnliIbmrrXkv6Hmga8iDQogICAgICAgIHBrZ1sic3RhcnQiXSA9IGRpY3QoY2VudGVybGluZVswXSkNCiAgICAgICAgcGtnWyJmaW5pc2giXSA9IGRpY3QoY2VudGVybGluZVswXSkNCiAgICAgICAgcGtnWyJzdGFydE5vdGUiXSA9ICLotbfnu4jngrnlj5YgR1BTIOi9qOi/uemmlueCue+8iOiuoeaXtui1t+eCue+8ieS9nOS4uuS4tOaXtuiuoeaXtue6v++8jOW+heeOsOWcuuaguOWvue+8m+mdnuWumOaWueiuoeaXtue6vyINCg0KICAgICAgICBwYXRoLndyaXRlX3RleHQoanNvbi5kdW1wcyhwa2csIGVuc3VyZV9hc2NpaT1GYWxzZSwgaW5kZW50PTIpICsgIlxuIiwgZW5jb2Rpbmc9InV0Zi04IikNCg0KICAgICAgICBlbnRyeSA9IGJ5X2lkLmdldChjZmdbInBhY2thZ2UiXSkNCiAgICAgICAgaWYgZW50cnkgaXMgTm9uZToNCiAgICAgICAgICAgIGVudHJ5ID0geyJpZCI6IGNmZ1sicGFja2FnZSJdLCAidXJsIjogZiJ7UkFXX0JBU0V9L3tjZmdbJ3BhY2thZ2UnXX0uanNvbiJ9DQogICAgICAgICAgICBtYW5pZmVzdFsicGFja2FnZXMiXS5hcHBlbmQoZW50cnkpDQogICAgICAgICAgICBieV9pZFtjZmdbInBhY2thZ2UiXV0gPSBlbnRyeQ0KICAgICAgICBlbnRyeVsibmFtZUNuIl0gPSBwa2dbIm5hbWVDbiJdDQogICAgICAgIGlmIHBrZy5nZXQoIm5hbWVFbiIpOg0KICAgICAgICAgICAgZW50cnlbIm5hbWVFbiJdID0gcGtnWyJuYW1lRW4iXQ0KICAgICAgICBlbnRyeVsicmVnaW9uIl0gPSBwa2dbInJlZ2lvbiJdDQogICAgICAgIGVudHJ5WyJsZW5ndGhNIl0gPSBjYWxjDQogICAgICAgIGVudHJ5WyJzb3VyY2UiXSA9ICJjb21tdW5pdHkiDQogICAgICAgIGVudHJ5WyJ2ZXJpZmljYXRpb24iXSA9ICJwZW5kaW5nIg0KICAgICAgICBlbnRyeVsidmVyc2lvbiJdID0gcGtnWyJ2ZXJzaW9uIl0NCiAgICAgICAgZW50cnlbInB1Ymxpc2hlZExlbmd0aE0iXSA9IG9mZmljaWFsDQogICAgICAgIGNoYW5nZWQgKz0gMQ0KICAgICAgICBwcmludChmImZpbGxlZCB7Y2ZnWydwYWNrYWdlJ119ICh7cGtnWyduYW1lQ24nXX0pOiB7bGVuKHB0cykgLSAxfSBwdHMsIHtjYWxjfSBtIHZzIG9mZmljaWFsIHtvZmZpY2lhbH0gbSIpDQoNCiAgICAgICAgIyDnp7vpmaTph43lpI3lo7PljIUNCiAgICAgICAgZm9yIHJpZCBpbiBjZmcuZ2V0KCJyZW1vdmUiLCBbXSk6DQogICAgICAgICAgICBycGF0aCA9IFBLR19ESVIgLyBmIntyaWR9Lmpzb24iDQogICAgICAgICAgICBpZiBycGF0aC5leGlzdHMoKToNCiAgICAgICAgICAgICAgICBycGF0aC51bmxpbmsoKQ0KICAgICAgICAgICAgaWYgcmlkIGluIGJ5X2lkOg0KICAgICAgICAgICAgICAgIG1hbmlmZXN0WyJwYWNrYWdlcyJdID0gW3AgZm9yIHAgaW4gbWFuaWZlc3RbInBhY2thZ2VzIl0gaWYgcFsiaWQiXSAhPSByaWRdDQogICAgICAgICAgICAgICAgZGVsIGJ5X2lkW3JpZF0NCiAgICAgICAgICAgICAgICBjaGFuZ2VkICs9IDENCiAgICAgICAgICAgICAgICBwcmludChmInJlbW92ZWQgZHVwbGljYXRlIHBhY2thZ2Uge3JpZH0gKG1lcmdlZCBpbnRvIHtjZmdbJ3BhY2thZ2UnXX0pIikNCg0KICAgIGlmIGNoYW5nZWQ6DQogICAgICAgIHZlciA9IG1hbmlmZXN0LmdldCgiZGF0YVZlcnNpb24iLCAiVjEuNS4xMSIpDQogICAgICAgIHRyeToNCiAgICAgICAgICAgIG1ham9yLCBtaW5vciwgcGF0Y2ggPSB2ZXIubHN0cmlwKCJWIikuc3BsaXQoIi4iKQ0KICAgICAgICAgICAgbWFuaWZlc3RbImRhdGFWZXJzaW9uIl0gPSBmIlZ7bWFqb3J9LnttaW5vcn0ue2ludChwYXRjaCkgKyAxfSINCiAgICAgICAgZXhjZXB0IEV4Y2VwdGlvbjoNCiAgICAgICAgICAgIG1hbmlmZXN0WyJkYXRhVmVyc2lvbiJdID0gIlYxLjUuMTIiDQogICAgICAgIG5vdyA9IGRhdGV0aW1lLmRhdGV0aW1lLm5vdyhkYXRldGltZS50aW1lem9uZShkYXRldGltZS50aW1lZGVsdGEoaG91cnM9OCkpKQ0KICAgICAgICBtYW5pZmVzdFsidXBkYXRlZEF0Il0gPSBub3cucmVwbGFjZShtaWNyb3NlY29uZD0wKS5pc29mb3JtYXQoKQ0KICAgICAgICBNQU5JRkVTVC53cml0ZV90ZXh0KA0KICAgICAgICAgICAganNvbi5kdW1wcyhtYW5pZmVzdCwgZW5zdXJlX2FzY2lpPUZhbHNlLCBpbmRlbnQ9MikgKyAiXG4iLCBlbmNvZGluZz0idXRmLTgiDQogICAgICAgICkNCiAgICAgICAgcHJpbnQoZiJtYW5pZmVzdCAtPiB7bWFuaWZlc3RbJ2RhdGFWZXJzaW9uJ119IEAge21hbmlmZXN0Wyd1cGRhdGVkQXQnXX0gKHtsZW4obWFuaWZlc3RbJ3BhY2thZ2VzJ10pfSBwYWNrYWdlcykiKQ0KICAgIHByaW50KGYiZG9uZSwgY2hhbmdlZD17Y2hhbmdlZH0iKQ0KICAgIHJldHVybiAwDQoNCg0KaWYgX19uYW1lX18gPT0gIl9fbWFpbl9fIjoNCiAgICByYWlzZSBTeXN0ZW1FeGl0KG1haW4oKSkNCg==
+#!/usr/bin/env python3
+"""用第三方 GPS 实测轨迹补全 / 替换卡丁车赛道中心线。
+
+背景：中汽摩联 2026-12-18 名单中多数卡丁车场官方不公开经纬度中心线，
+OSM 也缺；但计时设备厂商与用户社区手里有真实刷圈轨迹。本脚本把已
+核对过（叠加卫星影像贴合）的轨迹写进对应赛道包：
+
+- 数据缓存在 tools/kart_gps_traces.json（WGS84，[lat,lon] 序列，已闭合）。
+  来源只有两类：
+  1) AiM Race Studio 3 官方 GPS 赛道库 export_rs3_tracks.zwd 内的 .kmb；
+  2) iRapPro（用户上传的计时设备 .tkk 轨迹）。
+  两者都是实车记录的 GPS 行车线，不是官方测绘中心线。
+- 口径：
+  * source=community（社区，第三方 GPS 轨迹），verification=pending（未实地复核），
+    sourceDetail / verificationNote 写明来源文件、URL、点数、计算长度与官方长度偏差；
+  * lengthM 取闭合中心线 haversine 计算值，publishedLengthM 保留官方名单长度；
+  * 起终点取轨迹首点（计时起点）作临时计时线，startNote 注明待现场核对；
+  * 绝不编造坐标，未找到真实轨迹的壳包保持空轮廓。
+- 同一场馆已有 OSM 包（轮廓残缺或与实测同址）时，把轨迹并入已有包（保留其 id），
+  并移除重复的名录壳包，避免库里同一场地出现多条条目。
+- manifest dataVersion 递增，updatedAt 取当前 UTC+8 时间。
+
+用法：python3 tools/ingest_kart_gps_tracks.py
+"""
+from __future__ import annotations
+
+import datetime
+import json
+import math
+from pathlib import Path
+
+from ingest_camf_kart_tracks import CAMF, CAMF_TITLE, CAMF_URL
+
+ROOT = Path(__file__).resolve().parents[1]
+PKG_DIR = ROOT / "data" / "packages"
+MANIFEST = ROOT / "data" / "tracks-manifest.json"
+TRACES = Path(__file__).resolve().parent / "kart_gps_traces.json"
+RAW_BASE = "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages"
+
+# trace key -> 目标包与口径
+TARGETS = {
+    "zhuzhou_aim": {
+        "package": "camf_hunan_zhuzhou",
+        "camfSeq": 7,
+        "mode": "fill",
+        "extraNote": (
+            "官方参数（湖南国际赛车场官网 / 株洲高新发布）：宽 8-11 m，14 个弯道（6 左 8 右），顺时针，"
+            "最长直道 182 m；iRapPro 另有同场地上传圈次 zhuzhou-168e0eed（246 点）计算 1005 m，"
+            "与本轨迹相差 5 m，可相互印证；"
+        ),
+    },
+    "baoshan_ira": {
+        "package": "camf_shanghai_baoshan",
+        "camfSeq": 2,
+        "mode": "fill",
+        "extraNote": (
+            "中汽摩联 / FIA 名单为 1005 m；公开报道另有「1264 m、15 弯」说法（可能为多布局组合或旧数据），"
+            "以名单 1005 m 为准并待核；轨迹仅一条，无第二来源互证；"
+        ),
+    },
+    "sanshui_aim": {
+        "package": "kart_osm_610059705",
+        "camfSeq": 14,
+        "mode": "merge",
+        "remove": ["camf_foshan_sanshui"],
+        "nameCn": "三水森林赛车场",
+        "nameEn": "Sanshui Forest Karting Circuit",
+        "region": "广东佛山",
+        "extraNote": (
+            "同场地原 OSM 轮廓仅 13 点 / 770 m（明显缺段），已由本轨迹替换；"
+            "iRapPro 另有两圈 1027 m / 917 m（不同布局或小圈），待核；"
+        ),
+    },
+    "sz_aim": {
+        "package": "kart_osm_756106332",
+        "camfSeq": 15,
+        "mode": "merge",
+        "remove": ["camf_shenzhen_shajing"],
+        "region": "广东深圳",
+        "extraNote": (
+            "官方公开参数为 1200 m、14 弯、最长直道 170 m，实测行车线偏短约 19%，"
+            "疑为行车线切弯或布局差异，待核；同场地另一条 OSM 轮廓（kart_osm_452430245，72 点 / 773 m）"
+            "疑为短布局，保留备查；iRapPro「XTreme Speedway」与本轨迹同源（同点数、同长度）；"
+        ),
+    },
+}
+
+
+def haversine(a: tuple[float, float], b: tuple[float, float]) -> float:
+    r = 6371008.8
+    p1, p2 = math.radians(a[0]), math.radians(b[0])
+    dphi = p2 - p1
+    dlmb = math.radians(b[1] - a[1])
+    h = math.sin(dphi / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dlmb / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(h))
+
+
+def ring_length(pts: list[tuple[float, float]]) -> int:
+    return int(round(sum(haversine(a, b) for a, b in zip(pts, pts[1:]))))
+
+
+def main() -> int:
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    by_id = {p["id"]: p for p in manifest["packages"]}
+    traces = {s["key"]: s for s in json.loads(TRACES.read_text(encoding="utf-8"))["sources"]}
+    changed = 0
+
+    for key, cfg in TARGETS.items():
+        tr = traces.get(key)
+        if tr is None:
+            print(f"missing trace {key}, skip")
+            continue
+        path = PKG_DIR / f"{cfg['package']}.json"
+        if not path.exists():
+            print(f"missing package {cfg['package']}, skip")
+            continue
+        pts = [(p[0], p[1]) for p in tr["points"]]
+        if pts[0] != pts[-1]:
+            pts.append(pts[0])
+        raw = tr["points"]
+        if raw[0] != raw[-1]:
+            print(f"trace {key} not closed, skip")
+            continue
+
+        calc = ring_length(pts)
+        seq = cfg["camfSeq"]
+        _, camf_name, city, level, official, _, _ = CAMF[seq - 1]
+        pkg = json.loads(path.read_text(encoding="utf-8"))
+        old_len = int(pkg.get("lengthM") or 0)
+        old_n = len(pkg.get("centerline") or [])
+        old_source = pkg.get("source")
+        old_detail = pkg.get("sourceDetail") or ""
+
+        centerline = [{"lat": p[0], "lon": p[1]} for p in pts]
+        pkg["nameCn"] = cfg.get("nameCn", pkg.get("nameCn") or camf_name)
+        pkg["nameEn"] = cfg.get("nameEn", pkg.get("nameEn") or "")
+        pkg["region"] = cfg.get("region", pkg.get("region") or city)
+        pkg["version"] = int(pkg.get("version") or 1) + 1
+        pkg["source"] = "community"
+        pkg["verification"] = "pending"
+        if cfg["mode"] == "fill":
+            pkg["sourceDetail"] = (
+                f"GPS 实测中心线：{tr['provider']}「{tr['entry']}」（{tr['datasetUrl']}）；"
+                f"官方名称与官方长度来自{CAMF_TITLE} 第 {seq} 项（{level}，{official} m）；{tr['note']}"
+            )
+        else:
+            note_old = f"原 OSM 轮廓（{old_n} 点，计算 {old_len} m）已替换" if old_source == "osm" else ""
+            pkg["sourceDetail"] = (
+                f"GPS 实测中心线：{tr['provider']}「{tr['entry']}」（{tr['datasetUrl']}）；"
+                + (f"{note_old}；" if note_old else "")
+                + f"官方名称与官方长度来自{CAMF_TITLE} 第 {seq} 项（{level}，{official} m）；{tr['note']}"
+            )
+        pct = (calc - official) / official * 100 if official else 0.0
+        pkg["verificationNote"] = (
+            f"第三方 GPS 轨迹闭合中心线（{tr['provider']}「{tr['entry']}」，{len(pts) - 1} 点），"
+            f"计算长度 {calc} m；中汽摩联名单 {official} m（偏差 {calc - official:+d} m，{pct:+.1f}%）；"
+            "轨迹为实车行车线，通常略短于按中心线 / 路缘量取的官方长度；"
+            + cfg.get("extraNote", "")
+            + "起终点取轨迹首点（计时起点）作为临时计时线，待现场核对；弯角 / 分段 / 龙门架待核；"
+            "未实地复核，标为社区来源（待核对），不得当作官方测绘数据；"
+            f"名单出处：{CAMF_URL}"
+        )
+        pkg["centerline"] = centerline
+        pkg["lengthM"] = calc
+        pkg["publishedLengthM"] = official
+        pkg["sectorPoints"] = []
+        pkg["sectorNote"] = "分段点待核：第三方 GPS 轨迹不含官方分段信息"
+        pkg["start"] = dict(centerline[0])
+        pkg["finish"] = dict(centerline[0])
+        pkg["startNote"] = "起终点取 GPS 轨迹首点（计时起点）作为临时计时线，待现场核对；非官方计时线"
+
+        path.write_text(json.dumps(pkg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+        entry = by_id.get(cfg["package"])
+        if entry is None:
+            entry = {"id": cfg["package"], "url": f"{RAW_BASE}/{cfg['package']}.json"}
+            manifest["packages"].append(entry)
+            by_id[cfg["package"]] = entry
+        entry["nameCn"] = pkg["nameCn"]
+        if pkg.get("nameEn"):
+            entry["nameEn"] = pkg["nameEn"]
+        entry["region"] = pkg["region"]
+        entry["lengthM"] = calc
+        entry["source"] = "community"
+        entry["verification"] = "pending"
+        entry["version"] = pkg["version"]
+        entry["publishedLengthM"] = official
+        changed += 1
+        print(f"filled {cfg['package']} ({pkg['nameCn']}): {len(pts) - 1} pts, {calc} m vs official {official} m")
+
+        # 移除重复壳包
+        for rid in cfg.get("remove", []):
+            rpath = PKG_DIR / f"{rid}.json"
+            if rpath.exists():
+                rpath.unlink()
+            if rid in by_id:
+                manifest["packages"] = [p for p in manifest["packages"] if p["id"] != rid]
+                del by_id[rid]
+                changed += 1
+                print(f"removed duplicate package {rid} (merged into {cfg['package']})")
+
+    if changed:
+        ver = manifest.get("dataVersion", "V1.5.11")
+        try:
+            major, minor, patch = ver.lstrip("V").split(".")
+            manifest["dataVersion"] = f"V{major}.{minor}.{int(patch) + 1}"
+        except Exception:
+            manifest["dataVersion"] = "V1.5.12"
+        now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
+        manifest["updatedAt"] = now.replace(microsecond=0).isoformat()
+        MANIFEST.write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        print(f"manifest -> {manifest['dataVersion']} @ {manifest['updatedAt']} ({len(manifest['packages'])} packages)")
+    print(f"done, changed={changed}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
