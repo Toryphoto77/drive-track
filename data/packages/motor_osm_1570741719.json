@@ -1,13 +1,13 @@
 {
   "id": "motor_osm_1570741719",
-  "nameCn": "天府国际卡丁车场",
+  "nameCn": "成都天府国际卡丁车场",
   "nameEn": "",
-  "region": "中国",
-  "version": 3,
+  "region": "四川成都",
+  "version": 4,
   "source": "osm",
-  "sourceDetail": "OSM way 1570741719（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；高德POI补名（场馆真名，几何未改动）",
+  "sourceDetail": "OSM way 1570741719（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；高德POI补名（场馆真名，几何未改动）；名称与官方长度校正自中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18）第 12 项（国内认证，1067 m）",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 1053 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；名称来自高德POI检索，位置仍待现场核对；OSM 最近修改 2026-10-22",
+  "verificationNote": "OSM 闭合中心线（ODbL，几何未改动）；计算长度 1053 m，官方名单 1067 m（偏差 -14 m，国内认证）；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
   "centerline": [
     {
       "lat": 30.495697,
@@ -275,7 +275,7 @@
     }
   ],
   "lengthM": 1053,
-  "publishedLengthM": null,
+  "publishedLengthM": 1067,
   "corners": [],
   "cornerSource": null,
   "sectorPoints": [],

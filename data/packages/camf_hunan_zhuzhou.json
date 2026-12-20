@@ -1,0 +1,30 @@
+{
+  "id": "camf_hunan_zhuzhou",
+  "nameCn": "株洲国际卡丁车赛车场",
+  "nameEn": "",
+  "region": "湖南株洲",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18） 第 7 项（国内，1047 m）；https://www.autosports.org.cn/bulletin/2026/1218/719879.html",
+  "verification": "pending",
+  "verificationNote": "官方参数（湖南国际赛车场官网 / 株洲高新发布）：全长 1.048 km，宽 8-11 m，14 个弯道（6 左 8 右），顺时针，最长直道 182 m，最小中心线半径约 8 m，4 上坡 6 下坡，设计最高时速 118.98 km/h；中汽摩联 2026-12-18 名单列为国内认证 1047 m。官方未公开经纬度中心线，本包暂只登记官方信息，轮廓待实车录制或用卫星影像描摹后补充。",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": 1047,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 27.820535,
+    "lon": 113.061943
+  },
+  "finish": {
+    "lat": 27.820535,
+    "lon": 113.061943
+  },
+  "startNote": "场馆位置（公开资料坐标，非计时线）；起终点线待有轮廓后现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

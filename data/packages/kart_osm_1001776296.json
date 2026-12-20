@@ -3,11 +3,11 @@
   "nameCn": "胜道博岳国际卡丁车场(丰台店)",
   "nameEn": "",
   "region": "中国",
-  "version": 2,
+  "version": 3,
   "source": "osm",
   "sourceDetail": "OSM way 1001776296（sport=karting）（© OpenStreetMap contributors，ODbL）；高德POI补名（场馆真名，几何未改动）",
   "verification": "pending",
-  "verificationNote": "大型卡丁车赛道；闭合中心线；计算长度 1404 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；名称来自高德POI检索，位置仍待现场核对",
+  "verificationNote": "大型卡丁车赛道；闭合中心线；计算长度 1404 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；名称来自高德POI检索，位置仍待现场核对；疑似对应名单第 9 项「北京胜道博越卡丁车场」（1200 m）；本包 OSM 计算 1404 m，可能为不同年份布局或含维修区通道，名称与长度待现场核对",
   "centerline": [
     {
       "lat": 39.794728,

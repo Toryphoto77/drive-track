@@ -1,6 +1,6 @@
 {
-  "dataVersion": "V1.5.10",
-  "updatedAt": "2026-12-17T23:47:44+08:00",
+  "dataVersion": "V1.5.11",
+  "updatedAt": "2026-12-20T22:44:46+08:00",
   "attribution": "© OpenStreetMap contributors，ODbL（http://osm.org/copyright）；bacinger/f1-circuits 描绘轨迹（MIT）",
   "packages": [
     {
@@ -8022,7 +8022,7 @@
     {
       "id": "kart_osm_1001776296",
       "nameCn": "胜道博岳国际卡丁车场(丰台店)",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1001776296.json",
       "source": "osm",
       "verification": "pending"
@@ -13341,11 +13341,13 @@
     },
     {
       "id": "motor_osm_1570741719",
-      "nameCn": "天府国际卡丁车场",
-      "version": 3,
+      "nameCn": "成都天府国际卡丁车场",
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_1570741719.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "四川成都",
+      "lengthM": 1053
     },
     {
       "id": "motor_osm_1582516654",
@@ -13445,11 +13447,14 @@
     },
     {
       "id": "motor_osm_329189199",
-      "nameCn": "汽车赛道（OSM 329189199）",
-      "version": 1,
+      "nameCn": "上海卡丁车世界",
+      "version": 2,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_329189199.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "nameEn": "Shanghai Karting World",
+      "region": "上海",
+      "lengthM": 1235
     },
     {
       "id": "motor_osm_333939475",
@@ -25201,6 +25206,138 @@
       "nameEn": "",
       "version": 1,
       "region": "新疆维吾尔"
+    },
+    {
+      "id": "camf_shanghai_baoshan",
+      "nameCn": "上海流光速宝山卡丁车场",
+      "lengthM": 0,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_shanghai_baoshan.json",
+      "source": "pending",
+      "version": 1,
+      "region": "上海",
+      "publishedLengthM": 1005
+    },
+    {
+      "id": "camf_beijing_wenyuhe",
+      "nameCn": "北京温榆河国际卡丁车场",
+      "lengthM": 0,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_beijing_wenyuhe.json",
+      "source": "pending",
+      "version": 1,
+      "region": "北京",
+      "publishedLengthM": 1166
+    },
+    {
+      "id": "camf_tianjin_jisuxingcheng",
+      "nameCn": "天津极速星城卡丁车场",
+      "lengthM": 0,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_tianjin_jisuxingcheng.json",
+      "source": "pending",
+      "version": 1,
+      "region": "天津",
+      "publishedLengthM": 1101
+    },
+    {
+      "id": "camf_guangzhou_conghua",
+      "nameCn": "广东从化国际赛车场",
+      "lengthM": 0,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_guangzhou_conghua.json",
+      "source": "pending",
+      "version": 1,
+      "region": "广东从化",
+      "publishedLengthM": 1156
+    },
+    {
+      "id": "camf_taicang_jisuxingchen",
+      "nameCn": "太仓极速星辰卡丁车场",
+      "lengthM": 0,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_taicang_jisuxingchen.json",
+      "source": "pending",
+      "version": 1,
+      "region": "江苏太仓",
+      "publishedLengthM": 1200
+    },
+    {
+      "id": "camf_hunan_zhuzhou",
+      "nameCn": "株洲国际卡丁车赛车场",
+      "lengthM": 0,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_hunan_zhuzhou.json",
+      "source": "pending",
+      "version": 1,
+      "region": "湖南株洲",
+      "publishedLengthM": 1047
+    },
+    {
+      "id": "camf_shijiazhuang",
+      "nameCn": "石家庄国际卡丁车赛车场",
+      "lengthM": 0,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_shijiazhuang.json",
+      "source": "pending",
+      "version": 1,
+      "region": "河北石家庄",
+      "publishedLengthM": 1439
+    },
+    {
+      "id": "camf_hubei_jingzhou",
+      "nameCn": "湖北荆州国际卡丁车场",
+      "lengthM": 0,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_hubei_jingzhou.json",
+      "source": "pending",
+      "version": 1,
+      "region": "湖北荆州",
+      "publishedLengthM": 966
+    },
+    {
+      "id": "camf_hubei_xiaogan",
+      "nameCn": "湖北国际卡丁车赛车场",
+      "lengthM": 0,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_hubei_xiaogan.json",
+      "source": "pending",
+      "version": 1,
+      "region": "湖北孝感",
+      "publishedLengthM": 1224
+    },
+    {
+      "id": "camf_chongqing_changjia",
+      "nameCn": "重庆长嘉国际卡丁车场",
+      "lengthM": 0,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_chongqing_changjia.json",
+      "source": "pending",
+      "version": 1,
+      "region": "重庆",
+      "publishedLengthM": 1118
+    },
+    {
+      "id": "camf_foshan_sanshui",
+      "nameCn": "广东三水卡丁车赛车场",
+      "lengthM": 0,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_foshan_sanshui.json",
+      "source": "pending",
+      "version": 1,
+      "region": "广东三水",
+      "publishedLengthM": 1108
+    },
+    {
+      "id": "camf_shenzhen_shajing",
+      "nameCn": "深圳沙井极速卡丁车场",
+      "lengthM": 0,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_shenzhen_shajing.json",
+      "source": "pending",
+      "version": 1,
+      "region": "广东深圳",
+      "publishedLengthM": 1200
     }
   ]
 }
