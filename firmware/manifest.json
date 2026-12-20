@@ -1,7 +1,16 @@
 {
   "channel": "stable",
-  "updatedAt": "2026-12-20T12:32:00Z",
+  "updatedAt": "2026-12-20T13:22:00Z",
   "releases": [
+    {
+      "version": "0.7.24",
+      "build": 104,
+      "model": "DT-BOX-1",
+      "url": "https://cdn.jsdelivr.net/gh/Toryphoto77/drive-track@main/firmware/bin/drivetrack-box-0.7.24.bin",
+      "sha256": "b35e9730aad1ec86a4c6c16aba89bb0bce70061f3c06bd32975b642b7877163a",
+      "size": 772528,
+      "notes": "模块配合优化：①GNSS 频率切换改由 gnss_task 串行执行（不再与 BLE 协议栈抢串口），切频成功率恢复、不丢帧、不阻塞 BLE；GNSS 初始化提前到 BLE 之前。②GGA/RMC 按同毫秒配对后上报，速度/航向不再滞后一个历元（25Hz 约 40ms），里程积分、横向 G、回放速度着色更准；任一帧缺失 >250ms 兜底。③关闭与 GGA/RMC 重复的 GLL/VTG，串口占用 75%→约 55%。④开机波特率探测窗口 600ms→1300ms 覆盖 1Hz 突发周期，冷启动出星更快；切 115200 后验证 NMEA，失败回退旧波特率并降 10Hz。⑤天线诊断只在脱机且未录制时进行，录制开始立即中止并恢复频率，实时页不再每 30s 卡顿、起步前 2.5s 不再 1Hz。⑥设备端分段上限 2→8（圈速缓冲同步放大），圈速支持 S4~S8；录制中拒绝 ota-begin 避免截断场次。"
+    },
     {
       "version": "0.7.23",
       "build": 103,
