@@ -113,8 +113,8 @@
 //   改为 20% 抖动容差后 emit≈nmea≈20 Hz。新增 RaceChrono DIY BLE 兼容
 //   （0x1FF8 服务，GPS 0x0003/0x0004 + CAN 0x0001/0x0002），与 NUS 并存，
 //   无订阅时零开销；GPS 数据复用同一帧，OBD 走标准 Mode01 应答帧。
-#define DT_FW_VERSION "0.7.22"
-#define DT_FW_BUILD 102
+#define DT_FW_VERSION "0.7.23"
+#define DT_FW_BUILD 103
 #define DT_DEVICE_MODEL "DT-BOX-1"
 #define DT_BOARD_NAME "DriveTrack V4.6"
 

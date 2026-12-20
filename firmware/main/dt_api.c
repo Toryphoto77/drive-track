@@ -92,9 +92,10 @@ static void cmd_info(const cJSON *root)
     body_reset();
     body_add("{\"t\":\"info\",\"id\":%d,\"model\":\"%s\",\"board\":\"%s\","
              "\"fw\":\"%s\",\"build\":%d,\"battery\":%d,\"battMv\":%d,"
-             "\"freeHeap\":%u,\"uptimeMs\":%lld,%s}",
+             "\"charging\":%d,\"freeHeap\":%u,\"uptimeMs\":%lld,%s}",
              reply_id(root), DT_DEVICE_MODEL, DT_BOARD_NAME, DT_FW_VERSION,
              DT_FW_BUILD, dt_power_batt_percent(), dt_power_batt_mv(),
+             dt_power_is_charging() ? 1 : 0,
              (unsigned)esp_get_free_heap_size(),
              (long long)(esp_timer_get_time() / 1000), caps_json());
     send_body();
@@ -107,13 +108,14 @@ static void cmd_status(const cJSON *root)
     body_reset();
     body_add("{\"t\":\"status\",\"id\":%d,\"model\":\"%s\",\"board\":\"%s\","
              "\"fw\":\"%s\",\"build\":%d,\"battery\":%d,\"battMv\":%d,"
-             "\"rec\":%d,\"fix\":%d,\"sats\":%d,\"gnssHz\":%d,"
+             "\"charging\":%d,\"rec\":%d,\"fix\":%d,\"sats\":%d,\"gnssHz\":%d,"
              "\"imuReady\":%d,\"mount\":\"%s\",\"mountPhase\":\"%s\","
              "\"baroReady\":%d,"
              "\"sd\":%d,\"sdState\":\"%s\",\"sdTotalKb\":%llu,"
              "\"sdFreeKb\":%llu,\"uptimeMs\":%lld,\"freeHeap\":%u,",
              reply_id(root), DT_DEVICE_MODEL, DT_BOARD_NAME, DT_FW_VERSION,
              DT_FW_BUILD, dt_power_batt_percent(), dt_power_batt_mv(),
+             dt_power_is_charging() ? 1 : 0,
              dt_session_active() ? 1 : 0, dt_gnss_last_fix() ? 1 : 0,
              dt_gnss_last_sats(), dt_gnss_rate_hz(), dt_imu_ready() ? 1 : 0,
              dt_imu_mount_state_name(), dt_imu_mount_phase_name(),

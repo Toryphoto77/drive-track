@@ -15,6 +15,7 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "nvs.h"
 
 #include <string.h>
 
@@ -33,9 +34,25 @@ static const char *TAG = "dt_power";
 //   最后对显示百分比做限速，避免负载突变时数字来回跳。
 #define BAT_ADC_OVERSAMPLE 9
 #define BAT_WINDOW_SAMPLES 30   // 100 ms × 30 = 3 s
-#define BAT_DISPLAY_STEP_MS 500
-#define BAT_PCT_STEP_UP 1       // 每 500 ms 最多升 1%（约 2%/s）
-#define BAT_PCT_STEP_DOWN 1     // 每 500 ms 最多降 1%，App 每 3 s 轮询最多变 6%
+// 显示百分比变化限速：下降可以快一点（低电要及时提示），上升必须慢，
+// 避免刚拔充电器 / 负载变化时表面电压被当成容量突增。
+#define BAT_PCT_UP_STEP_MS 3000
+#define BAT_PCT_DOWN_STEP_MS 500
+#define BAT_PCT_STEP_UP 1
+#define BAT_PCT_STEP_DOWN 1
+
+// 显示百分比持久化（NVS）：重启后先恢复上次显示值再缓慢收敛，
+// 不再一开机就把 BLE + GNSS 负载下陷后的电压直接换算成 30% 吓人。
+#define BAT_NVS_NAMESPACE "dt_power"
+#define BAT_NVS_KEY "pct"
+#define BAT_NVS_SAVE_MS 20000
+
+// 充电检测：插上充电器时电池端电压会被抬高 150~400 mV，而容量并不会
+// 瞬间增加。检测到持续抬升后进入充电状态，冻结显示百分比（App 显示
+// “充电中”），避免出现“插上充电宝从 30% 秒变 83%”的假读数。
+#define BAT_CHG_RISE_MV 150
+#define BAT_CHG_DROP_MV 120
+#define BAT_CHG_HOLD_MS 3000
 
 static adc_oneshot_unit_handle_t s_adc;
 static adc_cali_handle_t s_cali;
@@ -47,6 +64,13 @@ static int s_hist_count;
 static int s_hist_pos;
 static int s_disp_pct = -1;
 static TickType_t s_pct_tick;
+static nvs_handle_t s_nvs;
+static int s_saved_pct = -1;
+static TickType_t s_nvs_tick;
+static bool s_charging;
+static int s_mv_baseline = -1;
+static int s_chg_peak_mv;
+static TickType_t s_chg_since_tick;
 
 static bool adc_setup(void)
 {
@@ -183,13 +207,94 @@ static int batt_percent_from_mv(int mv)
     return 0;
 }
 
+static void power_nvs_open(void)
+{
+    if (nvs_open(BAT_NVS_NAMESPACE, NVS_READWRITE, &s_nvs) != ESP_OK) {
+        s_nvs = 0;
+        return;
+    }
+    uint8_t v = 0;
+    if (nvs_get_u8(s_nvs, BAT_NVS_KEY, &v) == ESP_OK && v <= 100) {
+        s_disp_pct = (int)v;
+        s_saved_pct = (int)v;
+        ESP_LOGI(TAG, "恢复上次显示电量 %d%%", s_disp_pct);
+    }
+}
+
+static void power_nvs_save(bool force)
+{
+    if (s_nvs == 0 || s_disp_pct < 0 || s_disp_pct == s_saved_pct) {
+        return;
+    }
+    TickType_t now = xTaskGetTickCount();
+    if (!force && s_nvs_tick != 0 &&
+        now - s_nvs_tick < pdMS_TO_TICKS(BAT_NVS_SAVE_MS)) {
+        return;
+    }
+    uint8_t v = (uint8_t)s_disp_pct;
+    if (nvs_set_u8(s_nvs, BAT_NVS_KEY, v) == ESP_OK &&
+        nvs_commit(s_nvs) == ESP_OK) {
+        s_saved_pct = s_disp_pct;
+        s_nvs_tick = now;
+    }
+}
+
+// 充电检测：维护一个缓慢跟随的“非充电基线电压”，当 3 秒窗口中值
+// 持续高于基线 BAT_CHG_RISE_MV 时判为充电；充电期间记录峰值，
+// 电压从峰值回落 BAT_CHG_DROP_MV 以上判为拔出充电器。
+static void batt_update_charging(int mv)
+{
+    if (mv <= 0) {
+        return;
+    }
+    TickType_t now = xTaskGetTickCount();
+    if (!s_charging) {
+        if (s_mv_baseline < 0) {
+            s_mv_baseline = mv;
+            return;
+        }
+        if (mv - s_mv_baseline >= BAT_CHG_RISE_MV) {
+            if (s_chg_since_tick == 0) {
+                s_chg_since_tick = now;
+            }
+            if (now - s_chg_since_tick >= pdMS_TO_TICKS(BAT_CHG_HOLD_MS)) {
+                s_charging = true;
+                s_chg_peak_mv = mv;
+                s_pct_tick = now;
+                ESP_LOGI(TAG, "检测到充电（%d mV，基线 %d mV）", mv,
+                         s_mv_baseline);
+            }
+            return;
+        }
+        s_chg_since_tick = 0;
+        // 约 25 秒时间常数的慢跟随，避免正常负载波动被当成基线。
+        s_mv_baseline += (mv - s_mv_baseline) / 256;
+        return;
+    }
+    if (mv > s_chg_peak_mv) {
+        s_chg_peak_mv = mv;
+    }
+    if (mv <= s_chg_peak_mv - BAT_CHG_DROP_MV) {
+        s_charging = false;
+        s_mv_baseline = mv;
+        s_chg_since_tick = 0;
+        s_pct_tick = now;
+        ESP_LOGI(TAG, "充电结束（%d mV，峰值 %d mV）", mv, s_chg_peak_mv);
+    }
+}
+
 // 显示百分比限速：测量值本身已经被两级中位数稳住，这里只防止负载突变时
-// App 每次轮询都看到大幅跳动。500 ms 内最多变化 1%。
+// App 每次轮询都看到大幅跳动。下降 1%/500ms，上升 1%/3s；充电期间冻结，
+// 并把显示值持久化到 NVS，重启后从上次显示值缓慢收敛。
 static void batt_update_display_percent(void)
 {
     // 窗口填满（3 秒）后再给出第一个显示值，避免开机瞬间正好赶上
     // BLE 建链的负载下陷，先显示一个很低的电量再往上爬。
     if (s_hist_count < BAT_WINDOW_SAMPLES) {
+        return;
+    }
+    batt_update_charging(s_batt_mv);
+    if (s_charging) {
         return;
     }
     int raw = batt_percent_from_mv(s_batt_mv);
@@ -200,20 +305,27 @@ static void batt_update_display_percent(void)
     if (s_disp_pct < 0) {
         s_disp_pct = raw;
         s_pct_tick = now;
-        return;
-    }
-    if (now - s_pct_tick < pdMS_TO_TICKS(BAT_DISPLAY_STEP_MS)) {
+        power_nvs_save(true);
         return;
     }
     if (raw > s_disp_pct) {
+        if (now - s_pct_tick < pdMS_TO_TICKS(BAT_PCT_UP_STEP_MS)) {
+            return;
+        }
         s_disp_pct += (raw - s_disp_pct > BAT_PCT_STEP_UP) ? BAT_PCT_STEP_UP
                                                             : raw - s_disp_pct;
     } else if (raw < s_disp_pct) {
+        if (now - s_pct_tick < pdMS_TO_TICKS(BAT_PCT_DOWN_STEP_MS)) {
+            return;
+        }
         s_disp_pct -= (s_disp_pct - raw > BAT_PCT_STEP_DOWN)
                           ? BAT_PCT_STEP_DOWN
                           : s_disp_pct - raw;
+    } else {
+        return;
     }
     s_pct_tick = now;
+    power_nvs_save(false);
 }
 
 static void power_task(void *arg)
@@ -269,6 +381,10 @@ bool dt_power_start(void)
     gpio_set_level(DT_LED_STAT_GPIO, 0);
     gpio_set_level(DT_LED_BATT4_GPIO, 0);
 
+    // 先恢复上次显示电量，再启动采样；即使取下电池/重启也不跳变。
+    power_nvs_open();
+    s_pct_tick = xTaskGetTickCount();
+
     if (!adc_setup()) {
         // 指示灯和电源监控任务不能陪着 ADC 一起死：灯照常闪，电量显示"—"。
         ESP_LOGW(TAG, "ADC 初始化失败，电量不可用（指示灯照常）");
@@ -290,4 +406,9 @@ int dt_power_batt_percent(void)
 {
     // 返回限速后的显示值，保证 App 轮询时不会看到 50% → 5% 的突跳。
     return s_disp_pct;
+}
+
+bool dt_power_is_charging(void)
+{
+    return s_charging;
 }

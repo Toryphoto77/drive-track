@@ -1,7 +1,16 @@
 {
   "channel": "stable",
-  "updatedAt": "2026-12-18T13:58:00Z",
+  "updatedAt": "2026-12-20T12:32:00Z",
   "releases": [
+    {
+      "version": "0.7.23",
+      "build": 103,
+      "model": "DT-BOX-1",
+      "url": "https://cdn.jsdelivr.net/gh/Toryphoto77/drive-track@main/firmware/bin/drivetrack-box-0.7.23.bin",
+      "sha256": "187a4f7d4fbe61be338ec87fbd11efee8ef97003cd1f5e77fbdc54bff890bd53",
+      "size": 770720,
+      "notes": "修复电量显示紊乱：显示百分比持久化到 NVS，重启后先恢复上次值再缓慢收敛，不再开机直接跳到负载下陷后的低值；上升限速 1%/3s、下降 1%/0.5s；新增充电检测（电压持续抬高 ≥150mV），充电期间冻结显示值并通过 info/status 上报 charging 字段，App 显示“充电中”而不是随充电电压虚增的 83%。"
+    },
     {
       "version": "0.7.22",
       "build": 102,
