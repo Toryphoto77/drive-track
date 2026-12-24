@@ -1,286 +1,286 @@
 {
-  "publishDate": "2026-12-11",
+  "publishDate": "2026-12-25",
   "source": "金投网油价数据中心（各地发改委最高零售限价）",
   "sourceUrl": "https://datacenter.cngold.org/city_oil/all_price_by_year/",
-  "generatedAt": "2026-12-24T19:01:45+08:00",
+  "generatedAt": "2026-12-25T01:17:32+08:00",
   "provinces": [
     {
       "province": "上海",
       "prices": {
-        "diesel0": 7.67,
-        "gas92": 7.98,
-        "gas95": 8.49,
-        "gas98": 10.49
+        "diesel0": 7.44,
+        "gas92": 7.76,
+        "gas95": 8.26,
+        "gas98": 10.26
       }
     },
     {
       "province": "云南",
       "prices": {
-        "diesel0": 7.76,
-        "gas92": 8.16,
-        "gas95": 8.76,
-        "gas98": 9.44
+        "diesel0": 7.53,
+        "gas92": 7.94,
+        "gas95": 8.52,
+        "gas98": 9.2
       }
     },
     {
       "province": "内蒙古",
       "prices": {
-        "diesel0": 7.54,
-        "gas92": 8.02,
-        "gas95": 8.52,
-        "gas98": 9.31
+        "diesel0": 7.31,
+        "gas92": 7.8,
+        "gas95": 8.28,
+        "gas98": 9.05
       }
     },
     {
       "province": "北京",
       "prices": {
-        "diesel0": 7.74,
-        "gas92": 8.02,
-        "gas95": 8.54,
-        "gas98": 10.04
+        "diesel0": 7.5,
+        "gas92": 7.8,
+        "gas95": 8.3,
+        "gas98": 9.8
       }
     },
     {
       "province": "吉林",
       "prices": {
-        "diesel0": 7.6,
-        "gas92": 7.98,
-        "gas95": 8.61,
-        "gas98": 9.38
+        "diesel0": 7.37,
+        "gas92": 7.76,
+        "gas95": 8.37,
+        "gas98": 9.12
       }
     },
     {
       "province": "四川",
       "prices": {
-        "diesel0": 7.73,
-        "gas92": 8.11,
-        "gas95": 8.67,
-        "gas98": 9.89
+        "diesel0": 7.5,
+        "gas92": 7.89,
+        "gas95": 8.43,
+        "gas98": 9.63
       }
     },
     {
       "province": "天津",
       "prices": {
-        "diesel0": 7.69,
-        "gas92": 8.01,
-        "gas95": 8.46,
-        "gas98": 9.96
+        "diesel0": 7.46,
+        "gas92": 7.79,
+        "gas95": 8.23,
+        "gas98": 9.73
       }
     },
     {
       "province": "宁夏",
       "prices": {
-        "diesel0": 7.57,
-        "gas92": 7.91,
-        "gas95": 8.36,
-        "gas98": 9.54
+        "diesel0": 7.34,
+        "gas92": 7.7,
+        "gas95": 8.13,
+        "gas98": 9.28
       }
     },
     {
       "province": "安徽",
       "prices": {
-        "diesel0": 7.73,
-        "gas92": 7.97,
-        "gas95": 8.52,
-        "gas98": 10.02
+        "diesel0": 7.49,
+        "gas92": 7.75,
+        "gas95": 8.29,
+        "gas98": 9.79
       }
     },
     {
       "province": "山东",
       "prices": {
-        "diesel0": 7.6,
-        "gas92": 7.98,
-        "gas95": 8.56,
-        "gas98": 9.56
+        "diesel0": 7.37,
+        "gas92": 7.76,
+        "gas95": 8.32,
+        "gas98": 9.32
       }
     },
     {
       "province": "山西",
       "prices": {
-        "diesel0": 7.76,
-        "gas92": 7.96,
-        "gas95": 8.6,
-        "gas98": 9.78
+        "diesel0": 7.52,
+        "gas92": 7.74,
+        "gas95": 8.36,
+        "gas98": 9.54
       }
     },
     {
       "province": "广东",
       "prices": {
-        "diesel0": 7.69,
-        "gas92": 8.04,
-        "gas95": 8.71,
-        "gas98": 10.71
+        "diesel0": 7.46,
+        "gas92": 7.82,
+        "gas95": 8.47,
+        "gas98": 10.47
       }
     },
     {
       "province": "广西",
       "prices": {
-        "diesel0": 7.74,
-        "gas92": 8.07,
-        "gas95": 8.72,
-        "gas98": 10.0
+        "diesel0": 7.51,
+        "gas92": 7.85,
+        "gas95": 8.49,
+        "gas98": 9.77
       }
     },
     {
       "province": "新疆",
       "prices": {
-        "diesel0": 7.46,
-        "gas92": 7.82,
-        "gas95": 8.36,
-        "gas98": 9.49
+        "diesel0": 7.24,
+        "gas92": 7.62,
+        "gas95": 8.15,
+        "gas98": 9.22
       }
     },
     {
       "province": "江苏",
       "prices": {
-        "diesel0": 7.65,
-        "gas92": 7.99,
-        "gas95": 8.49,
-        "gas98": 10.56
+        "diesel0": 7.42,
+        "gas92": 7.77,
+        "gas95": 8.26,
+        "gas98": 10.33
       }
     },
     {
       "province": "江西",
       "prices": {
-        "diesel0": 7.74,
-        "gas92": 7.98,
-        "gas95": 8.56,
-        "gas98": 10.06
+        "diesel0": 7.5,
+        "gas92": 7.76,
+        "gas95": 8.33,
+        "gas98": 9.83
       }
     },
     {
       "province": "河北",
       "prices": {
-        "diesel0": 7.69,
-        "gas92": 8.01,
-        "gas95": 8.46,
-        "gas98": 9.28
+        "diesel0": 7.46,
+        "gas92": 7.79,
+        "gas95": 8.23,
+        "gas98": 9.05
       }
     },
     {
       "province": "河南",
       "prices": {
-        "diesel0": 7.67,
-        "gas92": 8.02,
-        "gas95": 8.57,
-        "gas98": 9.22
+        "diesel0": 7.44,
+        "gas92": 7.8,
+        "gas95": 8.33,
+        "gas98": 8.99
       }
     },
     {
       "province": "浙江",
       "prices": {
-        "diesel0": 7.67,
-        "gas92": 7.99,
-        "gas95": 8.49,
-        "gas98": 9.99
+        "diesel0": 7.44,
+        "gas92": 7.77,
+        "gas95": 8.26,
+        "gas98": 9.76
       }
     },
     {
       "province": "海南",
       "prices": {
-        "diesel0": 7.77,
-        "gas92": 9.13,
-        "gas95": 9.7,
-        "gas98": 10.7
+        "diesel0": 7.54,
+        "gas92": 8.91,
+        "gas95": 9.46,
+        "gas98": 10.46
       }
     },
     {
       "province": "湖北",
       "prices": {
-        "diesel0": 7.68,
-        "gas92": 8.03,
-        "gas95": 8.59,
-        "gas98": 10.39
+        "diesel0": 7.45,
+        "gas92": 7.81,
+        "gas95": 8.36,
+        "gas98": 10.16
       }
     },
     {
       "province": "湖南",
       "prices": {
-        "diesel0": 7.76,
-        "gas92": 7.96,
-        "gas95": 8.47,
-        "gas98": 9.67
+        "diesel0": 7.52,
+        "gas92": 7.75,
+        "gas95": 8.23,
+        "gas98": 9.43
       }
     },
     {
       "province": "甘肃",
       "prices": {
-        "diesel0": 7.59,
-        "gas92": 8.02,
-        "gas95": 8.56,
-        "gas98": 9.13
+        "diesel0": 7.36,
+        "gas92": 7.79,
+        "gas95": 8.32,
+        "gas98": 8.89
       }
     },
     {
       "province": "福建",
       "prices": {
-        "diesel0": 7.68,
-        "gas92": 7.98,
-        "gas95": 8.52,
-        "gas98": 10.02
+        "diesel0": 7.45,
+        "gas92": 7.76,
+        "gas95": 8.29,
+        "gas98": 9.79
       }
     },
     {
       "province": "西藏",
       "prices": {
-        "diesel0": 8.22,
-        "gas92": 8.89,
-        "gas95": 9.4,
-        "gas98": 10.48
+        "diesel0": 8.0,
+        "gas92": 8.67,
+        "gas95": 9.17,
+        "gas98": 10.25
       }
     },
     {
       "province": "贵州",
       "prices": {
-        "diesel0": 7.79,
-        "gas92": 8.15,
-        "gas95": 8.61,
-        "gas98": 9.61
+        "diesel0": 7.56,
+        "gas92": 7.93,
+        "gas95": 8.37,
+        "gas98": 9.37
       }
     },
     {
       "province": "辽宁",
       "prices": {
-        "diesel0": 7.58,
-        "gas92": 8.08,
-        "gas95": 8.64,
-        "gas98": 9.47
+        "diesel0": 7.35,
+        "gas92": 7.86,
+        "gas95": 8.4,
+        "gas98": 9.2
       }
     },
     {
       "province": "重庆",
       "prices": {
-        "diesel0": 7.75,
-        "gas92": 8.08,
-        "gas95": 8.53,
-        "gas98": 10.31
+        "diesel0": 7.52,
+        "gas92": 7.86,
+        "gas95": 8.3,
+        "gas98": 10.03
       }
     },
     {
       "province": "陕西",
       "prices": {
-        "diesel0": 7.58,
-        "gas92": 7.9,
-        "gas95": 8.35,
-        "gas98": 9.54
+        "diesel0": 7.35,
+        "gas92": 7.68,
+        "gas95": 8.11,
+        "gas98": 9.28
       }
     },
     {
       "province": "青海",
       "prices": {
-        "diesel0": 7.61,
-        "gas92": 7.97,
-        "gas95": 8.55,
-        "gas98": 9.31
+        "diesel0": 7.38,
+        "gas92": 7.75,
+        "gas95": 8.31,
+        "gas98": 9.05
       }
     },
     {
       "province": "黑龙江",
       "prices": {
-        "diesel0": 7.53,
-        "gas92": 8.05,
-        "gas95": 8.59,
-        "gas98": 9.74
+        "diesel0": 7.3,
+        "gas92": 7.82,
+        "gas95": 8.35,
+        "gas98": 9.47
       }
     }
   ]
