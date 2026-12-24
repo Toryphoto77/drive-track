@@ -24,6 +24,9 @@ import urllib.request
 from pathlib import Path
 
 SOURCE_URL = "https://datacenter.cngold.org/city_oil/all_price_by_year/"
+# 国内油价以北京时间为准；GitHub runner 默认 UTC，若用 dt.date.today()
+# 在 00:00~08:00（北京）会把当天生效的新价误判成「未来日期」而失败。
+CHINA_TZ = dt.timezone(dt.timedelta(hours=8))
 SOURCE_LABEL = "金投网油价数据中心（各地发改委最高零售限价）"
 
 # 接口字段 -> APP 油价 JSON 的标号 key。101# 汽油该源没有，保持缺失（界面显示“—”）。
@@ -80,7 +83,8 @@ def build_sheet(payload: dict) -> tuple[dict, str]:
         parsed = dt.date.fromisoformat(publish_date)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"生效日格式非法：{publish_date}") from exc
-    if parsed > dt.date.today():
+    china_today = dt.datetime.now(CHINA_TZ).date()
+    if parsed > china_today:
         raise ValueError(f"生效日在未来：{publish_date}")
 
     provinces: dict[str, dict[str, float]] = {}
@@ -112,7 +116,7 @@ def build_sheet(payload: dict) -> tuple[dict, str]:
         "publishDate": publish_date,
         "source": SOURCE_LABEL,
         "sourceUrl": SOURCE_URL,
-        "generatedAt": dt.datetime.now(dt.timezone(dt.timedelta(hours=8)))
+        "generatedAt": dt.datetime.now(CHINA_TZ)
         .replace(microsecond=0)
         .isoformat(),
         "provinces": [
