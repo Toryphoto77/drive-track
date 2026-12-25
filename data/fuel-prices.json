@@ -2,7 +2,7 @@
   "publishDate": "2026-12-25",
   "source": "金投网油价数据中心（各地发改委最高零售限价）",
   "sourceUrl": "https://datacenter.cngold.org/city_oil/all_price_by_year/",
-  "generatedAt": "2026-12-25T07:44:17+08:00",
+  "generatedAt": "2026-12-25T19:12:42+08:00",
   "provinces": [
     {
       "province": "上海",
@@ -226,7 +226,7 @@
         "diesel0": 8.0,
         "gas92": 8.67,
         "gas95": 9.17,
-        "gas98": 10.25
+        "gas98": 10.16
       }
     },
     {
