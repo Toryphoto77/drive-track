@@ -3,9 +3,9 @@
   "nameCn": "成都天府国际卡丁车场",
   "nameEn": "",
   "region": "四川成都",
-  "version": 4,
+  "version": 5,
   "source": "osm",
-  "sourceDetail": "OSM way 1570741719（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；高德POI补名（场馆真名，几何未改动）；名称与官方长度校正自中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18）第 12 项（国内认证，1067 m）",
+  "sourceDetail": "OSM way 1570741719（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；高德POI补名（场馆真名，几何未改动）；名称与官方长度校正自中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18）第 12 项（国内认证，1067 m）；中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18）（https://www.autosports.org.cn/fasc/circuit/2026/1218/719883.html）第 12 项「成都天府国际卡丁车场」（国内，1067 m）",
   "verification": "pending",
   "verificationNote": "OSM 闭合中心线（ODbL，几何未改动）；计算长度 1053 m，官方名单 1067 m（偏差 -14 m，国内认证）；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
   "centerline": [
@@ -292,5 +292,9 @@
   "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
   "userModified": false,
   "isUserTrack": false,
-  "osmTimestamp": "2026-10-22"
+  "osmTimestamp": "2026-10-22",
+  "camfCertification": "国内",
+  "camfName": "成都天府国际卡丁车场",
+  "camfLengthM": 1067,
+  "camfSource": "https://www.autosports.org.cn/fasc/circuit/2026/1218/719883.html"
 }

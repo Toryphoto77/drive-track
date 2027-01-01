@@ -1,0 +1,31 @@
+{
+  "id": "motor_zhangye_international",
+  "nameCn": "张掖国际赛车城",
+  "nameEn": "Zhangye International Racing City",
+  "region": "甘肃张掖",
+  "city": "张掖",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "深圳市豪霆赛车文化发展有限公司运营的赛车场之一；https://baike.baidu.com/item/深圳市豪霆赛车文化发展有限公司/20616030 ；坐标取高德 POI「张掖国际赛车城」WGS-84 换算",
+  "verification": "pending",
+  "verificationNote": "官方公开资料未给赛道米数，publishedLengthM 留空；无经纬度中心线，坐标为场馆位置（非计时线），暂无轨迹，不可用于计时",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "无中心线，分段待核",
+  "gantry": null,
+  "start": {
+    "lat": 38.79216,
+    "lon": 100.49118
+  },
+  "finish": {
+    "lat": 38.79216,
+    "lon": 100.49118
+  },
+  "startNote": "权威场馆位置（非计时线）；暂无经纬度中心线，不可用于计时",
+  "userModified": false,
+  "isUserTrack": false
+}

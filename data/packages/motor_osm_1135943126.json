@@ -1,13 +1,13 @@
 {
   "id": "motor_osm_1135943126",
-  "nameCn": "广东竞速国际赛车场",
+  "nameCn": "广东竞速国际赛车场（麻涌）",
   "nameEn": "Guangdong International Circuit",
   "region": "中国",
-  "version": 1,
+  "version": 2,
   "source": "osm",
-  "sourceDetail": "OSM way 1135943126（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "sourceDetail": "OSM way 1135943126（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收；权威名称依据：官网 https://www.autoprd.com/dgjssc.html 明确「东莞市麻涌镇广麻大道132号、全长1880m、15弯」；高德「麻涌 赛车」首条即本场馆，距锚点 304 m",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 1467 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度",
+  "verificationNote": "闭合中心线；计算长度 1467 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；官网 https://www.autoprd.com/dgjssc.html 明确「东莞市麻涌镇广麻大道132号、全长1880m、15弯」；高德「麻涌 赛车」首条即本场馆，距锚点 304 m；几何未改动",
   "centerline": [
     {
       "lat": 23.063169,
@@ -99,7 +99,7 @@
     }
   ],
   "lengthM": 1467,
-  "publishedLengthM": null,
+  "publishedLengthM": 1880,
   "corners": [],
   "cornerSource": null,
   "sectorPoints": [],

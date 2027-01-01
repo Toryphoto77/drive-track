@@ -3,11 +3,11 @@
   "nameCn": "山东菏泽国际赛车场",
   "nameEn": "",
   "region": "中国",
-  "version": 2,
+  "version": 3,
   "source": "osm",
   "sourceDetail": "OSM way 812813017（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；高德POI补名（场馆真名，几何未改动）",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 2253 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；名称来自高德POI检索，位置仍待现场核对",
+  "verificationNote": "闭合中心线；计算长度 2253 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；名称来自高德POI检索，位置仍待现场核对；FIA 2025-07-07 表另列 SHANDONG INTERNATIONAL（Grade 3，2.909 km）；本包「山东菏泽国际赛车场」OSM 2253 m，是否对应 FIA 山东国际待核",
   "centerline": [
     {
       "lat": 35.117005,

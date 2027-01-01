@@ -1,0 +1,31 @@
+{
+  "id": "motor_changsha_laodaohe",
+  "nameCn": "长沙捞刀河赛车场",
+  "nameEn": "Changsha Laodaohe Circuit",
+  "region": "湖南长沙",
+  "city": "长沙",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "深圳市豪霆赛车文化发展有限公司运营的标准赛车场之一；https://baike.baidu.com/item/深圳市豪霆赛车文化发展有限公司/20616030 ；坐标取高德 POI「长沙捞刀河赛车场」WGS-84 换算",
+  "verification": "pending",
+  "verificationNote": "官方公开资料未给赛道米数，publishedLengthM 留空；无经纬度中心线，坐标为场馆位置（非计时线），暂无轨迹，不可用于计时",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "无中心线，分段待核",
+  "gantry": null,
+  "start": {
+    "lat": 28.26687,
+    "lon": 112.98533
+  },
+  "finish": {
+    "lat": 28.26687,
+    "lon": 112.98533
+  },
+  "startNote": "权威场馆位置（非计时线）；暂无经纬度中心线，不可用于计时",
+  "userModified": false,
+  "isUserTrack": false
+}

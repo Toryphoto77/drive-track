@@ -3,11 +3,11 @@
   "nameCn": "上海国际赛车场",
   "nameEn": "Shanghai International Circuit",
   "region": "中国",
-  "version": 2,
+  "version": 4,
   "source": "osm",
-  "sourceDetail": "OSM circuit 2094941（type=circuit，name=Shanghai International Circuit，空 role 成员）（© OpenStreetMap contributors，ODbL）",
+  "sourceDetail": "OSM circuit 2094941（type=circuit，name=Shanghai International Circuit，空 role 成员）（© OpenStreetMap contributors，ODbL）；FIA 持照表（https://www.fia.com/sites/default/files/circuits_fia20261104.pdf）：SHANGHAI INTERNATIONAL，Grade 1，官方 5451 m，Left 方向，执照到期 2026-12-31",
   "verification": "verified",
-  "verificationNote": "名称一致；闭合回路；长度与公布值对照通过",
+  "verificationNote": "名称一致；闭合回路；长度与公布值对照通过；FIA 2025-07-07 表另列 SHANGHAI INTERNATIONAL TRACK 3（Grade 2，4.603 km，14 弯）短布局；2026-11-04 表 Grade 2 段未见该行，轮廓待核，未单列包",
   "centerline": [
     {
       "lat": 31.337665,
@@ -1064,5 +1064,10 @@
   },
   "startNote": "起终点已校正：原 OSM 节点偏离真实起终点线约 167.6m，2026-11-05 按 track-atlas 起终点线位置修正（分段计时要求起终点与分段同一起点）",
   "userModified": false,
-  "isUserTrack": false
+  "isUserTrack": false,
+  "fiaGrade": 1,
+  "fiaName": "SHANGHAI INTERNATIONAL",
+  "fiaDirection": "Left",
+  "fiaLicenceExpiry": "2026-12-31",
+  "fiaSource": "https://www.fia.com/sites/default/files/circuits_fia20261104.pdf"
 }

@@ -1,5 +1,5 @@
 {
-  "dataVersion": "V1.5.14",
+  "dataVersion": "V1.5.15",
   "updatedAt": "2027-01-01",
   "attribution": "© OpenStreetMap contributors，ODbL（http://osm.org/copyright）；bacinger/f1-circuits 描绘轨迹（MIT）",
   "packages": [
@@ -2518,10 +2518,11 @@
     {
       "id": "chengdu_tianfu",
       "nameCn": "成都天府国际赛道",
-      "version": 1,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/chengdu_tianfu.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "publishedLengthM": 3265
     },
     {
       "id": "cherokee_speedway_35108_81598",
@@ -5174,10 +5175,11 @@
     {
       "id": "daqing",
       "nameCn": "大庆赛车小镇",
-      "version": 1,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/daqing.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "publishedLengthM": 3164
     },
     {
       "id": "darlington_raceway_34295_79906",
@@ -6638,10 +6640,11 @@
     {
       "id": "goldenport",
       "nameCn": "北京金港国际赛车场",
-      "version": 2,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/goldenport.json",
       "source": "osm",
-      "verification": "verified"
+      "verification": "verified",
+      "publishedLengthM": 2391
     },
     {
       "id": "goodwood_kartways_44047_79228",
@@ -6814,10 +6817,11 @@
     {
       "id": "guangdong_gic",
       "nameCn": "广东国际赛车场",
-      "version": 2,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/guangdong_gic.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "publishedLengthM": 2824
     },
     {
       "id": "guatemala_raceway_14517_90477",
@@ -6846,10 +6850,11 @@
     {
       "id": "guizhou",
       "nameCn": "贵州骏驰国际赛车场",
-      "version": 2,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/guizhou.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "publishedLengthM": 2008
     },
     {
       "id": "gully_mor_moto_42839_81799",
@@ -7446,10 +7451,11 @@
     {
       "id": "hunan",
       "nameCn": "湖南国际赛车场",
-      "version": 1,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/hunan.json",
       "source": "osm",
-      "verification": "verified"
+      "verification": "verified",
+      "publishedLengthM": 3774
     },
     {
       "id": "hungaroring",
@@ -8022,10 +8028,11 @@
     {
       "id": "kart_osm_1001776296",
       "nameCn": "胜道博岳国际卡丁车场(丰台店)",
-      "version": 3,
+      "version": 6,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1001776296.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "publishedLengthM": 1200
     },
     {
       "id": "kart_osm_1010349424",
@@ -9486,7 +9493,7 @@
     {
       "id": "kart_osm_756106332",
       "nameCn": "深圳极速赛车场",
-      "version": 2,
+      "version": 5,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_756106332.json",
       "source": "community",
       "verification": "pending",
@@ -12825,11 +12832,12 @@
     },
     {
       "id": "motor_osm_1091085058",
-      "nameCn": "汽车赛道（OSM 1091085058）",
-      "version": 1,
+      "nameCn": "西安汽车职业大学赛车场",
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_1091085058.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "publishedLengthM": 2450
     },
     {
       "id": "motor_osm_1091085060",
@@ -12873,11 +12881,12 @@
     },
     {
       "id": "motor_osm_1135943126",
-      "nameCn": "广东竞速国际赛车场",
-      "version": 1,
+      "nameCn": "广东竞速国际赛车场（麻涌）",
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_1135943126.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "publishedLengthM": 1880
     },
     {
       "id": "motor_osm_1135943129",
@@ -13346,12 +13355,13 @@
     {
       "id": "motor_osm_1570741719",
       "nameCn": "成都天府国际卡丁车场",
-      "version": 4,
+      "version": 6,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_1570741719.json",
       "source": "osm",
       "verification": "pending",
       "region": "四川成都",
-      "lengthM": 1053
+      "lengthM": 1053,
+      "publishedLengthM": 1067
     },
     {
       "id": "motor_osm_1582516654",
@@ -13452,13 +13462,14 @@
     {
       "id": "motor_osm_329189199",
       "nameCn": "上海卡丁车世界",
-      "version": 2,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_329189199.json",
       "source": "osm",
       "verification": "pending",
       "nameEn": "Shanghai Karting World",
       "region": "上海",
-      "lengthM": 1235
+      "lengthM": 1235,
+      "publishedLengthM": 1234
     },
     {
       "id": "motor_osm_333939475",
@@ -13823,7 +13834,7 @@
     {
       "id": "motor_osm_812813017",
       "nameCn": "山东菏泽国际赛车场",
-      "version": 2,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_812813017.json",
       "source": "osm",
       "verification": "pending"
@@ -14527,10 +14538,11 @@
     {
       "id": "ningbo",
       "nameCn": "宁波国际赛车场",
-      "version": 1,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/ningbo.json",
       "source": "osm",
-      "verification": "verified"
+      "verification": "verified",
+      "publishedLengthM": 4010
     },
     {
       "id": "nitrus_park_4813_75809",
@@ -16695,10 +16707,11 @@
     {
       "id": "qinhuangdao",
       "nameCn": "秦皇岛首钢赛车谷",
-      "version": 2,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/qinhuangdao.json",
       "source": "osm",
-      "verification": "verified"
+      "verification": "verified",
+      "publishedLengthM": 3740
     },
     {
       "id": "qmp_jnr_motorcross_track_27966_152758",
@@ -17639,10 +17652,11 @@
     {
       "id": "shanghai",
       "nameCn": "上海国际赛车场",
-      "version": 2,
+      "version": 5,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/shanghai.json",
       "source": "osm",
-      "verification": "verified"
+      "verification": "verified",
+      "publishedLengthM": 5451
     },
     {
       "id": "shannonville_motorsport_park_44227_77163",
@@ -19151,7 +19165,7 @@
     {
       "id": "tianjin_v1",
       "nameCn": "天津V1国际赛车场",
-      "version": 1,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/tianjin_v1.json",
       "source": "osm",
       "verification": "pending"
@@ -19159,10 +19173,11 @@
     {
       "id": "tianma",
       "nameCn": "上海天马山赛车场",
-      "version": 2,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/tianma.json",
       "source": "osm",
-      "verification": "verified"
+      "verification": "verified",
+      "publishedLengthM": 2063
     },
     {
       "id": "timaru_international_motor_raceway_44295_171203",
@@ -20319,10 +20334,11 @@
     {
       "id": "wanchi",
       "nameCn": "江苏万驰国际赛车场",
-      "version": 1,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/wanchi.json",
       "source": "osm",
-      "verification": "verified"
+      "verification": "verified",
+      "publishedLengthM": 2014
     },
     {
       "id": "wangaratta_speedway_36370_146284",
@@ -20727,10 +20743,11 @@
     {
       "id": "xiamen",
       "nameCn": "厦门国际赛车场",
-      "version": 2,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/xiamen.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "publishedLengthM": 1820
     },
     {
       "id": "yancheng",
@@ -20791,10 +20808,11 @@
     {
       "id": "zhejiang",
       "nameCn": "浙江国际赛车场",
-      "version": 2,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/zhejiang.json",
       "source": "osm",
-      "verification": "verified"
+      "verification": "verified",
+      "publishedLengthM": 3238
     },
     {
       "id": "zhengzhou",
@@ -20807,10 +20825,11 @@
     {
       "id": "zhuhai",
       "nameCn": "珠海国际赛车场",
-      "version": 2,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/zhuhai.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "publishedLengthM": 4318
     },
     {
       "id": "ziemas_autotrase_56929_24126",
@@ -20962,7 +20981,7 @@
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_610059705.json",
       "source": "community",
       "nameEn": "Sanshui Forest Karting Circuit",
-      "version": 3,
+      "version": 6,
       "region": "广东佛山",
       "publishedLengthM": 1108
     },
@@ -25219,7 +25238,7 @@
       "verification": "pending",
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_shanghai_baoshan.json",
       "source": "community",
-      "version": 2,
+      "version": 4,
       "region": "上海",
       "publishedLengthM": 1005
     },
@@ -25230,7 +25249,7 @@
       "verification": "pending",
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_beijing_wenyuhe.json",
       "source": "pending",
-      "version": 2,
+      "version": 4,
       "region": "北京",
       "publishedLengthM": 1166
     },
@@ -25241,7 +25260,7 @@
       "verification": "pending",
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_tianjin_jisuxingcheng.json",
       "source": "pending",
-      "version": 2,
+      "version": 4,
       "region": "天津",
       "publishedLengthM": 1101
     },
@@ -25252,7 +25271,7 @@
       "verification": "pending",
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_guangzhou_conghua.json",
       "source": "pending",
-      "version": 2,
+      "version": 4,
       "region": "广东从化",
       "publishedLengthM": 1156
     },
@@ -25263,7 +25282,7 @@
       "verification": "pending",
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_taicang_jisuxingchen.json",
       "source": "pending",
-      "version": 2,
+      "version": 4,
       "region": "江苏太仓",
       "publishedLengthM": 1200
     },
@@ -25274,7 +25293,7 @@
       "verification": "pending",
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_hunan_zhuzhou.json",
       "source": "community",
-      "version": 2,
+      "version": 4,
       "region": "湖南株洲",
       "publishedLengthM": 1047
     },
@@ -25285,7 +25304,7 @@
       "verification": "pending",
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_shijiazhuang.json",
       "source": "pending",
-      "version": 2,
+      "version": 4,
       "region": "河北石家庄",
       "publishedLengthM": 1439
     },
@@ -25296,7 +25315,7 @@
       "verification": "pending",
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_hubei_jingzhou.json",
       "source": "pending",
-      "version": 2,
+      "version": 4,
       "region": "湖北荆州",
       "publishedLengthM": 966
     },
@@ -25307,7 +25326,7 @@
       "verification": "pending",
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_hubei_xiaogan.json",
       "source": "pending",
-      "version": 2,
+      "version": 4,
       "region": "湖北孝感",
       "publishedLengthM": 1224
     },
@@ -25318,7 +25337,7 @@
       "verification": "pending",
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/camf_chongqing_changjia.json",
       "source": "pending",
-      "version": 2,
+      "version": 4,
       "region": "重庆",
       "publishedLengthM": 1118
     },
@@ -25525,6 +25544,66 @@
       "source": "pending",
       "version": 1,
       "region": "英国"
+    },
+    {
+      "id": "motor_tianjin_v1_track_a",
+      "nameCn": "天津V1国际赛车场（Track A 完整布局）",
+      "nameEn": "Tianjin V1 International Circuit (Track A)",
+      "lengthM": 0,
+      "publishedLengthM": 4290,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_tianjin_v1_track_a.json",
+      "source": "pending",
+      "version": 1,
+      "region": "天津"
+    },
+    {
+      "id": "motor_beijing_shunyi",
+      "nameCn": "北京顺义赛车场",
+      "nameEn": "Beijing Shunyi Circuit",
+      "lengthM": 0,
+      "publishedLengthM": 2200,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_beijing_shunyi.json",
+      "source": "pending",
+      "version": 1,
+      "region": "北京"
+    },
+    {
+      "id": "motor_beijing_ruisi",
+      "nameCn": "北京锐思赛车场",
+      "nameEn": "Beijing Ruisi Circuit",
+      "lengthM": 0,
+      "publishedLengthM": 1500,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_beijing_ruisi.json",
+      "source": "pending",
+      "version": 1,
+      "region": "北京"
+    },
+    {
+      "id": "motor_changsha_laodaohe",
+      "nameCn": "长沙捞刀河赛车场",
+      "nameEn": "Changsha Laodaohe Circuit",
+      "lengthM": 0,
+      "publishedLengthM": null,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_changsha_laodaohe.json",
+      "source": "pending",
+      "version": 1,
+      "region": "湖南长沙"
+    },
+    {
+      "id": "motor_zhangye_international",
+      "nameCn": "张掖国际赛车城",
+      "nameEn": "Zhangye International Racing City",
+      "lengthM": 0,
+      "publishedLengthM": null,
+      "verification": "pending",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_zhangye_international.json",
+      "source": "pending",
+      "version": 1,
+      "region": "甘肃张掖"
     }
   ]
 }

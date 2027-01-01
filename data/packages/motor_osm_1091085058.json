@@ -1,13 +1,13 @@
 {
   "id": "motor_osm_1091085058",
-  "nameCn": "汽车赛道（OSM 1091085058）",
-  "nameEn": "",
+  "nameCn": "西安汽车职业大学赛车场",
+  "nameEn": "Xi'an Automobile University Track",
   "region": "中国",
-  "version": 1,
+  "version": 3,
   "source": "osm",
-  "sourceDetail": "OSM way 1091085058（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）",
+  "sourceDetail": "OSM way 1091085058（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；FIA 持照表（https://www.fia.com/sites/default/files/circuits_fia20250707.pdf）：XI AN AUTOMOBILE UNIVERSITY TRACK，Grade 4，官方 2450 m，Right 方向；权威名称依据：FIA 2025-07-07 持照表 XI AN AUTOMOBILE UNIVERSITY TRACK（Grade 4，2.45 km）与 OSM way 1091085058 计算 2462 m 偏差 0.5%，高德 POI「西安汽车大学赛车场」距锚点约 256 m",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 2462 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；高德场馆线索「西安锐驰赛车俱乐部」（距锚点 248.0 m，距锚点 250–600 m，需现场或官方长度核对；未自动改名）",
+  "verificationNote": "闭合中心线；计算长度 2462 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；高德场馆线索「西安锐驰赛车俱乐部」（距锚点 248.0 m，距锚点 250–600 m，需现场或官方长度核对；未自动改名）；FIA 2025-07-07 持照表 XI AN AUTOMOBILE UNIVERSITY TRACK（Grade 4，2.45 km）与 OSM way 1091085058 计算 2462 m 偏差 0.5%，高德 POI「西安汽车大学赛车场」距锚点约 256 m；几何未改动",
   "centerline": [
     {
       "lat": 34.442867,
@@ -139,7 +139,7 @@
     }
   ],
   "lengthM": 2462,
-  "publishedLengthM": null,
+  "publishedLengthM": 2450,
   "corners": [],
   "cornerSource": null,
   "sectorPoints": [],
@@ -155,5 +155,9 @@
   },
   "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
   "userModified": false,
-  "isUserTrack": false
+  "isUserTrack": false,
+  "fiaGrade": 4,
+  "fiaName": "XI AN AUTOMOBILE UNIVERSITY TRACK",
+  "fiaDirection": "Right",
+  "fiaSource": "https://www.fia.com/sites/default/files/circuits_fia20250707.pdf"
 }

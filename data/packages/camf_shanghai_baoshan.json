@@ -3,9 +3,9 @@
   "nameCn": "上海流光速宝山卡丁车场",
   "nameEn": "",
   "region": "上海",
-  "version": 2,
+  "version": 3,
   "source": "community",
-  "sourceDetail": "GPS 实测中心线：iRapPro 赛道库（用户上传的计时设备轨迹）「Baoshan（1ss4im97.tkk）」（https://irapro.app/tracks/baoshan-5773d23e）；官方名称与官方长度来自中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18） 第 2 项（国际，1005 m）；AiM 库无此赛道；iRapPro 条目名为 Baoshan，位于宝山区罗店镇罗东路一带，已叠加卫星影像确认为该卡丁车场。",
+  "sourceDetail": "GPS 实测中心线：iRapPro 赛道库（用户上传的计时设备轨迹）「Baoshan（1ss4im97.tkk）」（https://irapro.app/tracks/baoshan-5773d23e）；官方名称与官方长度来自中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18） 第 2 项（国际，1005 m）；AiM 库无此赛道；iRapPro 条目名为 Baoshan，位于宝山区罗店镇罗东路一带，已叠加卫星影像确认为该卡丁车场。；中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18）（https://www.autosports.org.cn/fasc/circuit/2026/1218/719883.html）第 2 项「上海流光速宝山卡丁车场」（国际，1005 m）",
   "verification": "pending",
   "verificationNote": "第三方 GPS 轨迹闭合中心线（iRapPro 赛道库（用户上传的计时设备轨迹）「Baoshan（1ss4im97.tkk）」，200 点），计算长度 908 m；中汽摩联名单 1005 m（偏差 -97 m，-9.7%）；轨迹为实车行车线，通常略短于按中心线 / 路缘量取的官方长度；中汽摩联 / FIA 名单为 1005 m；公开报道另有「1264 m、15 弯」说法（可能为多布局组合或旧数据），以名单 1005 m 为准并待核；轨迹仅一条，无第二来源互证；起终点取轨迹首点（计时起点）作为临时计时线，待现场核对；弯角 / 分段 / 龙门架待核；未实地复核，标为社区来源（待核对），不得当作官方测绘数据；名单出处：https://www.autosports.org.cn/bulletin/2026/1218/719879.html",
   "centerline": [
@@ -831,5 +831,9 @@
   },
   "startNote": "起终点取 GPS 轨迹首点（计时起点）作为临时计时线，待现场核对；非官方计时线",
   "userModified": false,
-  "isUserTrack": false
+  "isUserTrack": false,
+  "camfCertification": "国际",
+  "camfName": "上海流光速宝山卡丁车场",
+  "camfLengthM": 1005,
+  "camfSource": "https://www.autosports.org.cn/fasc/circuit/2026/1218/719883.html"
 }

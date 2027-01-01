@@ -3,9 +3,9 @@
   "nameCn": "株洲国际卡丁车赛车场",
   "nameEn": "",
   "region": "湖南株洲",
-  "version": 2,
+  "version": 3,
   "source": "community",
-  "sourceDetail": "GPS 实测中心线：AiM Race Studio 3 官方 GPS 赛道库「Zhuzhou 1.kmb」（https://www.aim-sportline.com/aim-software-betas/Software/Applications/GPSManager/release/export_rs3_tracks.zwd）；官方名称与官方长度来自中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18） 第 7 项（国内，1047 m）；AiM 计时设备厂商维护的赛道库，轨迹为用户在赛道刷圈时记录的 GPS 路径；已叠加卫星影像核对贴合。",
+  "sourceDetail": "GPS 实测中心线：AiM Race Studio 3 官方 GPS 赛道库「Zhuzhou 1.kmb」（https://www.aim-sportline.com/aim-software-betas/Software/Applications/GPSManager/release/export_rs3_tracks.zwd）；官方名称与官方长度来自中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18） 第 7 项（国内，1047 m）；AiM 计时设备厂商维护的赛道库，轨迹为用户在赛道刷圈时记录的 GPS 路径；已叠加卫星影像核对贴合。；中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18）（https://www.autosports.org.cn/fasc/circuit/2026/1218/719883.html）第 7 项「株洲国际卡丁车赛车场」（国内，1047 m）",
   "verification": "pending",
   "verificationNote": "第三方 GPS 轨迹闭合中心线（AiM Race Studio 3 官方 GPS 赛道库「Zhuzhou 1.kmb」，239 点），计算长度 1010 m；中汽摩联名单 1047 m（偏差 -37 m，-3.5%）；轨迹为实车行车线，通常略短于按中心线 / 路缘量取的官方长度；官方参数（湖南国际赛车场官网 / 株洲高新发布）：宽 8-11 m，14 个弯道（6 左 8 右），顺时针，最长直道 182 m；iRapPro 另有同场地上传圈次 zhuzhou-168e0eed（246 点）计算 1005 m，与本轨迹相差 5 m，可相互印证；起终点取轨迹首点（计时起点）作为临时计时线，待现场核对；弯角 / 分段 / 龙门架待核；未实地复核，标为社区来源（待核对），不得当作官方测绘数据；名单出处：https://www.autosports.org.cn/bulletin/2026/1218/719879.html",
   "centerline": [
@@ -987,5 +987,9 @@
   },
   "startNote": "起终点取 GPS 轨迹首点（计时起点）作为临时计时线，待现场核对；非官方计时线",
   "userModified": false,
-  "isUserTrack": false
+  "isUserTrack": false,
+  "camfCertification": "国内",
+  "camfName": "株洲国际卡丁车赛车场",
+  "camfLengthM": 1047,
+  "camfSource": "https://www.autosports.org.cn/fasc/circuit/2026/1218/719883.html"
 }

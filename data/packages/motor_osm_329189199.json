@@ -3,9 +3,9 @@
   "nameCn": "上海卡丁车世界",
   "nameEn": "Shanghai Karting World",
   "region": "上海",
-  "version": 2,
+  "version": 3,
   "source": "osm",
-  "sourceDetail": "OSM way 329189199（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；名称与官方长度校正自中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18）第 1 项（国际（更新中）认证，1234 m）",
+  "sourceDetail": "OSM way 329189199（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；名称与官方长度校正自中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18）第 1 项（国际（更新中）认证，1234 m）；中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18）（https://www.autosports.org.cn/fasc/circuit/2026/1218/719883.html）第 1 项「上海卡丁车世界」（国际(更新中)，1234 m）",
   "verification": "pending",
   "verificationNote": "OSM 闭合中心线（ODbL，几何未改动）；计算长度 1235 m，官方名单 1234 m（偏差 +1 m，国际（更新中）认证）；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核",
   "centerline": [
@@ -647,5 +647,9 @@
   },
   "startNote": "起终点取 OSM 闭合中心线首点作为临时计时线，待现场核对",
   "userModified": false,
-  "isUserTrack": false
+  "isUserTrack": false,
+  "camfCertification": "国际(更新中)",
+  "camfName": "上海卡丁车世界",
+  "camfLengthM": 1234,
+  "camfSource": "https://www.autosports.org.cn/fasc/circuit/2026/1218/719883.html"
 }

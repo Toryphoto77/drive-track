@@ -3,11 +3,11 @@
   "nameCn": "三水森林赛车场",
   "nameEn": "Sanshui Forest Karting Circuit",
   "region": "广东佛山",
-  "version": 3,
+  "version": 5,
   "source": "community",
-  "sourceDetail": "GPS 实测中心线：AiM Race Studio 3 官方 GPS 赛道库「Sanshui.kmb」（https://www.aim-sportline.com/aim-software-betas/Software/Applications/GPSManager/release/export_rs3_tracks.zwd）；原 OSM 轮廓（13 点，计算 770 m）已替换；官方名称与官方长度来自中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18） 第 14 项（国内，1108 m）；AiM 计时设备厂商维护的赛道库，轨迹为用户在赛道刷圈时记录的 GPS 路径；已叠加卫星影像核对贴合（完整大圈）。",
+  "sourceDetail": "GPS 实测中心线：AiM Race Studio 3 官方 GPS 赛道库「Sanshui.kmb」（https://www.aim-sportline.com/aim-software-betas/Software/Applications/GPSManager/release/export_rs3_tracks.zwd）；原 OSM 轮廓（13 点，计算 770 m）已替换；官方名称与官方长度来自中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18） 第 14 项（国内，1108 m）；AiM 计时设备厂商维护的赛道库，轨迹为用户在赛道刷圈时记录的 GPS 路径；已叠加卫星影像核对贴合（完整大圈）。；中汽摩联《国际汽联卡丁车委员会和中汽摩联认证的国际、国内卡丁车赛车场名单》（2026-12-18）（https://www.autosports.org.cn/fasc/circuit/2026/1218/719883.html）第 14 项「广东三水卡丁车赛车场」（国内，1108 m）",
   "verification": "pending",
-  "verificationNote": "第三方 GPS 轨迹闭合中心线（AiM Race Studio 3 官方 GPS 赛道库「Sanshui.kmb」，179 点），计算长度 1067 m；中汽摩联名单 1108 m（偏差 -41 m，-3.7%）；轨迹为实车行车线，通常略短于按中心线 / 路缘量取的官方长度；同场地原 OSM 轮廓仅 13 点 / 770 m（明显缺段），已由本轨迹替换；iRapPro 另有两圈 1027 m / 917 m（不同布局或小圈），待核；起终点取轨迹首点（计时起点）作为临时计时线，待现场核对；弯角 / 分段 / 龙门架待核；未实地复核，标为社区来源（待核对），不得当作官方测绘数据；名单出处：https://www.autosports.org.cn/bulletin/2026/1218/719879.html",
+  "verificationNote": "第三方 GPS 轨迹闭合中心线（AiM Race Studio 3 官方 GPS 赛道库「Sanshui.kmb」，179 点），计算长度 1067 m；中汽摩联名单 1108 m（偏差 -41 m，-3.7%）；轨迹为实车行车线，通常略短于按中心线 / 路缘量取的官方长度；同场地原 OSM 轮廓仅 13 点 / 770 m（明显缺段），已由本轨迹替换；iRapPro 另有两圈 1027 m / 917 m（不同布局或小圈），待核；起终点取轨迹首点（计时起点）作为临时计时线，待现场核对；弯角 / 分段 / 龙门架待核；未实地复核，标为社区来源（待核对），不得当作官方测绘数据；名单出处：https://www.autosports.org.cn/bulletin/2026/1218/719879.html；中汽摩联 2026-12-18 名录第 14 项「广东三水卡丁车赛车场」1108 m；本包 OSM 1067 m，距高德「三水森林赛车会」44 m，疑似同一场馆（名称含「森林赛车场」旧称）",
   "centerline": [
     {
       "lat": 23.189656,
@@ -748,5 +748,9 @@
   "startNote": "起终点取 GPS 轨迹首点（计时起点）作为临时计时线，待现场核对；非官方计时线",
   "userModified": false,
   "isUserTrack": false,
-  "osmTimestamp": "2026-11-05"
+  "osmTimestamp": "2026-11-05",
+  "camfCertification": "国内",
+  "camfName": "广东三水卡丁车赛车场",
+  "camfLengthM": 1108,
+  "camfSource": "https://www.autosports.org.cn/fasc/circuit/2026/1218/719883.html"
 }
