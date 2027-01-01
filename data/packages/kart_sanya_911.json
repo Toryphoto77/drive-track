@@ -1,0 +1,30 @@
+{
+  "id": "kart_sanya_911",
+  "nameCn": "三亚速马赫911铁炉赛道",
+  "nameEn": "Sanya 911 Tielu Karting Circuit",
+  "region": "海南三亚",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2026-02-13 开业；911 m / 宽 11 m / 11 弯，国家 A 级赛道，中国最南端 A 级赛道；坐标取高德 POI「911铁炉赛道(卡丁车公园)」WGS-84 换算",
+  "verification": "pending",
+  "verificationNote": "官方未公开经纬度中心线，OSM 暂无几何；坐标为场馆位置（非计时线），轮廓待实测补充",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": 911,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 18.277892324656115,
+    "lon": 109.67424996458669
+  },
+  "finish": {
+    "lat": 18.277892324656115,
+    "lon": 109.67424996458669
+  },
+  "startNote": "场馆位置（公开资料坐标，非计时线）；起终点线待有轮廓后现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

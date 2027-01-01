@@ -1,13 +1,13 @@
 {
   "id": "kart_osm_1447851687",
-  "nameCn": "卡丁车赛道（OSM 1447851687）",
+  "nameCn": "HURAPARK赛车公园远程驾驶中心",
   "nameEn": "",
   "region": "中国",
-  "version": 2,
+  "version": 3,
   "source": "osm",
-  "sourceDetail": "OSM way 1447851687（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
+  "sourceDetail": "OSM way 1447851687（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；高德场馆名录坐标匹配补名（HURAPARK赛车公园远程驾驶中心，距锚点 35.7 m，几何未改动）",
   "verification": "pending",
-  "verificationNote": "小型卡丁车环线；闭合中心线；计算长度 93 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 最近修改 2025-11-06",
+  "verificationNote": "小型卡丁车环线；闭合中心线；计算长度 93 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 最近修改 2025-11-06；高德场馆线索「HURAPARK赛车公园远程驾驶中心」（距锚点 35.7 m，与库内已有名同品牌/同名，待核是否分店或重复包；未自动改名）；高德场馆名录坐标匹配补名：仅补场馆名，中心线/起终点/分段均未核实，仍待现场核对",
   "centerline": [
     {
       "lat": 31.282755,

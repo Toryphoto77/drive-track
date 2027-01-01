@@ -1,0 +1,30 @@
+{
+  "id": "circuit_a1_motor_park",
+  "nameCn": "A1 Motor Park",
+  "nameEn": "A1 Motor Park",
+  "region": "保加利亚",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2026-03-21 正式开放；3.910 km / 15 弯（摩托布局 3.960 km / 16 弯），FIA Grade 3 + FIM Category BA，保加利亚首条 FIA 认证赛道；https://api.fia.com/news/bulgarias-first-fia-homologated-circuit-opened-major-boost-countrys-motor-sport-landscape",
+  "verification": "pending",
+  "verificationNote": "坐标为公开场馆位置（非计时线）；官方不公开经纬度中心线，OSM 暂无 raceway 几何",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": 3910,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 42.3152361,
+    "lon": 23.5383778
+  },
+  "finish": {
+    "lat": 42.3152361,
+    "lon": 23.5383778
+  },
+  "startNote": "场馆位置（公开资料坐标，非计时线）；起终点线待有轮廓后现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

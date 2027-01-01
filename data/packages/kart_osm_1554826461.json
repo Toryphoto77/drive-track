@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1554826461（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
-  "verificationNote": "小型卡丁车环线；闭合中心线；计算长度 81 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 最近修改 2026-09-03",
+  "verificationNote": "小型卡丁车环线；闭合中心线；计算长度 81 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 最近修改 2026-09-03；高德场馆线索「白浮泉公园疯狂卡丁车」（距锚点 1165.2 m，距锚点 600–1500 m，仅作线索；未自动改名）",
   "centerline": [
     {
       "lat": 40.210848,

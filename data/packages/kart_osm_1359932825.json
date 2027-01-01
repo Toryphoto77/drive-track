@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1359932825（sport=karting）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
-  "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 578 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 最近修改 2025-02-14",
+  "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 578 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 最近修改 2025-02-14；高德场馆线索「湖南一速国际卡丁车赛场」（距锚点 71.1 m，与库内已有名同品牌/同名，待核是否分店或重复包；未自动改名）",
   "centerline": [
     {
       "lat": 28.24505,

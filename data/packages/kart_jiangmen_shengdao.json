@@ -1,0 +1,30 @@
+{
+  "id": "kart_jiangmen_shengdao",
+  "nameCn": "江门胜道酷野国际卡丁车公园",
+  "nameEn": "Jiangmen Shengdao Coolye International Karting Park",
+  "region": "广东江门",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2026-04-26 正式运营；888 m / 14 弯，占地 1.8 万㎡，位于蓬江区滨江新区；https://m.thepaper.cn/newsdetail_forward_33060493",
+  "verification": "pending",
+  "verificationNote": "官方未公开经纬度中心线，OSM 暂无几何；坐标为场馆位置（非计时线），轮廓待实测补充",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": 888,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 22.654935880030028,
+    "lon": 113.0666974661673
+  },
+  "finish": {
+    "lat": 22.654935880030028,
+    "lon": 113.0666974661673
+  },
+  "startNote": "场馆位置（公开资料坐标，非计时线）；起终点线待有轮廓后现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

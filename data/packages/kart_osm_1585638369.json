@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1585638369（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
-  "verificationNote": "大型卡丁车赛道；闭合中心线；计算长度 2012 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 最近修改 2026-11-28",
+  "verificationNote": "大型卡丁车赛道；闭合中心线；计算长度 2012 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 最近修改 2026-11-28；高德场馆线索「江苏万驰国际卡丁车赛场」（距锚点 74.3 m，与库内已有名同品牌/同名，待核是否分店或重复包；未自动改名）",
   "centerline": [
     {
       "lat": 31.67345,

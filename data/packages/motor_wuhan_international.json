@@ -1,0 +1,30 @@
+{
+  "id": "motor_wuhan_international",
+  "nameCn": "武汉国际赛道",
+  "nameEn": "Wuhan International Circuit",
+  "region": "湖北武汉",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2025 年起承办 F4 中国锦标赛、CEC、CDC 等；4.29 km / 17 弯，宽 12–21 m，武汉经开区军山新城；铭泰集团运营；坐标取高德 POI「武汉国际赛道」WGS-84 换算",
+  "verification": "pending",
+  "verificationNote": "已投入赛事运营；官方未公开经纬度中心线，OSM 暂无 raceway 几何；坐标为场馆位置（非计时线），轮廓待实测补充",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": 4290,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 30.428362557715303,
+    "lon": 114.13603347711556
+  },
+  "finish": {
+    "lat": 30.428362557715303,
+    "lon": 114.13603347711556
+  },
+  "startNote": "场馆位置（公开资料坐标，非计时线）；起终点线待有轮廓后现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

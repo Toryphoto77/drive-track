@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1375044860（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 1487 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；OSM 最近修改 2026-04-06",
+  "verificationNote": "闭合中心线；计算长度 1487 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；OSM 最近修改 2026-04-06；高德场馆线索「卡丁万丛林赛车俱乐部」（距锚点 316.9 m，距锚点 250–600 m，需现场或官方长度核对；未自动改名）",
   "centerline": [
     {
       "lat": 34.096816,

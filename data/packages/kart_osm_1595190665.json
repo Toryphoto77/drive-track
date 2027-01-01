@@ -1,13 +1,13 @@
 {
   "id": "kart_osm_1595190665",
-  "nameCn": "卡丁车赛道（OSM 1595190665）",
+  "nameCn": "镇江狂飙卡丁车俱乐部",
   "nameEn": "",
   "region": "江苏",
-  "version": 2,
+  "version": 3,
   "source": "osm",
-  "sourceDetail": "OSM way 1595190665（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "sourceDetail": "OSM way 1595190665（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收；高德场馆名录坐标匹配补名（镇江狂飙卡丁车俱乐部，距锚点 171.5 m，几何未改动）",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 579 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-12-17）；近期更新；OSM 最近修改 2026-12-17",
+  "verificationNote": "闭合中心线；计算长度 579 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-12-17）；近期更新；OSM 最近修改 2026-12-17；高德场馆名录坐标匹配补名：仅补场馆名，中心线/起终点/分段均未核实，仍待现场核对",
   "centerline": [
     {
       "lat": 32.234343,

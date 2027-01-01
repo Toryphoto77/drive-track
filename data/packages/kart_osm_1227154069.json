@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1227154069（highway=raceway，sport=motocross）（© OpenStreetMap contributors，ODbL）；增量补收",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 683 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2023-11-27）",
+  "verificationNote": "闭合中心线；计算长度 683 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2023-11-27）；高德场馆线索「赛车小镇文化旅游区酷炫卡丁车场」（距锚点 571.6 m，距锚点 250–600 m，需现场或官方长度核对；未自动改名）",
   "centerline": [
     {
       "lat": 39.618078,

@@ -1,0 +1,30 @@
+{
+  "id": "kart_ningxia_saishi",
+  "nameCn": "宁夏赛时国际卡丁车赛场",
+  "nameEn": "Ningxia Saishi International Karting Circuit",
+  "region": "宁夏银川",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2026 年投入商业运营；1350 m / 宽 10–13 m / 12 左 7 右弯，位于银川市兴庆区金茂汽车运动公园；https://www.nxtv.com.cn/19/19kds/nxggpd/jrnx/139306.shtml",
+  "verification": "pending",
+  "verificationNote": "官方未公开经纬度中心线，OSM 暂无几何；坐标为场馆位置（非计时线），轮廓待实测补充",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": 1350,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 38.4391926850223,
+    "lon": 106.30310348389455
+  },
+  "finish": {
+    "lat": 38.4391926850223,
+    "lon": 106.30310348389455
+  },
+  "startNote": "场馆位置（公开资料坐标，非计时线）；起终点线待有轮廓后现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

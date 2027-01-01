@@ -1,13 +1,13 @@
 {
   "id": "motor_osm_1090649690",
-  "nameCn": "汽车赛道（OSM 1090649690）",
+  "nameCn": "楠枫赛车场",
   "nameEn": "",
   "region": "中国",
-  "version": 2,
+  "version": 3,
   "source": "osm",
-  "sourceDetail": "OSM way 1090649690（highway=raceway，sport=motor;karting）（© OpenStreetMap contributors，ODbL）",
+  "sourceDetail": "OSM way 1090649690（highway=raceway，sport=motor;karting）（© OpenStreetMap contributors，ODbL）；高德场馆名录坐标匹配补名（楠枫赛车场，距锚点 116.4 m，几何未改动）",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 1385 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；OSM 最近修改 2025-08-20",
+  "verificationNote": "闭合中心线；计算长度 1385 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；OSM 最近修改 2025-08-20；高德场馆名录坐标匹配补名：仅补场馆名，中心线/起终点/分段均未核实，仍待现场核对",
   "centerline": [
     {
       "lat": 38.04224,

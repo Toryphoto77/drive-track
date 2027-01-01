@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 927674435（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 329 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2023-09-24）",
+  "verificationNote": "闭合中心线；计算长度 329 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2023-09-24）；高德场馆线索「番禺极核赛道」（距锚点 68.9 m，同场馆命中多个包，疑似同一场地不同布局；未自动改名）",
   "centerline": [
     {
       "lat": 22.926902,

@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 821890575（highway=raceway，sport=motocross）（© OpenStreetMap contributors，ODbL）；增量补收",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 171 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2020-07-01）",
+  "verificationNote": "闭合中心线；计算长度 171 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2020-07-01）；高德场馆线索「yy卡丁车」（距锚点 602.9 m，距锚点 600–1500 m，仅作线索；未自动改名）",
   "centerline": [
     {
       "lat": 30.489616,

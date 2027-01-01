@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1425940714（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 114 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-08-29）；近期更新；OSM 最近修改 2025-08-29",
+  "verificationNote": "闭合中心线；计算长度 114 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-08-29）；近期更新；OSM 最近修改 2025-08-29；高德场馆线索「昌速卡丁车俱乐部(象湖店)」（距锚点 939.1 m，距锚点 600–1500 m，仅作线索；未自动改名）",
   "centerline": [
     {
       "lat": 28.576697,

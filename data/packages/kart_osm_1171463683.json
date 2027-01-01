@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1171463683（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 361 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2023-05-11）",
+  "verificationNote": "闭合中心线；计算长度 361 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2023-05-11）；高德场馆线索「易车金港赛道」（距锚点 123.8 m，与库内已有名同品牌/同名，待核是否分店或重复包；未自动改名）",
   "centerline": [
     {
       "lat": 40.016141,

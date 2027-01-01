@@ -1,13 +1,13 @@
 {
   "id": "kart_osm_1447851690",
-  "nameCn": "上海市卡丁车赛道（OSM 1447851690）",
+  "nameCn": "HURAPARK 赛车公园",
   "nameEn": "OSM Karting Track 1447851690",
   "region": "中国",
-  "version": 2,
+  "version": 3,
   "source": "osm",
-  "sourceDetail": "OSM way 1447851690（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
+  "sourceDetail": "OSM way 1447851690（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；高德场馆名录坐标匹配补名（HURAPARK 赛车公园，距锚点 51.8 m，几何未改动）",
   "verification": "pending",
-  "verificationNote": "OSM 未标注具体场馆名称，显示名按上海市上海市位置生成并附 way ID，正式名称待核；闭合中心线；计算长度 327 m；最大节点间距 29.5 m；公开长度待核；起终点取中心线首点作为临时计时线，位置待现场核对；OSM 最近修改 2025-11-06",
+  "verificationNote": "OSM 未标注具体场馆名称，显示名按上海市上海市位置生成并附 way ID，正式名称待核；闭合中心线；计算长度 327 m；最大节点间距 29.5 m；公开长度待核；起终点取中心线首点作为临时计时线，位置待现场核对；OSM 最近修改 2025-11-06；高德场馆线索「HURAPARK 赛车公园」（距锚点 51.8 m，与库内已有名同品牌/同名，待核是否分店或重复包；未自动改名）；高德场馆名录坐标匹配补名：仅补场馆名，中心线/起终点/分段均未核实，仍待现场核对",
   "centerline": [
     {
       "lat": 31.282225,

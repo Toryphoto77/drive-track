@@ -1,0 +1,30 @@
+{
+  "id": "street_beijing_etown",
+  "nameCn": "北京亦庄通明湖街道赛道",
+  "nameEn": "Beijing E-Town Street Circuit",
+  "region": "北京",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2025-10-17 首次承办 GT World Challenge Asia 收官战；FIA Grade 3R（临时街道赛道），4.894 km / 13 弯，Apex Circuit Design 设计；https://en.wikipedia.org/wiki/Beijing_E-Town_Street_Circuit",
+  "verification": "pending",
+  "verificationNote": "已开业临时街道赛道；官方未公开经纬度中心线，OSM 暂无 raceway 几何；坐标取公开场馆位置（非计时线），轮廓待实测或卫星影像描摹后补充",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": 4894,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 39.780322169860966,
+    "lon": 116.56587311803372
+  },
+  "finish": {
+    "lat": 39.780322169860966,
+    "lon": 116.56587311803372
+  },
+  "startNote": "场馆位置（公开资料坐标，非计时线）；起终点线待有轮廓后现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

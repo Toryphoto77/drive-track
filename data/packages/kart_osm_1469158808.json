@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1469158808（sport=karting）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
-  "verificationNote": "小型卡丁车环线；闭合中心线；计算长度 240 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 最近修改 2026-01-21",
+  "verificationNote": "小型卡丁车环线；闭合中心线；计算长度 240 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 最近修改 2026-01-21；高德场馆线索「越野卡丁车」（距锚点 47.1 m，高德名称为无区分度泛名，不自动采用；未自动改名）",
   "centerline": [
     {
       "lat": 40.076727,

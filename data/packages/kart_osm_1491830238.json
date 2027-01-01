@@ -1,13 +1,13 @@
 {
   "id": "kart_osm_1491830238",
-  "nameCn": "卡丁车赛道（OSM 1491830238）",
+  "nameCn": "极速赛车场·卡丁车·越野",
   "nameEn": "",
   "region": "广西壮族",
-  "version": 2,
+  "version": 3,
   "source": "osm",
-  "sourceDetail": "OSM way 1491830238（highway=raceway，sport=motocross）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "sourceDetail": "OSM way 1491830238（highway=raceway，sport=motocross）（© OpenStreetMap contributors，ODbL）；增量补收；高德场馆名录坐标匹配补名（极速赛车场·卡丁车·越野，距锚点 85.2 m，几何未改动）",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 348 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-03-23）；近期更新；OSM 最近修改 2026-03-23",
+  "verificationNote": "闭合中心线；计算长度 348 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-03-23）；近期更新；OSM 最近修改 2026-03-23；高德场馆名录坐标匹配补名：仅补场馆名，中心线/起终点/分段均未核实，仍待现场核对",
   "centerline": [
     {
       "lat": 22.753928,

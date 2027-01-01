@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1580670018（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
-  "verificationNote": "小型卡丁车环线；闭合中心线；计算长度 106 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 最近修改 2026-11-23",
+  "verificationNote": "小型卡丁车环线；闭合中心线；计算长度 106 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 最近修改 2026-11-23；高德场馆线索「万普斯卡丁车竞速乐园」（距锚点 129.7 m，与库内已有名同品牌/同名，待核是否分店或重复包；未自动改名）",
   "centerline": [
     {
       "lat": 36.858735,

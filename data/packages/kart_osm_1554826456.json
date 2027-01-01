@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1554826456（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
-  "verificationNote": "OSM 未标注具体场馆名称，显示名按北京市昌平区位置生成并附 way ID，正式名称待核；闭合中心线；计算长度 471 m；最大节点间距 19.2 m；公开长度待核；起终点取中心线首点作为临时计时线，位置待现场核对；OSM 最近修改 2026-09-03",
+  "verificationNote": "OSM 未标注具体场馆名称，显示名按北京市昌平区位置生成并附 way ID，正式名称待核；闭合中心线；计算长度 471 m；最大节点间距 19.2 m；公开长度待核；起终点取中心线首点作为临时计时线，位置待现场核对；OSM 最近修改 2026-09-03；高德场馆线索「白浮泉公园疯狂卡丁车」（距锚点 1172.8 m，距锚点 600–1500 m，仅作线索；未自动改名）",
   "centerline": [
     {
       "lat": 40.210949,

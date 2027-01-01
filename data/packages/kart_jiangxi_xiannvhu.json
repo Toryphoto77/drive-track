@@ -1,0 +1,30 @@
+{
+  "id": "kart_jiangxi_xiannvhu",
+  "nameCn": "江西仙女湖国际赛车场",
+  "nameEn": "Jiangxi Xiannvhu International Circuit",
+  "region": "江西新余",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2026-01-01 开业；1038 m / 15 弯 + 双直道，FIA 标准专业卡丁车赛道；https://www.jxntv.cn/share/content/2869618",
+  "verification": "pending",
+  "verificationNote": "官方未公开经纬度中心线，OSM 暂无几何；坐标为场馆位置（非计时线），轮廓待实测补充",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": 1038,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 27.760865725327434,
+    "lon": 114.86345045968496
+  },
+  "finish": {
+    "lat": 27.760865725327434,
+    "lon": 114.86345045968496
+  },
+  "startNote": "场馆位置（公开资料坐标，非计时线）；起终点线待有轮廓后现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

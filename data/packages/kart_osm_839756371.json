@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 839756371（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
-  "verificationNote": "OSM 未标注具体场馆名称，显示名按广西壮族自治区南宁市位置生成并附 way ID，正式名称待核；闭合中心线；计算长度 1002 m；最大节点间距 87.9 m；公开长度待核；起终点取中心线首点作为临时计时线，位置待现场核对；OSM 最近修改 2026-03-20",
+  "verificationNote": "OSM 未标注具体场馆名称，显示名按广西壮族自治区南宁市位置生成并附 way ID，正式名称待核；闭合中心线；计算长度 1002 m；最大节点间距 87.9 m；公开长度待核；起终点取中心线首点作为临时计时线，位置待现场核对；OSM 最近修改 2026-03-20；高德场馆线索「极速赛车场·卡丁车·越野」（距锚点 266.6 m，距锚点 250–600 m，需现场或官方长度核对；未自动改名）",
   "centerline": [
     {
       "lat": 22.757012,

@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1353298170（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
-  "verificationNote": "OSM 未标注具体场馆名称，显示名按上海市闵行区位置生成并附 way ID，正式名称待核；闭合中心线；计算长度 489 m；最大节点间距 46.3 m；公开长度待核；起终点取中心线首点作为临时计时线，位置待现场核对；OSM 最近修改 2025-01-22",
+  "verificationNote": "OSM 未标注具体场馆名称，显示名按上海市闵行区位置生成并附 way ID，正式名称待核；闭合中心线；计算长度 489 m；最大节点间距 46.3 m；公开长度待核；起终点取中心线首点作为临时计时线，位置待现场核对；OSM 最近修改 2025-01-22；高德场馆线索「LKarting来开卡丁车俱乐部」（距锚点 74.9 m，与库内已有名同品牌/同名，待核是否分店或重复包；未自动改名）",
   "centerline": [
     {
       "lat": 31.092873,

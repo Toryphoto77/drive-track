@@ -1,0 +1,30 @@
+{
+  "id": "motor_shijiazhuang_sic",
+  "nameCn": "石家庄国际赛车运动主题公园",
+  "nameEn": "Shijiazhuang International Motorsport Park",
+  "region": "河北石家庄",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2025-07-01 试运营、2025-10-01 全面开放；含卡丁车/MiniGP 赛道与 4.7 km UTV 越野，位于滹沱河；坐标取高德 POI 换算",
+  "verification": "pending",
+  "verificationNote": "综合汽摩运动公园；卡丁车赛道官方长度未披露，无经纬度中心线",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 38.146370771479326,
+    "lon": 114.50846430051612
+  },
+  "finish": {
+    "lat": 38.146370771479326,
+    "lon": 114.50846430051612
+  },
+  "startNote": "场馆位置（公开资料坐标，非计时线）；起终点线待有轮廓后现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

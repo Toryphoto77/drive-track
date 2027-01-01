@@ -1,13 +1,13 @@
 {
   "id": "motor_osm_1450104681",
-  "nameCn": "汽车赛道（OSM 1450104681）",
-  "nameEn": "",
+  "nameCn": "比亚迪郑州全地形赛车场（主赛道）",
+  "nameEn": "BYD Zhengzhou All-terrain Circuit (Main)",
   "region": "中国",
-  "version": 2,
+  "version": 3,
   "source": "osm",
-  "sourceDetail": "OSM way 1450104681（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）",
+  "sourceDetail": "OSM way 1450104681（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；场馆真名核对：高德 POI「比亚迪郑州赛车场」距中心线锚点 75 m，OSM 计算 1768 m 与官方 1758 m 偏差 0.6%",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 1768 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；OSM 最近修改 2025-11-12",
+  "verificationNote": "闭合中心线；计算长度 1768 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；OSM 最近修改 2025-11-12；名称来自坐标与官方资料交叉核对，中心线几何未改动",
   "centerline": [
     {
       "lat": 34.414194,

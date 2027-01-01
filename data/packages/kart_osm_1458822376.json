@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1458822376（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 630 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-12-15）；近期更新；OSM 最近修改 2025-12-15",
+  "verificationNote": "闭合中心线；计算长度 630 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-12-15）；近期更新；OSM 最近修改 2025-12-15；高德场馆线索「ONEKART一个卡丁车宇宙中心店」（距锚点 533.9 m，距锚点 250–600 m，需现场或官方长度核对；未自动改名）",
   "centerline": [
     {
       "lat": 30.484782,

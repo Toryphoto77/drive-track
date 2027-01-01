@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1515985617（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
-  "verificationNote": "OSM 未标注具体场馆名称，显示名按四川省成都市位置生成并附 way ID，正式名称待核；闭合中心线；计算长度 465 m；最大节点间距 66.3 m；公开长度待核；起终点取中心线首点作为临时计时线，位置待现场核对；OSM 最近修改 2026-05-18",
+  "verificationNote": "OSM 未标注具体场馆名称，显示名按四川省成都市位置生成并附 way ID，正式名称待核；闭合中心线；计算长度 465 m；最大节点间距 66.3 m；公开长度待核；起终点取中心线首点作为临时计时线，位置待现场核对；OSM 最近修改 2026-05-18；高德场馆线索「嗨乐赛车体验中心」（距锚点 114.6 m，与库内已有名同品牌/同名，待核是否分店或重复包；未自动改名）",
   "centerline": [
     {
       "lat": 30.863499,

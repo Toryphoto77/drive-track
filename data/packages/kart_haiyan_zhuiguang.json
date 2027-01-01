@@ -1,0 +1,30 @@
+{
+  "id": "kart_haiyan_zhuiguang",
+  "nameCn": "海盐追光国际赛车场",
+  "nameEn": "Haiyan Zhuiguang International Circuit",
+  "region": "浙江嘉兴",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2026 五一试营业后正式营业；1016 m，国家级赛道级别，适配卡丁车/汽车/摩托车，位于海盐县城东创业路；https://www.jiaxing.gov.cn/col/col1578785/art/2026/art_fc495fd3c6060b194158572c7ff2d8e2.html",
+  "verification": "pending",
+  "verificationNote": "官方未公开经纬度中心线，OSM 暂无几何；坐标为场馆位置（非计时线）",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": 1016,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 30.546721752686235,
+    "lon": 120.97407529132747
+  },
+  "finish": {
+    "lat": 30.546721752686235,
+    "lon": 120.97407529132747
+  },
+  "startNote": "场馆位置（公开资料坐标，非计时线）；起终点线待有轮廓后现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

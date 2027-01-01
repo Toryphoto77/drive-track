@@ -1,0 +1,30 @@
+{
+  "id": "mxgp_qinhan",
+  "nameCn": "秦汉越野公园",
+  "nameEn": "Qinhan Off-road Park",
+  "region": "陕西西咸",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2026-04-21 建成、五一投用；陕西首个按 FIM 标准建设的专业越野摩托车赛道；坐标取高德 POI「秦汉越野公园」WGS-84 换算",
+  "verification": "pending",
+  "verificationNote": "越野摩托场地；官方未公布赛道米数与经纬度中心线，坐标为场馆位置（非计时线）",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 34.455062649689324,
+    "lon": 108.89385314236925
+  },
+  "finish": {
+    "lat": 34.455062649689324,
+    "lon": 108.89385314236925
+  },
+  "startNote": "场馆位置（公开资料坐标，非计时线）；起终点线待有轮廓后现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

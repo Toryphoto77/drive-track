@@ -1,13 +1,13 @@
 {
   "id": "kart_osm_1564265159",
-  "nameCn": "卡丁车赛道（OSM 1564265159）",
+  "nameCn": "上海胜道酷野国际卡丁车公园",
   "nameEn": "",
   "region": "上海",
-  "version": 2,
+  "version": 3,
   "source": "osm",
-  "sourceDetail": "OSM way 1564265159（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "sourceDetail": "OSM way 1564265159（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收；高德场馆名录坐标匹配补名（上海胜道酷野国际卡丁车公园，距锚点 27.5 m，几何未改动）",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 543 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-10-07）；近期更新；OSM 最近修改 2026-10-07",
+  "verificationNote": "闭合中心线；计算长度 543 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2026-10-07）；近期更新；OSM 最近修改 2026-10-07；高德场馆线索「上海胜道酷野国际卡丁车公园」（距锚点 27.5 m，与库内已有名同品牌/同名，待核是否分店或重复包；未自动改名）；高德场馆名录坐标匹配补名：仅补场馆名，中心线/起终点/分段均未核实，仍待现场核对",
   "centerline": [
     {
       "lat": 31.361514,

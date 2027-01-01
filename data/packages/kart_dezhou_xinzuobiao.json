@@ -1,0 +1,30 @@
+{
+  "id": "kart_dezhou_xinzuobiao",
+  "nameCn": "德州新坐标赛车场",
+  "nameEn": "Dezhou New Coordinate Circuit",
+  "region": "山东德州",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2025-07 办赛、2026-07 办省级联赛；1088 m / 宽 9 m，按 FIA 国际 A 级卡丁车赛道标准；坐标取高德 POI「山东新坐标赛车俱乐部」WGS-84 换算",
+  "verification": "pending",
+  "verificationNote": "官方未公开经纬度中心线，OSM 暂无几何；坐标为场馆位置（非计时线）",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": 1088,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 37.480102779009115,
+    "lon": 116.29521124131452
+  },
+  "finish": {
+    "lat": 37.480102779009115,
+    "lon": 116.29521124131452
+  },
+  "startNote": "场馆位置（公开资料坐标，非计时线）；起终点线待有轮廓后现场核对",
+  "userModified": false,
+  "isUserTrack": false
+}

@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1305827749（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 525 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2024-08-05）",
+  "verificationNote": "闭合中心线；计算长度 525 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2024-08-05）；高德场馆线索「卡丁车俱乐部」（距锚点 451.3 m，高德名称为无区分度泛名，不自动采用；未自动改名）",
   "centerline": [
     {
       "lat": 33.944239,

@@ -7,7 +7,7 @@
   "source": "osm",
   "sourceDetail": "OSM way 1443146092（sport=karting）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",
-  "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 744 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 最近修改 2025-10-19",
+  "verificationNote": "标准卡丁车赛道；闭合中心线；计算长度 744 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 最近修改 2025-10-19；高德场馆线索「52秒赛车运动公园」（距锚点 250.5 m，距锚点 250–600 m，需现场或官方长度核对；未自动改名）",
   "centerline": [
     {
       "lat": 24.953398,

@@ -1,13 +1,13 @@
 {
   "id": "kart_osm_1514429570",
-  "nameCn": "保定市卡丁车赛道（OSM 1514429570）",
+  "nameCn": "涿州市飞驰赛车公园",
   "nameEn": "OSM Karting Track 1514429570",
   "region": "中国",
-  "version": 2,
+  "version": 3,
   "source": "osm",
-  "sourceDetail": "OSM way 1514429570（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）",
+  "sourceDetail": "OSM way 1514429570（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；高德场馆名录坐标匹配补名（涿州市飞驰赛车公园，距锚点 11.1 m，几何未改动）",
   "verification": "pending",
-  "verificationNote": "OSM 未标注具体场馆名称，显示名按河北省保定市位置生成并附 way ID，正式名称待核；闭合中心线；计算长度 606 m；最大节点间距 60.9 m；公开长度待核；起终点取中心线首点作为临时计时线，位置待现场核对；OSM 最近修改 2026-05-16",
+  "verificationNote": "OSM 未标注具体场馆名称，显示名按河北省保定市位置生成并附 way ID，正式名称待核；闭合中心线；计算长度 606 m；最大节点间距 60.9 m；公开长度待核；起终点取中心线首点作为临时计时线，位置待现场核对；OSM 最近修改 2026-05-16；高德场馆名录坐标匹配补名：仅补场馆名，中心线/起终点/分段均未核实，仍待现场核对",
   "centerline": [
     {
       "lat": 39.41187,

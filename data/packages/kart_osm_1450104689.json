@@ -1,13 +1,13 @@
 {
   "id": "kart_osm_1450104689",
-  "nameCn": "BYD Zhengzhou All-terrain Circuit",
+  "nameCn": "比亚迪郑州全地形赛车场（全地形赛道）",
   "nameEn": "BYD Zhengzhou All-terrain Circuit",
   "region": "河南",
-  "version": 2,
+  "version": 3,
   "source": "osm",
-  "sourceDetail": "OSM way 1450104689（highway=raceway，sport=motocross）（© OpenStreetMap contributors，ODbL）；增量补收",
+  "sourceDetail": "OSM way 1450104689（highway=raceway，sport=motocross）（© OpenStreetMap contributors，ODbL）；增量补收；场馆真名核对：OSM 原英文名 BYD Zhengzhou All-terrain Circuit，补中文馆名；几何未改动",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 586 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-11-12）；近期更新；OSM 最近修改 2025-11-12",
+  "verificationNote": "闭合中心线；计算长度 586 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2025-11-12）；近期更新；OSM 最近修改 2025-11-12；名称来自坐标与官方资料交叉核对，中心线几何未改动",
   "centerline": [
     {
       "lat": 34.41345,
