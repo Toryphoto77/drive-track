@@ -1,0 +1,30 @@
+{
+  "id": "kart_hangzhou_partyday",
+  "nameCn": "PARTYDAY运动超乐场(杭州奥体AT天地店)",
+  "nameEn": "PARTYDAY Hangzhou Olympic AT",
+  "region": "浙江杭州",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2025-03 中旬开业；国内首个立交式隧道跃层卡丁车项目，占地超 2000 ㎡，含隧道、上下坡与急弯，位于杭州萧山钱江世纪城奥体 AT 天地；来源：萧山日报 https://xsrb.xsnet.cn/html/2025-04/04/content_79495_18409560.htm ；坐标取高德 POI「partyday运动超乐场(杭州奥体AT天地店)」WGS-84 换算",
+  "verification": "pending",
+  "verificationNote": "商业综合体室内娱乐型卡丁车；官方未公布赛道长度，publishedLengthM 留空；无经纬度中心线，坐标为场馆位置（非计时线），不可用于计时",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 30.234972767497787,
+    "lon": 120.22709513920962
+  },
+  "finish": {
+    "lat": 30.234972767497787,
+    "lon": 120.22709513920962
+  },
+  "startNote": "场馆位置（高德 POI WGS-84 换算，非计时线）；暂无轨迹，不可用于计时",
+  "userModified": false,
+  "isUserTrack": false
+}

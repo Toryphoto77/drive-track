@@ -1,0 +1,30 @@
+{
+  "id": "kart_changsha_bate",
+  "nameCn": "芭特星球运动超乐场(五一广场店)",
+  "nameEn": "Bate Planet Sports Park (Wuyi Square)",
+  "region": "湖南长沙",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2026-06-30 随 TX 长沙年轻力中心启动暑期开业季；近 20000 ㎡运动娱乐空间，含赛道级室内跃层卡丁车；位于长沙市芙蓉区黄兴中路 188 号；坐标取高德 POI「芭特星球运动超乐场(五一广场店)」WGS-84 换算",
+  "verification": "pending",
+  "verificationNote": "商业综合体室内娱乐型卡丁车；官方未公布赛道长度，publishedLengthM 留空；无经纬度中心线，坐标为场馆位置（非计时线），不可用于计时",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 28.20200151687314,
+    "lon": 112.97121723111157
+  },
+  "finish": {
+    "lat": 28.20200151687314,
+    "lon": 112.97121723111157
+  },
+  "startNote": "场馆位置（高德 POI WGS-84 换算，非计时线）；暂无轨迹，不可用于计时",
+  "userModified": false,
+  "isUserTrack": false
+}

@@ -1,0 +1,30 @@
+{
+  "id": "kart_foshan_p1",
+  "nameCn": "P1国际赛车场",
+  "nameEn": "P1 International Karting Circuit",
+  "region": "广东佛山",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2026-07 正式对外开放；赛道超 1.1 km / 18 弯 / 约 3 m 落差，位于佛山顺德伦教三洲；承接 GKC 粤港澳大湾区卡丁车锦标赛、DKGP 大湾区半决赛；来源：宜居伦教/顺德+ https://shundeplus.shundecity.com/phone/index/article/id/244823.html ；坐标取高德 POI「P1国际赛车场」WGS-84 换算",
+  "verification": "pending",
+  "verificationNote": "官方仅称「超 1.1 公里」，publishedLengthM 按下限 1100 记；无经纬度中心线，坐标为场馆位置（非计时线），不可用于计时，轮廓待实测补充",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": 1100,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 22.875762266964877,
+    "lon": 113.26644088354125
+  },
+  "finish": {
+    "lat": 22.875762266964877,
+    "lon": 113.26644088354125
+  },
+  "startNote": "场馆位置（高德 POI WGS-84 换算，非计时线）；暂无轨迹，不可用于计时",
+  "userModified": false,
+  "isUserTrack": false
+}

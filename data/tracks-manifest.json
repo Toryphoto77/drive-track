@@ -1,5 +1,5 @@
 {
-  "dataVersion": "V1.5.16",
+  "dataVersion": "V1.5.17",
   "updatedAt": "2027-01-01",
   "attribution": "© OpenStreetMap contributors，ODbL（http://osm.org/copyright）；bacinger/f1-circuits 描绘轨迹（MIT）",
   "packages": [
@@ -8028,11 +8028,12 @@
     {
       "id": "kart_osm_1001776296",
       "nameCn": "胜道博岳国际卡丁车场(丰台店)",
-      "version": 5,
+      "version": 6,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1001776296.json",
       "source": "osm",
       "verification": "pending",
-      "publishedLengthM": 1200
+      "publishedLengthM": 1200,
+      "region": "北京"
     },
     {
       "id": "kart_osm_1010349424",
@@ -8093,10 +8094,11 @@
     {
       "id": "kart_osm_1072891454",
       "nameCn": "酷跑卡丁",
-      "version": 1,
+      "version": 2,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1072891454.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "北京"
     },
     {
       "id": "kart_osm_1078398626",
@@ -8109,10 +8111,11 @@
     {
       "id": "kart_osm_1090590751",
       "nameCn": "日照刘家湾赶海园卡丁车赛场",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1090590751.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "山东日照"
     },
     {
       "id": "kart_osm_1106491614",
@@ -8141,10 +8144,11 @@
     {
       "id": "kart_osm_1126464302",
       "nameCn": "成都新光速卡丁车俱乐部（武侯店）",
-      "version": 1,
+      "version": 2,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1126464302.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "四川成都"
     },
     {
       "id": "kart_osm_1147338285",
@@ -8213,10 +8217,11 @@
     {
       "id": "kart_osm_1189857783",
       "nameCn": "浙江卡丁车场",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1189857783.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "浙江绍兴"
     },
     {
       "id": "kart_osm_1201011289",
@@ -8253,10 +8258,11 @@
     {
       "id": "kart_osm_1212155696",
       "nameCn": "上海流光速卡丁车俱乐部(康桥店)",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1212155696.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "上海"
     },
     {
       "id": "kart_osm_1216938631",
@@ -8269,18 +8275,20 @@
     {
       "id": "kart_osm_1217338596",
       "nameCn": "孟良崮卡丁车赛场（522m 布局）",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1217338596.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "山东临沂"
     },
     {
       "id": "kart_osm_1217338598",
       "nameCn": "孟良崮卡丁车赛场（367m 布局）",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1217338598.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "山东临沂"
     },
     {
       "id": "kart_osm_1225840016",
@@ -8349,10 +8357,11 @@
     {
       "id": "kart_osm_1273370757",
       "nameCn": "中基·引擎木马摩托车俱乐部（883m 布局）",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1273370757.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "四川成都"
     },
     {
       "id": "kart_osm_1274076594",
@@ -8365,34 +8374,38 @@
     {
       "id": "kart_osm_1281885421",
       "nameCn": "ZS卡丁车俱乐部(东湖店)",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1281885421.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "湖北武汉"
     },
     {
       "id": "kart_osm_1285229313",
       "nameCn": "贵阳93号卡丁车俱乐部",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1285229313.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "贵州贵阳"
     },
     {
       "id": "kart_osm_1285229314",
       "nameCn": "贵阳93号卡丁车俱乐部",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1285229314.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "贵州贵阳"
     },
     {
       "id": "kart_osm_1285229316",
       "nameCn": "贵阳93号卡丁车俱乐部",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1285229316.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "贵州贵阳"
     },
     {
       "id": "kart_osm_1287117600",
@@ -8405,26 +8418,29 @@
     {
       "id": "kart_osm_1288845471",
       "nameCn": "成都超音速国际卡丁车公园",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1288845471.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "四川成都"
     },
     {
       "id": "kart_osm_1295949021",
       "nameCn": "珠海市高新区金唐卡丁车俱乐部",
-      "version": 1,
+      "version": 2,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1295949021.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "广东珠海"
     },
     {
       "id": "kart_osm_1295949023",
       "nameCn": "珠海金苹果赛车场",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1295949023.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "广东珠海"
     },
     {
       "id": "kart_osm_1301507936",
@@ -8461,10 +8477,11 @@
     {
       "id": "kart_osm_1306855860",
       "nameCn": "南京引力卡丁车俱乐部",
-      "version": 1,
+      "version": 2,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1306855860.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "江苏南京"
     },
     {
       "id": "kart_osm_1310659255",
@@ -8477,10 +8494,11 @@
     {
       "id": "kart_osm_1310870951",
       "nameCn": "杨仙岭卡丁车赛场",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1310870951.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "江西赣州"
     },
     {
       "id": "kart_osm_1313911375",
@@ -8493,10 +8511,11 @@
     {
       "id": "kart_osm_1315459879",
       "nameCn": "温州梦工场卡丁车运动中心",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1315459879.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "浙江温州"
     },
     {
       "id": "kart_osm_1316110764",
@@ -8517,42 +8536,47 @@
     {
       "id": "kart_osm_1323527090",
       "nameCn": "宝山卡丁车俱乐部",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1323527090.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "四川成都"
     },
     {
       "id": "kart_osm_1332104367",
       "nameCn": "成都新光速卡丁车俱乐部(青羊店)",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1332104367.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "四川成都"
     },
     {
       "id": "kart_osm_1335099327",
       "nameCn": "竞速卡丁车赛车场(广州番禺万博店)",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1335099327.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "广东广州"
     },
     {
       "id": "kart_osm_1337068996",
       "nameCn": "子卯卡丁车俱乐部中心",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1337068996.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "福建泉州"
     },
     {
       "id": "kart_osm_1338871879",
       "nameCn": "极速卡丁车",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1338871879.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "宁夏回族吴忠"
     },
     {
       "id": "kart_osm_1346175915",
@@ -8589,10 +8613,11 @@
     {
       "id": "kart_osm_1353298171",
       "nameCn": "来开卡丁车俱乐部",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1353298171.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "上海"
     },
     {
       "id": "kart_osm_1355324138",
@@ -8605,10 +8630,11 @@
     {
       "id": "kart_osm_1359800610",
       "nameCn": "雷瑟卡丁车",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1359800610.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "湖南长沙"
     },
     {
       "id": "kart_osm_1359932825",
@@ -8637,18 +8663,20 @@
     {
       "id": "kart_osm_1360678686",
       "nameCn": "YDS卡丁车俱乐部",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1360678686.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "湖北武汉"
     },
     {
       "id": "kart_osm_1362459380",
       "nameCn": "千岛湖燃擎卡丁车俱乐部",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1362459380.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "浙江杭州"
     },
     {
       "id": "kart_osm_1362541972",
@@ -8669,42 +8697,47 @@
     {
       "id": "kart_osm_1374661264",
       "nameCn": "思念果岭国际卡丁赛车场（995m 布局）",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1374661264.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "河南郑州"
     },
     {
       "id": "kart_osm_1374661271",
       "nameCn": "思念果岭国际卡丁赛车场（875m 布局）",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1374661271.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "河南郑州"
     },
     {
       "id": "kart_osm_1374953629",
       "nameCn": "郑州正赛国际卡丁车公园（709m 布局）",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1374953629.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "河南郑州"
     },
     {
       "id": "kart_osm_1374953632",
       "nameCn": "郑州正赛国际卡丁车公园（799m 布局）",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1374953632.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "河南郑州"
     },
     {
       "id": "kart_osm_1380709361",
       "nameCn": "宙速卡丁车公园",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1380709361.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "河南郑州"
     },
     {
       "id": "kart_osm_1381019439",
@@ -8717,10 +8750,11 @@
     {
       "id": "kart_osm_1383030673",
       "nameCn": "平潭国际卡丁车场",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1383030673.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "福建福州"
     },
     {
       "id": "kart_osm_1388009666",
@@ -8773,18 +8807,20 @@
     {
       "id": "kart_osm_1421328578",
       "nameCn": "1356卡丁车场",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1421328578.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "广东肇庆"
     },
     {
       "id": "kart_osm_1421328579",
       "nameCn": "广东国际赛车场",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1421328579.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "广东肇庆"
     },
     {
       "id": "kart_osm_1421514205",
@@ -8829,18 +8865,20 @@
     {
       "id": "kart_osm_1425401016",
       "nameCn": "科体中心(上海虹口区科体中心赛卡联盟)",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1425401016.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "上海"
     },
     {
       "id": "kart_osm_1433547672",
       "nameCn": "Speedpanda卡丁车(南门店)",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1433547672.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "四川成都"
     },
     {
       "id": "kart_osm_1443146092",
@@ -8861,18 +8899,20 @@
     {
       "id": "kart_osm_1447851687",
       "nameCn": "HURAPARK赛车公园远程驾驶中心",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1447851687.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "上海"
     },
     {
       "id": "kart_osm_1447851690",
       "nameCn": "HURAPARK 赛车公园",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1447851690.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "上海"
     },
     {
       "id": "kart_osm_1453469821",
@@ -8933,26 +8973,29 @@
     {
       "id": "kart_osm_1464069300",
       "nameCn": "极烽赛车PeakRacing（354m 布局）",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1464069300.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "上海"
     },
     {
       "id": "kart_osm_1466252359",
       "nameCn": "星云卡丁车",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1466252359.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "北京"
     },
     {
       "id": "kart_osm_1466252360",
       "nameCn": "星云卡丁车",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1466252360.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "北京"
     },
     {
       "id": "kart_osm_1469158808",
@@ -8981,10 +9024,11 @@
     {
       "id": "kart_osm_1484120265",
       "nameCn": "中赛国际赛车场",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1484120265.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "广东中山"
     },
     {
       "id": "kart_osm_1484645853",
@@ -9013,10 +9057,11 @@
     {
       "id": "kart_osm_1491283899",
       "nameCn": "南湖跑跑卡丁车",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1491283899.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "福建漳州"
     },
     {
       "id": "kart_osm_1499515492",
@@ -9061,10 +9106,11 @@
     {
       "id": "kart_osm_1514429570",
       "nameCn": "涿州市飞驰赛车公园",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1514429570.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "河北保定"
     },
     {
       "id": "kart_osm_1514429571",
@@ -9125,10 +9171,11 @@
     {
       "id": "kart_osm_1537282237",
       "nameCn": "欢跑国际卡丁车",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1537282237.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "江西南昌"
     },
     {
       "id": "kart_osm_1539830878",
@@ -9221,18 +9268,20 @@
     {
       "id": "kart_osm_1565168224",
       "nameCn": "赛卡联盟赛道",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1565168224.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "上海"
     },
     {
       "id": "kart_osm_1565341679",
       "nameCn": "砺速卡丁车",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1565341679.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "上海"
     },
     {
       "id": "kart_osm_1567092175",
@@ -9277,18 +9326,20 @@
     {
       "id": "kart_osm_1578822055",
       "nameCn": "光影国际卡丁车公园",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1578822055.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "江西南昌"
     },
     {
       "id": "kart_osm_1580670005",
       "nameCn": "万普斯竞速乐园",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1580670005.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "山东淄博"
     },
     {
       "id": "kart_osm_1580670011",
@@ -9317,26 +9368,29 @@
     {
       "id": "kart_osm_1582689622",
       "nameCn": "GT3卡丁车场",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1582689622.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "重庆"
     },
     {
       "id": "kart_osm_1583793441",
       "nameCn": "巴比松越野卡丁车",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1583793441.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "浙江杭州"
     },
     {
       "id": "kart_osm_1585638365",
       "nameCn": "江苏万驰国际赛车场",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1585638365.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "江苏南京"
     },
     {
       "id": "kart_osm_1585638369",
@@ -9405,26 +9459,29 @@
     {
       "id": "kart_osm_452430245",
       "nameCn": "极速赛车会",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_452430245.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "广东深圳"
     },
     {
       "id": "kart_osm_454875173",
       "nameCn": "雷霆卡丁车俱乐部",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_454875173.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "山东临沂"
     },
     {
       "id": "kart_osm_538371045",
       "nameCn": "极速星辰卡丁车赛车场(苏州西山店)",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_538371045.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "江苏苏州"
     },
     {
       "id": "kart_osm_562115872",
@@ -9437,10 +9494,11 @@
     {
       "id": "kart_osm_609579156",
       "nameCn": "鄂尔多斯赛车小镇文化旅游区",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_609579156.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "内蒙古鄂尔多斯"
     },
     {
       "id": "kart_osm_643206090",
@@ -9477,10 +9535,11 @@
     {
       "id": "kart_osm_699323261",
       "nameCn": "MCM卡丁车俱乐部",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_699323261.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "江苏无锡"
     },
     {
       "id": "kart_osm_75490872",
@@ -9513,18 +9572,20 @@
     {
       "id": "kart_osm_801017895",
       "nameCn": "无锡雪浪山卡丁车俱乐部",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_801017895.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "江苏无锡"
     },
     {
       "id": "kart_osm_801017896",
       "nameCn": "无锡雪浪山卡丁车俱乐部",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_801017896.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "江苏无锡"
     },
     {
       "id": "kart_osm_809483434",
@@ -9545,10 +9606,11 @@
     {
       "id": "kart_osm_839551801",
       "nameCn": "万骏城",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_839551801.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "广西壮族南宁"
     },
     {
       "id": "kart_osm_839756371",
@@ -9617,10 +9679,11 @@
     {
       "id": "kart_osm_899873983",
       "nameCn": "新港卡丁车俱乐部(奥森店)",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_899873983.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "北京"
     },
     {
       "id": "kart_osm_94517023",
@@ -9633,18 +9696,20 @@
     {
       "id": "kart_osm_948040034",
       "nameCn": "烨斌劲速卡丁车赛车场（434m 布局）",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_948040034.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "广东深圳"
     },
     {
       "id": "kart_osm_948040035",
       "nameCn": "烨斌劲速卡丁车赛车场（825m 布局）",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_948040035.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "广东深圳"
     },
     {
       "id": "kart_osm_975550013",
@@ -12753,10 +12818,11 @@
     {
       "id": "motor_osm_1057072587",
       "nameCn": "飞驰赛车场(VC卡丁车俱乐部)",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_1057072587.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "广西壮族南宁"
     },
     {
       "id": "motor_osm_1057375223",
@@ -12777,10 +12843,11 @@
     {
       "id": "motor_osm_1062829105",
       "nameCn": "北京中汽联赛车场",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_1062829105.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "北京"
     },
     {
       "id": "motor_osm_1062829115",
@@ -12825,10 +12892,11 @@
     {
       "id": "motor_osm_1090649690",
       "nameCn": "楠枫赛车场",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_1090649690.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "河北石家庄"
     },
     {
       "id": "motor_osm_1091085058",
@@ -12866,18 +12934,20 @@
     {
       "id": "motor_osm_1126505367",
       "nameCn": "大庆赛车小镇UTV赛车场",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_1126505367.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "黑龙江大庆"
     },
     {
       "id": "motor_osm_1133779525",
       "nameCn": "山东荣和国际赛车场",
-      "version": 1,
+      "version": 2,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_1133779525.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "山东潍坊"
     },
     {
       "id": "motor_osm_1135943126",
@@ -13107,10 +13177,11 @@
     {
       "id": "motor_osm_1327239814",
       "nameCn": "竞速卡丁车·俱乐部",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_1327239814.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "广东东莞"
     },
     {
       "id": "motor_osm_1342054123",
@@ -13219,10 +13290,11 @@
     {
       "id": "motor_osm_1450104681",
       "nameCn": "比亚迪郑州全地形赛车场（主赛道）",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_1450104681.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "河南郑州"
     },
     {
       "id": "motor_osm_145593516",
@@ -13259,10 +13331,11 @@
     {
       "id": "motor_osm_1464143278",
       "nameCn": "天骏国际赛车场",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_1464143278.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "内蒙古鄂尔多斯"
     },
     {
       "id": "motor_osm_1464143280",
@@ -13858,10 +13931,11 @@
     {
       "id": "motor_osm_889091919",
       "nameCn": "福岗赛车场",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_889091919.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "广东惠州"
     },
     {
       "id": "motor_osm_913120585",
@@ -13986,10 +14060,11 @@
     {
       "id": "motor_osm_986603383",
       "nameCn": "环球燃擎卡丁车(江南环球港店)",
-      "version": 2,
+      "version": 3,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/motor_osm_986603383.json",
       "source": "osm",
-      "verification": "pending"
+      "verification": "pending",
+      "region": "江苏常州"
     },
     {
       "id": "motor_speedway_resort_houston_29278_95421",
@@ -17652,11 +17727,12 @@
     {
       "id": "shanghai",
       "nameCn": "上海国际赛车场",
-      "version": 4,
+      "version": 5,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/shanghai.json",
       "source": "osm",
       "verification": "verified",
-      "publishedLengthM": 5451
+      "publishedLengthM": 5451,
+      "region": "上海"
     },
     {
       "id": "shannonville_motorsport_park_44227_77163",
@@ -19173,11 +19249,12 @@
     {
       "id": "tianma",
       "nameCn": "上海天马山赛车场",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/tianma.json",
       "source": "osm",
       "verification": "verified",
-      "publishedLengthM": 2063
+      "publishedLengthM": 2063,
+      "region": "上海"
     },
     {
       "id": "timaru_international_motor_raceway_44295_171203",
@@ -20743,11 +20820,12 @@
     {
       "id": "xiamen",
       "nameCn": "厦门国际赛车场",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/xiamen.json",
       "source": "osm",
       "verification": "pending",
-      "publishedLengthM": 1820
+      "publishedLengthM": 1820,
+      "region": "福建厦门"
     },
     {
       "id": "yancheng",
@@ -20808,19 +20886,21 @@
     {
       "id": "zhejiang",
       "nameCn": "浙江国际赛车场",
-      "version": 3,
+      "version": 4,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/zhejiang.json",
       "source": "osm",
       "verification": "verified",
-      "publishedLengthM": 3238
+      "publishedLengthM": 3238,
+      "region": "浙江绍兴"
     },
     {
       "id": "zhengzhou",
       "nameCn": "郑州国际赛车场",
-      "version": 1,
+      "version": 2,
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/zhengzhou.json",
       "source": "osm",
-      "verification": "verified"
+      "verification": "verified",
+      "region": "河南郑州"
     },
     {
       "id": "zhuhai",
@@ -24326,7 +24406,7 @@
       "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_osm_1002853169.json",
       "source": "osm",
       "nameEn": "",
-      "version": 2,
+      "version": 3,
       "region": "云南"
     },
     {
@@ -25604,6 +25684,78 @@
       "source": "pending",
       "version": 1,
       "region": "甘肃张掖"
+    },
+    {
+      "id": "kart_foshan_p1",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_foshan_p1.json",
+      "nameCn": "P1国际赛车场",
+      "version": 1,
+      "source": "pending",
+      "verification": "pending",
+      "region": "广东佛山"
+    },
+    {
+      "id": "kart_shanghai_diska118",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_shanghai_diska118.json",
+      "nameCn": "迪士卡室内卡丁车馆(118广场店)",
+      "version": 1,
+      "source": "pending",
+      "verification": "pending",
+      "region": "上海"
+    },
+    {
+      "id": "kart_hangzhou_partyday",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_hangzhou_partyday.json",
+      "nameCn": "PARTYDAY运动超乐场(杭州奥体AT天地店)",
+      "version": 1,
+      "source": "pending",
+      "verification": "pending",
+      "region": "浙江杭州"
+    },
+    {
+      "id": "kart_changchun_saiwen",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_changchun_saiwen.json",
+      "nameCn": "赛文卡丁(东部车城快乐地潮玩中心)",
+      "version": 1,
+      "source": "pending",
+      "verification": "pending",
+      "region": "吉林长春"
+    },
+    {
+      "id": "kart_changsha_bate",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_changsha_bate.json",
+      "nameCn": "芭特星球运动超乐场(五一广场店)",
+      "version": 1,
+      "source": "pending",
+      "verification": "pending",
+      "region": "湖南长沙"
+    },
+    {
+      "id": "kart_shenyang_globalharbor",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_shenyang_globalharbor.json",
+      "nameCn": "沈阳环球港动感城卡丁车赛场",
+      "version": 1,
+      "source": "pending",
+      "verification": "pending",
+      "region": "辽宁沈阳"
+    },
+    {
+      "id": "kart_hulin_hezhehu",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_hulin_hezhehu.json",
+      "nameCn": "赫哲湖畔民宿度假区卡丁车场",
+      "version": 1,
+      "source": "pending",
+      "verification": "pending",
+      "region": "黑龙江鸡西"
+    },
+    {
+      "id": "kart_zhaoqing_jinxiangwan",
+      "url": "https://raw.githubusercontent.com/Toryphoto77/drive-track/main/data/packages/kart_zhaoqing_jinxiangwan.json",
+      "nameCn": "高要金象湾活力公园越野卡丁车",
+      "version": 1,
+      "source": "pending",
+      "verification": "pending",
+      "region": "广东肇庆"
     }
   ]
 }

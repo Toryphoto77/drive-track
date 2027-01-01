@@ -1,0 +1,30 @@
+{
+  "id": "kart_zhaoqing_jinxiangwan",
+  "nameCn": "高要金象湾活力公园越野卡丁车",
+  "nameEn": "Gaoyao Jinxiangwan Off-road Karting",
+  "region": "广东肇庆",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2026-02-17 正式开业；肇庆首个全地形越野卡丁车跑道（含水上卡丁船），位于高要区湖西路 1 号；坐标取高德 POI「高要金象湾活力公园」WGS-84 换算",
+  "verification": "pending",
+  "verificationNote": "全地形越野卡丁车（非铺装沥青竞速赛道）；官方未公布赛道长度与中心线，坐标为公园位置（非计时线），不可用于计时",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 23.014712175736694,
+    "lon": 112.46356509534397
+  },
+  "finish": {
+    "lat": 23.014712175736694,
+    "lon": 112.46356509534397
+  },
+  "startNote": "场馆位置（高德 POI WGS-84 换算，非计时线）；暂无轨迹，不可用于计时",
+  "userModified": false,
+  "isUserTrack": false
+}

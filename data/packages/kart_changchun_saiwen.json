@@ -1,0 +1,30 @@
+{
+  "id": "kart_changchun_saiwen",
+  "nameCn": "赛文卡丁(东部车城快乐地潮玩中心)",
+  "nameEn": "Saiwen Karting (East Auto City)",
+  "region": "吉林长春",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2026-04-29 随东部车城快乐地潮玩中心开业；6000 ㎡专业卡丁车竞速区，德国 RiMO 卡丁车、双层立体赛道与 10 余弯；来源：净月高新区文旅局/长春晚报 https://news.qq.com/rain/a/20260430A06DI800 ；坐标取高德 POI「赛文卡丁」(生态大街 7566 号) WGS-84 换算",
+  "verification": "pending",
+  "verificationNote": "室内双层娱乐卡丁车；报道赛道长度 464 m / 600 m 口径不一，publishedLengthM 留空；无经纬度中心线，坐标为场馆位置（非计时线），不可用于计时",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 43.76656261589627,
+    "lon": 125.37435656792346
+  },
+  "finish": {
+    "lat": 43.76656261589627,
+    "lon": 125.37435656792346
+  },
+  "startNote": "场馆位置（高德 POI WGS-84 换算，非计时线）；暂无轨迹，不可用于计时",
+  "userModified": false,
+  "isUserTrack": false
+}

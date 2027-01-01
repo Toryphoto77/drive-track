@@ -1,0 +1,30 @@
+{
+  "id": "kart_shenyang_globalharbor",
+  "nameCn": "沈阳环球港动感城卡丁车赛场",
+  "nameEn": "Shenyang Global Harbor Karting Arena",
+  "region": "辽宁沈阳",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2025-05-01 正式启幕；10 万㎡体育商业综合体，配 4 万㎡竞赛级卡丁车赛场及森林卡丁赛道；位于沈阳市浑南区沈本大街 28 号；坐标取高德 POI「沈阳环球港动感城」WGS-84 换算",
+  "verification": "pending",
+  "verificationNote": "综合体内的卡丁车赛场；公开资料未披露卡丁车单圈长度，publishedLengthM 留空；无经纬度中心线，坐标为场馆位置（非计时线），不可用于计时",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 41.6956411102808,
+    "lon": 123.46896755848266
+  },
+  "finish": {
+    "lat": 41.6956411102808,
+    "lon": 123.46896755848266
+  },
+  "startNote": "场馆位置（高德 POI WGS-84 换算，非计时线）；暂无轨迹，不可用于计时",
+  "userModified": false,
+  "isUserTrack": false
+}

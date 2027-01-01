@@ -1,0 +1,30 @@
+{
+  "id": "kart_hulin_hezhehu",
+  "nameCn": "赫哲湖畔民宿度假区卡丁车场",
+  "nameEn": "Hezhehu Resort Karting Circuit",
+  "region": "黑龙江鸡西",
+  "version": 1,
+  "source": "pending",
+  "sourceDetail": "2025-08-16 正式营业；依托 4A 级东方红湿地景区升级，8 万㎡国际标准化卡丁车赛车场，创黑龙江省卡丁车场规模纪录，含单人/双人赛道；来源：中国旅游新闻网 https://www.ctnews.com.cn/hlj/content/2025-08/20/content_177555.html ；坐标取高德 POI「赫哲湖畔民宿度假区」WGS-84 换算",
+  "verification": "pending",
+  "verificationNote": "文旅度假区卡丁车场；官方未公布赛道长度与中心线，坐标为度假区位置（非计时线），不可用于计时",
+  "centerline": [],
+  "lengthM": 0,
+  "publishedLengthM": null,
+  "corners": [],
+  "cornerSource": null,
+  "sectorPoints": [],
+  "sectorNote": "分段点待核：暂无中心线几何",
+  "gantry": null,
+  "start": {
+    "lat": 46.28591655527591,
+    "lon": 133.28430189669626
+  },
+  "finish": {
+    "lat": 46.28591655527591,
+    "lon": 133.28430189669626
+  },
+  "startNote": "场馆位置（高德 POI WGS-84 换算，非计时线）；暂无轨迹，不可用于计时",
+  "userModified": false,
+  "isUserTrack": false
+}
