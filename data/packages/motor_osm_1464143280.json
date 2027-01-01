@@ -1,9 +1,9 @@
 {
   "id": "motor_osm_1464143280",
-  "nameCn": "天骏国际赛车场",
+  "nameCn": "天骏国际赛车场（1655m 布局）",
   "nameEn": "",
   "region": "中国",
-  "version": 3,
+  "version": 4,
   "source": "osm",
   "sourceDetail": "OSM way 1464143280（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；高德POI补名（场馆真名，几何未改动）",
   "verification": "pending",

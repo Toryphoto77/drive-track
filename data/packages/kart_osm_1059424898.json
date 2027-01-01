@@ -1,9 +1,9 @@
 {
   "id": "kart_osm_1059424898",
-  "nameCn": "飞驰赛车场(VC卡丁车俱乐部)",
+  "nameCn": "飞驰赛车场(VC卡丁车俱乐部)（406m 卡丁车布局）",
   "nameEn": "",
   "region": "广西壮族",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM way 1059424898（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收；高德POI补名",
   "verification": "pending",

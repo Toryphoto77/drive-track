@@ -1,9 +1,9 @@
 {
   "id": "kart_osm_1243381288",
-  "nameCn": "成都超音速国际卡丁车公园",
+  "nameCn": "成都超音速国际卡丁车公园（1059m 布局）",
   "nameEn": "",
   "region": "中国",
-  "version": 2,
+  "version": 3,
   "source": "osm",
   "sourceDetail": "OSM way 1243381288（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；高德POI补名（场馆真名，几何未改动）",
   "verification": "pending",

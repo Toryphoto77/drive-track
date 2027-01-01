@@ -1,13 +1,13 @@
 {
   "id": "kart_osm_1035370395",
-  "nameCn": "卡丁车赛道（OSM 1035370395）",
+  "nameCn": "速跑卡丁车",
   "nameEn": "",
   "region": "广东",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM way 1035370395（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；增量补收",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 659 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2024-10-11）；高德场馆线索「速跑卡丁车(芳村店)」（距锚点 95.4 m，与库内已有名同品牌/同名，待核是否分店或重复包；未自动改名）",
+  "verificationNote": "闭合中心线；计算长度 659 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2024-10-11）；高德场馆线索「速跑卡丁车(芳村店)」（距锚点 95.4 m，与库内已有名同品牌/同名，待核是否分店或重复包；未自动改名）；V1.5.18 去重：合并「速跑卡丁车」（kart_osm_1323035995，505m）同场重复中心线，保留更完整的 659m 几何。",
   "centerline": [
     {
       "lat": 23.055572,

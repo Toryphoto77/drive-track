@@ -1,9 +1,9 @@
 {
   "id": "motor_osm_1464143278",
-  "nameCn": "天骏国际赛车场",
+  "nameCn": "天骏国际赛车场（1053m 布局）",
   "nameEn": "",
   "region": "内蒙古鄂尔多斯",
-  "version": 4,
+  "version": 5,
   "source": "osm",
   "sourceDetail": "OSM way 1464143278（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；高德POI补名（场馆真名，几何未改动）",
   "verification": "pending",

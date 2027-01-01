@@ -1,9 +1,9 @@
 {
   "id": "kart_osm_1285229316",
-  "nameCn": "贵阳93号卡丁车俱乐部",
+  "nameCn": "贵阳93号卡丁车俱乐部（147m 布局）",
   "nameEn": "",
   "region": "贵州贵阳",
-  "version": 3,
+  "version": 4,
   "source": "osm",
   "sourceDetail": "OSM way 1285229316（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；高德POI补名（场馆真名，几何未改动）",
   "verification": "pending",

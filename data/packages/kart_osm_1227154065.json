@@ -1,9 +1,9 @@
 {
   "id": "kart_osm_1227154065",
-  "nameCn": "鄂尔多斯赛车小镇文化旅游区",
+  "nameCn": "鄂尔多斯赛车小镇文化旅游区（599m 布局）",
   "nameEn": "",
   "region": "内蒙古",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM way 1227154065（highway=raceway，sport=motocross）（© OpenStreetMap contributors，ODbL）；增量补收；高德POI补名",
   "verification": "pending",

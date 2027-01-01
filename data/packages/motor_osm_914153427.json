@@ -1,9 +1,9 @@
 {
   "id": "motor_osm_914153427",
-  "nameCn": "山东荣和国际赛车场",
+  "nameCn": "山东荣和国际赛车场（1313m 布局）",
   "nameEn": "",
   "region": "中国",
-  "version": 2,
+  "version": 3,
   "source": "osm",
   "sourceDetail": "OSM way 914153427（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）；高德POI补名（场馆真名，几何未改动）",
   "verification": "pending",

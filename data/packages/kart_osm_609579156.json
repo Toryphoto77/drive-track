@@ -1,9 +1,9 @@
 {
   "id": "kart_osm_609579156",
-  "nameCn": "鄂尔多斯赛车小镇文化旅游区",
+  "nameCn": "鄂尔多斯赛车小镇文化旅游区（645m 布局）",
   "nameEn": "OSM Karting Track 609579156",
   "region": "内蒙古鄂尔多斯",
-  "version": 3,
+  "version": 4,
   "source": "osm",
   "sourceDetail": "OSM way 609579156（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；高德POI补名（场馆真名，几何未改动）",
   "verification": "pending",

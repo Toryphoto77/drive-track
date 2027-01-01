@@ -1,9 +1,9 @@
 {
   "id": "motor_osm_1133779525",
-  "nameCn": "山东荣和国际赛车场",
+  "nameCn": "山东荣和国际赛车场（1425m 布局）",
   "nameEn": "",
   "region": "山东潍坊",
-  "version": 2,
+  "version": 3,
   "source": "osm",
   "sourceDetail": "OSM way 1133779525（highway=raceway，sport=motor）（© OpenStreetMap contributors，ODbL）",
   "verification": "pending",

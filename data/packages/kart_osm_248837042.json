@@ -1,13 +1,13 @@
 {
   "id": "kart_osm_248837042",
-  "nameCn": "卡丁车赛道（OSM 248837042）",
+  "nameCn": "Картинг",
   "nameEn": "",
   "region": "中亚",
-  "version": 1,
+  "version": 2,
   "source": "osm",
   "sourceDetail": "OSM way 248837042（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；增量补收",
   "verification": "pending",
-  "verificationNote": "闭合中心线；计算长度 460 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2013-11-28）；境外赛道（中亚），位置据OSM",
+  "verificationNote": "闭合中心线；计算长度 460 m；起终点取中心线首点作为临时计时线，位置待现场核对；弯角 / 分段 / 龙门架待核；OSM 未标注官方长度；新鲜OSM数据（timestamp 2013-11-28）；境外赛道（中亚），位置据OSM；V1.5.18 去重：合并「Картинг」（kart_osm_232674359，332m）同场重复中心线，保留更完整的 460m 几何。",
   "centerline": [
     {
       "lat": 43.227845,

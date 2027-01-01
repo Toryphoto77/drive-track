@@ -1,9 +1,9 @@
 {
   "id": "kart_osm_669663588",
-  "nameCn": "丽宝国际赛车场",
+  "nameCn": "丽宝国际赛车场（1352m 卡丁车布局）",
   "nameEn": "OSM Karting Track 669663588",
   "region": "中国",
-  "version": 2,
+  "version": 3,
   "source": "osm",
   "sourceDetail": "OSM way 669663588（highway=raceway，sport=karting）（© OpenStreetMap contributors，ODbL）；高德POI补名（场馆真名，几何未改动）",
   "verification": "pending",
